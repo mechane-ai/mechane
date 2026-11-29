@@ -63,17 +63,17 @@ fixed region an explicit divider; content must not scroll behind an unseparated 
 
 ## Choose
 
-| Need                                     | Owner and guide                                                                                                                                                                  |
-| ---------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Actions, form fields, and choices        | [Core controls](ui-controls.md): native forms, UI SDK interactions, and controlled values.                                                                                       |
-| Decisions, disclosure, and feedback      | [Feedback](ui-feedback.md): overlays, loading, status, and generic Trace activity.                                                                                               |
-| Application shell and split panes        | [Layout stories](../packages/browser/elements/packages/layout/src/app-shell.stories.tsx) and [resizing](../packages/browser/elements/packages/layout/src/resizable.stories.tsx). |
-| Comparable records, dates, and commands  | [Collections](ui-collections.md): prepared rows, stable selection, and application-owned operations.                                                                             |
-| Source, changes, and recorded output     | [Content](ui-content.md): UI SDK file navigation, code and diff views, and bounded inspection.                                                                                   |
-| Conversations and agent workflows        | [AI](ui-ai.md): prompt composition, live-edge scrolling, citations, approvals, and recipes.                                                                                      |
-| Trends, distributions, and relationships | [Charts](ui-charts.md): explicit measurements, values, and linked inspection.                                                                                                    |
-| Explorable explanations and lessons      | [Teaching](ui-teaching.md): one lesson store, diagrams with identity, essays and tutor tools.                                                                                    |
-| Shared visual roles                      | [Token foundations](../packages/browser/elements/packages/foundations/src/tokens.stories.tsx).                                                                                   |
+| Need                                           | Owner and guide                                                                                                                                                                  |
+| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Actions, form fields, and choices              | [Core controls](ui-controls.md): native forms, UI SDK interactions, and controlled values.                                                                                       |
+| Decisions, disclosure, and feedback            | [Feedback](ui-feedback.md): overlays, loading, status, and generic Trace activity.                                                                                               |
+| Application shell and split panes              | [Layout stories](../packages/browser/elements/packages/layout/src/app-shell.stories.tsx) and [resizing](../packages/browser/elements/packages/layout/src/resizable.stories.tsx). |
+| Comparable records, dates, and commands        | [Collections](ui-collections.md): prepared rows, stable selection, and application-owned operations.                                                                             |
+| Source, changes, recorded output, and playback | [Content](ui-content.md): UI SDK file navigation, code and diff views, bounded inspection, and media playback primitives.                                                        |
+| Conversations and agent workflows              | [AI](ui-ai.md): prompt composition, live-edge scrolling, citations, approvals, and recipes.                                                                                      |
+| Trends, distributions, and relationships       | [Charts](ui-charts.md): explicit measurements, values, and linked inspection.                                                                                                    |
+| Explorable explanations and lessons            | [Teaching](ui-teaching.md): one lesson store, diagrams with identity, essays and tutor tools.                                                                                    |
+| Shared visual roles                            | [Token foundations](../packages/browser/elements/packages/foundations/src/tokens.stories.tsx).                                                                                   |
 
 Each family’s metadata describes its root and public parts, their alternatives, and the decisions the application must
 supply. Components accept presentation values; resource mapping, authorization, routing, and requests stay with their

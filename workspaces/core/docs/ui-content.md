@@ -96,6 +96,21 @@ interprets escape sequences as browser behavior.
 frames. Applications supply each frame's file destination and optional source. Empty frames remain an explicit state
 rather than a fabricated stack.
 
+## Media and playback
+
+[MediaViewer](../packages/browser/elements/packages/content/src/media-viewer.tsx) renders a supplied image or silent
+video in a 16:9 frame. For custom canvases, embedded frames, or playback stages, compose
+[ViewportFrame](../packages/browser/elements/packages/content/src/viewport-frame.tsx) with
+[TimelineScrubber](../packages/browser/elements/packages/content/src/timeline-scrubber.tsx) and
+[PlaybackBar](../packages/browser/elements/packages/content/src/playback-bar.tsx).
+
+`ViewportFrame` wraps its stage inside a contained `inset: 0` region with an optional header bar, inline notice strip,
+and centered overlay for `pending` and `failed` states so embedded media cannot expand surrounding Grid or flex tracks.
+`TimelineScrubber` provides a keyboard- and pointer-operable playback slider (`role="slider"`) with pointer capture and
+clickable event markers. `PlaybackBar` composes play/pause, optional frame-stepping controls, a speed selector, a
+tabular readout, and trailing actions. Applications own playback clocks, frame advancement, media transport, and
+authorization.
+
 Synthetic examples live beside each component in the shared Storybook catalog. They cover incomplete Markdown, blocked
-links and images, source annotations, diff sides, updated file lists, empty output, and visible truncation. These are
-component documentation; application traces still need to supply recorded evidence.
+links and images, source annotations, diff sides, updated file lists, empty output, visible truncation, and composed
+media playback. These are component documentation; application traces still need to supply recorded evidence.
