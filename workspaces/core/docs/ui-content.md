@@ -106,10 +106,16 @@ video in a 16:9 frame. For custom canvases, embedded frames, or playback stages,
 
 `ViewportFrame` wraps its stage inside a contained `inset: 0` region with an optional header bar, inline notice strip,
 and centered overlay for `pending` and `failed` states so embedded media cannot expand surrounding Grid or flex tracks.
-`TimelineScrubber` provides a keyboard- and pointer-operable playback slider (`role="slider"`) with pointer capture and
-clickable event markers. `PlaybackBar` composes play/pause, optional frame-stepping controls, a speed selector, a
-tabular readout, and trailing actions. Applications own playback clocks, frame advancement, media transport, and
-authorization.
+When the overlay is visible, the scrollable overlay itself becomes the named region (`role="region"` with `label`, or a
+`Viewport status` / `Viewport error` fallback) and receives a keyboard scroll Tab stop when its content overflows.
+`TimelineScrubber` provides a keyboard- and pointer-operable playback slider (`role="slider"`) with pointer capture,
+clickable event markers, single-Tab-stop keyboard marker shortcuts (`[` / `]` and `Alt+ArrowLeft` / `Alt+ArrowRight` to
+jump across markers, `Enter` / `Space` to select a marker at the current position, with active marker labels included in
+`aria-valuetext`), and `/agent` inspection (`timeline-scrubber` exposing `value`, `min`, `max`, `markers`, plus
+`setValue` and `selectMarker` actions). `PlaybackBar` composes play/pause, optional frame-stepping controls, a paired
+speed selector (`speed` with `onSpeedChange`), a tabular readout, trailing actions, and an accessible group `label`
+(defaulting to `'Playback controls'`). All three accept `xstyle` for placement composition. Applications own playback
+clocks, frame advancement, media transport, and authorization.
 
 Synthetic examples live beside each component in the shared Storybook catalog. They cover incomplete Markdown, blocked
 links and images, source annotations, diff sides, updated file lists, empty output, visible truncation, and composed

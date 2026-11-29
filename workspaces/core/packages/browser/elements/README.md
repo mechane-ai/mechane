@@ -129,7 +129,7 @@ Every path below belongs to `@mechane-ai/elements`. There is one package, versio
 | `/navigation/commands`   | Command palette and scoped application-owned shortcuts.                                                        |
 | `/layout`                | Application shell, sidebar, toolbars, compound record pages, and resizable panes.                              |
 | `/collections`           | Tables, inspectors, collection controls, timelines, metrics, and timestamps.                                   |
-| `/content`               | Trace, JSON, recorded logs, and stack traces.                                                                  |
+| `/content`               | Trace, JSON, recorded logs, stack traces, media, and playback controls.                                        |
 | `/content/link`          | Safe content links without a renderer dependency.                                                              |
 | `/content/markdown`      | Completed and streaming Markdown, embedded headings, and inert previews.                                       |
 | `/content/code`          | Source-preserving code highlighting.                                                                           |

@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import type { PlacementStyle } from '../../foundations/src/style-composition.ts';
 import { colors, spacing, typography } from '../../foundations/src/tokens.stylex.ts';
 import { useScrollTabIndex } from '../../foundations/src/use-scroll-tab-index.ts';
+import { hasRenderableNode } from './has-renderable-node.ts';
 import { viewerStyles } from './viewer-styles.ts';
 
 export type ViewportAspectRatio = '16/9' | '16/10' | '4/3' | 'fill';
@@ -111,10 +112,6 @@ const stageAspectStyles = {
   'fill': styles.ratioFill,
 } satisfies Record<ViewportAspectRatio, stylex.StyleXStyles>;
 
-function hasRenderableNode(node: ReactNode): boolean {
-  return node !== undefined && node !== null && typeof node !== 'boolean';
-}
-
 function ViewportHeader({
   headerStart,
   headerEnd,
@@ -159,13 +156,15 @@ export function ViewportFrame({
   const trimmedLabel = label?.trim();
   const hasAccessibleLabel = trimmedLabel !== undefined && trimmedLabel.length > 0;
 
+  const overlayLabel = hasAccessibleLabel ? trimmedLabel : state === 'failed' ? 'Viewport error' : 'Viewport status';
+
   return (
     <div {...stylex.props(viewerStyles.root, styles.root, rootAspectStyles[aspectRatio], xstyle)}>
       {hasHeader && <ViewportHeader headerStart={headerStart} headerEnd={headerEnd} />}
       {hasNotice && <div {...stylex.props(styles.notice)}>{notice}</div>}
       <div
-        role={hasAccessibleLabel ? 'region' : undefined}
-        aria-label={hasAccessibleLabel ? trimmedLabel : undefined}
+        role={!isOverlayVisible && hasAccessibleLabel ? 'region' : undefined}
+        aria-label={!isOverlayVisible && hasAccessibleLabel ? trimmedLabel : undefined}
         aria-busy={state === 'pending' || undefined}
         data-state={state}
         {...stylex.props(styles.stage, stageAspectStyles[aspectRatio])}
@@ -176,6 +175,8 @@ export function ViewportFrame({
         {isOverlayVisible && (
           <div
             ref={overlayScroll.ref}
+            role="region"
+            aria-label={overlayLabel}
             tabIndex={overlayScroll.tabIndex}
             {...stylex.props(viewerStyles.scrollRegion, styles.overlay)}
           >

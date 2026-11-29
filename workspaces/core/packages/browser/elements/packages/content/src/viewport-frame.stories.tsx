@@ -104,6 +104,39 @@ export const Pending: Story = {
   },
 };
 
+const initializationSteps: ReadonlyArray<string> = [
+  '1. Allocating GPU command queue and swapchain buffers for the target surface.',
+  '2. Negotiating shared frame transport and verifying decoder capabilities.',
+  '3. Loading scene assets, camera calibration profiles, and static geometry caches.',
+  '4. Priming physics state snapshots and synchronizing initial simulation clocks.',
+  '5. Compiling shader pipelines and validating offscreen render targets.',
+  '6. Waiting for the first complete keyframe before exposing interactive controls.',
+];
+
+export const PendingOverflow: Story = {
+  globals: { viewport: { value: 'narrow', isRotated: false } },
+  args: {
+    state: 'pending',
+    label: 'Initialization diagnostics stage',
+    headerStart: (
+      <>
+        <Text>Simulation viewport</Text>
+        <Badge tone="neutral">Initializing</Badge>
+      </>
+    ),
+    placeholder: (
+      <div {...stylex.props(styles.placeholderBody)}>
+        <Text>Preparing stage surface…</Text>
+        {initializationSteps.map((stepText) => (
+          <Text key={stepText} variant="caption" tone="muted">
+            {stepText}
+          </Text>
+        ))}
+      </div>
+    ),
+  },
+};
+
 export const Failed: Story = {
   args: {
     state: 'failed',

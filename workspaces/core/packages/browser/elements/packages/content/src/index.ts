@@ -10,7 +10,12 @@ export type { StackFrame, StackTraceProps } from './stack-trace.tsx';
 export { StackTrace } from './stack-trace.tsx';
 export type { MatchRange, MatchSegment, TextMatchMode, TextMatchProps, TextMatchTone } from './text-match.tsx';
 export { fuzzyScore, matchRanges, matchSegments, TextMatch } from './text-match.tsx';
-export type { TimelineMarker, TimelineMarkerTone, TimelineScrubberProps } from './timeline-scrubber.tsx';
+export type {
+  TimelineMarker,
+  TimelineMarkerTone,
+  TimelineScrubberChangeDetails,
+  TimelineScrubberProps,
+} from './timeline-scrubber.tsx';
 export { TimelineScrubber } from './timeline-scrubber.tsx';
 export type { TraceStatus, TraceRootProps, TraceGroupProps, TraceItemProps } from './trace.tsx';
 export { Trace } from './trace.tsx';

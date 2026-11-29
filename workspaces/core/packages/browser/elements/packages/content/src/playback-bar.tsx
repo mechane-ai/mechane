@@ -7,19 +7,21 @@ import { SelectControl } from '../../forms/src/index.ts';
 import type { SelectOption } from '../../forms/src/index.ts';
 import type { PlacementStyle } from '../../foundations/src/style-composition.ts';
 import { colors, radii, spacing } from '../../foundations/src/tokens.stylex.ts';
+import { hasRenderableNode } from './has-renderable-node.ts';
 
 const DEFAULT_SPEEDS: ReadonlyArray<number> = [0.25, 0.5, 1, 2, 4];
 const DEFAULT_LABEL = 'Playback controls';
 const ICON_SIZE = 16;
 
-export type PlaybackBarProps = {
+type PlaybackBarSpeedProps =
+  | { readonly speed: number; readonly onSpeedChange: (speed: number) => void; readonly speeds?: ReadonlyArray<number> }
+  | { readonly speed?: never; readonly onSpeedChange?: never; readonly speeds?: never };
+
+export type PlaybackBarProps = PlaybackBarSpeedProps & {
   readonly isPlaying: boolean;
   readonly onPlayingChange: (isPlaying: boolean) => void;
   readonly onStepBackward?: () => void;
   readonly onStepForward?: () => void;
-  readonly speed?: number;
-  readonly speeds?: ReadonlyArray<number>;
-  readonly onSpeedChange?: (speed: number) => void;
   readonly readout?: string;
   readonly actions?: ReactNode;
   readonly density?: ControlDensity;
@@ -73,10 +75,6 @@ const barDensityStyles = { standard: styles.standardBar, compact: styles.compact
   stylex.StyleXStyles
 >;
 
-function hasRenderableNode(node: ReactNode): boolean {
-  return node !== undefined && node !== null && typeof node !== 'boolean';
-}
-
 function isPositiveFiniteSpeed(value: number | undefined): value is number {
   return value !== undefined && Number.isFinite(value) && value > 0;
 }
@@ -117,7 +115,7 @@ export function PlaybackBar({
   label = DEFAULT_LABEL,
   xstyle,
 }: PlaybackBarProps): ReactNode {
-  const hasSpeedControl = speed !== undefined && onSpeedChange !== undefined;
+  const hasSpeedControl = onSpeedChange !== undefined;
   const hasActions = hasRenderableNode(actions);
   const validSpeed = isPositiveFiniteSpeed(speed) ? speed : undefined;
   const speedOptions = hasSpeedControl ? buildSpeedOptions(speeds, validSpeed) : [];
@@ -160,7 +158,7 @@ export function PlaybackBar({
           </IconButton>
         )}
       </div>
-      {hasSpeedControl && (
+      {onSpeedChange !== undefined && speedOptions.length > 0 && (
         <SelectControl
           label="Playback speed"
           density={density}

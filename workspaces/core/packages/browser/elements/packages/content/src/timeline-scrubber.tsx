@@ -1,7 +1,10 @@
 import * as stylex from '@stylexjs/stylex';
+import { createChange, definePrimitive, isRTL } from '@ui-sdk/core';
+import type { ChangeDetails } from '@ui-sdk/core';
 import { clamp, fractionOf, maxOnGrid, scrubTo, stepBy, stepFromKey, valueAt } from '@ui-sdk/core/number';
-import { useRef, useState } from 'react';
-import type { KeyboardEvent, PointerEvent, ReactNode } from 'react';
+import { usePart, usePrimitive } from '@ui-sdk/react/primitive';
+import { useMemo, useRef, useState } from 'react';
+import type { PointerEvent, ReactNode } from 'react';
 import { conditions } from '../../foundations/src/constants.stylex.ts';
 import type { PlacementStyle } from '../../foundations/src/style-composition.ts';
 import { chartColors, colors, controls, motion, radii, spacing } from '../../foundations/src/tokens.stylex.ts';
@@ -15,12 +18,15 @@ export type TimelineMarker = {
   readonly label: string;
 };
 
+/** Why the timeline position changed: pointer scrubbing, keyboard stepping, marker navigation, or a call. */
+export type TimelineScrubberChangeDetails = ChangeDetails<'scrub' | 'step-key' | 'marker' | 'imperative'>;
+
 export type TimelineScrubberProps = {
   readonly value: number;
   readonly max: number;
   readonly min?: number;
   readonly step?: number;
-  readonly onValueChange: (value: number) => void;
+  readonly onValueChange: (value: number, details?: TimelineScrubberChangeDetails) => void;
   readonly onScrubStart?: () => void;
   readonly onScrubEnd?: () => void;
   readonly markers?: ReadonlyArray<TimelineMarker>;
@@ -34,11 +40,34 @@ export type TimelineScrubberProps = {
 
 type ResolvedMarker = { readonly marker: TimelineMarker; readonly position: number };
 
+type TimelineScrubberMarkerSummary = {
+  readonly id: string;
+  readonly position: number;
+  readonly label: string;
+  readonly tone: TimelineMarkerTone;
+};
+
 type PendingMarkerSelection = {
   readonly marker: TimelineMarker;
   readonly position: number;
   readonly startClientX: number;
   readonly startClientY: number;
+};
+
+type ScrubRange = { readonly min: number; readonly max: number; readonly step: number };
+
+type TimelineScrubberPrimitiveOptions = {
+  readonly value: number;
+  readonly min: number;
+  readonly max: number;
+  readonly step: number;
+  readonly markers: ReadonlyArray<ResolvedMarker>;
+  readonly markerSummaries: ReadonlyArray<TimelineScrubberMarkerSummary>;
+  readonly isDisabled: boolean;
+  readonly isDragging: boolean;
+  readonly valueText: string | undefined;
+  readonly onValueChange: (value: number, details: TimelineScrubberChangeDetails) => void;
+  readonly onMarkerSelect: ((marker: TimelineMarker) => void) | undefined;
 };
 
 const THUMB_SIZE = 14;
@@ -50,6 +79,23 @@ const LARGE_STEP_RATIO = 0.1;
 const DRAG_THRESHOLD_PIXELS = 4;
 const MARKER_LAYER_Z_INDEX = 1;
 const THUMB_LAYER_Z_INDEX = 2;
+
+const SCRUBBER_KEYS = [
+  'ArrowLeft',
+  'ArrowRight',
+  'ArrowUp',
+  'ArrowDown',
+  'PageUp',
+  'PageDown',
+  'Home',
+  'End',
+  '[',
+  ']',
+  'Enter',
+  ' ',
+] as const;
+
+const markerSelectKeys: ReadonlySet<string> = new Set(['Enter', ' ']);
 
 const styles = stylex.create({
   root: {
@@ -209,6 +255,7 @@ function releasePointer(element: HTMLElement, pointerId: number): void {
 
 function findPressedMarker(
   target: EventTarget | null,
+  container: HTMLElement,
   markers: ReadonlyArray<ResolvedMarker>,
 ): ResolvedMarker | undefined {
   if (!(target instanceof Element)) {
@@ -217,7 +264,7 @@ function findPressedMarker(
 
   const markerElement = target.closest('[data-marker-id]');
 
-  if (!(markerElement instanceof HTMLElement)) {
+  if (!(markerElement instanceof HTMLElement) || !container.contains(markerElement)) {
     return undefined;
   }
 
@@ -230,8 +277,6 @@ function findPressedMarker(
   return markers.find((entry) => entry.marker.id === markerId);
 }
 
-type ScrubRange = { readonly min: number; readonly max: number; readonly step: number };
-
 function snapScrubValue(raw: number, range: ScrubRange): number {
   const gridMax = maxOnGrid(range);
 
@@ -242,9 +287,263 @@ function snapScrubValue(raw: number, range: ScrubRange): number {
   return clamp(scrubTo(raw, range).value, range.min, range.max);
 }
 
+function findMatchingMarker(
+  currentValue: number,
+  sortedMarkers: ReadonlyArray<ResolvedMarker>,
+  step: number,
+): ResolvedMarker | undefined {
+  const tolerance = step / 2;
+  let best: ResolvedMarker | undefined = undefined;
+  let bestDistance = Number.POSITIVE_INFINITY;
+
+  for (const entry of sortedMarkers) {
+    const distance = Math.abs(entry.position - currentValue);
+
+    if (distance <= tolerance && distance < bestDistance) {
+      best = entry;
+      bestDistance = distance;
+    }
+  }
+
+  return best;
+}
+
+function findAdjacentMarker(
+  currentValue: number,
+  sortedMarkers: ReadonlyArray<ResolvedMarker>,
+  direction: -1 | 1,
+): ResolvedMarker | undefined {
+  if (direction > 0) {
+    return sortedMarkers.find((entry) => entry.position > currentValue);
+  }
+
+  for (let index = sortedMarkers.length - 1; index >= 0; index -= 1) {
+    const entry = sortedMarkers[index];
+
+    if (entry !== undefined && entry.position < currentValue) {
+      return entry;
+    }
+  }
+
+  return undefined;
+}
+
+function markerJumpDirection(event: KeyboardEvent, el?: HTMLElement): -1 | 1 | 0 {
+  if (!event.altKey && event.key === '[') {
+    return -1;
+  }
+
+  if (!event.altKey && event.key === ']') {
+    return 1;
+  }
+
+  if (event.altKey && !event.shiftKey) {
+    const isRtl = el !== undefined && isRTL(el);
+
+    if (event.key === 'ArrowLeft') {
+      return isRtl ? 1 : -1;
+    }
+
+    if (event.key === 'ArrowRight') {
+      return isRtl ? -1 : 1;
+    }
+  }
+
+  return 0;
+}
+
+function scrubberState(options: TimelineScrubberPrimitiveOptions) {
+  return {
+    value: options.value,
+    min: options.min,
+    max: options.max,
+    step: options.step,
+    markers: options.markerSummaries,
+    disabled: options.isDisabled,
+    isDragging: options.isDragging,
+    valueText: options.valueText,
+  };
+}
+
+const timelineScrubber = definePrimitive({
+  name: 'timeline-scrubber',
+  options: {
+    value: 'number',
+    min: 'number',
+    max: 'number',
+    step: 'number',
+    markers: 'value',
+    markerSummaries: 'value',
+    isDisabled: 'boolean',
+    isDragging: 'boolean',
+    valueText: 'string',
+    onValueChange: 'callback',
+    onMarkerSelect: 'callback',
+  },
+  controlled: ['value', 'min', 'max', 'markers'],
+  state: scrubberState,
+  sync: scrubberState,
+  api: (context) => {
+    const { store } = context;
+    const change = createChange(context);
+
+    return {
+      scrub(nextValue: number, event: Event): boolean {
+        return change('value', nextValue, { reason: 'scrub', event });
+      },
+      activateMarker(marker: TimelineMarker, position: number, event: Event): void {
+        change('value', position, { reason: 'marker', event });
+        context.options().onMarkerSelect?.(marker);
+      },
+      /** Sets the scrubber value within `[min, max]`, snapping to the step grid or non-grid `max`. */
+      setValue(value: unknown): boolean {
+        const { isDisabled, min, max, step } = context.options();
+
+        if (isDisabled) {
+          throw new Error('Timeline scrubber is disabled.');
+        }
+
+        const next = Number(value);
+
+        if (!Number.isFinite(next) || next < min || next > max) {
+          throw new Error(`Give a number between ${min} and ${max}.`);
+        }
+
+        const snapped = max > min ? snapScrubValue(next, { min, max, step }) : min;
+
+        return change('value', snapped, { reason: 'imperative' });
+      },
+      /** Jumps to a marker by its `id` or visible `label` and invokes `onMarkerSelect`. */
+      selectMarker(markerId: unknown): boolean {
+        const { isDisabled, markers, onMarkerSelect } = context.options();
+
+        if (isDisabled) {
+          throw new Error('Timeline scrubber is disabled.');
+        }
+
+        if (typeof markerId !== 'string' || markerId.length === 0) {
+          throw new TypeError('Give a marker id or label.');
+        }
+
+        const match =
+          markers.find((entry) => entry.marker.id === markerId) ??
+          markers.find((entry) => entry.marker.label === markerId);
+
+        if (match === undefined) {
+          throw new Error(`Unknown marker "${markerId}".`);
+        }
+
+        change('value', match.position, { reason: 'marker' });
+        onMarkerSelect?.(match.marker);
+
+        return true;
+      },
+      items() {
+        return context.options().markerSummaries.map((marker) => ({ value: marker.id, label: marker.label }));
+      },
+      keydown(event: KeyboardEvent, el?: HTMLElement): void {
+        const { isDisabled, min, max, step, markers, onMarkerSelect } = context.options();
+
+        if (isDisabled || event.defaultPrevented) {
+          return;
+        }
+
+        if (event.ctrlKey || event.metaKey) {
+          return;
+        }
+
+        const currentValue = store.get().value;
+        const jumpDirection = markerJumpDirection(event, el);
+
+        if (jumpDirection !== 0 && markers.length > 0) {
+          event.preventDefault();
+
+          const targetMarker = findAdjacentMarker(currentValue, markers, jumpDirection);
+
+          if (targetMarker !== undefined) {
+            change('value', targetMarker.position, { reason: 'marker', event });
+            onMarkerSelect?.(targetMarker.marker);
+          }
+
+          return;
+        }
+
+        if (!event.altKey && !event.shiftKey && markerSelectKeys.has(event.key)) {
+          const matchingMarker = findMatchingMarker(currentValue, markers, step);
+
+          if (matchingMarker !== undefined) {
+            event.preventDefault();
+            onMarkerSelect?.(matchingMarker.marker);
+          }
+
+          return;
+        }
+
+        const move = stepFromKey(event, el === undefined ? undefined : { dir: isRTL(el) ? 'rtl' : 'ltr' });
+
+        if (move === null) {
+          return;
+        }
+
+        event.preventDefault();
+
+        if (move.bound === 'min') {
+          change('value', min, { reason: 'step-key', event });
+
+          return;
+        }
+
+        if (move.bound === 'max') {
+          change('value', max, { reason: 'step-key', event });
+
+          return;
+        }
+
+        const rangeSpan = max - min;
+        const largeStep = Math.max(step, rangeSpan * LARGE_STEP_RATIO);
+        const range = { min, max, step, largeStep };
+        const stepped = clamp(stepBy(currentValue, move, range), min, max);
+
+        const shouldReachMaxOnLargeStep =
+          move.direction > 0 && move.size === 'large' && currentValue + largeStep >= max;
+
+        const shouldReachMaxPastGrid = move.direction > 0 && stepped <= currentValue && currentValue < max;
+        const nextValue = shouldReachMaxOnLargeStep || shouldReachMaxPastGrid ? max : stepped;
+
+        change('value', nextValue, { reason: 'step-key', event });
+      },
+    };
+  },
+  slots: (slot) => ({
+    root: slot({ attrs: (state) => ({ 'data-disabled': state.disabled ? '' : undefined }) }),
+    slider: slot({
+      role: 'slider',
+      focus: (state) => (state.disabled ? { none: 'Disabled scrubber does not take focus.' } : 'tab-stop'),
+      keys: [...SCRUBBER_KEYS],
+      attrs: (state) => ({
+        'tabindex': state.disabled ? '-1' : '0',
+        'aria-valuemin': String(state.min),
+        'aria-valuemax': String(state.max),
+        'aria-valuenow': String(state.value),
+        'aria-valuetext': state.valueText,
+        'aria-disabled': state.disabled ? 'true' : undefined,
+        'data-disabled': state.disabled ? '' : undefined,
+        'data-dragging': state.isDragging ? '' : undefined,
+      }),
+      on: {
+        keydown: (event, { api, el }) => {
+          api.keydown(event, el);
+        },
+      },
+    }),
+  }),
+  agent: { actions: ['setValue', 'selectMarker'], items: (api) => api.items() },
+});
+
 /**
  * Accessible horizontal scrub track for media or simulation timelines with optional clickable event markers. Supports
- * keyboard stepping, pointer capture dragging, and marker jump selection while leaving playback timing to the caller.
+ * keyboard stepping, `[`/`]` and `Alt+Arrow` marker jumping, `Enter`/`Space` marker selection, pointer capture
+ * dragging, and `@mechane-ai/elements/agent` inspection while leaving playback timing to the caller.
  */
 export function TimelineScrubber({
   value,
@@ -266,6 +565,7 @@ export function TimelineScrubber({
   const activePointerIdRef = useRef<number | null>(null);
   const isScrubbingRef = useRef(false);
   const pendingMarkerRef = useRef<PendingMarkerSelection | null>(null);
+  const handledMarkerClickRef = useRef<string | null>(null);
   const lastEmittedRef = useRef<number | null>(null);
   const [isDragging, setIsDragging] = useState(false);
   const [isHovered, setIsHovered] = useState(false);
@@ -276,14 +576,50 @@ export function TimelineScrubber({
   const span = safeMax - safeMin;
   const clampedValue = clamp(Number.isFinite(value) ? value : safeMin, safeMin, safeMax);
   const progressPercent = span > 0 ? fractionOf(clampedValue, { min: safeMin, max: safeMax }) * 100 : 0;
-  const valueText = formatValue === undefined ? undefined : formatValue(clampedValue);
 
-  const validMarkers: ReadonlyArray<ResolvedMarker> =
-    markers === undefined
-      ? []
-      : markers
-          .filter((marker) => Number.isFinite(marker.position))
-          .map((marker) => ({ marker, position: clamp(marker.position, safeMin, safeMax) }));
+  const sortedMarkers = useMemo<ReadonlyArray<ResolvedMarker>>(() => {
+    if (markers === undefined) {
+      return [];
+    }
+
+    return markers
+      .filter((marker) => Number.isFinite(marker.position))
+      .map((marker) => ({ marker, position: clamp(marker.position, safeMin, safeMax) }))
+      .toSorted((left, right) => left.position - right.position);
+  }, [markers, safeMin, safeMax]);
+
+  const markerSummaries = useMemo<ReadonlyArray<TimelineScrubberMarkerSummary>>(
+    () =>
+      sortedMarkers.map(({ marker, position }) => ({
+        id: marker.id,
+        position,
+        label: marker.label,
+        tone: marker.tone ?? 'neutral',
+      })),
+    [sortedMarkers],
+  );
+
+  const matchingMarker = findMatchingMarker(clampedValue, sortedMarkers, safeStep);
+  const formattedValue = formatValue === undefined ? undefined : formatValue(clampedValue);
+
+  const valueText =
+    matchingMarker === undefined
+      ? formattedValue
+      : `${formattedValue ?? String(clampedValue)}, marker: ${matchingMarker.marker.label}`;
+
+  const scrubber = usePrimitive(timelineScrubber, {
+    value: clampedValue,
+    min: safeMin,
+    max: safeMax,
+    step: safeStep,
+    markers: sortedMarkers,
+    markerSummaries,
+    isDisabled,
+    isDragging,
+    valueText,
+    onValueChange,
+    onMarkerSelect,
+  });
 
   function valueFromClientX(clientX: number): number {
     if (span <= 0) {
@@ -302,32 +638,35 @@ export function TimelineScrubber({
     return snapScrubValue(raw, { min: safeMin, max: safeMax, step: safeStep });
   }
 
-  function emitScrubValue(nextValue: number): void {
+  function emitScrubValue(nextValue: number, event: Event): void {
     if (lastEmittedRef.current === nextValue) {
       return;
     }
 
     lastEmittedRef.current = nextValue;
 
-    onValueChange(nextValue);
+    scrubber.api.scrub(nextValue, event);
   }
 
   function handlePointerDown(event: PointerEvent<HTMLDivElement>): void {
+    if (activePointerIdRef.current !== null) {
+      return;
+    }
+
     if (isDisabled || event.button !== 0 || span <= 0) {
       return;
     }
 
+    event.preventDefault();
+    sliderRef.current?.focus({ preventScroll: true });
     capturePointer(event.currentTarget, event.pointerId);
 
     activePointerIdRef.current = event.pointerId;
     lastEmittedRef.current = null;
 
-    const pressedMarker = findPressedMarker(event.target, validMarkers);
+    const pressedMarker = findPressedMarker(event.target, event.currentTarget, sortedMarkers);
 
     if (pressedMarker !== undefined) {
-      event.preventDefault();
-      sliderRef.current?.focus({ preventScroll: true });
-
       isScrubbingRef.current = false;
 
       pendingMarkerRef.current = {
@@ -345,7 +684,7 @@ export function TimelineScrubber({
 
     setIsDragging(true);
     onScrubStart?.();
-    emitScrubValue(valueFromClientX(event.clientX));
+    emitScrubValue(valueFromClientX(event.clientX), event.nativeEvent);
   }
 
   function handlePointerMove(event: PointerEvent<HTMLDivElement>): void {
@@ -371,7 +710,7 @@ export function TimelineScrubber({
     }
 
     if (isScrubbingRef.current) {
-      emitScrubValue(valueFromClientX(event.clientX));
+      emitScrubValue(valueFromClientX(event.clientX), event.nativeEvent);
     }
   }
 
@@ -391,8 +730,17 @@ export function TimelineScrubber({
     releasePointer(event.currentTarget, event.pointerId);
 
     if (pendingMarker !== null && !isDisabled) {
-      onValueChange(pendingMarker.position);
-      onMarkerSelect?.(pendingMarker.marker);
+      const markerClickId = pendingMarker.marker.id;
+
+      handledMarkerClickRef.current = markerClickId;
+
+      queueMicrotask(() => {
+        if (handledMarkerClickRef.current === markerClickId) {
+          handledMarkerClickRef.current = null;
+        }
+      });
+
+      scrubber.api.activateMarker(pendingMarker.marker, pendingMarker.position, event.nativeEvent);
 
       return;
     }
@@ -423,79 +771,17 @@ export function TimelineScrubber({
     }
   }
 
-  function handleKeyDown(event: KeyboardEvent<HTMLDivElement>): void {
-    if (isDisabled || event.ctrlKey || event.metaKey) {
-      return;
-    }
-
-    const move = stepFromKey(event.nativeEvent);
-
-    if (move === null) {
-      return;
-    }
-
-    event.preventDefault();
-
-    if (move.bound === 'min') {
-      if (clampedValue !== safeMin) {
-        onValueChange(safeMin);
-      }
-
-      return;
-    }
-
-    if (move.bound === 'max') {
-      if (clampedValue !== safeMax) {
-        onValueChange(safeMax);
-      }
-
-      return;
-    }
-
-    const largeStep = Math.max(safeStep, span * LARGE_STEP_RATIO);
-    const range = { min: safeMin, max: safeMax, step: safeStep, largeStep };
-    const stepped = clamp(stepBy(clampedValue, move, range), safeMin, safeMax);
-
-    const shouldReachMaxOnLargeStep =
-      move.direction > 0 && move.size === 'large' && clampedValue + largeStep >= safeMax;
-
-    const shouldReachMaxPastGrid = move.direction > 0 && stepped <= clampedValue && clampedValue < safeMax;
-    const nextValue = shouldReachMaxOnLargeStep || shouldReachMaxPastGrid ? safeMax : stepped;
-
-    if (nextValue !== clampedValue) {
-      onValueChange(nextValue);
-    }
-  }
-
   const isThumbHovered = isHovered && !isDisabled && !isDragging;
 
-  return (
-    <div
-      data-disabled={isDisabled ? '' : undefined}
-      onPointerDown={handlePointerDown}
-      onPointerMove={handlePointerMove}
-      onPointerUp={handlePointerUp}
-      onPointerCancel={handlePointerCancel}
-      onLostPointerCapture={handlePointerCancel}
-      onPointerEnter={() => setIsHovered(true)}
-      onPointerLeave={() => setIsHovered(false)}
-      {...stylex.props(styles.root, xstyle)}
-    >
-      <div
-        ref={sliderRef}
-        role="slider"
-        tabIndex={isDisabled ? -1 : 0}
-        aria-label={label}
-        aria-valuemin={safeMin}
-        aria-valuemax={safeMax}
-        aria-valuenow={clampedValue}
-        aria-valuetext={valueText}
-        aria-disabled={isDisabled || undefined}
-        data-disabled={isDisabled ? '' : undefined}
-        data-dragging={isDragging ? '' : undefined}
-        onKeyDown={handleKeyDown}
-        {...stylex.props(styles.slider)}
-      >
+  const sliderElement = usePart(
+    scrubber,
+    'slider',
+    {},
+    {
+      'ref': sliderRef,
+      'aria-label': label,
+      ...stylex.props(styles.slider),
+      'children': (
         <div ref={railRef} {...stylex.props(styles.rail)}>
           <div {...stylex.props(styles.fill, styles.fillWidth(`${progressPercent}%`))} />
           <div
@@ -508,38 +794,66 @@ export function TimelineScrubber({
             )}
           />
         </div>
-      </div>
-      {validMarkers.length > 0 && (
-        <div {...stylex.props(styles.markersLayer)}>
-          {validMarkers.map(({ marker, position }) => {
-            const markerPercent = span > 0 ? fractionOf(position, { min: safeMin, max: safeMax }) * 100 : 0;
-            const tone: TimelineMarkerTone = marker.tone ?? 'neutral';
+      ),
+    },
+    'div',
+  );
 
-            return (
-              <button
-                key={marker.id}
-                type="button"
-                tabIndex={-1}
-                data-marker-id={marker.id}
-                aria-label={marker.label}
-                title={marker.label}
-                disabled={isDisabled}
-                onClick={(event) => {
-                  if (isDisabled || span <= 0 || event.detail !== 0) {
-                    return;
-                  }
+  return usePart(
+    scrubber,
+    'root',
+    {},
+    {
+      onPointerDown: handlePointerDown,
+      onPointerMove: handlePointerMove,
+      onPointerUp: handlePointerUp,
+      onPointerCancel: handlePointerCancel,
+      onLostPointerCapture: handlePointerCancel,
+      onPointerEnter: () => setIsHovered(true),
+      onPointerLeave: () => setIsHovered(false),
+      ...stylex.props(styles.root, xstyle),
+      children: (
+        <>
+          {sliderElement}
+          {sortedMarkers.length > 0 && (
+            <div {...stylex.props(styles.markersLayer)}>
+              {sortedMarkers.map(({ marker, position }) => {
+                const markerPercent = span > 0 ? fractionOf(position, { min: safeMin, max: safeMax }) * 100 : 0;
+                const tone: TimelineMarkerTone = marker.tone ?? 'neutral';
 
-                  onValueChange(position);
-                  onMarkerSelect?.(marker);
-                }}
-                {...stylex.props(styles.markerButton, styles.insetOffset(`${markerPercent}%`))}
-              >
-                <span aria-hidden {...stylex.props(styles.markerPip, markerToneStyles[tone])} />
-              </button>
-            );
-          })}
-        </div>
-      )}
-    </div>
+                return (
+                  <button
+                    key={marker.id}
+                    type="button"
+                    tabIndex={-1}
+                    data-marker-id={marker.id}
+                    aria-label={marker.label}
+                    title={marker.label}
+                    disabled={isDisabled}
+                    onClick={(event) => {
+                      if (handledMarkerClickRef.current === marker.id) {
+                        handledMarkerClickRef.current = null;
+
+                        return;
+                      }
+
+                      if (isDisabled || span <= 0) {
+                        return;
+                      }
+
+                      scrubber.api.activateMarker(marker, position, event.nativeEvent);
+                    }}
+                    {...stylex.props(styles.markerButton, styles.insetOffset(`${markerPercent}%`))}
+                  >
+                    <span aria-hidden {...stylex.props(styles.markerPip, markerToneStyles[tone])} />
+                  </button>
+                );
+              })}
+            </div>
+          )}
+        </>
+      ),
+    },
+    'div',
   );
 }
