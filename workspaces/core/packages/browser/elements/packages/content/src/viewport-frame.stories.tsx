@@ -131,7 +131,13 @@ export const AspectRatios: Story = {
       <ViewportFrame aspectRatio="16/10" label="16:10 stage" headerStart={<Text>16 / 10 frame</Text>}>
         <SyntheticStage caption="aspectRatio=16/10" />
       </ViewportFrame>
-      <ViewportFrame aspectRatio="4/3" label="4:3 stage" headerStart={<Text>4 / 3 frame</Text>}>
+      <ViewportFrame
+        aspectRatio="4/3"
+        label="4:3 stage"
+        headerStart={<Text>4 / 3 frame</Text>}
+        headerEnd={false}
+        notice={false}
+      >
         <SyntheticStage caption="aspectRatio=4/3" />
       </ViewportFrame>
       <div {...stylex.props(styles.fillContainer)}>

@@ -1,6 +1,8 @@
 import * as stylex from '@stylexjs/stylex';
 import type { ReactNode } from 'react';
+import type { PlacementStyle } from '../../foundations/src/style-composition.ts';
 import { colors, spacing, typography } from '../../foundations/src/tokens.stylex.ts';
+import { useScrollTabIndex } from '../../foundations/src/use-scroll-tab-index.ts';
 import { viewerStyles } from './viewer-styles.ts';
 
 export type ViewportAspectRatio = '16/9' | '16/10' | '4/3' | 'fill';
@@ -23,12 +25,13 @@ export type ViewportFrameProps = {
   readonly children: ReactNode;
   /** Accessible name applied to the stage region. */
   readonly label?: string;
+  readonly xstyle?: PlacementStyle;
 };
 
 const styles = stylex.create({
-  root: { display: 'flex', flexDirection: 'column', overflow: 'hidden' },
+  root: { display: 'flex', flexDirection: 'column', boxSizing: 'border-box', width: '100%', overflow: 'hidden' },
   rootIntrinsic: {},
-  rootFill: { width: '100%', height: '100%', minHeight: 0 },
+  rootFill: { height: '100%', minHeight: 0 },
   headerStart: {
     display: 'flex',
     flexWrap: 'wrap',
@@ -71,7 +74,7 @@ const styles = stylex.create({
   ratio16x9: { aspectRatio: '16 / 9' },
   ratio16x10: { aspectRatio: '16 / 10' },
   ratio4x3: { aspectRatio: '4 / 3' },
-  ratioFill: { flex: 1, height: '100%' },
+  ratioFill: { flex: 1, minHeight: 0 },
   content: {
     position: 'absolute',
     inset: 0,
@@ -108,6 +111,10 @@ const stageAspectStyles = {
   'fill': styles.ratioFill,
 } satisfies Record<ViewportAspectRatio, stylex.StyleXStyles>;
 
+function hasRenderableNode(node: ReactNode): boolean {
+  return node !== undefined && node !== null && typeof node !== 'boolean';
+}
+
 function ViewportHeader({
   headerStart,
   headerEnd,
@@ -115,8 +122,8 @@ function ViewportHeader({
   readonly headerStart: ReactNode;
   readonly headerEnd: ReactNode;
 }): ReactNode {
-  const hasHeaderStart = headerStart !== undefined && headerStart !== null;
-  const hasHeaderEnd = headerEnd !== undefined && headerEnd !== null;
+  const hasHeaderStart = hasRenderableNode(headerStart);
+  const hasHeaderEnd = hasRenderableNode(headerEnd);
 
   return (
     <div {...stylex.props(viewerStyles.header)}>
@@ -140,21 +147,25 @@ export function ViewportFrame({
   placeholder,
   children,
   label,
+  xstyle,
 }: ViewportFrameProps): ReactNode {
-  const hasHeaderStart = headerStart !== undefined && headerStart !== null;
-  const hasHeaderEnd = headerEnd !== undefined && headerEnd !== null;
+  const overlayScroll = useScrollTabIndex<HTMLDivElement>();
+  const hasHeaderStart = hasRenderableNode(headerStart);
+  const hasHeaderEnd = hasRenderableNode(headerEnd);
   const hasHeader = hasHeaderStart || hasHeaderEnd;
-  const hasNotice = notice !== undefined && notice !== null;
-  const hasPlaceholder = placeholder !== undefined && placeholder !== null;
+  const hasNotice = hasRenderableNode(notice);
+  const hasPlaceholder = hasRenderableNode(placeholder);
   const isOverlayVisible = state !== 'ready' && hasPlaceholder;
+  const trimmedLabel = label?.trim();
+  const hasAccessibleLabel = trimmedLabel !== undefined && trimmedLabel.length > 0;
 
   return (
-    <div {...stylex.props(viewerStyles.root, styles.root, rootAspectStyles[aspectRatio])}>
+    <div {...stylex.props(viewerStyles.root, styles.root, rootAspectStyles[aspectRatio], xstyle)}>
       {hasHeader && <ViewportHeader headerStart={headerStart} headerEnd={headerEnd} />}
       {hasNotice && <div {...stylex.props(styles.notice)}>{notice}</div>}
       <div
-        role={label === undefined ? undefined : 'region'}
-        aria-label={label}
+        role={hasAccessibleLabel ? 'region' : undefined}
+        aria-label={hasAccessibleLabel ? trimmedLabel : undefined}
         aria-busy={state === 'pending' || undefined}
         data-state={state}
         {...stylex.props(styles.stage, stageAspectStyles[aspectRatio])}
@@ -162,7 +173,15 @@ export function ViewportFrame({
         <div aria-hidden={isOverlayVisible || undefined} inert={isOverlayVisible} {...stylex.props(styles.content)}>
           {children}
         </div>
-        {isOverlayVisible && <div {...stylex.props(styles.overlay)}>{placeholder}</div>}
+        {isOverlayVisible && (
+          <div
+            ref={overlayScroll.ref}
+            tabIndex={overlayScroll.tabIndex}
+            {...stylex.props(viewerStyles.scrollRegion, styles.overlay)}
+          >
+            {placeholder}
+          </div>
+        )}
       </div>
     </div>
   );

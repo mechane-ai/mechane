@@ -5,9 +5,11 @@ import { IconButton, Text } from '../../core/src/index.ts';
 import type { ControlDensity } from '../../core/src/index.ts';
 import { SelectControl } from '../../forms/src/index.ts';
 import type { SelectOption } from '../../forms/src/index.ts';
+import type { PlacementStyle } from '../../foundations/src/style-composition.ts';
 import { colors, radii, spacing } from '../../foundations/src/tokens.stylex.ts';
 
 const DEFAULT_SPEEDS: ReadonlyArray<number> = [0.25, 0.5, 1, 2, 4];
+const DEFAULT_LABEL = 'Playback controls';
 const ICON_SIZE = 16;
 
 export type PlaybackBarProps = {
@@ -24,6 +26,9 @@ export type PlaybackBarProps = {
   readonly isDisabled?: boolean;
   readonly playLabel?: string;
   readonly pauseLabel?: string;
+  /** Accessible name applied to the playback control group. Defaults to `'Playback controls'`. */
+  readonly label?: string;
+  readonly xstyle?: PlacementStyle;
 };
 
 const styles = stylex.create({
@@ -31,6 +36,7 @@ const styles = stylex.create({
     display: 'flex',
     flexWrap: 'wrap',
     alignItems: 'center',
+    boxSizing: 'border-box',
     minWidth: 0,
     borderWidth: 1,
     borderStyle: 'solid',
@@ -42,8 +48,12 @@ const styles = stylex.create({
   compactBar: { columnGap: spacing.xs, rowGap: spacing.xs, paddingBlock: spacing.xxs, paddingInline: spacing.xs },
   controls: { display: 'flex', alignItems: 'center', gap: spacing.xs, flexShrink: 0 },
   readout: {
-    display: 'inline-flex',
-    alignItems: 'center',
+    display: 'block',
+    boxSizing: 'border-box',
+    minWidth: 0,
+    maxWidth: '100%',
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
     fontVariantNumeric: 'tabular-nums',
     whiteSpace: 'nowrap',
     paddingInline: spacing.xs,
@@ -63,10 +73,21 @@ const barDensityStyles = { standard: styles.standardBar, compact: styles.compact
   stylex.StyleXStyles
 >;
 
-function buildSpeedOptions(speeds: ReadonlyArray<number>, currentSpeed: number): ReadonlyArray<SelectOption<string>> {
-  const unique = new Set<number>(speeds);
+function hasRenderableNode(node: ReactNode): boolean {
+  return node !== undefined && node !== null && typeof node !== 'boolean';
+}
 
-  if (Number.isFinite(currentSpeed)) {
+function isPositiveFiniteSpeed(value: number | undefined): value is number {
+  return value !== undefined && Number.isFinite(value) && value > 0;
+}
+
+function buildSpeedOptions(
+  speeds: ReadonlyArray<number>,
+  currentSpeed: number | undefined,
+): ReadonlyArray<SelectOption<string>> {
+  const unique = new Set<number>(speeds.filter((option) => isPositiveFiniteSpeed(option)));
+
+  if (isPositiveFiniteSpeed(currentSpeed)) {
     unique.add(currentSpeed);
   }
 
@@ -93,13 +114,19 @@ export function PlaybackBar({
   isDisabled = false,
   playLabel = 'Play',
   pauseLabel = 'Pause',
+  label = DEFAULT_LABEL,
+  xstyle,
 }: PlaybackBarProps): ReactNode {
   const hasSpeedControl = speed !== undefined && onSpeedChange !== undefined;
-  const hasActions = actions !== undefined && actions !== null;
-  const speedOptions = hasSpeedControl ? buildSpeedOptions(speeds, speed) : [];
+  const hasActions = hasRenderableNode(actions);
+  const validSpeed = isPositiveFiniteSpeed(speed) ? speed : undefined;
+  const speedOptions = hasSpeedControl ? buildSpeedOptions(speeds, validSpeed) : [];
+  const selectedSpeedValue = validSpeed === undefined ? null : String(validSpeed);
+  const trimmedLabel = label.trim();
+  const groupLabel = trimmedLabel.length > 0 ? trimmedLabel : DEFAULT_LABEL;
 
   return (
-    <div role="group" aria-label="Playback controls" {...stylex.props(styles.bar, barDensityStyles[density])}>
+    <div role="group" aria-label={groupLabel} {...stylex.props(styles.bar, barDensityStyles[density], xstyle)}>
       <div {...stylex.props(styles.controls)}>
         {onStepBackward !== undefined && (
           <IconButton
@@ -139,7 +166,7 @@ export function PlaybackBar({
           density={density}
           disabled={isDisabled}
           items={speedOptions}
-          value={String(speed)}
+          value={selectedSpeedValue}
           onValueChange={(nextValue) => {
             if (nextValue === null) {
               return;
@@ -147,7 +174,7 @@ export function PlaybackBar({
 
             const parsed = Number(nextValue);
 
-            if (Number.isFinite(parsed)) {
+            if (isPositiveFiniteSpeed(parsed)) {
               onSpeedChange(parsed);
             }
           }}

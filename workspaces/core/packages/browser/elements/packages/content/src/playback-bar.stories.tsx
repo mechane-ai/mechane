@@ -16,15 +16,24 @@ function InteractivePlayback({
   density = 'standard',
   isDisabled = false,
   shouldIncludeStage = false,
+  readoutPrefix,
+  label,
 }: {
   readonly density?: ControlDensity;
   readonly isDisabled?: boolean;
   readonly shouldIncludeStage?: boolean;
+  readonly readoutPrefix?: string;
+  readonly label?: string;
 }): ReactNode {
   const totalFrames = 240;
   const [isPlaying, setIsPlaying] = useState(false);
   const [frame, setFrame] = useState(72);
   const [speed, setSpeed] = useState(1);
+
+  const readoutText =
+    readoutPrefix === undefined
+      ? formatFrame(frame, totalFrames)
+      : `${readoutPrefix} · ${formatFrame(frame, totalFrames)}`;
 
   const bar = (
     <PlaybackBar
@@ -34,9 +43,10 @@ function InteractivePlayback({
       onStepForward={() => setFrame((current) => Math.min(totalFrames, current + 1))}
       speed={speed}
       onSpeedChange={setSpeed}
-      readout={formatFrame(frame, totalFrames)}
+      readout={readoutText}
       density={density}
       isDisabled={isDisabled}
+      {...(label !== undefined && { label })}
       actions={
         <>
           <Button variant="ghost" density={density} disabled={isDisabled}>
@@ -114,16 +124,18 @@ export const Compact: Story = { render: () => <InteractivePlayback density="comp
 function MinimalPlayback(): ReactNode {
   const [isPlaying, setIsPlaying] = useState(false);
 
-  return <PlaybackBar isPlaying={isPlaying} onPlayingChange={setIsPlaying} readout="00:18 / 02:00" />;
+  return <PlaybackBar isPlaying={isPlaying} onPlayingChange={setIsPlaying} readout="00:18 / 02:00" actions={false} />;
 }
 
 export const Minimal: Story = { render: () => <MinimalPlayback /> };
 
 export const Disabled: Story = { render: () => <InteractivePlayback isDisabled /> };
 
-export const ComposedPlayer: Story = { render: () => <InteractivePlayback shouldIncludeStage /> };
+export const ComposedPlayer: Story = {
+  render: () => <InteractivePlayback shouldIncludeStage label="Recorded sequence playback controls" />,
+};
 
 export const Narrow: Story = {
   globals: { viewport: { value: 'narrow', isRotated: false } },
-  render: () => <InteractivePlayback />,
+  render: () => <InteractivePlayback readoutPrefix="Episode 042 · Simulation run 2026-11-28T05:00:00Z" />,
 };
