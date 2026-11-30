@@ -9,18 +9,20 @@ import {
   WaterfallRowHeader,
 } from '@ui-sdk/react/waterfall';
 import type { WaterfallProps as SpansProps } from '@ui-sdk/react/waterfall';
+import { useState } from 'react';
 import type { ReactNode, Ref } from 'react';
 import { Text } from '../../../core/src/index.ts';
+import { chartToneColors } from '../../../foundations/src/chart-tones.ts';
 import type { ChartTone } from '../../../foundations/src/chart-tones.ts';
 import { conditions } from '../../../foundations/src/constants.stylex.ts';
-import { colors, controls, shadows, spacing, typography } from '../../../foundations/src/tokens.stylex.ts';
+import { colors, controls, radii, shadows, spacing, typography } from '../../../foundations/src/tokens.stylex.ts';
 import { hasUniqueIds } from '../chart-input.ts';
 import { formatValue } from '../figure/figure-format.ts';
 import type { ValueFormat } from '../figure/figure-format.ts';
 import { FigureFrame, FigureInvalid } from '../figure/figure-frame.tsx';
 import type { FigureProps } from '../figure/figure-props.ts';
 import { continuousScale } from '../plot/scale.ts';
-import type { ContinuousScale } from '../plot/scale.ts';
+import type { ContinuousScale, NumericDomain } from '../plot/scale.ts';
 
 /** A row's timing: two recorded endpoints, one recorded instant, or none. Nothing is drawn from a missing endpoint. */
 export type WaterfallGeometry =
@@ -28,12 +30,19 @@ export type WaterfallGeometry =
   | { readonly kind: 'point'; readonly at: number; readonly marker: 'filled' | 'hollow' | 'diamond' }
   | { readonly kind: 'unavailable' };
 
-/** The tones a waterfall row takes: neutral evidence, a success, or a failure. */
-export type WaterfallTone = Extract<ChartTone, 'neutral' | 'positive' | 'negative'>;
+/** The hues a waterfall row takes: neutral, semantic positive/negative, or any numbered series hue. */
+export type WaterfallTone = ChartTone;
+
+/** Row height density: compact single-line APM rows or comfortable uniform two-line rows. */
+export type WaterfallDensity = 'compact' | 'comfortable';
 
 /** One timed row. Rows keep the supplied order and share one scale. */
 export type WaterfallItem = {
   readonly id: string;
+  /** Optional parent row id to indent nested child spans and enable branch collapse. */
+  readonly parentId?: string | undefined;
+  /** Optional explicit indentation level (0–6) when `parentId` is omitted. */
+  readonly depth?: number | undefined;
   readonly label: string;
   readonly detail: string;
   readonly summary: string;
@@ -47,44 +56,58 @@ export type WaterfallItem = {
 /** Why the selection wants to change: a press or Enter on a row, or a call such as an agent's step. */
 export type WaterfallSelectDetails = Parameters<NonNullable<SpansProps['onValueChange']>>[1];
 
+/** Props for a uniform-row timing waterfall supporting full series color-coding, tree nesting, and zoom sync. */
 export type WaterfallProps = Pick<
   FigureProps,
   'title' | 'description' | 'report' | 'actions' | 'locale' | 'source' | 'transforms' | 'emptyLabel'
 > & {
   readonly items: ReadonlyArray<WaterfallItem>;
-  /** The time domain every row shares, in the unit of `offsetFormat`. */
+  /** The full time domain every row shares, in the unit of `offsetFormat`. */
   readonly start: number;
   readonly end: number;
+  /** Optional zoomed time window inside `[start, end]` to sync with a parent timeline. */
+  readonly visibleRange?: NumericDomain | undefined;
   readonly rowLabel: string;
   readonly summaryLabel: string;
+  /** Uniform row density. Defaults to `'comfortable'`. */
+  readonly density?: WaterfallDensity | undefined;
   readonly selected?: string | null | undefined;
   /** The selected row, which takes focus, so an owner can return focus to it. */
   readonly selectedRef?: Ref<HTMLDivElement> | undefined;
   readonly onSelectedChange: (id: string, details: WaterfallSelectDetails) => void;
+  /** Optional row ids kept at full emphasis while non-matching rows recede. */
+  readonly highlightedIds?: ReadonlyArray<string> | undefined;
+  /** Called when the reader activates a row by double-clicking it. */
+  readonly onActivate?: ((id: string) => void) | undefined;
   /** How a time from the start of the domain is written, with its unit. */
   readonly offsetFormat: ValueFormat;
 };
 
 const NARROW_LAYOUT = '@container (max-width:650px)';
 const POINT_RADIUS_PX = 5;
+const MAX_DEPTH = 6;
+const INDENT_STEP_PX = 14;
+const MIN_BAR_PERCENT = 0.5;
+const TICKS = [0, 0.5, 1] as const;
+const PERCENT = 100;
 
 const styles = stylex.create({
   frame: { minWidth: 0, fontFamily: typography.fontFamily, containerType: 'inline-size' },
   grid: {
     display: 'grid',
     gridTemplateColumns: {
-      default: 'minmax(110px, 1fr) minmax(120px, 2fr) minmax(110px, 1fr)',
+      default: 'minmax(160px, 1.4fr) minmax(160px, 2.2fr) minmax(96px, 0.7fr)',
       [NARROW_LAYOUT]: 'minmax(0, 1fr) minmax(0, 1fr)',
     },
     alignItems: 'center',
-    rowGap: spacing.xs,
-    columnGap: spacing.lg,
+    rowGap: spacing.xxs,
+    columnGap: spacing.md,
     width: '100%',
     boxSizing: 'border-box',
     paddingInline: spacing.md,
   },
   head: {
-    minHeight: controls.height,
+    height: controls.height,
     color: colors.muted,
     fontSize: typography.captionSize,
     borderBottomWidth: 1,
@@ -92,8 +115,6 @@ const styles = stylex.create({
     borderBottomColor: colors.line,
   },
   row: {
-    'paddingBlock': spacing.sm,
-    'minHeight': 52,
     'borderWidth': 0,
     'borderBottomWidth': 1,
     'borderBottomStyle': 'solid',
@@ -114,8 +135,12 @@ const styles = stylex.create({
     },
     ':last-child': { borderBottomWidth: 0 },
   },
+  rowComfortable: { height: 52 },
+  rowCompact: { height: 36 },
   active: { backgroundColor: colors.canvas, boxShadow: shadows.selection },
+  receded: { opacity: 0.42 },
   cell: {
+    'minWidth': 0,
     'outlineStyle': 'none',
     ':focus-visible': {
       outlineColor: colors.focus,
@@ -124,9 +149,34 @@ const styles = stylex.create({
       outlineOffset: 2,
     },
   },
-  name: { minWidth: 0, display: 'grid', gap: spacing.xxs },
-  detail: { overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' },
-  selectedDetail: { whiteSpace: 'normal', overflowWrap: 'anywhere' },
+  nameWrap: { display: 'flex', alignItems: 'center', gap: spacing.xs, minWidth: 0 },
+  indent: (px: number) => ({ paddingInlineStart: px }),
+  toggle: {
+    'display': 'inline-flex',
+    'alignItems': 'center',
+    'justifyContent': 'center',
+    'width': 18,
+    'height': 18,
+    'flexShrink': 0,
+    'padding': 0,
+    'borderWidth': 0,
+    'borderRadius': radii.sm,
+    'backgroundColor': 'transparent',
+    'color': colors.muted,
+    'fontSize': typography.captionSize,
+    'cursor': 'pointer',
+    ':hover': { backgroundColor: { [conditions.hoverPointer]: colors.line }, color: colors.ink },
+  },
+  leafDot: (color: string) => ({
+    display: 'inline-block',
+    width: 6,
+    height: 6,
+    borderRadius: radii.sm,
+    backgroundColor: color,
+    flexShrink: 0,
+  }),
+  nameText: { minWidth: 0, flex: 1, display: 'grid', gap: spacing.xxs },
+  truncate: { display: 'block', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' },
   plot: {
     minWidth: 0,
     marginInline: POINT_RADIUS_PX,
@@ -143,77 +193,143 @@ const styles = stylex.create({
   },
   svg: { display: 'block', width: '100%', height: 18, overflow: 'visible' },
   guide: { stroke: colors.line },
-  neutral: { color: colors.muted },
-  positive: { color: colors.accent },
-  negative: { color: colors.danger },
+  toned: (color: string) => ({ color }),
   filled: { fill: 'currentColor' },
   hollow: { fill: colors.surface, stroke: 'currentColor', strokeWidth: 2 },
   summary: {
-    display: 'grid',
-    gap: spacing.xxs,
     minWidth: 0,
     gridColumn: { default: '3', [NARROW_LAYOUT]: '2' },
     gridRow: 1,
     textAlign: 'end',
-    overflowWrap: 'anywhere',
+    overflow: 'hidden',
+    whiteSpace: 'nowrap',
+    textOverflow: 'ellipsis',
     fontVariantNumeric: 'tabular-nums',
   },
   empty: { margin: 0, padding: spacing.lg },
 });
 
-const toneStyles = { neutral: styles.neutral, positive: styles.positive, negative: styles.negative } satisfies Record<
-  WaterfallTone,
-  stylex.StyleXStyles
->;
-
-const TICKS = [0, 0.5, 1] as const;
-const PERCENT = 100;
-
 /**
- * Recorded intervals and instants of many rows on one time scale, such as the steps of a request or a run. Each row
- * states its exact timing as text, a row without timing says so, and the rows are one Tab stop the application selects
- * from.
+ * Recorded intervals and instants of many rows on one time scale, such as the steps of a request or an agent run. Every
+ * row keeps a uniform fixed height with single-line ellipsis truncation, supports full series color-coding, optional
+ * parent-child hierarchy, and synced zoom windows via `visibleRange`.
  */
 export function Waterfall({
   items,
   start,
   end,
+  visibleRange,
   rowLabel,
   summaryLabel,
+  density = 'comfortable',
   emptyLabel = 'No timing records are available.',
   selected,
   selectedRef,
   onSelectedChange,
+  highlightedIds,
+  onActivate,
   offsetFormat,
   ...frame
 }: WaterfallProps): ReactNode {
   const { title, locale } = frame;
+  const [collapsedIds, setCollapsedIds] = useState<ReadonlySet<string>>(() => new Set());
   const problem = waterfallProblem({ items, start, end });
 
   if (problem !== undefined) {
     return <FigureInvalid {...frame} message={problem} />;
   }
 
-  const span = end - start;
-  const scale = continuousScale({ domain: [start, end], range: [0, PERCENT] });
-  const ticks = span > 0 ? TICKS : [0];
+  const rangeStart = visibleRange === undefined ? start : Math.max(start, Math.min(end, visibleRange[0]));
+  const rangeEnd = visibleRange === undefined ? end : Math.max(rangeStart, Math.min(end, visibleRange[1]));
+  const windowSpan = rangeEnd - rangeStart;
+  const scale = continuousScale({ domain: [rangeStart, rangeEnd], range: [0, PERCENT] });
+  const ticks = windowSpan > 0 ? TICKS : [0];
   const hasTiming = items.some((item) => item.geometry.kind !== 'unavailable');
+
+  const itemById = new Map(items.map((item) => [item.id, item]));
+
+  const parentIdsWithChildren = new Set(
+    items.flatMap((item) => (item.parentId !== undefined && itemById.has(item.parentId) ? [item.parentId] : [])),
+  );
+
+  function resolveDepth(item: WaterfallItem): number {
+    if (item.depth !== undefined) {
+      return Math.max(0, Math.min(MAX_DEPTH, item.depth));
+    }
+
+    let depth = 0;
+    let current = item.parentId;
+    const seen = new Set<string>([item.id]);
+
+    while (current !== undefined && !seen.has(current) && depth < MAX_DEPTH) {
+      seen.add(current);
+
+      const parent = itemById.get(current);
+
+      if (parent === undefined) {
+        break;
+      }
+
+      depth += 1;
+      current = parent.parentId;
+    }
+
+    return depth;
+  }
+
+  function isHiddenByCollapse(item: WaterfallItem): boolean {
+    let current = item.parentId;
+    const seen = new Set<string>([item.id]);
+
+    while (current !== undefined && !seen.has(current)) {
+      if (collapsedIds.has(current)) {
+        return true;
+      }
+
+      seen.add(current);
+
+      current = itemById.get(current)?.parentId;
+    }
+
+    return false;
+  }
+
+  const visibleItems = items.filter((item) => !isHiddenByCollapse(item));
+  const highlightSet = highlightedIds !== undefined && highlightedIds.length > 0 ? new Set(highlightedIds) : null;
 
   function offset(value: number): string {
     return formatValue({ value, locale, format: offsetFormat });
   }
 
-  const timings = new Map(items.map((item) => [item.id, formatGeometry({ geometry: item.geometry, start, offset })]));
+  const timings = new Map(
+    visibleItems.map((item) => [item.id, formatGeometry({ geometry: item.geometry, start, offset })]),
+  );
 
   // The label starts with the row's name for typeahead and carries its exact values for an agent.
-  const spans = items.map((item) => ({
+  const spans = visibleItems.map((item) => ({
     value: item.id,
     label: `${item.label} · ${item.detail} · ${item.summary} · ${timings.get(item.id)}`,
     ...spanTime(item.geometry),
   }));
 
+  function toggleCollapse(id: string): void {
+    setCollapsedIds((prev) => {
+      const next = new Set(prev);
+
+      if (next.has(id)) {
+        next.delete(id);
+      } else {
+        next.add(id);
+      }
+
+      return next;
+    });
+  }
+
+  const isCompact = density === 'compact';
+
   const rows =
-    items.length === 0 ? (
+    visibleItems.length === 0 ? (
       <div role="group" aria-label={title} {...stylex.props(styles.frame)}>
         <p {...stylex.props(styles.empty)}>
           <Text tone="muted">{emptyLabel}</Text>
@@ -222,7 +338,7 @@ export function Waterfall({
     ) : (
       <Spans
         items={spans}
-        range={[start, end]}
+        range={[rangeStart, rangeEnd]}
         value={selected ?? null}
         onValueChange={(id, details) => {
           if (id !== null) {
@@ -241,7 +357,7 @@ export function Waterfall({
           </WaterfallColumnHeader>
           <WaterfallColumnHeader aria-label="Timing" {...stylex.props(styles.plot, styles.axis)}>
             {hasTiming ? (
-              ticks.map((tick) => <span key={tick}>{offset(span * tick)}</span>)
+              ticks.map((tick) => <span key={tick}>{offset(rangeStart - start + windowSpan * tick)}</span>)
             ) : (
               <span>Timing unavailable</span>
             )}
@@ -252,9 +368,15 @@ export function Waterfall({
             </Text>
           </WaterfallColumnHeader>
         </WaterfallHeaderRow>
-        {items.map((item) => {
+        {visibleItems.map((item) => {
           const timing = timings.get(item.id);
           const isSelected = selected === item.id;
+          const isReceded = highlightSet !== null && !highlightSet.has(item.id);
+          const tone = item.tone ?? 'neutral';
+          const toneColor = chartToneColors[tone];
+          const depth = resolveDepth(item);
+          const hasChildren = parentIdsWithChildren.has(item.id);
+          const isCollapsed = collapsedIds.has(item.id);
 
           return (
             <WaterfallRow
@@ -262,20 +384,48 @@ export function Waterfall({
               value={item.id}
               ref={isSelected ? selectedRef : undefined}
               aria-controls={item.controls}
-              {...stylex.props(styles.grid, styles.row, isSelected && styles.active)}
+              onDoubleClick={() => onActivate?.(item.id)}
+              {...stylex.props(
+                styles.grid,
+                styles.row,
+                isCompact ? styles.rowCompact : styles.rowComfortable,
+                isSelected && styles.active,
+                isReceded && styles.receded,
+              )}
             >
-              <WaterfallRowHeader {...stylex.props(styles.name, styles.cell)}>
-                <Text>{item.label}</Text>
-                <span title={item.detail} {...stylex.props(styles.detail, isSelected && styles.selectedDetail)}>
-                  <Text variant="caption" tone="muted">
-                    {item.detail}
-                  </Text>
-                </span>
+              <WaterfallRowHeader {...stylex.props(styles.cell)}>
+                <div {...stylex.props(styles.nameWrap, depth > 0 && styles.indent(depth * INDENT_STEP_PX))}>
+                  {hasChildren ? (
+                    <button
+                      type="button"
+                      aria-label={isCollapsed ? `Expand ${item.label}` : `Collapse ${item.label}`}
+                      aria-expanded={!isCollapsed}
+                      onClick={(event) => {
+                        event.stopPropagation();
+                        toggleCollapse(item.id);
+                      }}
+                      {...stylex.props(styles.toggle)}
+                    >
+                      {isCollapsed ? '▸' : '▾'}
+                    </button>
+                  ) : (
+                    <span {...stylex.props(styles.leafDot(toneColor))} />
+                  )}
+                  <div {...stylex.props(styles.nameText)}>
+                    <span title={`${item.label} — ${item.detail}`} {...stylex.props(styles.truncate)}>
+                      <Text>{item.label}</Text>
+                    </span>
+                    {!isCompact && (
+                      <span title={item.detail} {...stylex.props(styles.truncate)}>
+                        <Text variant="caption" tone="muted">
+                          {item.detail}
+                        </Text>
+                      </span>
+                    )}
+                  </div>
+                </div>
               </WaterfallRowHeader>
-              <WaterfallBar
-                title={timing}
-                {...stylex.props(styles.plot, styles.cell, toneStyles[item.tone ?? 'neutral'])}
-              >
+              <WaterfallBar title={timing} {...stylex.props(styles.plot, styles.cell, styles.toned(toneColor))}>
                 {item.geometry.kind === 'unavailable' ? (
                   <Text variant="caption" tone="muted">
                     {timing}
@@ -292,19 +442,14 @@ export function Waterfall({
                         {...stylex.props(styles.guide)}
                       />
                     ))}
-                    <WaterfallMark geometry={item.geometry} scale={scale} />
+                    <WaterfallMark geometry={item.geometry} scale={scale} rangeStart={rangeStart} rangeEnd={rangeEnd} />
                   </svg>
                 )}
               </WaterfallBar>
-              <WaterfallCell {...stylex.props(styles.summary, styles.cell)}>
+              <WaterfallCell title={timing} {...stylex.props(styles.summary, styles.cell)}>
                 <Text variant="caption" tone="muted">
                   {item.summary}
                 </Text>
-                {isSelected && (
-                  <Text variant="caption" tone="muted">
-                    {timing}
-                  </Text>
-                )}
               </WaterfallCell>
             </WaterfallRow>
           );
@@ -354,24 +499,40 @@ function waterfallProblem({ items, start, end }: Pick<WaterfallProps, 'items' | 
 function WaterfallMark({
   geometry,
   scale,
+  rangeStart,
+  rangeEnd,
 }: {
   readonly geometry: WaterfallGeometry;
   readonly scale: ContinuousScale;
+  readonly rangeStart: number;
+  readonly rangeEnd: number;
 }): ReactNode {
   switch (geometry.kind) {
     case 'unavailable':
       return null;
     case 'interval': {
-      const x = scale.position(geometry.start);
-      const width = scale.position(geometry.end) - x;
+      if (geometry.end < rangeStart || geometry.start > rangeEnd) {
+        return null;
+      }
 
-      return width === 0 ? (
-        <circle cx={`${x}%`} cy={9} r={3} {...stylex.props(styles.filled)} />
-      ) : (
-        <rect x={`${x}%`} y={6} width={`${width}%`} height={6} rx={2} {...stylex.props(styles.filled)} />
-      );
+      const clampedStart = Math.max(rangeStart, geometry.start);
+      const clampedEnd = Math.min(rangeEnd, geometry.end);
+      const x = scale.position(clampedStart);
+      const rawWidth = scale.position(clampedEnd) - x;
+
+      if (geometry.end === geometry.start) {
+        return <circle cx={`${x}%`} cy={9} r={3} {...stylex.props(styles.filled)} />;
+      }
+
+      const width = Math.max(MIN_BAR_PERCENT, Math.min(PERCENT - x, rawWidth));
+
+      return <rect x={`${x}%`} y={5} width={`${width}%`} height={8} rx={2.5} {...stylex.props(styles.filled)} />;
     }
     case 'point': {
+      if (geometry.at < rangeStart || geometry.at > rangeEnd) {
+        return null;
+      }
+
       const x = scale.position(geometry.at);
 
       switch (geometry.marker) {

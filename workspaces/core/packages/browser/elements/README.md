@@ -142,7 +142,7 @@ Every path below belongs to `@mechane-ai/elements`. There is one package, versio
 | `/charts/matrix`         | Matrices and their confusion, correlation, attention, and calendar presets, token heatmaps, and color legends. |
 | `/charts/graph`          | Supplied relationships, weighted flows, attribution graphs, and tree diagrams.                                 |
 | `/charts/hierarchy`      | Treemaps and icicles.                                                                                          |
-| `/charts/timeline`       | Waterfall intervals and instants, and lanes of events.                                                         |
+| `/charts/timeline`       | Trace timelines, waterfall intervals and instants, and lanes of events.                                        |
 | `/charts/trend`          | Curves over a step or layer, many runs, slopes, rank changes, and horizon rows.                                |
 | `/charts/comparison`     | Dot plots, dumbbells, and bullet bars.                                                                         |
 | `/charts/relationship`   | Contours, scatter matrices, parallel coordinates, embedding maps, and density maps.                            |
@@ -410,58 +410,59 @@ chart answers. Each family is the import entry `@mechane-ai/elements/charts/<fam
 [chart guide](https://github.com/mechane-ai/mechane/blob/main/workspaces/core/docs/ui-charts.md#choose-a-chart) adds
 when to use each chart and when another is better. Use a table when exact comparison matters more than shape.
 
-| Family entry           | Chart                 | The reader asks                                                          |
-| ---------------------- | --------------------- | ------------------------------------------------------------------------ |
-| `/charts/trend`        | `CurveChart`          | How did a metric change over training steps or another ordered variable? |
-| `/charts/trend`        | `RunsChart`           | How does one run compare with the whole sweep it belongs to?             |
-| `/charts/trend`        | `SlopeChart`          | How did each item move between two to six conditions?                    |
-| `/charts/trend`        | `BumpChart`           | How did the ranking of items change across stages?                       |
-| `/charts/trend`        | `HorizonChart`        | Which of many series run above or below normal, and when?                |
-| `/charts/comparison`   | `DotPlot`             | How do a few models compare on each of several measures?                 |
-| `/charts/comparison`   | `DumbbellPlot`        | How much did each row change between two measurements?                   |
-| `/charts/comparison`   | `BulletBar`           | Is each measure meeting its target?                                      |
-| `/charts/cartesian`    | `BarChart`            | How large is each amount, by category and series?                        |
-| `/charts/cartesian`    | `BridgeChart`         | Which changes add up to the difference between two totals?               |
-| `/charts/cartesian`    | `BreakdownBar`        | How does one total split into parts?                                     |
-| `/charts/cartesian`    | `ScatterPlot`         | How do two measures of the same records relate?                          |
-| `/charts/cartesian`    | `LineChart`           | How did a measure change over time?                                      |
-| `/charts/cartesian`    | `AreaChart`           | How did a total and its parts change over time?                          |
-| `/charts/cartesian`    | `SmallMultiples`      | How do several related measures move together over the same time?        |
-| `/charts/cartesian`    | `Sparkline`           | Which way is one measure trending, at a glance?                          |
-| `/charts/distribution` | `Histogram`           | How are the values of one measure distributed?                           |
-| `/charts/distribution` | `ECDF`                | What share of values falls below a given level?                          |
-| `/charts/distribution` | `IntervalPlot`        | What is each estimate, and how uncertain is it?                          |
-| `/charts/distribution` | `RankedBars`          | Which items rank highest on one measure?                                 |
-| `/charts/distribution` | `BoxPlot`             | How do the distributions of several groups compare?                      |
-| `/charts/distribution` | `ViolinPlot`          | How does the shape of a distribution differ between groups?              |
-| `/charts/distribution` | `StripPlot`           | Where does every single value of each group fall?                        |
-| `/charts/distribution` | `Ridgeline`           | How does a distribution shift across many ordered groups?                |
-| `/charts/matrix`       | `Matrix`              | What is the value for every pair of two categories?                      |
-| `/charts/matrix`       | `TokenHeatmap`        | Which tokens of a text carry the most of a score?                        |
-| `/charts/matrix`       | `ConfusionMatrix`     | Which classes does a classifier confuse with which?                      |
-| `/charts/matrix`       | `CorrelationMatrix`   | Which measures move together?                                            |
-| `/charts/matrix`       | `AttentionMatrix`     | Which earlier tokens does each token attend to?                          |
-| `/charts/matrix`       | `CalendarHeatmap`     | How does a daily measure vary by week and weekday?                       |
-| `/charts/graph`        | `RelationGraph`       | How are a few named things connected?                                    |
-| `/charts/graph`        | `FlowDiagram`         | Where does a quantity go between stages?                                 |
-| `/charts/graph`        | `AttributionGraph`    | Which features carry a model’s answer from the prompt to the output?     |
-| `/charts/graph`        | `TreeDiagram`         | How is a hierarchy structured?                                           |
-| `/charts/hierarchy`    | `Treemap`             | Which parts make up most of a total?                                     |
-| `/charts/hierarchy`    | `Icicle`              | How does a total split through nested levels?                            |
-| `/charts/timeline`     | `Waterfall`           | When did each step of a request or run start and end?                    |
-| `/charts/timeline`     | `EventStrip`          | What happened when, across a few kinds of events?                        |
-| `/charts/relationship` | `ContourPlot`         | What does a value look like over two continuous inputs?                  |
-| `/charts/relationship` | `ScatterMatrix`       | How do several measures relate to each other, pair by pair?              |
-| `/charts/relationship` | `ParallelCoordinates` | Which records do well on many measures at once?                          |
-| `/charts/relationship` | `EmbeddingMap`        | How do many items cluster in a learned embedding space?                  |
-| `/charts/relationship` | `DensityMap`          | Where are points concentrated over two measures?                         |
-| `/charts/text`         | `TokenExamples`       | On which passages, and which tokens, does a feature fire?                |
-| `/charts/text`         | `TokenPredictions`    | Which tokens does the model expect next, and how did that change?        |
-| `/charts/text`         | `TokenGrid`           | How does a per-token value change across layers or conditions?           |
-| `/charts/text`         | `TokenLinks`          | Which tokens most influence which later tokens?                          |
-| `/charts/image`        | `ImageGrid`           | What do a set of images look like, with a value for each?                |
-| `/charts/image`        | `AttributionOverlay`  | Which parts of an image drove the model’s output?                        |
-| `/charts/image`        | `ImageAtlas`          | How do images arrange over a two-dimensional layout?                     |
+| Family entry           | Chart                 | The reader asks                                                           |
+| ---------------------- | --------------------- | ------------------------------------------------------------------------- |
+| `/charts/trend`        | `CurveChart`          | How did a metric change over training steps or another ordered variable?  |
+| `/charts/trend`        | `RunsChart`           | How does one run compare with the whole sweep it belongs to?              |
+| `/charts/trend`        | `SlopeChart`          | How did each item move between two to six conditions?                     |
+| `/charts/trend`        | `BumpChart`           | How did the ranking of items change across stages?                        |
+| `/charts/trend`        | `HorizonChart`        | Which of many series run above or below normal, and when?                 |
+| `/charts/comparison`   | `DotPlot`             | How do a few models compare on each of several measures?                  |
+| `/charts/comparison`   | `DumbbellPlot`        | How much did each row change between two measurements?                    |
+| `/charts/comparison`   | `BulletBar`           | Is each measure meeting its target?                                       |
+| `/charts/cartesian`    | `BarChart`            | How large is each amount, by category and series?                         |
+| `/charts/cartesian`    | `BridgeChart`         | Which changes add up to the difference between two totals?                |
+| `/charts/cartesian`    | `BreakdownBar`        | How does one total split into parts?                                      |
+| `/charts/cartesian`    | `ScatterPlot`         | How do two measures of the same records relate?                           |
+| `/charts/cartesian`    | `LineChart`           | How did a measure change over time?                                       |
+| `/charts/cartesian`    | `AreaChart`           | How did a total and its parts change over time?                           |
+| `/charts/cartesian`    | `SmallMultiples`      | How do several related measures move together over the same time?         |
+| `/charts/cartesian`    | `Sparkline`           | Which way is one measure trending, at a glance?                           |
+| `/charts/distribution` | `Histogram`           | How are the values of one measure distributed?                            |
+| `/charts/distribution` | `ECDF`                | What share of values falls below a given level?                           |
+| `/charts/distribution` | `IntervalPlot`        | What is each estimate, and how uncertain is it?                           |
+| `/charts/distribution` | `RankedBars`          | Which items rank highest on one measure?                                  |
+| `/charts/distribution` | `BoxPlot`             | How do the distributions of several groups compare?                       |
+| `/charts/distribution` | `ViolinPlot`          | How does the shape of a distribution differ between groups?               |
+| `/charts/distribution` | `StripPlot`           | Where does every single value of each group fall?                         |
+| `/charts/distribution` | `Ridgeline`           | How does a distribution shift across many ordered groups?                 |
+| `/charts/matrix`       | `Matrix`              | What is the value for every pair of two categories?                       |
+| `/charts/matrix`       | `TokenHeatmap`        | Which tokens of a text carry the most of a score?                         |
+| `/charts/matrix`       | `ConfusionMatrix`     | Which classes does a classifier confuse with which?                       |
+| `/charts/matrix`       | `CorrelationMatrix`   | Which measures move together?                                             |
+| `/charts/matrix`       | `AttentionMatrix`     | Which earlier tokens does each token attend to?                           |
+| `/charts/matrix`       | `CalendarHeatmap`     | How does a daily measure vary by week and weekday?                        |
+| `/charts/graph`        | `RelationGraph`       | How are a few named things connected?                                     |
+| `/charts/graph`        | `FlowDiagram`         | Where does a quantity go between stages?                                  |
+| `/charts/graph`        | `AttributionGraph`    | Which features carry a model’s answer from the prompt to the output?      |
+| `/charts/graph`        | `TreeDiagram`         | How is a hierarchy structured?                                            |
+| `/charts/hierarchy`    | `Treemap`             | Which parts make up most of a total?                                      |
+| `/charts/hierarchy`    | `Icicle`              | How does a total split through nested levels?                             |
+| `/charts/timeline`     | `TraceTimeline`       | How long did concurrent spans take across lanes, with zoom and highlight? |
+| `/charts/timeline`     | `Waterfall`           | When did each step of a request or run start and end?                     |
+| `/charts/timeline`     | `EventStrip`          | What happened when, across a few kinds of events?                         |
+| `/charts/relationship` | `ContourPlot`         | What does a value look like over two continuous inputs?                   |
+| `/charts/relationship` | `ScatterMatrix`       | How do several measures relate to each other, pair by pair?               |
+| `/charts/relationship` | `ParallelCoordinates` | Which records do well on many measures at once?                           |
+| `/charts/relationship` | `EmbeddingMap`        | How do many items cluster in a learned embedding space?                   |
+| `/charts/relationship` | `DensityMap`          | Where are points concentrated over two measures?                          |
+| `/charts/text`         | `TokenExamples`       | On which passages, and which tokens, does a feature fire?                 |
+| `/charts/text`         | `TokenPredictions`    | Which tokens does the model expect next, and how did that change?         |
+| `/charts/text`         | `TokenGrid`           | How does a per-token value change across layers or conditions?            |
+| `/charts/text`         | `TokenLinks`          | Which tokens most influence which later tokens?                           |
+| `/charts/image`        | `ImageGrid`           | What do a set of images look like, with a value for each?                 |
+| `/charts/image`        | `AttributionOverlay`  | Which parts of an image drove the model’s output?                         |
+| `/charts/image`        | `ImageAtlas`          | How do images arrange over a two-dimensional layout?                      |
 
 `ColorLegend`, the table cells in `/charts/cells`, the placeholders and the kits are not registered charts, so the guide
 does not list them. `chartGuide` is exported from `@mechane-ai/elements/charts/figure`, so an application or an agent
