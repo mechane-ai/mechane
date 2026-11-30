@@ -23,12 +23,45 @@ const styles = stylex.create({
   header: { display: 'flex', alignItems: 'center', gap: spacing.sm, flexWrap: 'wrap', minWidth: 0 },
   avatar: { display: 'inline-flex', flexShrink: 0 },
   author: { fontWeight: typography.mediumWeight, minWidth: 0, overflowWrap: 'anywhere' },
+  speaker: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    flexShrink: 0,
+    paddingBlock: spacing.xxs,
+    paddingInline: spacing.sm,
+    borderRadius: radii.md,
+    fontSize: typography.captionSize,
+    lineHeight: typography.captionLineHeight,
+    fontWeight: typography.mediumWeight,
+    whiteSpace: 'nowrap',
+  },
+  speakerNeutral: { color: colors.muted, backgroundColor: colors.canvas },
+  speakerAccent: { color: colors.focus, backgroundColor: `color-mix(in srgb, ${colors.focus} 14%, ${colors.surface})` },
+  speakerPositive: { color: colors.accent, backgroundColor: colors.accentSoft },
+  speakerWarning: { color: colors.warning, backgroundColor: colors.warningSoft },
+  speakerNegative: { color: colors.danger, backgroundColor: colors.dangerSoft },
   meta: {
     color: colors.muted,
     fontSize: typography.captionSize,
     lineHeight: typography.captionLineHeight,
+    fontVariantNumeric: 'tabular-nums',
     minWidth: 0,
     overflowWrap: 'anywhere',
+  },
+  quote: {
+    margin: 0,
+    paddingInlineStart: spacing.sm,
+    borderInlineStartWidth: 2,
+    borderInlineStartStyle: 'solid',
+    borderInlineStartColor: colors.line,
+    color: colors.muted,
+    fontSize: typography.captionSize,
+    lineHeight: typography.captionLineHeight,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+    minWidth: 0,
+    maxWidth: '100%',
   },
   content: { minWidth: 0, overflowWrap: 'anywhere', lineHeight: typography.proseLineHeight },
   user: { paddingBlock: spacing.md, paddingInline: spacing.lg, borderRadius: radii.sm, backgroundColor: colors.canvas },
@@ -81,6 +114,9 @@ const styles = stylex.create({
 
 export type MessageKind = 'user' | 'assistant' | 'system';
 
+/** Semantic tone for the optional inline `speaker` pill badge on a `Message`. */
+export type MessageSpeakerTone = 'neutral' | 'accent' | 'positive' | 'warning' | 'negative';
+
 export type MessageProps = {
   readonly author: string;
   readonly children: ReactNode;
@@ -91,6 +127,12 @@ export type MessageProps = {
   readonly actions?: ReactNode;
   readonly attachments?: ReactNode;
   readonly variant?: 'default' | 'chat';
+  /** Optional compact inline pill badge naming the speaker role in a multi-agent thread, e.g. `"Coordinator"`. */
+  readonly speaker?: string | undefined;
+  /** Semantic tone for the `speaker` pill badge. Defaults to `'neutral'`. */
+  readonly speakerTone?: MessageSpeakerTone | undefined;
+  /** Optional compact single-line quoted handoff context rendered with a subtle left rule above the message body. */
+  readonly quote?: string | undefined;
 };
 
 export type MessageAttachmentProps = {
@@ -104,6 +146,14 @@ const kinds = { user: styles.user, assistant: styles.assistant, system: styles.s
   MessageKind,
   stylex.StyleXStyles
 >;
+
+const speakerTones = {
+  neutral: styles.speakerNeutral,
+  accent: styles.speakerAccent,
+  positive: styles.speakerPositive,
+  warning: styles.speakerWarning,
+  negative: styles.speakerNegative,
+} satisfies Record<MessageSpeakerTone, stylex.StyleXStyles>;
 
 const chatKinds = { user: styles.bubble, assistant: styles.chatReply, system: null };
 
@@ -135,15 +185,24 @@ export function Message({
   actions,
   attachments,
   variant = 'default',
+  speaker,
+  speakerTone = 'neutral',
+  quote,
 }: MessageProps): ReactNode {
   const isChat = variant === 'chat';
-  const hasHeader = !isChat || avatar !== undefined || meta !== undefined;
+  const hasSpeaker = speaker !== undefined && speaker.length > 0;
+  const hasQuote = quote !== undefined && quote.length > 0;
+  const hasHeaderExtras = avatar !== undefined || meta !== undefined || hasSpeaker;
+  const hasHeader = !isChat || hasHeaderExtras;
+  const showAuthor = author.length > 0 && (!hasSpeaker || author !== speaker);
+  const accessibleAuthor = author.length > 0 ? author : (speaker ?? '');
   const shouldReserveActions = isChat && kind === 'assistant';
 
   const header = hasHeader ? (
     <header {...stylex.props(styles.header)}>
       {avatar !== undefined && <span {...stylex.props(styles.avatar)}>{avatar}</span>}
-      <span {...stylex.props(styles.author)}>{author}</span>
+      {showAuthor && <span {...stylex.props(styles.author)}>{author}</span>}
+      {hasSpeaker && <span {...stylex.props(styles.speaker, speakerTones[speakerTone])}>{speaker}</span>}
       {meta !== undefined && <div {...stylex.props(styles.meta)}>{meta}</div>}
     </header>
   ) : null;
@@ -152,10 +211,15 @@ export function Message({
     <MessageRoot
       kind={kind}
       {...(id !== undefined && { id })}
-      aria-label={author}
+      aria-label={accessibleAuthor}
       {...stylex.props(styles.root, kinds[kind], isChat && chatKinds[kind], stylex.defaultMarker())}
     >
       {header}
+      {hasQuote && (
+        <p title={quote} {...stylex.props(styles.quote)}>
+          {quote}
+        </p>
+      )}
       <MessageText {...stylex.props(styles.content)}>
         {isChat && kind === 'assistant' && typeof children === 'string' ? <Markdown>{children}</Markdown> : children}
       </MessageText>

@@ -7,7 +7,7 @@ export type {
   EventStripWindow,
 } from './event-strip.tsx';
 export { EventStrip, eventStripGutter, eventStripLimits } from './event-strip.tsx';
-export type { TraceAction, TraceCategory, TraceLane, TraceSpan } from './trace-timeline-layout.ts';
+export type { TraceAction, TraceCategory, TraceLane, TraceLink, TraceSpan } from './trace-timeline-layout.ts';
 export { traceTimelineLimits } from './trace-timeline-layout.ts';
 export type { TraceTimelineProps } from './trace-timeline.tsx';
 export { TraceTimeline } from './trace-timeline.tsx';

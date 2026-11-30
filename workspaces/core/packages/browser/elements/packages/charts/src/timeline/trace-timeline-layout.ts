@@ -44,6 +44,15 @@ export type TraceAction = {
   readonly isExternal?: boolean | undefined;
 };
 
+/** A directed handoff or causal connector drawn between two spans across lanes. */
+export type TraceLink = {
+  readonly id: string;
+  readonly fromSpanId: string;
+  readonly toSpanId: string;
+  readonly label?: string | undefined;
+  readonly tone?: ChartTone | undefined;
+};
+
 /** The most lanes and spans one trace timeline draws before requiring aggregation. */
 export const traceTimelineLimits = { lanes: 24, spans: 2000 } as const;
 
@@ -61,6 +70,12 @@ const LABEL_CHAR_WIDTH = 6.2;
 const LABEL_PADDING_PX = 10;
 const MIN_LABEL_USABLE_PX = 36;
 const MIN_LABEL_CHARS = 3;
+const LINK_CURVE_MIN = 18;
+const LINK_CURVE_MAX = 72;
+const LINK_CURVE_RATIO = 0.45;
+const LINK_OVERLAP_TOLERANCE = 2;
+const LINK_ARROW_LENGTH = 6;
+const LINK_ARROW_HALF_WIDTH = 3.2;
 
 export function traceProblem({
   lanes,
@@ -247,6 +262,7 @@ function ancestorIds(startId: string, byId: ReadonlyMap<string, TraceSpan>): Rea
 export function computeRelatedIds(
   selectedId: string | null | undefined,
   spans: ReadonlyArray<TraceSpan>,
+  links?: ReadonlyArray<TraceLink>,
 ): ReadonlySet<string> | undefined {
   if (selectedId === null || selectedId === undefined) {
     return undefined;
@@ -262,6 +278,18 @@ export function computeRelatedIds(
   const ancestors = ancestorIds(selected.id, byId);
   const direct = selected.relatedIds ?? [];
 
+  const linked = (links ?? []).flatMap((item) => {
+    if (item.fromSpanId === selected.id) {
+      return [item.toSpanId];
+    }
+
+    if (item.toSpanId === selected.id) {
+      return [item.fromSpanId];
+    }
+
+    return [];
+  });
+
   const connected = spans
     .filter(
       (candidate) =>
@@ -269,7 +297,82 @@ export function computeRelatedIds(
     )
     .map((candidate) => candidate.id);
 
-  return new Set<string>([selected.id, ...ancestors, ...direct, ...connected]);
+  return new Set<string>([selected.id, ...ancestors, ...direct, ...linked, ...connected]);
+}
+
+export type TraceSpanGeometry = { readonly x1: number; readonly x2: number; readonly y: number };
+
+export type TraceLinkGeometry = { readonly path: string; readonly arrowPoints: string };
+
+type CurvePoints = {
+  readonly sx: number;
+  readonly sy: number;
+  readonly c1x: number;
+  readonly c1y: number;
+  readonly c2x: number;
+  readonly c2y: number;
+  readonly ex: number;
+  readonly ey: number;
+};
+
+function resolveCurvePoints({
+  from,
+  to,
+}: {
+  readonly from: TraceSpanGeometry;
+  readonly to: TraceSpanGeometry;
+}): CurvePoints {
+  const isSameRow = Math.abs(from.y - to.y) < 1;
+  const isForward = to.x1 >= from.x2 - LINK_OVERLAP_TOLERANCE;
+
+  if (isForward || isSameRow) {
+    const sx = from.x2;
+    const sy = from.y;
+    const ex = to.x1;
+    const ey = to.y;
+    const controlOffset = Math.max(LINK_CURVE_MIN, Math.min(LINK_CURVE_MAX, Math.abs(ex - sx) * LINK_CURVE_RATIO));
+
+    return { sx, sy, c1x: sx + controlOffset, c1y: sy, c2x: ex - controlOffset, c2y: ey, ex, ey };
+  }
+
+  const dirY = to.y > from.y ? 1 : -1;
+  const sx = Math.max(from.x1, Math.min(from.x2, to.x1));
+  const sy = from.y + dirY * TRACE_BAR_HEIGHT * HALF;
+  const ex = to.x1;
+  const ey = to.y - dirY * TRACE_BAR_HEIGHT * HALF;
+  const midY = (sy + ey) * HALF;
+
+  return { sx, sy, c1x: sx, c1y: midY, c2x: ex, c2y: midY, ex, ey };
+}
+
+export function traceLinkGeometry({
+  from,
+  to,
+}: {
+  readonly from: TraceSpanGeometry;
+  readonly to: TraceSpanGeometry;
+}): TraceLinkGeometry {
+  const { sx, sy, c1x, c1y, c2x, c2y, ex, ey } = resolveCurvePoints({ from, to });
+  const tangentX = ex - c2x;
+  const tangentY = ey - c2y;
+  const tangentLen = Math.hypot(tangentX, tangentY);
+  const ux = tangentLen > 0 ? tangentX / tangentLen : 1;
+  const uy = tangentLen > 0 ? tangentY / tangentLen : 0;
+
+  const baseX = ex - ux * LINK_ARROW_LENGTH;
+  const baseY = ey - uy * LINK_ARROW_LENGTH;
+  const wing1X = baseX - uy * LINK_ARROW_HALF_WIDTH;
+  const wing1Y = baseY + ux * LINK_ARROW_HALF_WIDTH;
+  const wing2X = baseX + uy * LINK_ARROW_HALF_WIDTH;
+  const wing2Y = baseY - ux * LINK_ARROW_HALF_WIDTH;
+
+  const strokeEndX = ex - ux * (LINK_ARROW_LENGTH - 1);
+  const strokeEndY = ey - uy * (LINK_ARROW_LENGTH - 1);
+
+  const path = `M ${sx} ${sy} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${strokeEndX} ${strokeEndY}`;
+  const arrowPoints = `${ex},${ey} ${wing1X},${wing1Y} ${wing2X},${wing2Y}`;
+
+  return { path, arrowPoints };
 }
 
 function packSingleLane({

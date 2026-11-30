@@ -14,7 +14,7 @@ export type {
   ConversationLatestButtonProps,
 } from './conversation.tsx';
 export { Conversation } from './conversation.tsx';
-export type { MessageKind, MessageProps, MessageAttachmentProps } from './message.tsx';
+export type { MessageKind, MessageSpeakerTone, MessageProps, MessageAttachmentProps } from './message.tsx';
 export { Message, MessageAttachment } from './message.tsx';
 export type { MessageActionProps } from './message-action.tsx';
 export { MessageAction } from './message-action.tsx';

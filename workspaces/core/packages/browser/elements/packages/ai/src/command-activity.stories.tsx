@@ -27,6 +27,17 @@ type Story = StoryObj<typeof meta>;
 
 export const Completed: Story = {};
 
+export const WithTimingAndMeta: Story = {
+  args: {
+    command: 'nexus slack react :bar_chart: --channel C08421',
+    output: '{"ok":true}',
+    outputLanguage: 'json',
+    status: 'complete',
+    duration: '556ms',
+    meta: '↑ 20.9K ↓ 372',
+  },
+};
+
 export const Running: Story = {
   render: (args) => (
     <Stack isCompact>

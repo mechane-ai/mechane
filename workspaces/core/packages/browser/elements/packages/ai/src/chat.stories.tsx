@@ -206,3 +206,50 @@ const meta = {
 
 export default meta;
 export const ConversationStates: StoryObj<typeof meta> = {};
+
+export const MultiAgentTranscript: StoryObj = {
+  render: () => (
+    <Stack>
+      <Message
+        author="Coordinator"
+        speaker="Coordinator"
+        speakerTone="accent"
+        meta="14:23:28 · ↑ 20.9K ↓ 372"
+        quote="Question from scott in Slack: how many unique users queried PostHog today?"
+      >
+        <Stack isCompact>
+          <CommandActivity
+            command="nexus slack react :bar_chart:"
+            status="complete"
+            duration="556ms"
+            meta="↑ 18.2K ↓ 140"
+            output='{"ok": true}'
+            outputLanguage="json"
+          />
+          <Markdown>{'Delegating the SQL aggregation to **Worker 1**.'}</Markdown>
+        </Stack>
+      </Message>
+      <Message
+        author="Worker 1"
+        speaker="Worker 1"
+        speakerTone="positive"
+        meta="14:23:34 · ↑ 12.4K ↓ 510"
+        quote="Handoff from Coordinator: count distinct users in today's PostHog events"
+      >
+        <Stack isCompact>
+          <CommandActivity
+            command="posthog execute-sql 'SELECT count(DISTINCT person_id) FROM events'"
+            status="complete"
+            duration="1.5s"
+            output='{"unique_users": 1482}'
+            outputLanguage="json"
+          />
+          <Markdown>{'Found **1,482** unique users in today’s event window.'}</Markdown>
+        </Stack>
+      </Message>
+      <Message author="Blind Judge" speaker="Blind Judge" speakerTone="warning" meta="14:23:41">
+        {'Verified 4/4 acceptance criteria against the recorded SQL response.'}
+      </Message>
+    </Stack>
+  ),
+};

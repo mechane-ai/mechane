@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { Stack } from '../../../core/src/index.ts';
 import { ChartLink } from '../chart-link.tsx';
 import type { NumericDomain } from '../plot/scale.ts';
-import type { TraceCategory, TraceLane, TraceSpan } from './trace-timeline-layout.ts';
+import type { TraceCategory, TraceLane, TraceLink, TraceSpan } from './trace-timeline-layout.ts';
 import { TraceTimeline } from './trace-timeline.tsx';
 import { Waterfall } from './waterfall.tsx';
 
@@ -118,6 +118,23 @@ const sampleSpans: ReadonlyArray<TraceSpan> = [
   },
 ];
 
+const sampleLinks: ReadonlyArray<TraceLink> = [
+  {
+    id: 'coord-to-worker',
+    fromSpanId: 'coord-react',
+    toSpanId: 'worker-run',
+    label: 'Coordinator -> Worker 1 handoff',
+    tone: 'positive',
+  },
+  {
+    id: 'worker-to-judge',
+    fromSpanId: 'worker-run',
+    toSpanId: 'judge-run',
+    label: 'Worker 1 -> Blind Judge verification',
+    tone: 'series5',
+  },
+];
+
 function SyncedTraceDemo(): ReactNode {
   const domain: NumericDomain = [0, 22];
   const [visibleRange, setVisibleRange] = useState<NumericDomain>(domain);
@@ -131,6 +148,7 @@ function SyncedTraceDemo(): ReactNode {
           locale="en-US"
           lanes={lanes}
           spans={sampleSpans}
+          links={sampleLinks}
           categories={categories}
           domain={domain}
           visibleRange={visibleRange}

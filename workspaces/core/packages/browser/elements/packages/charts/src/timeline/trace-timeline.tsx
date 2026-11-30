@@ -39,16 +39,19 @@ import {
   TRACE_BAR_MIN_WIDTH,
   TRACE_LANE_PADDING,
   TRACE_ROW_HEIGHT,
+  traceLinkGeometry,
   traceProblem,
   zoomRange,
 } from './trace-timeline-layout.ts';
-import type { TraceAction, TraceCategory, TraceLane, TraceSpan } from './trace-timeline-layout.ts';
+import type { TraceAction, TraceCategory, TraceLane, TraceLink, TraceSpan } from './trace-timeline-layout.ts';
 
 /** Props for an APM-style swimlane span timeline with minimap zoom, panning, and causal highlighting. */
 export type TraceTimelineProps = FigureProps &
   FigureSelectionProps & {
     readonly lanes: ReadonlyArray<TraceLane>;
     readonly spans: ReadonlyArray<TraceSpan>;
+    /** Optional directed handoff or causal links drawn as curved arrows between spans across lanes. */
+    readonly links?: ReadonlyArray<TraceLink> | undefined;
     /** Full trace domain in `offsetFormat` units, such as `[0, 47.5]` seconds or `[0, 47500]` ms. */
     readonly domain: NumericDomain;
     /** Optional categories used to color-code bars and render clickable filter pills. */
@@ -137,6 +140,16 @@ const styles = stylex.create({
   panning: { cursor: 'grabbing', userSelect: 'none' },
   separator: { pointerEvents: 'none' },
   laneBand: { fill: colors.canvas, fillOpacity: 0.55, pointerEvents: 'none' },
+  laneTrack: { fill: colors.line, fillOpacity: 0.35, pointerEvents: 'none' },
+  linkGroup: { opacity: 0.9 },
+  linkGroupReceded: { opacity: 0.25 },
+  linkPath: {
+    fill: 'none',
+    strokeWidth: 1.5,
+    strokeLinecap: 'round',
+    strokeLinejoin: 'round',
+    vectorEffect: 'non-scaling-stroke',
+  },
   barLabel: {
     fill: colors.inverse,
     fontFamily: typography.fontFamily,
@@ -217,6 +230,7 @@ const styles = stylex.create({
 export function TraceTimeline({
   lanes,
   spans,
+  links,
   domain,
   categories,
   visibleRange,
@@ -293,6 +307,7 @@ export function TraceTimeline({
   const bands: Array<{
     readonly lane: TraceLane;
     readonly index: number;
+    readonly rowCount: number;
     readonly start: number;
     readonly end: number;
   }> = [];
@@ -300,9 +315,10 @@ export function TraceTimeline({
   let bandCursor = box.top;
 
   for (const [index, lane] of lanes.entries()) {
-    const laneHeight = (rowCountByLane[index] ?? 1) * TRACE_ROW_HEIGHT + TRACE_LANE_PADDING * 2;
+    const rowCount = rowCountByLane[index] ?? 1;
+    const laneHeight = rowCount * TRACE_ROW_HEIGHT + TRACE_LANE_PADDING * 2;
 
-    bands.push({ lane, index, start: bandCursor, end: bandCursor + laneHeight });
+    bands.push({ lane, index, rowCount, start: bandCursor, end: bandCursor + laneHeight });
 
     bandCursor += laneHeight;
   }
@@ -329,7 +345,7 @@ export function TraceTimeline({
   }));
 
   const explicitHighlight = highlightedIds !== undefined && highlightedIds.length > 0 ? new Set(highlightedIds) : null;
-  const selectionHighlight = computeRelatedIds(selected, spans);
+  const selectionHighlight = computeRelatedIds(selected, spans, links);
   const activeHighlight = explicitHighlight ?? selectionHighlight ?? null;
 
   function resolveTone(span: TraceSpan, laneIndex: number): ChartTone {
@@ -359,9 +375,9 @@ export function TraceTimeline({
     const row = rowBySpanId.get(span.id) ?? 0;
     const y = (band?.start ?? box.top) + TRACE_LANE_PADDING + (row + HALF) * TRACE_ROW_HEIGHT;
     const rawX1 = scale.position(span.start);
-    const rawX2 = scale.position(span.end);
+    const rawX2 = Math.max(rawX1 + TRACE_BAR_MIN_WIDTH, scale.position(span.end));
     const x1 = Math.max(box.left, rawX1);
-    const x2 = Math.min(box.right, Math.max(rawX1 + TRACE_BAR_MIN_WIDTH, rawX2));
+    const x2 = Math.min(box.right, rawX2);
     const isVisible = rawX2 >= box.left - TRACE_BAR_MIN_WIDTH && rawX1 <= box.right + TRACE_BAR_MIN_WIDTH;
     const tone = resolveTone(span, laneIndex);
     const duration = formatTimeOffset(span.end - span.start);
@@ -375,6 +391,8 @@ export function TraceTimeline({
       rank,
       laneIndex,
       laneLabel: band?.lane.label ?? span.laneId,
+      rawX1,
+      rawX2,
       x1,
       x2,
       y,
@@ -385,6 +403,8 @@ export function TraceTimeline({
       isEmphasized,
     };
   });
+
+  const placedById = new Map(placed.map((entry) => [entry.span.id, entry]));
 
   const items = placed.map(({ span, laneLabel, duration, offset }) => ({
     id: span.id,
@@ -781,6 +801,24 @@ export function TraceTimeline({
                       />
                     ))}
                     <PlotClip box={box}>
+                      {bands.map((band) =>
+                        Array.from({ length: band.rowCount }, (_, row) => (
+                          <rect
+                            key={`track-${band.lane.id}-${row}`}
+                            x={box.left}
+                            y={
+                              band.start +
+                              TRACE_LANE_PADDING +
+                              row * TRACE_ROW_HEIGHT +
+                              (TRACE_ROW_HEIGHT - TRACE_BAR_HEIGHT) * HALF
+                            }
+                            width={box.innerWidth}
+                            height={TRACE_BAR_HEIGHT}
+                            rx={4}
+                            {...stylex.props(styles.laneTrack)}
+                          />
+                        )),
+                      )}
                       {placed.map((mark) => {
                         if (!mark.isVisible) {
                           return null;
@@ -811,6 +849,50 @@ export function TraceTimeline({
                                 {inlineText}
                               </text>
                             )}
+                          </g>
+                        );
+                      })}
+                      {(links ?? []).map((traceLink) => {
+                        const fromMark = placedById.get(traceLink.fromSpanId);
+                        const toMark = placedById.get(traceLink.toSpanId);
+
+                        if (fromMark === undefined || toMark === undefined) {
+                          return null;
+                        }
+
+                        const minX = Math.min(fromMark.rawX1, toMark.rawX1);
+                        const maxX = Math.max(fromMark.rawX2, toMark.rawX2);
+
+                        if (maxX < box.left - TRACE_BAR_MIN_WIDTH || minX > box.right + TRACE_BAR_MIN_WIDTH) {
+                          return null;
+                        }
+
+                        const geometry = traceLinkGeometry({
+                          from: { x1: fromMark.rawX1, x2: fromMark.rawX2, y: fromMark.y },
+                          to: { x1: toMark.rawX1, x2: toMark.rawX2, y: toMark.y },
+                        });
+
+                        const color = chartToneColors[traceLink.tone ?? 'positive'];
+
+                        const isEmphasized =
+                          activeHighlight === null
+                            ? fromMark.isEmphasized || toMark.isEmphasized
+                            : activeHighlight.has(traceLink.fromSpanId) || activeHighlight.has(traceLink.toSpanId);
+
+                        return (
+                          <g
+                            key={traceLink.id}
+                            {...stylex.props(
+                              chartStyles.emphasis,
+                              styles.linkGroup,
+                              !isEmphasized && styles.linkGroupReceded,
+                            )}
+                          >
+                            {traceLink.label !== undefined && traceLink.label.length > 0 && (
+                              <title>{traceLink.label}</title>
+                            )}
+                            <path d={geometry.path} stroke={color} {...stylex.props(styles.linkPath)} />
+                            <polygon points={geometry.arrowPoints} fill={color} />
                           </g>
                         );
                       })}
