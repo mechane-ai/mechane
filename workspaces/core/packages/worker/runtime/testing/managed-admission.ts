@@ -402,3 +402,46 @@ void test(
     assert.equal(connections.opened, 1);
   },
 );
+
+await test('a routine retries the same session event after an ambiguous admission, and a busy session keeps the next wake pending', async () => {
+  const session = createSession(new MemoryStorage());
+
+  await session.commit(async (transaction) => {
+    await registerManagedPrimary(transaction, primarySessionOpen());
+
+    const state = await transaction.doc(Sessions, SESSION_ID, null);
+    state.id = SESSION_ID;
+    state.publicSessionId = SESSION_ID;
+    state.threadId = THREAD_ID;
+    state.status = 'idle';
+  }, BACKGROUND_CONTEXT);
+
+  const routineId = crypto.randomUUID();
+  const occurrenceId = crypto.randomUUID();
+
+  async function send(id: string) {
+    return await session.commit(
+      (transaction) =>
+        acceptInputs(
+          transaction,
+          { sessionId: SESSION_ID, routine: { routineId, occurrenceId: id } },
+          userMessage(`Inspect source ${id}`),
+        ),
+      BACKGROUND_CONTEXT,
+    );
+  }
+
+  const first = await send(occurrenceId);
+
+  assert.equal(first.length, 1);
+  assert.deepEqual(await send(occurrenceId), first);
+  assert.deepEqual(await send(crypto.randomUUID()), []);
+
+  const queued = await session.commit(async (transaction) => {
+    const state = await transaction.doc(Sessions, SESSION_ID, null);
+
+    return state.pendingTail - state.pendingHead;
+  }, BACKGROUND_CONTEXT);
+
+  assert.equal(queued, 1);
+});

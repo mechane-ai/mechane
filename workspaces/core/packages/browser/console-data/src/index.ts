@@ -7,6 +7,8 @@ export type { ReadReceipt, ReadRequest } from './requests.ts';
 export type { CanonicalCollectionOptions } from './collections.ts';
 export { decodeSessionEvidenceArtifact } from './records.ts';
 export type { SessionEvidenceRow } from './records.ts';
+export { decodeRoutine } from './records.ts';
+export type { RoutineRow } from './records.ts';
 export { loadViewerSession } from './session.ts';
 export { completeBrowserAuthentication, browserAuthenticationMessage } from './browser-authentication.ts';
 export type { ViewerSession } from './session.ts';

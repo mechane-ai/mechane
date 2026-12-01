@@ -10,6 +10,7 @@ import type { AdmissionSession } from './input-turns.ts';
 import { transition } from './lifecycle.ts';
 import { defineManagedOutcome, interruptManagedOutcome, validateManagedOutcome } from './outcomes.ts';
 import type { ManagedEvent } from './protocol.ts';
+import { prepareRoutineAdmission } from './routine-admission.ts';
 import { ensureManagedSessionAvailable, queueInput, sessionState } from './scheduler.ts';
 import { applyManagedSystemMessage, validateManagedSystemMessages } from './system-message.ts';
 import { readManagedSessionState } from './thread-state.ts';
@@ -50,11 +51,13 @@ export async function acceptInputs(
     sessionId,
     threadId,
     workerLeaseId,
+    routine,
     isBudgetReached = false,
   }: {
     readonly sessionId: string;
     readonly threadId?: string | undefined;
     readonly workerLeaseId?: string | undefined;
+    readonly routine?: { readonly routineId: string; readonly occurrenceId: string } | undefined;
     readonly isBudgetReached?: boolean | undefined;
   },
   inputs: ReadonlyArray<ManagedInputEvent>,
@@ -66,6 +69,18 @@ export async function acceptInputs(
   }
 
   const state = await sessionState(transaction, sessionId, threadId);
+
+  const prepared = await prepareRoutineAdmission(transaction, {
+    scope: { sessionId, threadId, workerLeaseId, routine },
+    inputs,
+    state,
+  });
+
+  if (prepared.events !== undefined) {
+    return [...prepared.events];
+  }
+
+  const stableKey = prepared.stableKey;
 
   if (state.isArchived) {
     failManagedRequest(HttpStatusCode.BadRequest, 'The session has ended');
@@ -102,7 +117,7 @@ export async function acceptInputs(
   const batch: Array<ManagedEvent> = [];
 
   for (const event of inputs) {
-    const admitted = await admit(transaction, { state, isBudgetReached }, event);
+    const admitted = await admit(transaction, { state, isBudgetReached, stableKey }, event);
 
     if (admitted !== null) {
       batch.push(admitted);
@@ -118,7 +133,11 @@ const workInputs: ReadonlySet<ManagedInputEvent['type']> = new Set([
   'user.define_outcome',
 ]);
 
-type Admission = { readonly state: AdmissionSession; readonly isBudgetReached: boolean };
+type Admission = {
+  readonly state: AdmissionSession;
+  readonly isBudgetReached: boolean;
+  readonly stableKey?: string | undefined;
+};
 
 async function admit(transaction: Tx, context: Admission, event: ManagedInputEvent) {
   const { state, isBudgetReached } = context;
@@ -164,7 +183,7 @@ async function admit(transaction: Tx, context: Admission, event: ManagedInputEve
 
 async function acceptPrimaryInput(
   transaction: Tx,
-  { state, isBudgetReached }: Admission,
+  { state, isBudgetReached, stableKey }: Admission,
   event: ManagedInputEvent,
 ): Promise<ManagedEvent> {
   switch (event.type) {
@@ -202,7 +221,7 @@ async function acceptPrimaryInput(
         failManagedRequest(HttpStatusCode.BadRequest, 'Resolve the outstanding tool call before sending a message');
       }
 
-      const admitted = await appendManagedEvent(transaction, { sessionId: state.id }, event);
+      const admitted = await appendManagedEvent(transaction, { sessionId: state.id, stableKey }, event);
 
       await queueInput(transaction, state.id, admitted.id);
 

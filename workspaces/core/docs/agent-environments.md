@@ -58,6 +58,10 @@ general access to the installation’s control plane. The gateway forwards the w
 installation’s canonical origin. The application checks the active lease and session on each request. Development
 servers use loopback inside their own sandbox.
 
+Personal and shared workspaces both list the installed **Mechane sandbox** environment. Publishing that environment
+creates a selection for future sessions. Compute starts when an authorized session needs it, subject to the workspace’s
+budget and sandbox policy.
+
 The installed worker starts in `/workspace`. Its backing directory lives under the guest home, so checkouts, uncommitted
 changes and ordinary notes follow the session when its machine is replaced. Every thread in that session uses the same
 files. A second session gets its own workspace, even when both sessions select the same agent and environment. The SDK

@@ -1,4 +1,4 @@
-import { boundedText, Bytes, BYTES_PER_KIBIBYTE } from '@mechane/records';
+import { boundedText, Bytes, BYTES_PER_KIBIBYTE, MANAGED_SESSION_ID_PATTERN } from '@mechane/records';
 import { Duration, Schema } from 'effect';
 import { SANDBOX_SERVICE_PREFIX } from './service.ts';
 
@@ -9,7 +9,7 @@ export const ManagedSandboxWorkAction = { Start: 'start', Touch: 'touch', Releas
 
 const workIdPattern = Schema.isPattern(/^work_[A-Za-z0-9_-]{1,128}$/u);
 const WorkId = Schema.String.check(workIdPattern);
-const sessionIdPattern = Schema.isPattern(/^sesn_[A-Za-z0-9_-]{1,128}$/u);
+const sessionIdPattern = Schema.isPattern(MANAGED_SESSION_ID_PATTERN);
 const SessionId = Schema.String.check(sessionIdPattern);
 const environmentIdPattern = Schema.isPattern(/^env_[A-Za-z0-9_-]{1,128}$/u);
 const EnvironmentId = Schema.String.check(environmentIdPattern);

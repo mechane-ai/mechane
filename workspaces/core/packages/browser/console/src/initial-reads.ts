@@ -9,6 +9,10 @@ export function initialReads(location: ConsoleLocation): ReadonlyArray<ReadReque
     const agent = readRequests.agent(location.agent);
 
     if (location.session === undefined) {
+      if (location.view === 'routines') {
+        return [agent, readRequests.routines(location.agent)];
+      }
+
       return [agent, readRequests.sessions(location.agent, location.page ?? null, location)];
     }
 

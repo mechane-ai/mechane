@@ -357,32 +357,45 @@ export async function startManagedSessionEngine(options: StartOptions) {
   async function send(input: ManagedSessionSend) {
     const events = preflightManagedEvents(input.events);
 
-    async function tryAdmission() {
-      const attempt = await harness.commit(async (transaction) => {
-        const state = await sessionState(transaction, input.sessionId);
+    async function fenced<Result>(commit: () => Promise<Result>): Promise<Result> {
+      if (input.routine === undefined) {
+        return await commit();
+      }
 
-        if (state.isUnbudgeted === true || unbudgetedSessions.has(state.publicSessionId)) {
-          if (state.isUnbudgeted !== true) {
-            state.isUnbudgeted = true;
+      const target = { ...options.scope, sessionId: input.sessionId, ...input.routine };
+
+      return await options.withControl((store) => store.managed.routines.schedule.withAdmission(target, commit));
+    }
+
+    async function tryAdmission() {
+      const attempt = await fenced(() =>
+        harness.commit(async (transaction) => {
+          const state = await sessionState(transaction, input.sessionId);
+
+          if (state.isUnbudgeted === true || unbudgetedSessions.has(state.publicSessionId)) {
+            if (state.isUnbudgeted !== true) {
+              state.isUnbudgeted = true;
+            }
+
+            return {
+              kind: 'admitted' as const,
+              admitted: await acceptInputs(
+                transaction,
+                {
+                  sessionId: input.sessionId,
+                  threadId: input.threadId,
+                  workerLeaseId: input.workerLeaseId,
+                  routine: input.routine,
+                  isBudgetReached: false,
+                },
+                events,
+              ),
+            };
           }
 
-          return {
-            kind: 'admitted' as const,
-            admitted: await acceptInputs(
-              transaction,
-              {
-                sessionId: input.sessionId,
-                threadId: input.threadId,
-                workerLeaseId: input.workerLeaseId,
-                isBudgetReached: false,
-              },
-              events,
-            ),
-          };
-        }
-
-        return { kind: 'check-budget' as const, publicId: state.publicSessionId, revision: state.budgetRevision };
-      }, context);
+          return { kind: 'check-budget' as const, publicId: state.publicSessionId, revision: state.budgetRevision };
+        }, context),
+      );
 
       if (attempt.kind === 'admitted') {
         return attempt.admitted;
@@ -390,28 +403,31 @@ export async function startManagedSessionEngine(options: StartOptions) {
 
       const reached = await readBudgetScope(attempt.publicId);
 
-      return await harness.commit(async (transaction) => {
-        const state = await sessionState(transaction, input.sessionId);
+      return await fenced(() =>
+        harness.commit(async (transaction) => {
+          const state = await sessionState(transaction, input.sessionId);
 
-        if (state.budgetRevision !== attempt.revision) {
-          return null;
-        }
+          if (state.budgetRevision !== attempt.revision) {
+            return null;
+          }
 
-        if (unbudgetedSessions.has(attempt.publicId)) {
-          state.isUnbudgeted = true;
-        }
+          if (unbudgetedSessions.has(attempt.publicId)) {
+            state.isUnbudgeted = true;
+          }
 
-        return await acceptInputs(
-          transaction,
-          {
-            sessionId: input.sessionId,
-            threadId: input.threadId,
-            workerLeaseId: input.workerLeaseId,
-            isBudgetReached: reached,
-          },
-          events,
-        );
-      }, context);
+          return await acceptInputs(
+            transaction,
+            {
+              sessionId: input.sessionId,
+              threadId: input.threadId,
+              workerLeaseId: input.workerLeaseId,
+              routine: input.routine,
+              isBudgetReached: reached,
+            },
+            events,
+          );
+        }, context),
+      );
     }
 
     for (let admitted = await tryAdmission(); ; admitted = await tryAdmission()) {

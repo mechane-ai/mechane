@@ -25,6 +25,7 @@ import { useNavigationPreferences } from '../navigation-preferences.tsx';
 import { useAgentAttention } from '../reads.ts';
 import { ResourceView } from '../resource.tsx';
 import type { ConsoleNavigation } from '../types.ts';
+import { AgentRoutines } from './agent-routines.tsx';
 import { ArchiveManagedResource } from './archive-managed-resource.tsx';
 import { ManagedSessionScreen } from './managed-session.tsx';
 
@@ -107,14 +108,21 @@ function AgentDirectory({ data, location, navigate }: ManagedProps): ReactNode {
 }
 
 function AgentScreen({ data, agentId, location, navigate }: ManagedProps & { readonly agentId: string }): ReactNode {
+  const router = useRouter();
   const request = useMemo(() => data.reads.agent(agentId), [data, agentId]);
   const read = useManagedAgent(data, request);
   const { visit, forget, pinned, togglePin } = useNavigationPreferences();
   const workspace = data.workspace.id;
   const agent = read.kind === 'ready' ? read.value : undefined;
+  const isRoutineView = location.view === 'routines';
   const [isFormOpen, setCreating] = useState(false);
-  const isCreating = isFormOpen && agent?.archivedAt === null;
+  const isCreating = !isRoutineView && isFormOpen && agent?.archivedAt === null;
+  const canStartSession = agent?.archivedAt === null && !isCreating && !isRoutineView;
   const archivedAt = agent?.archivedAt;
+  const sessions = { workspace, agent: agentId };
+  const routines = { ...sessions, view: 'routines' } as const;
+  const sessionDestination = managedDestination(sessions);
+  const routineDestination = managedDestination(routines);
 
   useEffect(() => {
     if (archivedAt === null) {
@@ -134,8 +142,17 @@ function AgentScreen({ data, agentId, location, navigate }: ManagedProps & { rea
     <ListPage
       kind="sessions"
       location={location}
-      showQuery={!isCreating}
+      showQuery={!isCreating && !isRoutineView}
       title={isCreating ? 'New session' : (agent?.name ?? 'Agent')}
+      navigation={{
+        label: 'Agent sections',
+        selectedId: isRoutineView ? 'routines' : 'sessions',
+        items: [
+          { id: 'sessions', label: 'Sessions', href: router.buildLocation(sessionDestination).publicHref },
+          { id: 'routines', label: 'Routines', href: router.buildLocation(routineDestination).publicHref },
+        ],
+        onNavigate: (item) => navigate(item.id === 'routines' ? routines : sessions),
+      }}
       leading={
         <ToolbarAction
           aria-label="Back to agents"
@@ -149,8 +166,7 @@ function AgentScreen({ data, agentId, location, navigate }: ManagedProps & { rea
         typeof agent?.archivedAt === 'string' ? (
           <Status>Archived</Status>
         ) : (
-          !isCreating &&
-          agent?.archivedAt === null && (
+          canStartSession && (
             <>
               <MechPinButton
                 name={agent.name}
@@ -174,14 +190,22 @@ function AgentScreen({ data, agentId, location, navigate }: ManagedProps & { rea
         {(value, notice) => (
           <>
             {notice}
-            <AgentSessions
-              data={data}
-              agent={value}
-              isCreating={isCreating}
-              onCancel={() => setCreating(false)}
-              location={location}
-              navigate={navigate}
-            />
+            {isRoutineView ? (
+              <AgentRoutines
+                data={data}
+                agentId={value.id}
+                sessionHref={(session) => router.buildLocation(managedDestination({ ...sessions, session })).publicHref}
+              />
+            ) : (
+              <AgentSessions
+                data={data}
+                agent={value}
+                isCreating={isCreating}
+                onCancel={() => setCreating(false)}
+                location={location}
+                navigate={navigate}
+              />
+            )}
           </>
         )}
       </ResourceView>

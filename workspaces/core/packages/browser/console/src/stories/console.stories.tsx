@@ -1,4 +1,5 @@
 import { AgentAvatar } from '@mechane-ai/elements';
+import { SettingsSection } from '@mechane-ai/elements/forms';
 import {
   Navigation,
   NavigationLink,
@@ -14,11 +15,13 @@ import {
   ManagedAgentList,
   ManagedListPlaceholder,
   ManagedSessionList,
+  RoutineForm,
+  RoutineList,
   SessionComposer,
   SessionStatus,
   SessionTranscript,
 } from '@mechane/console-views';
-import { WorkspaceList } from '@mechane/protocol';
+import { Routine, WorkspaceList } from '@mechane/protocol';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Schema } from 'effect';
 import { Bot, Settings } from 'lucide-react';
@@ -287,3 +290,60 @@ export const SessionLoading: Story = {
     </StoryShell>
   ),
 };
+
+const previewRoutine = Schema.decodeUnknownSync(Routine)({
+  routine_id: 'deff134b-c2af-4ad5-8556-1831eadc26a7',
+  workspace_id: workspaceList.workspaces[0].id,
+  session_id: 'sesn_nightly_review',
+  agent_id: scout.id,
+  name: 'Review nightly report',
+  instructions: 'Review the nightly report and record its findings.',
+  interval_minutes: 30,
+  paused: false,
+  next_due_at: '2026-11-24T16:00:00Z',
+  last_occurrence_id: 'a9bf338c-df1f-48f1-ac18-9313bdc8cc65',
+  last_delivered_at: '2026-11-24T15:30:00Z',
+});
+
+function RoutineStory({ isCreating = false }: { readonly isCreating?: boolean }): ReactNode {
+  const [routine, setRoutine] = useState(previewRoutine);
+  const [prepared, setPrepared] = useState<string>();
+
+  return (
+    <StoryShell>
+      <PageLayout title="Repository scout">
+        <Workbench>
+          <WorkbenchScroll label="Routines">
+            {isCreating ? (
+              <SettingsSection title="New routine">
+                <RoutineForm
+                  sessionId={previewRoutine.sessionId}
+                  sessionPicker={null}
+                  isPending={false}
+                  error={undefined}
+                  onCreate={(draft) => setPrepared(draft.instructions)}
+                  onCancel={() => undefined}
+                />
+                {prepared === undefined ? null : <output>{prepared}</output>}
+              </SettingsSection>
+            ) : (
+              <SettingsSection title="Routines">
+                <RoutineList
+                  routines={[routine]}
+                  pending={undefined}
+                  sessionHref={() => '#target-session'}
+                  onRun={() => undefined}
+                  onPause={() => setRoutine({ ...routine, isPaused: !routine.isPaused })}
+                />
+              </SettingsSection>
+            )}
+          </WorkbenchScroll>
+        </Workbench>
+      </PageLayout>
+    </StoryShell>
+  );
+}
+
+export const Routines: Story = { render: () => <RoutineStory /> };
+
+export const RoutineCreation: Story = { render: () => <RoutineStory isCreating /> };

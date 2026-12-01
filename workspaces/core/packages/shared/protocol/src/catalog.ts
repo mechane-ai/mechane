@@ -3,6 +3,7 @@ import { AGENT_POLICY_OPERATIONS } from './operations/agents/agent-policy.ts';
 import { AUTH_OPERATIONS } from './operations/auth/auth-operations.ts';
 import { CREDENTIAL_OPERATIONS } from './operations/credentials/credential-operations.ts';
 import { EXECUTION_ACCESS_OPERATIONS } from './operations/execution-access/execution-access-operations.ts';
+import { ROUTINE_OPERATIONS } from './operations/routines/routine-operations.ts';
 import { SERVICE_PRINCIPAL_OPERATIONS } from './operations/service-principals/service-principal-operations.ts';
 import { STATUS_OPERATIONS } from './operations/status/status-operations.ts';
 import { WORKSPACE_OPERATIONS } from './operations/workspaces/workspace-operations.ts';
@@ -13,6 +14,7 @@ type Catalog = Readonly<Record<string, Operation>>;
 export const catalog = {
   ...AGENT_POLICY_OPERATIONS,
   ...AUTH_OPERATIONS,
+  ...ROUTINE_OPERATIONS,
   ...CREDENTIAL_OPERATIONS,
   ...EXECUTION_ACCESS_OPERATIONS,
   ...SERVICE_PRINCIPAL_OPERATIONS,

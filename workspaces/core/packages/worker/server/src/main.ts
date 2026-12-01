@@ -20,6 +20,7 @@ import {
   recoverInstalledSessions,
   sessionOpenScheduler,
 } from './control/managed-recovery.ts';
+import { deliverRoutines } from './control/routine-delivery.ts';
 import { respondFailure } from './http/failure.ts';
 import { READ_METHODS } from './http/methods.ts';
 import { managedFailure } from './managed/failure.ts';
@@ -174,6 +175,18 @@ const worker: Readonly<ExportedHandler<WorkerEnvironment>> = {
         {
           step: 'installed-workers',
           work: recoverInstalledSessions({ store, configuration, sessions: bindings.sessions }),
+        },
+        {
+          step: 'routines',
+          work: deliverRoutines(
+            {
+              store,
+              configuration,
+              sessions: bindings.sessions,
+              wakeInstalledSession: installedSessionWake({ configuration, sessions: bindings.sessions, execution }),
+            },
+            SCHEDULED_DELIVERY_MAX_ROWS,
+          ),
         },
         { step: 'memory-retention', work: store.managed.memory.pruneVersions() },
       ]);

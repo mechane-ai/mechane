@@ -20,6 +20,7 @@ import { runEvalCompare } from './run-eval-compare.ts';
 import { runEvalInspect } from './run-eval-inspect.ts';
 import { runEvalRun } from './run-eval-run.ts';
 import { runReadiness } from './run-readiness.ts';
+import { ROUTINE_RUNS } from './workspaces/routine-runs.ts';
 import { runAgentPolicySet, runAgentPolicyShow } from './workspaces/run-agent-policy.ts';
 import { WORKSPACE_RUNS } from './workspaces/workspace-runs.ts';
 
@@ -46,6 +47,7 @@ export const RUNS: Readonly<Runs> = {
   'service-principal show': documentRun({ run: runServicePrincipalShow }),
   'service-principal rotate': documentRun({ run: runServicePrincipalRotate }),
   'service-principal revoke': documentRun({ run: runServicePrincipalRevoke }),
+  ...ROUTINE_RUNS,
   ...WORKSPACE_RUNS,
   'eval run': runEvalRun,
   'eval inspect': runEvalInspect,

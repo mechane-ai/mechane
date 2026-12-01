@@ -12,6 +12,7 @@ export function managedDestination({
   eventId,
   search: text,
   filter,
+  view,
 }: ConsoleLocation & { readonly workspace: string; readonly agent: string }) {
   const search = {
     ...(text !== undefined && { search: text }),
@@ -26,7 +27,7 @@ export function managedDestination({
     return {
       to: '/workspaces/$workspaceId/agents/$agentId' as const,
       params: { workspaceId: workspace, agentId: agent },
-      search,
+      search: { ...search, ...(view === 'routines' ? { view } : {}) },
     };
   }
 
@@ -48,7 +49,7 @@ export function managedDestination({
 /** Each nested path determines its agent and session; query parameters select only the view within that path. */
 export function managedSearch(
   search: Readonly<Record<string, unknown>>,
-): Pick<ConsoleLocation, 'thread' | 'page' | 'through' | 'eventId' | 'search' | 'filter'> {
+): Pick<ConsoleLocation, 'thread' | 'page' | 'through' | 'eventId' | 'search' | 'filter' | 'view'> {
   return {
     ...tableSearch(search),
     ...(typeof search['thread'] === 'string' ? { thread: search['thread'] } : {}),
@@ -57,6 +58,7 @@ export function managedSearch(
       : {}),
     ...(typeof search['eventId'] === 'string' ? { eventId: search['eventId'] } : {}),
     ...(typeof search['page'] === 'string' ? { page: search['page'] } : {}),
+    ...(search['view'] === 'routines' ? { view: 'routines' } : {}),
   };
 }
 

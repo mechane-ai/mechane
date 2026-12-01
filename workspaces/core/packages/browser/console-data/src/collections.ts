@@ -10,7 +10,7 @@ import { persistedCollectionOptions } from '@tanstack/db-sqlite-persistence-core
 import type { PersistedCollectionPersistence, PersistedCollectionUtils } from '@tanstack/db-sqlite-persistence-core';
 import { MutableRef, Schema } from 'effect';
 import { ManagedAgent, ManagedEnvironment, ManagedFile, ManagedSession, ManagedThread } from './managed-records.ts';
-import { restoreRecord, SessionEvidenceRow } from './records.ts';
+import { restoreRecord, RoutineRow, SessionEvidenceRow } from './records.ts';
 import { ReadReceipt } from './requests.ts';
 
 type KeyedRow = { readonly key: string };
@@ -88,6 +88,7 @@ export function createCanonicalCollections(scope: string, persistence: Persisted
       persistence,
       key: rowKey,
     }),
+    routines: table({ name: collectionId(scope, 'routines'), row: RoutineRow, persistence, key: rowKey }),
     managedEnvironments: table({
       name: collectionId(scope, 'managedEnvironments'),
       row: Schema.Struct({ key: Schema.String, value: ManagedEnvironment }),
@@ -128,6 +129,7 @@ type CanonicalCollections = ReturnType<typeof createCanonicalCollections>;
 export function materializeCanonicalCollections(db: DbClient, collections: CanonicalCollections) {
   return {
     managedAgents: db.collection(collections.managedAgents),
+    routines: db.collection(collections.routines),
     managedEnvironments: db.collection(collections.managedEnvironments),
     managedFiles: db.collection(collections.managedFiles),
     managedSessions: db.collection(collections.managedSessions),

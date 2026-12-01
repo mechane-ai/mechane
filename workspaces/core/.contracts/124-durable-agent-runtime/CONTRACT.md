@@ -155,6 +155,13 @@ outcome without waiting for background file transfer; checkpoint failure cannot 
 files and successful retirement. Required file barriers retain their own blocking result. Preserve actual files,
 credentials, receipts, and historical evidence during cutover.
 
+A routine targets one existing managed session. Persist its occurrence UUID before delivery and commit its session
+event and queue admission together. Retrying after an ambiguous response must return that event without queueing
+another turn. Coalesce missed and busy ticks. Recheck workspace membership, session authority and target liveness
+at session admission. Commit the expiring dispatch lease before calling the session. A lease retry keeps the
+occurrence UUID, and an expired dispatch cannot acknowledge its replacement. Keep external task state and provider
+credentials outside the routine.
+
 ## Checks
 
 Use two sessions and two distinguishable contexts on the same agent. Hold A at an external call, run B, return A's

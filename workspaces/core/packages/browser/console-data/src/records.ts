@@ -1,4 +1,4 @@
-import { ConsoleSessionEvidenceArtifact } from '@mechane/protocol';
+import { ConsoleSessionEvidenceArtifact, Routine } from '@mechane/protocol';
 import { Schema } from 'effect';
 import { ManagedId } from './managed-records.ts';
 
@@ -11,6 +11,13 @@ export const SessionEvidenceRow = Schema.Struct({
 });
 
 export type SessionEvidenceRow = typeof SessionEvidenceRow.Type;
+
+export const RoutineRow = Schema.Struct({ key: Schema.String, value: Schema.toEncoded(Routine) });
+export type RoutineRow = typeof RoutineRow.Type;
+
+export function decodeRoutine(row: RoutineRow): Routine {
+  return restoreRecord(Routine, row.value);
+}
 
 export function decodeSessionEvidenceArtifact(row: SessionEvidenceRow): ConsoleSessionEvidenceArtifact {
   return restoreRecord(ConsoleSessionEvidenceArtifact, row.value);

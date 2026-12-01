@@ -24,6 +24,7 @@ type ReadDefinition = { readonly tables: ReadonlyArray<keyof CanonicalTables>; r
 const readDefinitions = {
   agents: { tables: ['managedAgents'], cardinality: 'many' },
   agent: { tables: ['managedAgents'], cardinality: 'one' },
+  routines: { tables: ['routines'], cardinality: 'many' },
   managedEnvironments: { tables: ['managedEnvironments'], cardinality: 'many' },
   managedFiles: { tables: ['managedFiles'], cardinality: 'many' },
   sessions: { tables: ['managedSessions'], cardinality: 'many' },

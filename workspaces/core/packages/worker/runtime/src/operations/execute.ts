@@ -9,6 +9,7 @@ import type { NamedOperationContext, OperationHandlers } from './types.ts';
 import { validatedOperation } from './validated-operation.ts';
 
 export type OperationExecutorOptions = {
+  readonly deliverRoutine: (workspaceId: string, routineId: string, occurrenceId: string) => Promise<void>;
   readonly store: ControlStore;
   readonly configuration: RuntimeConfiguration;
   readonly authentication: AuthenticationConfiguration;
@@ -22,6 +23,7 @@ export function createOperationExecutor(options: OperationExecutorOptions) {
   const handlers: OperationHandlers = {
     ...createAuthOperations({ store, configuration: authentication }),
     ...createConfigurationOperations({
+      deliverRoutine: options.deliverRoutine,
       store,
       configuration,
       isInstallationAdministrator: async (principalId) =>

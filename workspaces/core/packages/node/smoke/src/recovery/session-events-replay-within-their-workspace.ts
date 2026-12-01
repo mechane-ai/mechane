@@ -7,13 +7,15 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { waitForReply } from '../runs/session-messages.ts';
 import { readSessionEvents } from './read-session-events.ts';
+import { checkRoutineReplay } from './routine-event-replay.ts';
 
 const inaccessibleStatuses: ReadonlySet<number> = new Set([HttpStatusCode.Forbidden, HttpStatusCode.NotFound]);
 
 export async function sessionEventsReplayWithinTheirWorkspace({ stack }: ScenarioInput): Promise<void> {
   const { github, model } = requireFixtures(stack);
   const marker = `private-session-${randomUUID()}`;
-  const { client, session } = await createManagedContext({ stack, name: marker });
+  const context = await createManagedContext({ stack, name: marker });
+  const { client, session } = context;
   const outsider = await createAccount({ stack, login: github.users.member.login });
   const foreign = new Anthropic({ baseURL: stack.origin.origin, apiKey: outsider.token, maxRetries: 0 });
   const anonymous = new Anthropic({ baseURL: stack.origin.origin, apiKey: 'invalid-fixture-key', maxRetries: 0 });
@@ -64,4 +66,5 @@ export async function sessionEventsReplayWithinTheirWorkspace({ stack }: Scenari
     status: HttpStatusCode.Unauthorized,
   });
   assert.equal(model.readCalls({ marker }).length, expected.length, 'Replaying a cursor repeated paid inference');
+  await checkRoutineReplay({ stack, context, outsider });
 }

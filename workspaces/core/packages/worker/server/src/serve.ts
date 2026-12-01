@@ -9,6 +9,7 @@ import { createApplication } from './application.ts';
 import { authenticateRequest } from './auth/authenticate.ts';
 import { createAuthHandler } from './auth/handler.ts';
 import { limitPublicRequest } from './auth/limit-public-request.ts';
+import { deliverRoutine } from './control/routine-delivery.ts';
 import { createProtocolHandler } from './http/protocol.ts';
 import { createManagedGitHandler } from './managed/git.ts';
 import { createManagedHandler } from './managed/handler.ts';
@@ -50,6 +51,11 @@ export function createServer({
   }
 
   const executeOperation = createOperationExecutor({
+    deliverRoutine: (workspaceId, routineId, occurrenceId) =>
+      deliverRoutine(
+        { store, sessions, configuration, wakeInstalledSession },
+        { workspaceId, routineId, occurrenceId },
+      ),
     store,
     configuration,
     authentication,

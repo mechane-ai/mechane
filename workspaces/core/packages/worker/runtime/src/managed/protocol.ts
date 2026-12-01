@@ -48,6 +48,13 @@ export const ManagedSessionOpen = Schema.Struct({
 export type ManagedSessionOpen = typeof ManagedSessionOpen.Type;
 
 export const ManagedSessionSend = Schema.Struct({
+  routine: Schema.optional(
+    Schema.Struct({
+      dispatchId: Schema.String.check(Schema.isUUID()),
+      routineId: Schema.String.check(Schema.isUUID()),
+      occurrenceId: Schema.String.check(Schema.isUUID()),
+    }),
+  ),
   ...ManagedEventScope.fields,
   events: Schema.Array(ManagedWireObject),
 });

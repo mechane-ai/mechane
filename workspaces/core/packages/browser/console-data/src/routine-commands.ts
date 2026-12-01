@@ -1,0 +1,30 @@
+import type { catalog, OperationInput } from '@mechane/protocol';
+import type { WorkspaceId } from '@mechane/records';
+import type { ConsoleApi } from './api.ts';
+import type { ReadKind } from './requests.ts';
+
+type RoutineAction = 'createRoutine' | 'pauseRoutine' | 'resumeRoutine' | 'runRoutine';
+type RoutineInput<Name extends RoutineAction> = Omit<OperationInput<(typeof catalog)[Name]>, 'workspaceId'>;
+
+type RoutineCommands = {
+  readonly api: ConsoleApi;
+  readonly workspaceId: WorkspaceId;
+  readonly refreshKind: (kind: ReadKind) => Promise<void>;
+};
+
+export function createRoutineCommands({ api, workspaceId, refreshKind }: RoutineCommands) {
+  async function saveRoutine<Name extends RoutineAction>(name: Name, input: RoutineInput<Name>) {
+    const result = await api(name, { ...input, workspaceId });
+
+    void Promise.allSettled([refreshKind('routines')]);
+
+    return result;
+  }
+
+  return {
+    create: (input: RoutineInput<'createRoutine'>) => saveRoutine('createRoutine', input),
+    pause: (input: RoutineInput<'pauseRoutine'>) => saveRoutine('pauseRoutine', input),
+    resume: (input: RoutineInput<'resumeRoutine'>) => saveRoutine('resumeRoutine', input),
+    run: (input: RoutineInput<'runRoutine'>) => saveRoutine('runRoutine', input),
+  };
+}

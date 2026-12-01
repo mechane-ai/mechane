@@ -4,7 +4,9 @@ import {
   installedEnvironmentMigrationSql,
   managedOidcMigrationSql,
   memoryMigrationSql,
+  personalEnvironmentMigrationSql,
   pluggableSandboxMigrationSql,
+  routineMigrationSql,
   skillMigrationSql,
   vaultMigrationSql,
   workerMigrationSql,
@@ -510,4 +512,6 @@ $policy$;
   { version: 17, sql: retireMechTablesMigrationSql },
   { version: 18, sql: managedFilesAndCleanupMigrationSql },
   { version: 19, sql: retireFinalMechTablesMigrationSql },
+  { version: 20, sql: routineMigrationSql },
+  { version: 21, sql: personalEnvironmentMigrationSql },
 ] as const;

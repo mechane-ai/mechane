@@ -1,3 +1,10 @@
+export {
+  Routine,
+  RoutineList,
+  RoutineInterval,
+  RoutineName,
+  RoutineInstructions,
+} from './operations/routines/schemas.ts';
 export { catalog } from './catalog.ts';
 export { findRoute } from './find-route.ts';
 export type { RouteMatch } from './find-route.ts';

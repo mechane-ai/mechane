@@ -1,7 +1,7 @@
 {
   "schema_version": 4,
   "program": "mechane",
-  "release": "0.33.73",
+  "release": "0.33.74",
   "flags": [
     {
       "name": "origin",
@@ -34,6 +34,143 @@
     }
   ],
   "commands": [
+    {
+      "name": "routine list",
+      "summary": "list accessible routines in this workspace",
+      "shape": "document",
+      "operations": [
+        "listWorkspaces",
+        "listRoutines"
+      ],
+      "flags": [
+        {
+          "name": "agent-id",
+          "kind": "text",
+          "summary": "filter by managed agent",
+          "required": false
+        },
+        {
+          "name": "after-id",
+          "kind": "text",
+          "summary": "continue after this routine UUID",
+          "required": false
+        }
+      ],
+      "arguments": []
+    },
+    {
+      "name": "routine create",
+      "summary": "wake a managed session on a fixed minute interval",
+      "shape": "document",
+      "operations": [
+        "listWorkspaces",
+        "createRoutine"
+      ],
+      "flags": [
+        {
+          "name": "routine-id",
+          "kind": "text",
+          "summary": "stable UUID to reuse when retrying creation",
+          "required": false
+        },
+        {
+          "name": "session-id",
+          "kind": "text",
+          "summary": "live managed session ID",
+          "required": true
+        },
+        {
+          "name": "name",
+          "kind": "text",
+          "summary": "routine name",
+          "required": true
+        },
+        {
+          "name": "instructions",
+          "kind": "text",
+          "summary": "instructions with optional {{occurrence_id}} placeholder",
+          "required": true
+        },
+        {
+          "name": "interval-minutes",
+          "kind": "text",
+          "summary": "whole minutes between ticks",
+          "required": true
+        }
+      ],
+      "arguments": []
+    },
+    {
+      "name": "routine show",
+      "summary": "show the routine in the selected workspace",
+      "shape": "document",
+      "operations": [
+        "listWorkspaces",
+        "showRoutine"
+      ],
+      "flags": [],
+      "arguments": [
+        {
+          "name": "routine-id",
+          "summary": "the routine UUID"
+        }
+      ]
+    },
+    {
+      "name": "routine pause",
+      "summary": "pause the routine in the selected workspace",
+      "shape": "document",
+      "operations": [
+        "listWorkspaces",
+        "pauseRoutine"
+      ],
+      "flags": [],
+      "arguments": [
+        {
+          "name": "routine-id",
+          "summary": "the routine UUID"
+        }
+      ]
+    },
+    {
+      "name": "routine resume",
+      "summary": "resume the routine in the selected workspace",
+      "shape": "document",
+      "operations": [
+        "listWorkspaces",
+        "resumeRoutine"
+      ],
+      "flags": [],
+      "arguments": [
+        {
+          "name": "routine-id",
+          "summary": "the routine UUID"
+        }
+      ]
+    },
+    {
+      "name": "routine run",
+      "summary": "queue a manual occurrence",
+      "shape": "document",
+      "operations": [
+        "listWorkspaces",
+        "runRoutine"
+      ],
+      "flags": [
+        {
+          "name": "occurrence-id",
+          "kind": "text",
+          "summary": "stable UUID to reuse when retrying a manual wake",
+          "required": false
+        }
+      ],
+      "arguments": [
+        {
+          "name": "routine-id",
+          "summary": "the routine UUID"
+        }
+      ]
+    },
     {
       "name": "agent-policy show",
       "summary": "show the agent creator and daily spending cap in the selected workspace",

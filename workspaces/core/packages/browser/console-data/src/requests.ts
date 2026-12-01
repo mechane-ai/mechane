@@ -17,6 +17,7 @@ const READ_KIND = {
   SessionEvents: 'sessionEvents',
   SessionEvidence: 'sessionEvidence',
   SessionArtifact: 'sessionArtifact',
+  Routines: 'routines',
 } as const;
 
 /** Stable identity for one declared endpoint and cursor. */
@@ -29,6 +30,7 @@ const ReadTarget = Schema.Union([
   Schema.Struct({ kind: Schema.Literal(READ_KIND.Agents), ...listQueryFields('agents'), page: PageCursor }),
   Schema.Struct({ kind: Schema.Literal(READ_KIND.Agent), agentId: ManagedId }),
   Schema.Struct({ kind: Schema.Literal(READ_KIND.Attention), agentId: ManagedId }),
+  Schema.Struct({ kind: Schema.Literal(READ_KIND.Routines), agentId: ManagedId, page: PageCursor }),
   Schema.Struct({ kind: Schema.Literal(READ_KIND.ManagedEnvironments), page: PageCursor }),
   Schema.Struct({
     kind: Schema.Literal(READ_KIND.ManagedFiles),
@@ -129,6 +131,7 @@ export const readRequests = {
   agents: (page: string | null = null, query?: ListQuery) =>
     request({ kind: READ_KIND.Agents, page, ...listQuery('agents', query) }),
   agent: (agentId: string) => request({ kind: READ_KIND.Agent, agentId }),
+  routines: (agentId: string, page: string | null = null) => request({ kind: READ_KIND.Routines, agentId, page }),
   managedEnvironments: (page: string | null = null) => request({ kind: READ_KIND.ManagedEnvironments, page }),
   managedFiles: (page: string | null = null, scopeId?: ManagedId) =>
     request({ kind: READ_KIND.ManagedFiles, page, ...(scopeId === undefined ? {} : { scopeId }) }),

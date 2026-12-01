@@ -5,6 +5,7 @@ import { createManagedFileStore } from './files.ts';
 import { createInstalledCommandAccess } from './installed-command-access.ts';
 import { createInstalledEnvironmentStore } from './installed-environment.ts';
 import { createManagedMemoryStore } from './memory.ts';
+import { createRoutineStore } from './routines.ts';
 import { createManagedSessionStore } from './sessions.ts';
 import { createManagedSkillStore } from './skills.ts';
 import { createManagedVaultStore } from './vault-store.ts';
@@ -19,6 +20,7 @@ export function createManagedCatalog(context: StoreContext, keyring: CredentialK
     agents: createManagedAgentStore(context),
     evidence: createManagedEvidenceStore(context),
     files: createManagedFileStore(context),
+    routines: createRoutineStore(context),
     sessions: createManagedSessionStore(context, keyring),
     worker: createManagedWorkerStore(context),
     memory: createManagedMemoryStore(context),

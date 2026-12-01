@@ -7,6 +7,8 @@ import {
   ExecutionAccessState,
   ManagedAgentPolicy,
   Readiness,
+  Routine,
+  RoutineList,
 } from '@mechane/protocol';
 import type { Schema } from 'effect';
 import { UpdateResult } from '../schemas.ts';
@@ -18,6 +20,12 @@ import { WORKSPACE_OUTPUTS } from './workspace-outputs.ts';
  * result is one of its records. A command without one fails to compile.
  */
 export const COMMAND_OUTPUTS = {
+  'routine list': RoutineList,
+  'routine create': Routine,
+  'routine show': Routine,
+  'routine pause': Routine,
+  'routine resume': Routine,
+  'routine run': Routine,
   'agent-policy show': ManagedAgentPolicy,
   'agent-policy set': ManagedAgentPolicy,
   'execution-access show': ExecutionAccessState,

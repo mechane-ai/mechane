@@ -13,3 +13,14 @@ INSERT INTO mechane.managed_environments(id, workspace_id, creator_id, name)
   SELECT 'env_' || replace(id::text, '-', ''), id, creator_id, 'Mechane sandbox'
   FROM mechane.workspaces WHERE personal_owner_id IS NULL;
 `;
+
+/** Publish the installed environment for personal workspaces, including accounts created before this release. */
+export const personalEnvironmentMigrationSql = `
+DROP TRIGGER install_sandbox_environment ON mechane.workspaces;
+CREATE TRIGGER install_sandbox_environment AFTER INSERT ON mechane.workspaces
+  FOR EACH ROW EXECUTE FUNCTION mechane.install_sandbox_environment();
+INSERT INTO mechane.managed_environments(id, workspace_id, creator_id, name)
+  SELECT 'env_' || replace(id::text, '-', ''), id, creator_id, 'Mechane sandbox'
+  FROM mechane.workspaces WHERE personal_owner_id IS NOT NULL
+  ON CONFLICT (id) DO NOTHING;
+`;

@@ -40,3 +40,6 @@ export const BYTES_PER_KIBIBYTE = 1024;
 
 /** The bytes of a mebibyte, 1,024 kibibytes. */
 export const BYTES_PER_MEBIBYTE = BYTES_PER_KIBIBYTE * BYTES_PER_KIBIBYTE;
+
+/** Public Managed Agents sessions use the upstream sesn_ identifier form. */
+export const MANAGED_SESSION_ID_PATTERN = /^sesn_[A-Za-z0-9_-]{1,128}$/u;

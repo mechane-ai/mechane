@@ -10,8 +10,7 @@ import { ConsoleStorageFailed } from '@mechane/console-cache';
 import { ErrorFamily } from '@mechane/protocol';
 import type { catalog, OperationInput, OperationOutput } from '@mechane/protocol';
 import { HttpStatusCode } from '@mechane/records';
-import { Effect, Option, Result, Schema } from 'effect';
-import type { Duration } from 'effect';
+import { Duration, Effect, Option, Result, Schema } from 'effect';
 import {
   isManagedResourceDenied,
   ManagedResourceMismatch,
@@ -20,8 +19,14 @@ import {
 } from './managed-errors.ts';
 import { isTransientReadFailure, ReadResponseFailed, ReadTimedOut, recoverRead } from './read-recovery.ts';
 
-/** The authenticated operations the console currently exposes. */
-export type ConsoleOperation = 'showPrincipal' | 'listWorkspaces';
+type ConsoleOperation =
+  | 'showPrincipal'
+  | 'listWorkspaces'
+  | 'listRoutines'
+  | 'createRoutine'
+  | 'pauseRoutine'
+  | 'resumeRoutine'
+  | 'runRoutine';
 
 type Input<N extends ConsoleOperation> = OperationInput<(typeof catalog)[N]>;
 export type Output<N extends ConsoleOperation> = OperationOutput<(typeof catalog)[N]>;
@@ -38,6 +43,8 @@ const SCOPE_FAILURE_FAMILIES: ReadonlySet<ErrorFamily> = new Set([ErrorFamily.Un
 const READ_FAILURE_SCOPES: ReadonlyMap<string, 'scope'> = new Map([['WorkspaceNotFound', 'scope']]);
 
 const SESSION_CHANGES: ReadonlySet<string> = new Set(['IdentityNotAdmitted', 'WorkspaceNotFound']);
+const ADMISSION_READS: ReadonlySet<ConsoleOperation> = new Set(['showPrincipal', 'listWorkspaces']);
+const CONSOLE_REQUEST_TIMEOUT = Duration.seconds(40);
 
 /** One Promise boundary for the browser libraries; the shared client owns wire validation and typed failures. */
 export function createApi(origin: URL, lifetime: AbortSignal, onSessionEnded: (failure?: unknown) => void): ConsoleApi {
@@ -79,7 +86,11 @@ export function createApi(origin: URL, lifetime: AbortSignal, onSessionEnded: (f
       return result.success;
     }
 
-    return await recoverRead({ signal: combined, read: exchange });
+    if (ADMISSION_READS.has(name)) {
+      return await recoverRead({ signal: combined, read: exchange });
+    }
+
+    return await exchange(combined, CONSOLE_REQUEST_TIMEOUT);
   };
 }
 

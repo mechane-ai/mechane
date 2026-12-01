@@ -41,9 +41,33 @@ Send an approval or tool result to the session and event ID that requested it. K
 writes and business approvals in their respective tools. A reply in the session is visible to its clients. Publishing
 that reply to an external channel requires a separate tool call.
 
-A recurring task can create a session on each tick or post to an existing work session. The scheduler owns the cadence
-and duplicate tick handling. Read session history and the external action's receipt before retrying a consequential
-operation.
+## Schedule a routine
+
+A routine wakes an existing managed session at a fixed interval. Pick a session with the agent, environment and tools
+the task needs. Create a routine with the CLI or from that agent in the Console. The CLI returns its stable routine ID.
+
+```sh
+mechane routine create --session-id "$SESSION_ID" --name "Review incoming work" --interval-minutes 15 \
+  --instructions 'Review the incoming work. Use {{occurrence_id}} as the retry key for writes.'
+mechane routine list
+mechane routine show "$ROUTINE_ID"
+mechane routine run "$ROUTINE_ID" --occurrence-id "$OCCURRENCE_ID"
+mechane routine pause "$ROUTINE_ID"
+mechane routine resume "$ROUTINE_ID"
+```
+
+Supply a fresh UUID with `--routine-id` on create or `--occurrence-id` on run to bind subsequent retries to the same
+request. Each wake carries its occurrence UUID in the session message. Mechane replaces `{{occurrence_id}}` in the
+instructions with that value. A lost admission reply reuses the same event identity. A busy session holds one pending
+wake. When it becomes available the schedule skips missed intervals and keeps its original minute cadence. A pause
+cancels waiting wakes. Run explicitly to wake a paused routine once. Resume starts a fresh interval.
+
+The session creator and workspace owners can manage its routines. The deployment rechecks the creator's workspace
+membership and authority to use the target session before delivering pending work. Read `last_delivered_at` as the time
+the session admitted the input. Task completion and external operation receipts remain with their owning services.
+
+An agent can use installed CLI tools and skills from its session environment. For an example, see the
+[Exo CLI skill](https://exo.mechane.workers.dev/cli/SKILL.md).
 
 ## Reconnect
 

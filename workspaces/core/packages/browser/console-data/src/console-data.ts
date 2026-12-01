@@ -23,6 +23,7 @@ import {
   materializeCanonicalCollections,
   upsertRows,
 } from './collections.ts';
+import type { CanonicalWriter } from './collections.ts';
 import { containsRemovedResource, purgeManagedResource } from './managed-access.ts';
 import { createManagedCommands } from './managed-commands.ts';
 import { ManagedSessionUnavailable } from './managed-errors.ts';
@@ -39,6 +40,8 @@ import {
   readRequests,
 } from './requests.ts';
 import type { ReadKind, ReadReceipt, ReadRequest, TabReadKind } from './requests.ts';
+import { createRoutineCommands } from './routine-commands.ts';
+import { loadRoutineRead } from './routine-reads.ts';
 import {
   INVALIDATION_CHANNEL,
   INVALIDATION_KIND,
@@ -116,6 +119,7 @@ function readInterval(request: ReadRequest): number | false {
     case 'managedEnvironments':
       return false;
     case 'agent':
+    case 'routines':
     case 'managedFiles':
     case 'sessions':
     case 'session':
@@ -463,6 +467,7 @@ async function createData(options: CreateConsoleData, workspaceOwner: WorkspaceO
   }
 
   const api = createApi(origin, signal, endSession);
+  const workspaceId = WorkspaceId.make(workspace.id);
 
   const managedClient = createConsoleManagedClient({
     origin,
@@ -510,9 +515,28 @@ async function createData(options: CreateConsoleData, workspaceOwner: WorkspaceO
     const admission = AbortSignal.any([requestSignal, AbortSignal.timeout(READ_ADMISSION_TIMEOUT_MS)]);
 
     async function loadScoped(scoped: ReadRequest<Exclude<ReadKind, TabReadKind>>): Promise<ReadReceipt> {
+      const trackRows: CanonicalWriter = (input) => trackWrite(writeRows(input), input.signal);
+
+      if (scoped.kind === 'routines') {
+        const result = await loadRoutineRead({
+          api,
+          workspaceId,
+          request: scoped,
+          tables,
+          signal: requestSignal,
+          writeRows: trackRows,
+        });
+
+        if (Result.isFailure(result)) {
+          throw result.failure;
+        }
+
+        return result.success;
+      }
+
       return await loadManagedRead({
         client: managedClient,
-        workspaceId: WorkspaceId.make(workspace.id),
+        workspaceId,
         request: scoped,
         tables,
         signal: requestSignal,
@@ -535,7 +559,7 @@ async function createData(options: CreateConsoleData, workspaceOwner: WorkspaceO
               return true;
           }
         },
-        writeRows: (input) => trackWrite(writeRows(input), input.signal),
+        writeRows: trackRows,
       });
     }
 
@@ -1177,6 +1201,7 @@ async function createData(options: CreateConsoleData, workspaceOwner: WorkspaceO
     workspace: runtime.workspace,
     diagnostics: createReadDiagnostics(queryClient),
     reads: readRequests,
+    routines: createRoutineCommands({ api, workspaceId, refreshKind }),
     managed: createManagedCommands({
       client: managedClient,
       signal,

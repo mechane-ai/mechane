@@ -5,8 +5,9 @@ for the persistent identity and a session for each conversation or task. Two ses
 agent works on one thread. When one thread needs a tool result or a human decision, another can run. Return the result
 to the session, thread and tool call that requested it.
 
-Each session has its own history and computer. Attach a memory store to share knowledge across sessions. Use an external
-scheduler to start recurring work and tools to send replies to Slack or act on GitHub.
+Each session has its own history and computer. Attach a memory store to share knowledge across sessions. Schedule a
+[routine](notifications.md#schedule-a-routine) to wake the session with instructions at a fixed interval. Install tools
+and skills in the session to work with external services.
 
 The installation runs a Cloudflare application Worker, Console assets, Durable Objects, a checkpoint bucket and
 containers. Pi runs each thread's execution. Standard Postgres stores identities, resource definitions and grants.

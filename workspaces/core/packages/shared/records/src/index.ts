@@ -17,6 +17,7 @@ export {
   isBetweenDuration,
 } from './schemas.ts';
 export {
+  MANAGED_SESSION_ID_PATTERN,
   RECORD_TEXT_MAX_CHARS,
   SHA256_PATTERN,
   UNSIGNED_INTEGER_PATTERN,
@@ -41,6 +42,9 @@ export { boundedText } from './bounded-text.ts';
 export {
   MechId,
   ManagedAgentId,
+  ManagedSessionId,
+  RoutineId,
+  RoutineOccurrenceId,
   MachineId,
   NativeSnapshotId,
   WorkspaceId,
