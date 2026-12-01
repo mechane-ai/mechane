@@ -281,6 +281,20 @@ before an older one and require the newer snapshot and its diagnostic to survive
 
 ## Local adaptations
 
+Before an installation allows routine image upgrades to terminate a busy guest without a final save, qualify the
+installed runtime's acknowledgement and recovery behavior together. Observe a successful file-changing tool result,
+kill the physical guest before any graceful release, and require the next tool in the same session to read the exact
+acknowledged bytes. Retry delivery of the original result after a lost reply. Require one result and one current
+allocation owner. A superseded guest cannot publish a checkpoint or release the replacement's capacity.
+
+Lose the guest after an external service accepts an operation but before its result is recorded. Recover the outcome
+under the original identity when the destination supports it. Otherwise require an explicit uncertain outcome and
+prevent automatic redispatch. Inspecting history alone must leave an idle session idle.
+
+Apply this adoption gate to the actual guest version and capabilities of a live allocation. Preserve outstanding
+writes on older guests through their normal release or a final save. Keep the documented final-save behavior for
+those guests until retirement is confirmed. Publish the stronger user-facing guarantee with the qualified runtime.
+
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 
 No rule of the registry decides this contract; review does.

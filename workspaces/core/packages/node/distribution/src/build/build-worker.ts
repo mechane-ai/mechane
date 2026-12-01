@@ -3,14 +3,15 @@ import { JSON_INDENT_CHARS } from '@mechane/program';
 import { GIT_OBJECT_ID_PATTERN, MediaType } from '@mechane/records';
 import { RELEASE } from '@mechane/releases';
 import { workerBuildOptions } from '@mechane/wrangler';
-import { Record } from 'effect';
+import { Record, Schema } from 'effect';
 import { build } from 'esbuild';
 import { execFile } from 'node:child_process';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
 import { join, resolve } from 'node:path';
 import { promisify } from 'node:util';
 import { CORE_FOLDER, SOURCE_FOLDER } from '../constants.ts';
-import { RUNTIME_OUTPUT_FOLDER } from '../runtime-artifact.ts';
+import { distributionNodeExecutable } from '../load-distribution-settings.ts';
+import { PostgresMigrations, RUNTIME_OUTPUT_FOLDER } from '../runtime-artifact.ts';
 import type { RuntimeBuild } from '../runtime-artifact.ts';
 import { writeDependencyNotices } from './dependency-notices.ts';
 
@@ -133,10 +134,27 @@ async function main(): Promise<void> {
     dereference: true,
   });
 
+  const migrationPath = join(outputDirectory, 'migrate.mjs');
+  const nodeExecutable = distributionNodeExecutable();
+  const descriptionPath = join(outputDirectory, '.postgres-migrations.json');
+
+  await execute(nodeExecutable, [migrationPath], {
+    timeout: SOURCE_TIMEOUT_MS,
+    env: { MECHANE_MIGRATION_DESCRIPTION_PATH: descriptionPath },
+  });
+
+  const description = await readFile(descriptionPath, 'utf8');
+
+  await rm(descriptionPath);
+
+  const migrationJson = Schema.fromJsonString(PostgresMigrations);
+  const postgresMigrations = Schema.decodeUnknownSync(migrationJson)(description);
+
   const metadata: RuntimeBuild = {
     version: RELEASE,
     revision,
     node_version: nodeVersion,
+    postgres_migrations: postgresMigrations,
     worker_modules: [{ path: 'worker.js', content_type: MediaType.JavaScriptModule }],
   };
 

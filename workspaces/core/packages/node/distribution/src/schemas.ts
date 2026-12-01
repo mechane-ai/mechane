@@ -11,7 +11,7 @@ import {
   RECEIPT_FORMAT_VERSION,
   WORKER_FILENAME,
 } from './constants.ts';
-import { RuntimeFile, WorkerModule } from './runtime-artifact.ts';
+import { PostgresMigrations, RuntimeFile, WorkerModule } from './runtime-artifact.ts';
 
 const Sha256 = Schema.String.check(Schema.isPattern(SHA256_PATTERN));
 const ByteCount = Schema.Int.check(Schema.isGreaterThan(0));
@@ -36,6 +36,7 @@ export const InstallationManifest = Schema.Struct({
   format_version: Schema.Literal(FORMAT_VERSION),
   is_preview: Schema.Boolean,
   ...ReleaseDescriptor.fields,
+  postgres_migrations: Schema.optionalKey(PostgresMigrations),
   repository: Schema.Literal(RELEASE_REPOSITORY),
   module_files: Schema.Array(Artifact),
   runtime_files: Schema.Array(RuntimeFile),

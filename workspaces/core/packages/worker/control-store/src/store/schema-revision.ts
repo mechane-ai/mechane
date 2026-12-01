@@ -7,9 +7,19 @@ import { DOMAIN_MIGRATIONS } from './schema.ts';
 const MigrationRow = Schema.Struct({ version: Schema.Number, checksum: StoredChecksum });
 export type MigrationRow = typeof MigrationRow.Type;
 
-const EXPECTED_MIGRATION_CHECKSUMS: ReadonlyArray<string> = DOMAIN_MIGRATIONS.map((migration) =>
-  createHash('sha256').update(migration.sql).digest('hex'),
-);
+type RolloutMode = 'rolling' | 'cutover';
+type PostgresMigration = { readonly version: number; readonly sql: string; readonly rollout?: RolloutMode };
+const UNCLASSIFIED_MIGRATION_COUNT = 21;
+
+export const postgresMigrations = DOMAIN_MIGRATIONS.map(({ version, sql, rollout }: PostgresMigration) => {
+  const checksum = createHash('sha256').update(sql).digest('hex');
+
+  if (version <= UNCLASSIFIED_MIGRATION_COUNT) {
+    return { version, checksum, rollout: 'unclassified' };
+  }
+
+  return { version, checksum, rollout };
+});
 
 export function validateAppliedMigrations(applied: ReadonlyArray<MigrationRow>): void {
   for (const [index, migration] of DOMAIN_MIGRATIONS.entries()) {
@@ -23,7 +33,7 @@ export function validateAppliedMigrations(applied: ReadonlyArray<MigrationRow>):
       throw new Error('Database migration history is not contiguous');
     }
 
-    const checksum = EXPECTED_MIGRATION_CHECKSUMS[index];
+    const checksum = postgresMigrations[index]?.checksum;
 
     if (checksum !== undefined && recorded.checksum !== checksum) {
       throw new Error(`Applied database migration ${recorded.version} changed`);

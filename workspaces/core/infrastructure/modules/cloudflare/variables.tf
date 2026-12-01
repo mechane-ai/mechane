@@ -137,8 +137,8 @@ variable "sandboxes" {
   }
 
   validation {
-    condition     = var.sandboxes.max_instances >= 1 && floor(var.sandboxes.max_instances) == var.sandboxes.max_instances
-    error_message = "Compute capacity must be a positive integer."
+    condition     = var.sandboxes.max_instances >= 0 && floor(var.sandboxes.max_instances) == var.sandboxes.max_instances
+    error_message = "Compute capacity must be a nonnegative integer."
   }
 
   validation {

@@ -38,6 +38,12 @@ A cache hit does not prove the input closure, so confirm that a changed input in
 
 ## Local adaptations
 
+Exercise installed guest crash recovery in the existing command-recovery and file-restoration scenarios against
+the built candidate. Give each failure one owning check. A PR proposing recurring coverage elsewhere must identify
+the distinct regression that the existing check misses and why that stage can observe it. Use the hosted deploy for
+release identity, readiness, linked assets and changed provider behavior. Keep timing investigations and repeated
+fault-injection campaigns on demand.
+
 Run commands from the factory root after `.config/bootstrap.sh`. `mise run check:static` checks source without rebuilding
 runtime artifacts; `mise run check:fast` selects affected behavior; `mise run check` runs the complete source graph.
 Automatic Check selects the source checks described in

@@ -1,6 +1,14 @@
-import { Redacted } from 'effect';
+import { Redacted, Schema } from 'effect';
 import type { SettingsEnvironment } from './environment.ts';
 import { processEnvironment, requiredSetting } from './environment.ts';
+
+export function loadMigrationDescriptionPath(): string | undefined {
+  const environment = processEnvironment();
+
+  return Schema.decodeUnknownSync(Schema.UndefinedOr(Schema.NonEmptyString))(
+    environment['MECHANE_MIGRATION_DESCRIPTION_PATH'],
+  );
+}
 
 type DatabaseSettingsInput = { readonly environment?: SettingsEnvironment };
 

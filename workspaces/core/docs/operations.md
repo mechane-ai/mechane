@@ -27,6 +27,24 @@ changed hosted boundaries separately: celld cannot establish Cloudflare routing 
 retain their actual delivery and human-approval receipts. Record observed identities and remaining limits with delivery
 work rather than assembling another qualification path.
 
+## Postgres rollout
+
+Declare `rollout: 'rolling'` or `rollout: 'cutover'` on each new entry in the
+[Postgres migrations](../packages/worker/control-store/src/store/schema.ts). Regenerate the migration lock with
+`mise -C workspaces/core run locks`. The candidate reads the SQL checksums and rollout declarations from its compiled
+migration command. The qualified installation manifest carries both the migration lock and the command's inventory.
+
+A rolling migration must let the serving release continue reading and writing throughout the overlap. Before releasing
+one, use the serving Worker artifact and the candidate migration command against a disposable Postgres database. Verify
+existing records and a new write through authenticated routes after migration, while the same Worker still serves.
+Record the serving revision, the candidate identity and the affected operations with release evidence. Include the
+combined migration range when deployments can skip releases.
+
+The hosted plan compares the serving and target migration histories and checks the entire intervening range. A cutover
+or unclassified step requires the operator record below, even if an earlier deployment already applied that step and
+left the old Worker serving. A rolling database change can still share a deployment with a guest change that needs its
+own protection.
+
 ## Cutover
 
 Use a forward-only cutover when an authorized change replaces an execution owner or narrows stored data. Preserve actual

@@ -1,8 +1,8 @@
 import { RELEASE_REPOSITORY, releaseAssetUrl } from '@mechane/releases';
 import { Effect, Record } from 'effect';
 import { join } from 'node:path';
-import { FORMAT_VERSION } from '../constants.ts';
-import type { DistributionFailed } from '../errors.ts';
+import { DistributionStep, FORMAT_VERSION } from '../constants.ts';
+import { DistributionFailed } from '../errors.ts';
 import { assetName } from '../files/asset-name.ts';
 import { readDocument } from '../files/read-document.ts';
 import { RUNTIME_OUTPUT_FOLDER, RuntimeBuild } from '../runtime-artifact.ts';
@@ -24,6 +24,14 @@ export const installationManifest = Effect.fn('installationManifest')(function* 
   const { configuration: base, ...descriptor } = yield* distributionDescriptor({ commit, isPreview });
   const inventory = yield* runtimeInventory({ commit, isPreview });
   const build = yield* readDocument({ path: join(RUNTIME_OUTPUT_FOLDER, 'build.json'), schema: RuntimeBuild });
+
+  if (build.postgres_migrations === undefined) {
+    return yield* new DistributionFailed({
+      step: DistributionStep.Read,
+      reason: 'missing compiled Postgres migrations',
+    });
+  }
+
   const worker = yield* workerManifest({ base, checksum: descriptor.worker, inventory, build });
   const moduleFiles = yield* moduleManifest({ isPreview });
   const defaults = Record.remove(base.vars, 'MECHANE_ORIGIN');
@@ -41,5 +49,6 @@ export const installationManifest = Effect.fn('installationManifest')(function* 
     worker,
     guest: { url, sha256: guest.sha256, bytes: guest.bytes, digest: guest.digest },
     defaults,
+    postgres_migrations: build.postgres_migrations,
   };
 });

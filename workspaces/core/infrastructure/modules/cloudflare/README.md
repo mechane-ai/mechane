@@ -39,7 +39,9 @@ all live Durable Object classes and cumulative wire and migration history. Sandb
 ledger; MachineObject owns physical compute. The application uses Cloudflare's `durable_object` scheduling policy: the
 Worker selects the qualified image and instance type at startup. No scheduler image rollout is required.
 `sandboxes.max_instances` is enforced by the installation-wide Postgres admission ledger as well as each workspace's own
-quota. A held reservation is released only after provider absence is confirmed.
+quota. Set it to zero to hold new installed guest claims across every workspace. Existing guests can finish their
+commands and save their files. Restore the previous limit to admit new claims. A held reservation is released only after
+provider absence is confirmed.
 
 Native snapshots are disposable acceleration for an exact committed workspace, image and tool configuration. The
 portable checkpoint remains the authority and the fallback for expired or incompatible snapshots. The local celld path

@@ -74,9 +74,11 @@ export const verifyRuntimeRelease = Effect.fn('verifyRuntimeRelease')(function* 
       manifest.worker.modules.some((entry) => entry.path === module.path && entry.content_type === module.content_type),
     );
 
+  const hasMatchingMigrations = isDeepStrictEqual(build.postgres_migrations, manifest.postgres_migrations);
+
   const hasMatchingRuntimeMetadata = hasMatchingBuild && hasMatchingBuildModules && hasMatchingCommands;
 
-  if (!hasMatchingInventory || !hasMatchingRuntimeMetadata) {
+  if (!hasMatchingInventory || !hasMatchingRuntimeMetadata || !hasMatchingMigrations) {
     return yield* new DistributionFailed({
       step: DistributionStep.Verify,
       reason: 'runtime inventory or compiler provenance differs from this release',

@@ -23,6 +23,7 @@ const KeyringSchema = Schema.Struct({
 const DEFAULT_MAX_CONNECTIONS = 8;
 const DEFAULT_DAILY_CAP_MICROS = 50_000_000;
 const DEFAULT_MAX_MACHINES = 10;
+const ZERO_MACHINE_LIMIT: ReadonlySet<unknown> = new Set(['0', 0]);
 const DEFAULT_SANDBOX_IMAGE = 'ghcr.io/mechane-ai/worker-agent:latest';
 const DEFAULT_TENSORLAKE_API_URL = 'https://api.tensorlake.ai';
 const DEFAULT_MODAL_APP_NAME = 'mechane-sandboxes';
@@ -339,6 +340,17 @@ function optionalInteger(environment: RuntimeEnvironment, name: string, defaultV
   return parsed;
 }
 
+function installedMachineLimit(environment: RuntimeEnvironment): number {
+  const setting = 'MECHANE_MAX_MACHINES';
+  const value = environment[setting];
+
+  if (ZERO_MACHINE_LIMIT.has(value)) {
+    return 0;
+  }
+
+  return optionalInteger(environment, setting, DEFAULT_MAX_MACHINES);
+}
+
 export function loadRuntimeConfiguration({
   environment = process.env,
 }: { readonly environment?: RuntimeEnvironment } = {}): RuntimeConfiguration {
@@ -377,7 +389,7 @@ export function loadRuntimeConfiguration({
       'MECHANE_MAX_DAILY_ALLOWANCE_MICROS',
       DEFAULT_DAILY_CAP_MICROS,
     ),
-    maxMachines: optionalInteger(environment, 'MECHANE_MAX_MACHINES', DEFAULT_MAX_MACHINES),
+    maxMachines: installedMachineLimit(environment),
     managedMcp: readManagedMcpSettings(environment),
     publicOrigin: publicOrigin.origin,
     toolOrigin: toolOrigin.origin,

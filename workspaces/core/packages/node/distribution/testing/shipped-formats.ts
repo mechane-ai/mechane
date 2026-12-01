@@ -36,7 +36,11 @@ async function main(): Promise<void> {
   const migrations = await decodeLock(migrationText);
 
   assertPreserved({ name: 'wire', locked: wire, current: manifest.formats.wire });
-  assertPreserved({ name: 'migrations', locked: migrations, current: manifest.formats.migrations });
+  assert.deepEqual(
+    manifest.formats.migrations,
+    migrations,
+    'The built installation must carry the exact migration lock.',
+  );
 }
 
 type AssertPreservedInput = { readonly name: string; readonly locked: Lock; readonly current: Lock };

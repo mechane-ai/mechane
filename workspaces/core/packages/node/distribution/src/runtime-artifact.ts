@@ -42,10 +42,19 @@ export const WorkerModule = Schema.Struct({
   content_type: Schema.Literals([MediaType.JavaScriptModule, MediaType.WebAssembly]),
 });
 
+export const PostgresMigrations = Schema.Array(
+  Schema.Struct({
+    version: Schema.Int.check(Schema.isGreaterThan(0)),
+    checksum: ArtifactDigest.fields.sha256,
+    rollout: Schema.Literals(['unclassified', 'rolling', 'cutover']),
+  }),
+);
+
 export const RuntimeBuild = Schema.Struct({
   version: Release,
   revision: GitCommit,
   node_version: Schema.String.check(Schema.isPattern(/^\d+\.\d+\.\d+$/)),
+  postgres_migrations: Schema.optionalKey(PostgresMigrations),
   worker_modules: Schema.Array(Schema.Struct({ path: RuntimePath, content_type: WorkerModule.fields.content_type })),
 });
 

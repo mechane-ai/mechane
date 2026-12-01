@@ -73,6 +73,11 @@ commits the home and stops the machine. The next allocation restores the committ
 worker. An abrupt machine loss can lose changes made since the last checkpoint. The environment report records the saved
 generation, capture or restore progress, and any failure.
 
+For example, Bash can exit successfully after editing a file. On this runtime, use the normal stop operation and wait
+for its completed receipt to confirm the guest's final files were saved. The
+[guest recovery contract](../.contracts/122-developer-environments/CONTRACT.md#local-adaptations) defines what a release
+must demonstrate before it can promise that acknowledging the edit makes it recoverable.
+
 When you stop a persistent local stack or apply new environment source, the supervisor holds new launches and lets
 active workers finish. It waits for their files to be saved and their machines to stop before replacing the host. A
 failed save leaves the host available. The stack's `owner.json` identifies the session, allocation generation, and

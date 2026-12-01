@@ -17,3 +17,4 @@ export { isInstalledEnvironment, openGitTransfer, workerSessionSkills } from '@m
 export type { InstalledSession } from '@mechane/managed-store';
 export { migrateControlStore, openControlStore } from './store/database.ts';
 export type { ControlStore } from './store/database.ts';
+export { postgresMigrations } from './store/schema-revision.ts';

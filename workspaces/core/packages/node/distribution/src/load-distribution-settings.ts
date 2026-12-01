@@ -166,7 +166,7 @@ export const loadDistributionSettings = Effect.fn('loadDistributionSettings')(fu
       mode,
       folder: resolve(folder),
       inherited: Record.fromEntries(entries),
-      nodeExecutable: process.execPath,
+      nodeExecutable: distributionNodeExecutable(),
       reuseGuest: Option.some({ folder: resolve(fourthArgument), qualificationSha256: fifthArgument }),
     };
   }
@@ -179,7 +179,7 @@ export const loadDistributionSettings = Effect.fn('loadDistributionSettings')(fu
     mode,
     folder: resolve(folder),
     inherited: Record.fromEntries(entries),
-    nodeExecutable: process.execPath,
+    nodeExecutable: distributionNodeExecutable(),
     argument,
     shardTarget: fourthArgument,
     ciQualification,
@@ -187,3 +187,7 @@ export const loadDistributionSettings = Effect.fn('loadDistributionSettings')(fu
     reuseGuest: Option.none(),
   };
 });
+
+export function distributionNodeExecutable(): string {
+  return process.execPath;
+}
