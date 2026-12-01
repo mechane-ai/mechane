@@ -99,6 +99,7 @@ jobs:
       build_attempt: ${{ steps.inventory.outputs.build_attempt }}
       shard_matrix: ${{ steps.matrix.outputs.shard_matrix }}
       qualification: ${{ steps.matrix.outputs.qualification }}
+      release_base: ${{ steps.guest.outputs.base_commit }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -347,6 +348,8 @@ jobs:
       - name: Qualify infrastructure and shipped-format checks
         env:
           ARTIFACTS_SHA256: ${{ needs.build.outputs.artifacts_sha256 }}
+          INFRASTRUCTURE_RELEASE_BASE: ${{ needs.build.outputs.qualification == '--ci-release' && needs.build.outputs.release_base || '' }}
+          GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
           mise -C workspaces/core run distribution:accept-static -- "$CANDIDATE_DIRECTORY" "$ARTIFACTS_SHA256" \

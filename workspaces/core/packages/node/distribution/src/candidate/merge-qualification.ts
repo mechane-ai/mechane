@@ -209,6 +209,14 @@ export const mergeQualification = Effect.fn('mergeQualification')(function* ({
   const loaded: Array<LoadedShard> = [];
 
   const coverage = settings.ciQualification ?? 'full';
+
+  if (staticReceipt.published_provider !== undefined && coverage !== 'release') {
+    return yield* new DistributionFailed({
+      step: DistributionStep.Verify,
+      reason: 'published infrastructure reuse requires release coverage',
+    });
+  }
+
   const shards = qualificationShards(coverage);
   const expectedGuarantees: Array<string> = [];
 
@@ -313,6 +321,7 @@ export const mergeQualification = Effect.fn('mergeQualification')(function* ({
       { name: 'qualification-guest-image.log', contents: guestShard.receipt.guest_image_log },
       { name: 'qualification-artifact-scenarios.log', contents: combinedLog },
     ],
+    publishedProvider: staticReceipt.published_provider,
     catalog: { count: expectedGuarantees.length, guarantees: expectedGuarantees },
     coverage,
     guestImage: candidate.manifest.guest.digest,

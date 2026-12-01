@@ -99,7 +99,12 @@ export async function writeAcceptanceEvidence({
     {
       ...binding,
       name: 'complete',
-      details: { command: ['mise', 'run', 'check:static'], infrastructure: 'infrastructure:verify' },
+      details: {
+        command: ['mise', 'run', 'check:static'],
+        infrastructure: checked.publishedProvider ?? 'infrastructure:verify',
+        module_validation: 'tofu validate',
+        configuration_tests: 'tofu test',
+      },
     },
     {
       ...binding,

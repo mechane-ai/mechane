@@ -3,6 +3,7 @@ import { GitCommit } from '@mechane/records';
 import { Schema } from 'effect';
 import { QUALIFICATION_FORMAT_VERSION, QUALIFICATION_SHARDS } from '../constants.ts';
 import type { QualificationCoverage, QualificationShard } from '../constants.ts';
+import { PublishedProvider } from './published-provider.ts';
 
 export const CatalogSummary = Schema.Struct({
   count: Schema.Int.check(Schema.isGreaterThan(0)),
@@ -33,6 +34,7 @@ export type CandidateChecks = {
   readonly guestImage: string;
   readonly cli: string;
   readonly tools: QualificationTools;
+  readonly publishedProvider?: PublishedProvider | undefined;
 };
 
 export const ShardReceipt = Schema.Struct({
@@ -64,6 +66,7 @@ export const StaticReceipt = Schema.Struct({
   artifacts: Schema.Struct({ path: Schema.Literal('artifacts.json'), ...ArtifactDigest.fields }),
   installation: Schema.Struct({ path: Schema.Literal('installation.json'), ...ArtifactDigest.fields }),
   worker_sha256: ArtifactDigest.fields.sha256,
+  published_provider: Schema.optionalKey(PublishedProvider),
   static_log_file: Schema.Literal(STATIC_LOG_NAME),
   static_log_sha256: ArtifactDigest.fields.sha256,
   formats_log_file: Schema.Literal(FORMATS_LOG_NAME),

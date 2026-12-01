@@ -19,6 +19,7 @@ import type { ArtifactReceipt } from '../schemas.ts';
 import type { DistributionSettings, FileDigest, VerificationScope } from '../types.ts';
 import { verifyDistribution } from '../verify/verify-distribution.ts';
 import { verifyQualifiedDistribution } from '../verify/verify-qualified-distribution.ts';
+import type { PublishedProvider } from './published-provider.ts';
 import type { CandidateChecks, QualificationTools } from './shard-schema.ts';
 import { writeAcceptanceEvidence } from './write-acceptance-evidence.ts';
 
@@ -66,6 +67,7 @@ type StaticChecksInput = {
   readonly settings: DistributionSettings;
   readonly module: string;
   readonly temporary: string;
+  readonly publishedProvider?: PublishedProvider | undefined;
 };
 
 type WithModuleInput<T> = {
@@ -296,12 +298,17 @@ export async function runStaticAndFormatChecks({
   settings,
   module,
   temporary,
+  publishedProvider,
 }: StaticChecksInput): Promise<ReadonlyArray<RetainedLog>> {
-  const staticLog = await executeDistributionCommand({
-    settings,
-    command: 'mise',
-    args: ['-C', CORE_FOLDER, 'run', 'infrastructure:verify', module],
-  });
+  const args = ['-C', CORE_FOLDER, 'run', 'infrastructure:verify', '--'];
+
+  if (publishedProvider !== undefined) {
+    args.push('--published-provider');
+  }
+
+  args.push(module);
+
+  const staticLog = await executeDistributionCommand({ settings, command: 'mise', args });
 
   const formats = await executeDistributionCommand({
     settings,

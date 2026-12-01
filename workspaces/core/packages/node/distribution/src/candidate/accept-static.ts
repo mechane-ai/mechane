@@ -12,6 +12,8 @@ import {
   verifyCandidateUnchanged,
   withExtractedModule,
 } from './candidate-context.ts';
+import { selectPublishedProvider } from './published-provider.ts';
+import type { PublishedProvider } from './published-provider.ts';
 import { FORMATS_LOG_NAME, STATIC_LOG_NAME, STATIC_RECEIPT_NAME, StaticReceipt } from './shard-schema.ts';
 
 /** Runs infrastructure and shipped-format checks in parallel with smoke shards and seals their receipt. */
@@ -19,6 +21,7 @@ export const acceptStatic = Effect.fn('acceptStatic')(function* ({
   settings,
 }: DistributionInput): Effect.fn.Return<StaticReceipt, DistributionFailed> {
   const candidate = yield* verifyAcceptanceCandidate({ settings, scope: 'core' });
+  const publishedProvider = selectPublishedProvider(settings.infrastructureReleaseBase);
 
   const logs = yield* Effect.tryPromise({
     try: () =>
@@ -26,7 +29,13 @@ export const acceptStatic = Effect.fn('acceptStatic')(function* ({
         settings,
         manifest: candidate.manifest,
         release: candidate.release,
-        run: async ({ temporary, module }) => await runStaticAndFormatChecks({ settings, module, temporary }),
+        run: async ({ temporary, module }) =>
+          await runStaticAndFormatChecks({
+            settings,
+            module,
+            temporary,
+            publishedProvider: publishedProvider ?? undefined,
+          }),
       }),
     catch: (cause) => new DistributionFailed({ step: DistributionStep.Command, reason: String(cause) }),
   });
@@ -53,12 +62,22 @@ export const acceptStatic = Effect.fn('acceptStatic')(function* ({
     catch: (cause) => new DistributionFailed({ step: DistributionStep.Write, reason: String(cause) }),
   });
 
+  let providerRecord: { readonly published_provider?: PublishedProvider } = {};
+
+  if (
+    publishedProvider !== null &&
+    staticEntry.contents.split('\n').includes('Using signed published Mechane provider.')
+  ) {
+    providerRecord = { published_provider: publishedProvider };
+  }
+
   const receipt = yield* Schema.decodeUnknownEffect(StaticReceipt)({
     format_version: QUALIFICATION_FORMAT_VERSION,
     public_commit: candidate.source,
     artifacts: { path: 'artifacts.json', ...artifacts },
     installation: { path: 'installation.json', ...installation },
     worker_sha256: candidate.manifest.worker.sha256,
+    ...providerRecord,
     static_log_file: STATIC_LOG_NAME,
     static_log_sha256: sha256Hex({ contents: staticEntry.contents }),
     formats_log_file: FORMATS_LOG_NAME,

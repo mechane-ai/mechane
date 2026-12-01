@@ -23,6 +23,17 @@ const INHERITED_NAMES = [
   'MISE_TRUSTED_CONFIG_PATHS',
 ] as const;
 
+function readInfrastructureReleaseBase(mode: DistributionMode): string | undefined {
+  const isRuntimeCandidate =
+    process.env['GITHUB_WORKFLOW_REF']?.split('@')[0] === 'mechane-ai/mechane/.github/workflows/runtime-candidate.yml';
+
+  if (mode !== DistributionMode.AcceptStatic || process.env['GITHUB_ACTIONS'] !== 'true' || !isRuntimeCandidate) {
+    return undefined;
+  }
+
+  return process.env['INFRASTRUCTURE_RELEASE_BASE'];
+}
+
 const OUTPUT_URL: Readonly<URL> = new URL('../../../../dist/distribution', import.meta.url);
 const OUTPUT_FOLDER = fileURLToPath(OUTPUT_URL);
 
@@ -172,6 +183,7 @@ export const loadDistributionSettings = Effect.fn('loadDistributionSettings')(fu
     argument,
     shardTarget: fourthArgument,
     ciQualification,
+    infrastructureReleaseBase: readInfrastructureReleaseBase(mode),
     reuseGuest: Option.none(),
   };
 });

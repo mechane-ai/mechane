@@ -19,6 +19,7 @@ export type DistributionSettings = {
   readonly shardTarget?: string | undefined;
   readonly ciQualification?: QualificationCoverage | undefined;
   readonly reuseGuest: Option.Option<GuestReuseSelection>;
+  readonly infrastructureReleaseBase?: string | undefined;
 };
 
 /** Settings shared by the distribution command implementations. */

@@ -42,9 +42,11 @@ serialized task state and inspection output. Public replies and reactions requir
 
 Retain checks for consequential failures under [test curation](.contracts/001-test-curation/CONTRACT.md). Preserve
 existing smoke coverage and follow its approval requirements before changing the scenario catalog. Checks call no paid
-models or cloud accounts. Runtime candidate acceptance runs its declared coverage profile against one immutable build.
-The full catalog remains available locally and on demand. Promotion reuses the qualified bytes. A cached development
-result does not replace final acceptance.
+models or cloud accounts.
+
+Runtime candidate acceptance runs its declared coverage profile against one immutable build. The full catalog remains
+available locally and on demand. Promotion reuses the qualified bytes. A cached development result does not replace
+final acceptance.
 
 Keep secrets and installation state outside source. Publishing artifacts, running paid models, and deploying services
 require explicit operator authorization.
