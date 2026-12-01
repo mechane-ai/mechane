@@ -50,7 +50,7 @@ only_elements_version_changed() {
   [[ "$previous" == "$current" ]]
 }
 
-if [[ -n "$base" && "$base" != "$head" ]]; then
+if [[ -n "$base" && "$base" != "$head" ]] && checked_base; then
   changed=$(mktemp)
   trap 'rm -f "$changed"' EXIT
   if git diff --no-renames --name-only -z "$base" "$head" -- >"$changed" && [[ -s "$changed" ]]; then
@@ -117,7 +117,7 @@ if [[ -n "$base" && "$base" != "$head" ]]; then
           ;;
       esac
     done <"$changed"
-    if [[ "$selected" != full ]] && checked_base; then
+    if [[ "$selected" != full ]]; then
       git diff --check "$base" "$head" --
       scope=$selected
     fi

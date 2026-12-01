@@ -18,13 +18,34 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
-          fetch-depth: 0
+          fetch-depth: ${{ github.event_name == 'pull_request' && 2 || 0 }}
       - name: Select source checks
         id: plan
         env:
           EVENT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           GH_TOKEN: ${{ github.token }}
         run: bash .config/check-source.sh
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        if: github.event_name == 'pull_request' && (steps.plan.outputs.scope == 'product' || steps.plan.outputs.scope == 'full')
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - uses: ./.github/actions/setup
+        if: github.event_name == 'pull_request' && steps.plan.outputs.scope == 'browser'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          tools: node pnpm
+          install-packages: 'false'
+      - name: Install locked source check tools
+        if: github.event_name == 'pull_request' && steps.plan.outputs.scope == 'browser'
+        working-directory: workspaces/core
+        run: mise exec -- pnpm --filter @mechane/core --fail-if-no-match install --frozen-lockfile --ignore-scripts
+      - name: Check browser pull request syntax and formatting
+        if: github.event_name == 'pull_request' && steps.plan.outputs.scope == 'browser'
+        env:
+          CHECK_BASE: ${{ steps.plan.outputs.base }}
+        run: mise exec -- bash .config/check-browser-pr.sh "$CHECK_BASE"
       - uses: ./.github/actions/setup
         if: steps.plan.outputs.scope == 'shell'
         env:
@@ -36,7 +57,7 @@ jobs:
         if: steps.plan.outputs.scope == 'shell'
         run: mise exec -- shellcheck .config/deploy-hosted.sh
       - uses: ./.github/actions/setup
-        if: steps.plan.outputs.scope == 'product' || steps.plan.outputs.scope == 'browser'
+        if: steps.plan.outputs.scope == 'product' || (github.event_name != 'pull_request' && steps.plan.outputs.scope == 'browser')
         env:
           GITHUB_TOKEN: ${{ github.token }}
         with:
@@ -47,7 +68,7 @@ jobs:
           MECHANE_BASE_BRANCH: ${{ steps.plan.outputs.base }}
         run: mise -C workspaces/core run check:source
       - name: Check affected browser source
-        if: steps.plan.outputs.scope == 'browser'
+        if: github.event_name != 'pull_request' && steps.plan.outputs.scope == 'browser'
         env:
           MECHANE_BASE_BRANCH: ${{ steps.plan.outputs.base }}
         run: mise -C workspaces/core run check:browser

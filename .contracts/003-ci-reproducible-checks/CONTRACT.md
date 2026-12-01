@@ -49,7 +49,8 @@ the checked publisher assigns a runtime version, or when an operator selects a s
 requires the canonical acceptance of the candidate's exact built artifacts.
 The root `mise.toml` pins Node, pnpm, Bun, Go, OpenTofu, celld, Tenet, ev-grep, ShellCheck and actionlint.
 `workspaces/core/pnpm-lock.yaml` pins package dependencies, including the TypeScript lint tools, and `mise run setup`
-installs them with `--frozen-lockfile`. `mise.toml` does not repeat package dependency versions.
+installs them with `--frozen-lockfile`. The browser pull request check uses a frozen install of the root workspace's
+tools with lifecycle scripts disabled. `mise.toml` does not repeat package dependency versions.
 `.config/bootstrap.sh` verifies the mise binary against the SHA-256 digests it records, and `mise.lock` records every other tool's URL and checksum per platform; `locked = true` in `mise.toml` refuses a tool the lock does not record.
 Repository-local `activate_aggressive = true` keeps those pinned executables ahead of inherited system tools in task shells and subprocesses. The public exporter preserves and requires that setting; resolving a pinned binary for a direct `mise exec` call alone does not qualify nested commands.
 The pins check of `mise -C workspaces/core run checks` fails when the bootstrap's `mise_version`, the workspace manifest's `packageManager`, the sandbox image's Node release, or the local supervisor's expected celld version differs from `mise.toml`.

@@ -42,17 +42,21 @@ Confirm that check jobs receive no production credentials and no cache authority
 
 The Check workflow runs one required job on `ubuntu-24.04` in both repositories. The
 [source check selector](../../.config/check-source.sh) compares the checkout with the exact push predecessor or pull
-request merge commit's target parent. A successful main push Check in the same repository must confirm that base before selecting part
-of the graph. Manual runs, unknown paths, removed paths, and unavailable receipts use the complete static graph.
-The selected commit caps the ratchet baselines when available.
+request merge commit's target parent. A successful main push Check in the same repository must confirm that base
+before selecting part of the graph. Pull requests initially fetch the merge commit and its parents. Product checks
+and full fallbacks fetch complete history. Manual runs and unavailable receipts run the complete static graph and
+both infrastructure source checks. With a checked base, unknown or removed paths run the complete static graph
+and select infrastructure checks from that exact diff. The selected commit caps the ratchet baselines when available.
 
 Recognized prose changes get Git diff validation. Hosted deployment shell edits get pinned ShellCheck, and affected
 provider and OpenTofu inputs get focused source checks. Recognized product edits get types, formatting, rule and
 reference checks, native tests, and type-aware lint of changed files and importers from the newly generated boundary
-graph. Browser changes run browser type checking and skip unrelated native and reference checks. The browser path accepts
-Elements manifest edits only when the release version is the sole change. Complete lint, Knip and duplicate detection
-remain part of local static checks and the public candidate's parallel source check. Elements production builds and complete provider
-qualification run with their release paths. The Check workflow starts no runtime services and uploads no release assets.
+graph. A browser-only pull request checks its changed source with the pinned formatter, parser and syntax rules.
+The main push runs browser type checking, the boundary graph and affected type-aware lint before source export. The
+browser path accepts Elements manifest edits only when the release version is the sole change. Complete lint, Knip
+and duplicate detection remain part of local static checks and the public candidate's parallel source check.
+Elements production builds and complete provider qualification run with their release paths. The Check workflow
+starts no runtime services and uploads no release assets.
 It grants read-only contents and Actions access, pins third-party actions, and restores no cache.
 Concurrency cancels only superseded pull-request runs. Manual and push runs use distinct groups.
 The owned checks reject unpinned third-party actions, local action paths outside `.github/actions`, and workflows without `permissions`.
