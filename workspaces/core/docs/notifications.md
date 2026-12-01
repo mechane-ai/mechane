@@ -67,7 +67,7 @@ membership and authority to use the target session before delivering pending wor
 the session admitted the input. Task completion and external operation receipts remain with their owning services.
 
 An agent can use installed CLI tools and skills from its session environment. For an example, see the
-[Exo CLI skill](https://exo.mechane.workers.dev/cli/SKILL.md).
+[exo CLI skill](https://exo.systems/cli/SKILL.md).
 
 ## Reconnect
 
