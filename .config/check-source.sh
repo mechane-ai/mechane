@@ -22,12 +22,23 @@ case "${GITHUB_EVENT_NAME:-}" in
     ;;
 esac
 
-# Require a completed main push Check for the exact base before selecting a subset.
+# Only main's first-parent history can supply a successful baseline for the whole diff.
 checked_base() {
-  local result
-  result=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/check.yml/runs?branch=main&event=push&head_sha=$base&status=success&per_page=1" \
-    --jq ".workflow_runs[] | select(.path == \".github/workflows/check.yml\" and .event == \"push\" and .head_branch == \"main\" and .head_sha == \"$base\" and .conclusion == \"success\") | .repository.id") || return 1
-  [[ "$result" == "$GITHUB_REPOSITORY_ID" ]]
+  local runs ancestors ancestor
+  runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/check.yml/runs?branch=main&event=push&status=success&per_page=32" |
+    jq -er --arg repo "$GITHUB_REPOSITORY_ID" '.workflow_runs[]
+      | select(.path == ".github/workflows/check.yml" and .event == "push" and .head_branch == "main"
+        and .status == "completed" and .conclusion == "success"
+        and (.repository.id | tostring) == $repo and (.head_repository.id | tostring) == $repo)
+      | .head_sha') || return 1
+  ancestors=$(git rev-list --first-parent --max-count=16 "$1") || return 1
+  for ancestor in $ancestors; do
+    if grep -Fxq "$ancestor" <<< "$runs"; then
+      printf '%s\n' "$ancestor"
+      return 0
+    fi
+  done
+  return 1
 }
 
 # Ambient declarations may affect files outside the import graph.
@@ -50,7 +61,8 @@ only_elements_version_changed() {
   [[ "$previous" == "$current" ]]
 }
 
-if [[ -n "$base" && "$base" != "$head" ]] && checked_base; then
+if [[ -n "$base" && "$base" != "$head" ]] && verified=$(checked_base "$base"); then
+  base=$verified
   changed=$(mktemp)
   trap 'rm -f "$changed"' EXIT
   if git diff --no-renames --name-only -z "$base" "$head" -- >"$changed" && [[ -s "$changed" ]]; then

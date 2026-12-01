@@ -41,11 +41,13 @@ Confirm that check jobs receive no production credentials and no cache authority
 ## Local adaptations
 
 The Check workflow runs one required job on `ubuntu-24.04` in both repositories. The
-[source check selector](../../.config/check-source.sh) compares the checkout with the exact push predecessor or pull
-request merge commit's target parent. A successful main push Check in the same repository must confirm that base
-before selecting part of the graph. Pull requests initially fetch the merge commit and its parents. Product checks
-and full fallbacks fetch complete history. Manual runs and unavailable receipts run the complete static graph and
-both infrastructure source checks. With a checked base, unknown or removed paths run the complete static graph
+[source check selector](../../.config/check-source.sh) compares the checkout with the nearest verified first-parent ancestor of
+the push predecessor or pull request's target parent. It considers up to sixteen commits and requires a successful
+main push Check from the same repository. This includes all intervening changes when the target parent's check is
+still running.
+
+Pull requests fetch enough history for this selection. Product checks and full fallbacks fetch complete history.
+Manual runs and unavailable receipts run the complete static graph and both infrastructure source checks. With a checked base, unknown or removed paths run the complete static graph
 and select infrastructure checks from that exact diff. The selected commit caps the ratchet baselines when available.
 
 Recognized prose changes get Git diff validation. Hosted deployment shell edits get pinned ShellCheck, and affected
