@@ -164,6 +164,12 @@ at session admission. Commit the expiring dispatch lease before calling the sess
 occurrence UUID, and an expired dispatch cannot acknowledge its replacement. Keep external task state and provider
 credentials outside the routine.
 
+A scheduled deployment opens a fresh pinned session on each 5-field POSIX cron occurrence in its declared IANA timezone
+or on an explicit manual run. Persist due dispatches under `FOR UPDATE SKIP LOCKED` with expiring leases, enforce at
+most one recorded run per `(workspace_id, deployment_id, scheduled_at)`, and keep write-only Git tokens encrypted via
+the workspace keyring without returning them on any read or update. Auto-pause the deployment atomically on fatal
+scheduled run errors while keeping transient rejections and infrastructure retries active without duplicating sessions.
+
 ## Checks
 
 Use two sessions and two distinguishable contexts on the same agent. Hold A at an external call, run B, return A's

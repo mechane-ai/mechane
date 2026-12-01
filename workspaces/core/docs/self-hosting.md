@@ -6,8 +6,9 @@ agent works on one thread. When one thread needs a tool result or a human decisi
 to the session, thread and tool call that requested it.
 
 Each session has its own history and computer. Attach a memory store to share knowledge across sessions. Schedule a
-[routine](notifications.md#schedule-a-routine) to wake the session with instructions at a fixed interval. Install tools
-and skills in the session to work with external services.
+[routine](notifications.md#schedule-a-routine) to wake an existing session at a fixed interval, or create a Managed
+Agents deployment (`/v1/deployments`) to start a fresh pinned session on a 5-field POSIX cron schedule or on demand.
+Install tools and skills in the session to work with external services.
 
 The installation runs a Cloudflare application Worker, Console assets, Durable Objects, a checkpoint bucket and
 containers. Pi runs each thread's execution. Standard Postgres stores identities, resource definitions and grants.
