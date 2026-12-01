@@ -6,6 +6,7 @@ export {
   GuestScope,
   WORKSPACE_MAX_BYTES,
   WORKSPACE_ARCHIVE_MAX_BYTES,
+  WORKSPACE_DIFFERENTIAL_MAX_BYTES,
   HostMachineStatus,
   GUEST_PORT,
   INSTALLED_WORKSPACE_PATH,
@@ -63,6 +64,9 @@ export {
   SandboxAction,
   SandboxPhase,
   SandboxArchive,
+  WorkspaceArchiveBaseline,
+  WorkspaceArchiveSegment,
+  WorkspaceDifferentialArchive,
   SandboxRequest,
   SandboxReport,
   SANDBOX_ARCHIVE_PART_BYTES,
@@ -116,7 +120,13 @@ export {
 } from './processes/process.schemas.ts';
 export { PROCESS_MAX_INSTANCES, PROCESS_HISTORY_MAX_ENTRIES } from './processes/constants.ts';
 export { guestProcessPath, guestProcessesPath } from './processes/guest-process-path.ts';
-export { ArchiveMode, WorkspaceArchiveRequest } from './workspace-archive.ts';
+export {
+  ArchiveMode,
+  WorkspaceArchiveRequest,
+  checkpointArchiveSegment,
+  sameWorkspaceBaseline,
+  workspaceRestoreSize,
+} from './workspace-archive.ts';
 export { SandboxToolTarget, SANDBOX_TOOL_LIMITS } from './tools/constants.ts';
 export { SandboxTool, SandboxTools, SandboxToolArchive, SandboxToolsVariable } from './tools/schemas.ts';
 
@@ -172,8 +182,13 @@ export {
 } from './startup.ts';
 export {
   MANAGED_WORK_PATH,
+  MANAGED_WORK_DURABILITY_HEADER,
+  MANAGED_WORK_DURABILITY_VERSION,
   MANAGED_WORK_FINGERPRINT_HEADER,
   MANAGED_WORK_MAX_BYTES,
+  MachineObjectId,
+  ManagedGuestReplacement,
+  type ManagedGuestReplacementReceipt,
   ManagedSandboxWorkAction,
   ManagedWorkerAllocation,
   ManagedWorkerClaim,
@@ -205,3 +220,16 @@ export {
   InstalledCompletionPage,
   InstalledProcessCompletion,
 } from './installed-process-completion.ts';
+export {
+  INSTALLED_TOOL_CHECKPOINT,
+  INSTALLED_TOOL_DELIVERY,
+  INSTALLED_TOOL_RECOVERY,
+  InstalledToolDelivery,
+  InstalledToolReceipt,
+  InstalledToolRecovery,
+  InstalledToolResult,
+  InstalledToolResultKind,
+  installedToolResultId,
+  InstalledToolSubmission,
+  MANAGED_EXECUTION_REQUEST_MAX_BYTES,
+} from './installed-tool-checkpoint.ts';

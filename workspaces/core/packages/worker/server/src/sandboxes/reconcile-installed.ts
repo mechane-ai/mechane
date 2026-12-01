@@ -18,15 +18,20 @@ type AllocationCheck = InstalledSession & {
   readonly action: 'start' | 'touch' | 'release';
 };
 
-async function reconcileAllocation({ store, configuration }: ReconcileContext, allocation: AllocationCheck) {
+async function reconcileAllocation(
+  { store, configuration }: ReconcileContext,
+  allocation: AllocationCheck,
+): Promise<boolean> {
   const backend = resolveSandboxBackend(configuration);
 
   if (backend.kind === 'none') {
     if (allocation.action === 'release') {
       await store.managed.worker.allocations.confirmRelease(allocation);
+
+      return true;
     }
 
-    return;
+    return false;
   }
 
   if (backend.kind === 'adapter') {
@@ -41,13 +46,13 @@ async function reconcileAllocation({ store, configuration }: ReconcileContext, a
 
       await store.managed.worker.allocations.confirmRelease(allocation);
 
-      return;
+      return true;
     }
 
     if (allocation.action === 'start' || allocation.providerSandboxId === null) {
       await resumeInstalledStartup({ store, configuration }, allocation);
 
-      return;
+      return false;
     }
 
     const current = await backend.adapter.status({ sandboxId: allocation.providerSandboxId });
@@ -56,7 +61,7 @@ async function reconcileAllocation({ store, configuration }: ReconcileContext, a
       await resumeInstalledStartup({ store, configuration }, allocation);
     }
 
-    return;
+    return false;
   }
 
   const binding = {
@@ -71,28 +76,48 @@ async function reconcileAllocation({ store, configuration }: ReconcileContext, a
     await releaseManagedSandboxWorker(binding);
     await store.managed.worker.allocations.confirmRelease(allocation);
 
-    return;
+    return true;
   }
 
   if (allocation.action === 'start') {
-    await resumeInstalledStartup({ store, configuration }, allocation);
-
-    return;
+    return await resumeInstalledStartup({ store, configuration }, allocation);
   }
 
-  await touchManagedSandboxWorker(binding);
+  return await releaseLostInstalledAllocation({ store, configuration }, binding);
 }
 
 type StartupScope = InstalledSession & { readonly generation: number };
 
+async function releaseLostInstalledAllocation(
+  { store, configuration }: ReconcileContext,
+  allocation: StartupScope,
+): Promise<boolean> {
+  const isLost = await touchManagedSandboxWorker({ ...allocation, sandbox: configuration.sandbox });
+
+  if (!isLost) {
+    return false;
+  }
+
+  return await expireLostInstalledAllocation({ store, configuration }, allocation);
+}
+
+async function expireLostInstalledAllocation(
+  { store, configuration }: ReconcileContext,
+  allocation: StartupScope,
+): Promise<boolean> {
+  await store.managed.worker.allocations.expireLost(allocation);
+
+  return await reconcileInstalledRelease({ store, configuration, ...allocation });
+}
+
 export async function resumeInstalledStartup(
   { store, configuration }: ReconcileContext,
   scope: StartupScope,
-): Promise<void> {
+): Promise<boolean> {
   const backend = resolveSandboxBackend(configuration);
 
   if (backend.kind === 'none') {
-    return;
+    return false;
   }
 
   const apiOrigin = configuration.toolOrigin;
@@ -104,7 +129,7 @@ export async function resumeInstalledStartup(
   });
 
   if (grant === null) {
-    return;
+    return false;
   }
 
   const { workspaceId, environmentId, sessionId, generation } = scope;
@@ -134,10 +159,10 @@ export async function resumeInstalledStartup(
       sandboxId: handle.sandboxId,
     });
 
-    return;
+    return false;
   }
 
-  await startManagedSandboxWorker({
+  const isLost = await startManagedSandboxWorker({
     workspaceId,
     environmentId,
     sessionId,
@@ -149,6 +174,8 @@ export async function resumeInstalledStartup(
     }),
     sandbox: configuration.sandbox,
   });
+
+  return isLost && (await expireLostInstalledAllocation({ store, configuration }, scope));
 }
 
 export async function destroyExternalSandboxSession({
@@ -203,7 +230,15 @@ export async function waitForInstalledRelease(input: ReconcileContext & Installe
 
   const target = { ...input, generation: current.generation };
 
-  return await awaitInstalledProgress(() => reconcileInstalledRelease(target));
+  return await awaitInstalledProgress(async () => {
+    if (current.state === 'active' && resolveSandboxBackend(input.configuration).kind === 'cloudflare') {
+      if (await releaseLostInstalledAllocation(input, target)) {
+        return true;
+      }
+    }
+
+    return await reconcileInstalledRelease(target);
+  });
 }
 
 export async function reconcileInstalledAllocations({
@@ -215,11 +250,7 @@ export async function reconcileInstalledAllocations({
   const due = await store.managed.worker.allocations.due({ maxRows });
 
   const results = await Promise.allSettled(
-    due.map(async (allocation) => {
-      await reconcileAllocation({ store, configuration }, allocation);
-
-      return allocation.action === 'release';
-    }),
+    due.map((allocation) => reconcileAllocation({ store, configuration }, allocation)),
   );
 
   if (results.some((result) => result.status === 'fulfilled' && result.value)) {

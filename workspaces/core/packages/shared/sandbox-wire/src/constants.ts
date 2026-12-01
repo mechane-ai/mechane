@@ -43,6 +43,8 @@ export const GuestScope = { Container: 'container', Process: 'process' } as cons
 export const WORKSPACE_MAX_BYTES = 2048 * BYTES_PER_MEBIBYTE;
 /** The largest compressed archive accepted for a portable checkpoint. */
 export const WORKSPACE_ARCHIVE_MAX_BYTES = 2048 * BYTES_PER_MEBIBYTE;
+/** A larger differential is replaced by a new full baseline. */
+export const WORKSPACE_DIFFERENTIAL_MAX_BYTES = 32 * BYTES_PER_MEBIBYTE;
 
 /** The variables a provider starts a guest with, keyed by the guest's settings field. */
 export const GUEST_VARIABLES = {

@@ -21,7 +21,7 @@ export const answerCapabilities = Effect.fn('answerCapabilities')(function* ({
   }
 
   const schema = Schema.fromJsonString(GuestCapabilities);
-  const body = Schema.encodeSync(schema)({ isCheckpointSupported: true });
+  const body = Schema.encodeSync(schema)({ isCheckpointSupported: true, isToolDurabilitySupported: true });
 
   return { status: HttpStatusCode.Ok, headers: { [HttpHeader.ContentType]: MediaType.Json }, body };
 });

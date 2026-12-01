@@ -7,8 +7,9 @@ import type { ObserveStartupPhase } from '../bootstrap/startup-progress.ts';
 import { WorkspaceFailed } from '../errors.ts';
 import type { WorkspaceRestoreInput } from '../types.ts';
 import { prepareHomeCache } from '../workspace/prepare-home-cache.ts';
-import { WORKSPACE_TRANSFER_TIMEOUT } from './constants.ts';
+import { ARCHIVE_FILE, WORKSPACE_TRANSFER_TIMEOUT } from './constants.ts';
 import { joinArchive } from './join-archive.ts';
+import { restoreDifferential } from './restore-differential.ts';
 
 /** Only a verified archive may replace the new machine's home, before the machine becomes ready. */
 type RestoreWorkspaceInput = WorkspaceRestoreInput & { readonly onPhase: ObserveStartupPhase };
@@ -21,7 +22,16 @@ export const restoreWorkspace = Effect.fn('restoreWorkspace')(function* (
 
   input.onPhase({ phase: StartupPhase.Verify, tool });
 
-  const archive = yield* joinArchive(input);
+  if ('baseline' in input.archive) {
+    yield* restoreDifferential({ ...input, archive: input.archive });
+    yield* prepareHomeCache(settings);
+
+    input.onPhase({ phase: StartupPhase.Ready, tool });
+
+    return;
+  }
+
+  const archive = yield* joinArchive({ ...input, archive: input.archive, firstPart: 0, filename: ARCHIVE_FILE });
 
   input.onPhase({ phase: StartupPhase.Extract, tool });
 

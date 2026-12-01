@@ -32,6 +32,7 @@ export function remoteContainerProvider({ machine, tools, onStartupExit }: Remot
       return machine.stop(encoded);
     },
     isAbsent: ({ machineId }) => machine.isAbsent({ machineId }),
+    confirmsIdentity: ({ machineId }) => machine.confirmsIdentity({ machineId }),
     snapshotReport: async ({ machineId }) => {
       const report = await machine.snapshotReport({ machineId });
 

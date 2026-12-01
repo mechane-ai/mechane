@@ -1,5 +1,5 @@
 import { FileCheckpointPurpose, FileCheckpointResult } from '@mechane/sandbox-store';
-import { SandboxStopPhase } from '@mechane/sandbox-wire';
+import { checkpointArchiveSegment, SandboxStopPhase } from '@mechane/sandbox-wire';
 import { DateTime, Option } from 'effect';
 import { publishGenerationManifest } from '../workspace/generation-manifest.ts';
 import { assertCheckpointDeadline } from './checkpoint-deadline.ts';
@@ -16,7 +16,7 @@ export async function commitCheckpoint({
 }: ArchivedCheckpointInput): Promise<void> {
   const { generation, parent, machineId } = checkpoint;
 
-  if (!isCurrentCheckpoint({ store, checkpoint }) || checkpoint.part !== archive.parts) {
+  if (!isCurrentCheckpoint({ store, checkpoint }) || checkpoint.part !== checkpointArchiveSegment({ archive }).parts) {
     return;
   }
 

@@ -137,7 +137,7 @@ export async function registerManagedSessionWork(
      SELECT EXISTS (SELECT 1 FROM lost) AS "isRecoveringLease",
        (EXISTS (SELECT 1 FROM admitted) OR EXISTS (
          SELECT 1 FROM mechane.managed_work WHERE workspace_id=$2 AND session_id=$4 AND stopped_at IS NULL
-           AND (state='queued' OR (installation_owned AND state='starting' AND NOT effects_exposed)
+           AND (state='queued' OR (installation_owned AND (state='active' OR (state='starting' AND NOT effects_exposed)))
              OR lease_until<=clock_timestamp()))) AS "isReady"`,
     [managedId('work'), input.workspaceId, session.environment_id, input.sessionId],
   );

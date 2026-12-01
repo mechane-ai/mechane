@@ -1,3 +1,4 @@
+import { SandboxProvider } from '@mechane/deployment';
 import {
   BrowserEvidenceProgress,
   EvidenceArtifact,
@@ -12,6 +13,7 @@ import {
   BrowserRequestReused,
   FileCheckpointIdentityReused,
   FileCheckpointPurpose,
+  FileCheckpointResult,
   MachineStatus,
   openSandboxStore,
   ProcessIdentityReused,
@@ -29,6 +31,11 @@ import {
   InstalledCompletionCursor,
   InstalledCompletionObservation,
   InstalledCompletionPage,
+  InstalledToolDelivery,
+  InstalledToolReceipt,
+  InstalledToolRecovery,
+  InstalledToolSubmission,
+  ManagedGuestReplacement,
   OptionalExecutionEnvironment,
   ProcessHandle,
   ProcessId,
@@ -64,7 +71,12 @@ import {
   SandboxStopReceipt,
   StartupFailure,
 } from '@mechane/sandbox-wire';
-import type { InstalledProcessCompletion, ManagedWorkerClaimWire, RunExecutionInput } from '@mechane/sandbox-wire';
+import type {
+  InstalledProcessCompletion,
+  ManagedGuestReplacementReceipt,
+  ManagedWorkerClaimWire,
+  RunExecutionInput,
+} from '@mechane/sandbox-wire';
 import { afterSettling, capturePromise } from '@mechane/utilities';
 import { DurableObject } from 'cloudflare:workers';
 import { DateTime, Duration, Option, Result, Schema } from 'effect';
@@ -75,6 +87,12 @@ import { runBrowser } from './browser/run-browser.ts';
 import { CapacityRefused, machineCapacity } from './capacity/machine-capacity.ts';
 import { advanceCheckpoint } from './checkpoints/advance-checkpoint.ts';
 import { prepareAutomaticCheckpoint } from './checkpoints/automatic-checkpoint.ts';
+import {
+  acknowledgeInstalledTool,
+  nextInstalledToolReceipt,
+  prepareInstalledToolCheckpoint,
+  readInstalledToolCheckpoint,
+} from './checkpoints/installed-tool-checkpoint.ts';
 import { runFileCheckpoint } from './checkpoints/run-file-checkpoint.ts';
 import { resumeRecoveryCheckpoint } from './checkpoints/run-recovery-checkpoint.ts';
 import { observeBackgroundWork } from './completions/observe-background-work.ts';
@@ -112,6 +130,7 @@ import { observeManagedProcess, startManagedProcess } from './processes/managed-
 import { machineProvider } from './providers/machine-provider.ts';
 import { sandboxSettings } from './providers/sandbox-settings.ts';
 import { sandboxCalls } from './sandbox-calls.ts';
+import { machineStub } from './service/machine-settings.ts';
 import { createManagedMachineController, ManagedAllocationInactive } from './service/managed-machine-controller.ts';
 import { serveEvidenceContent } from './service/serve-evidence-content.ts';
 import type { MachineIdInput, MachineProvider, WorkspaceFiles } from './types.ts';
@@ -125,6 +144,7 @@ import {
   startInstalledWorkspace,
   touchInstalledWorkspace,
 } from './workspace/installed-session-workspace.ts';
+import { observeInstalledMachineLoss } from './workspace/observe-installed-machine-loss.ts';
 import { releaseWorkspaceGeneration } from './workspace/release-workspace.ts';
 import { requestSandboxStop } from './workspace/request-sandbox-stop.ts';
 import { recordFailedDrain, resumeIdleWorkspace } from './workspace/resume-idle-workspace.ts';
@@ -132,9 +152,18 @@ import { retireWorkspace } from './workspace/retire-workspace.ts';
 
 type OwnerMode = { readonly isInstalled: boolean };
 type ManagedGeneration = { readonly generation: number };
+type ManagedReplaceInput = { readonly input: typeof ManagedGuestReplacement.Encoded };
+
 type ScopedInput = Partial<ManagedGeneration>;
 type ScopedCall<T> = { readonly generation: ScopedInput['generation']; readonly run: () => Promise<T> };
-type ManagedStartInput = ManagedGeneration & { readonly claim: ManagedWorkerClaimWire };
+
+type ManagedToolCheckpointInput = ManagedGeneration &
+  typeof InstalledToolRecovery.Encoded & { readonly submission: typeof InstalledToolSubmission.Encoded };
+
+type ManagedStartInput = ManagedGeneration & {
+  readonly claim: ManagedWorkerClaimWire;
+  readonly isToolDurabilityEnforced: boolean;
+};
 
 type ProcessSubmissionInput = typeof SandboxProcessSubmission.Encoded &
   ScopedInput &
@@ -243,14 +272,14 @@ export class SandboxObject extends DurableObject<SandboxEnvironment> {
 
     this.#managed = createManagedMachineController({
       storage: state.storage,
-      observed: (claim) => this.#calls.run({ run: () => observeInstalledWorkspace({ ...resources, claim }) }),
-      start: (claim, beforeHandoff) =>
+      observed: (input) => this.#calls.run({ run: () => observeInstalledWorkspace({ ...resources, ...input }) }),
+      start: ({ claim, beforeHandoff, isToolDurabilityEnforced }) =>
         this.#calls.run({
           run: async () => {
             this.#requireOwnerMode({ isInstalled: true });
 
             admission.isActive = true;
-            const promise = startInstalledWorkspace({ ...resources, claim, beforeHandoff });
+            const promise = startInstalledWorkspace({ ...resources, claim, beforeHandoff, isToolDurabilityEnforced });
 
             return await afterSettling({
               promise,
@@ -324,10 +353,10 @@ export class SandboxObject extends DurableObject<SandboxEnvironment> {
     Result.getOrThrow(failure);
   }
 
-  async managedStart({ generation, claim }: ManagedStartInput): Promise<number> {
+  async managedStart({ generation, claim, isToolDurabilityEnforced }: ManagedStartInput): Promise<number> {
     this.#requireOwnerMode({ isInstalled: true });
 
-    return await this.#managed.start({ generation, claim });
+    return await this.#managed.start({ generation, claim, isToolDurabilityEnforced });
   }
 
   async managedTouch({ generation }: ManagedGeneration): Promise<number> {
@@ -340,6 +369,68 @@ export class SandboxObject extends DurableObject<SandboxEnvironment> {
     this.#requireOwnerMode({ isInstalled: true });
 
     return await this.#managed.release({ generation });
+  }
+
+  async managedReplace({ input }: ManagedReplaceInput): Promise<ManagedGuestReplacementReceipt | null> {
+    const request = Schema.decodeUnknownSync(ManagedGuestReplacement)(input);
+    const { generation, machineId, imageDigest, workspaceGeneration } = request;
+
+    if (this.#providerName !== SandboxProvider.Container) {
+      return null;
+    }
+
+    return await this.#runScoped({
+      generation,
+      run: async () => {
+        const live = this.#store.liveMachine();
+
+        const isExpectedMachine = Option.exists(
+          live,
+          (machine) => machine.id === machineId && machine.status === MachineStatus.Ready,
+        );
+
+        const reservation = this.#capacity.reservation();
+
+        const isHeld = Option.exists(
+          reservation,
+          (held) => held.machineId === machineId && held.phase === ReservationPhase.Held,
+        );
+
+        if (!isExpectedMachine || !isHeld) {
+          return null;
+        }
+
+        const admission = this.#store.installedMachineRecovery({ machineId });
+
+        const isRecoverable = Option.exists(
+          admission,
+          (admitted) => !admitted.isLost && Option.contains(admitted.generation, workspaceGeneration),
+        );
+
+        if (!isRecoverable) {
+          return null;
+        }
+
+        const { head, recovery } = this.#store.workspace();
+        const hasExpectedHead = Option.exists(head, (committed) => committed.generation === workspaceGeneration);
+
+        if (!hasExpectedHead || Option.isSome(recovery)) {
+          return null;
+        }
+
+        const name = this.ctx.id.toString();
+        const machine = machineStub({ environment: this.env, name });
+
+        const receipt = await machine.retire({ machineId, imageDigest });
+        const destroyed = Option.fromNullOr(receipt);
+
+        if (Option.isSome(destroyed)) {
+          await observeInstalledMachineLoss({ store: this.#store, provider: this.#provider });
+        }
+
+        return receipt;
+      },
+    });
   }
 
   async managedDestroy(): Promise<number> {
@@ -452,6 +543,82 @@ export class SandboxObject extends DurableObject<SandboxEnvironment> {
     await this.#armBackground();
 
     return Schema.encodeSync(SandboxCheckpointResult)(result);
+  }
+
+  async managedToolCheckpoint({
+    generation,
+    workId,
+    submission,
+  }: ManagedToolCheckpointInput): Promise<typeof SandboxCheckpointResult.Encoded> {
+    const action = Schema.decodeUnknownSync(InstalledToolSubmission)(submission);
+    const identity = Schema.decodeUnknownSync(InstalledToolRecovery)({ workId });
+
+    const promise = this.#runScoped({
+      generation,
+      run: async () => {
+        if ('toolId' in action) {
+          return readInstalledToolCheckpoint({ store: this.#store, workId: identity.workId, toolId: action.toolId });
+        }
+
+        return await prepareInstalledToolCheckpoint({
+          store: this.#store,
+          provider: this.#provider,
+          workspace: this.#workspace,
+          workId: identity.workId,
+          event: action.event,
+        });
+      },
+    });
+
+    const outcome = await capturePromise({ promise });
+
+    await this.#armBackground();
+
+    if (Result.isFailure(outcome) && Schema.is(FileCheckpointIdentityReused)(outcome.failure)) {
+      const result = FileCheckpointResult.cases.Failed.make({ reason: 'The tool result changed after staging' });
+
+      return Schema.encodeSync(SandboxCheckpointResult)(result);
+    }
+
+    const result = Result.getOrThrow(outcome);
+
+    return Schema.encodeSync(SandboxCheckpointResult)(result);
+  }
+
+  async nextInstalledToolResult({
+    workId,
+  }: typeof InstalledToolRecovery.Encoded): Promise<typeof InstalledToolReceipt.Encoded | null> {
+    const identity = Schema.decodeUnknownSync(InstalledToolRecovery)({ workId });
+
+    const receipt = await this.#calls.run({
+      run: async () => {
+        this.#requireOwnerMode({ isInstalled: true });
+
+        return await nextInstalledToolReceipt({ store: this.#store, workspace: this.#workspace, ...identity });
+      },
+    });
+
+    const result = Option.fromNullOr(receipt);
+    const encode = Schema.encodeSync(InstalledToolReceipt);
+    const encoded = Option.map(result, encode);
+
+    return Option.getOrNull(encoded);
+  }
+
+  async deliverInstalledToolResult({
+    workId,
+    toolId,
+  }: typeof InstalledToolRecovery.Encoded & typeof InstalledToolDelivery.Encoded): Promise<void> {
+    const identity = Schema.decodeUnknownSync(InstalledToolRecovery)({ workId });
+    const delivery = Schema.decodeUnknownSync(InstalledToolDelivery)({ toolId });
+
+    await this.#calls.run({
+      run: async () => {
+        this.#requireOwnerMode({ isInstalled: true });
+
+        await acknowledgeInstalledTool({ store: this.#store, workspace: this.#workspace, ...identity, ...delivery });
+      },
+    });
   }
 
   async managedRepairCheckpoint({
@@ -1321,7 +1488,11 @@ export class SandboxObject extends DurableObject<SandboxEnvironment> {
         requestSandboxStop({ store: this.#store, origin: SandboxStopOrigin.Explicit });
       }
 
-      if (committed && FileCheckpointPurpose.guards.Automatic(checkpoint.value.purpose)) {
+      if (
+        committed &&
+        (FileCheckpointPurpose.guards.Automatic(checkpoint.value.purpose) ||
+          FileCheckpointPurpose.guards.InstalledTool(checkpoint.value.purpose))
+      ) {
         const guest = await this.#provider.connect({ machineId: checkpoint.value.machineId });
 
         if (Option.isSome(guest)) {

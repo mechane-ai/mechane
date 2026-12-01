@@ -29,8 +29,6 @@ export async function dispatchInstalledSession({
     return { hasReleasedCapacity: false };
   }
 
-  await reconcileLostWork({ store, sessions, workspaceId, environmentId, sessionId });
-
   const hasReleasedCapacity = await waitForInstalledRelease({
     store,
     configuration,
@@ -38,6 +36,8 @@ export async function dispatchInstalledSession({
     environmentId,
     sessionId,
   });
+
+  await reconcileLostWork({ store, sessions, configuration, workspaceId, environmentId, sessionId });
 
   const apiOrigin = configuration.toolOrigin;
 

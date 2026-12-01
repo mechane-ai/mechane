@@ -2,6 +2,7 @@ import { RecordId } from '@mechane/records';
 import { Option, Schema } from 'effect';
 import { SandboxRecoveryCheckpointRequest } from './checkpoint.ts';
 import { ExecutionEnvironment } from './execution-environment.ts';
+import { INSTALLED_TOOL_CHECKPOINT } from './installed-tool-checkpoint.ts';
 import { MANAGED_WORK_PATH, ManagedWorkerAllocation } from './managed-work.ts';
 import type { ManagedWorkerClaim } from './managed-work.ts';
 import type { SandboxOwner } from './sandbox-owner.ts';
@@ -39,6 +40,7 @@ const operations: ReadonlyMap<string, Access> = new Map([
   ['GET workspace', 'observe'],
   ['GET allocation', 'observe'],
   ['POST workspace/recovery-checkpoints/:id', 'repair'],
+  [`POST ${INSTALLED_TOOL_CHECKPOINT}`, 'tool'],
   ['GET workspace/checkpoints/:id', 'observe'],
   ['GET workspace/recovery-checkpoints/:id', 'observe'],
   ['GET stop/:id', 'observe'],

@@ -1,4 +1,4 @@
-import type { Deferred } from 'effect';
+import type { Deferred, Option } from 'effect';
 import type { ChildProcessByStdio } from 'node:child_process';
 import type { Readable } from 'node:stream';
 import type { WorkspaceFailed } from '../errors.ts';
@@ -9,3 +9,5 @@ export type ArchiveProcess = {
   readonly child: ChildProcessByStdio<null, Readable, Readable>;
   readonly exited: Deferred.Deferred<void, WorkspaceFailed>;
 };
+
+export type ArchiveWriteOptions = { readonly snapshotFile: Option.Option<string> };

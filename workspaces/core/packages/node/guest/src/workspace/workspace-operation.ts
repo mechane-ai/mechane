@@ -11,7 +11,9 @@ import { readWorkspaceBody } from './read-workspace-body.ts';
 
 type WorkspaceOperationInput = WorkspaceFilesInput &
   WorkspaceRequest &
-  Pick<ArchiveWorkspaceInput, 'ownedProcessGroups' | 'retainFreeze'> & { readonly onRestorePhase: ObserveStartupPhase };
+  Pick<ArchiveWorkspaceInput, 'ownedProcessGroups' | 'retainFreeze' | 'baselineCache'> & {
+    readonly onRestorePhase: ObserveStartupPhase;
+  };
 
 /** Archive transfer metadata uses the decoded record form on the guest wire. */
 const ArchiveRecord = Schema.toType(SandboxArchive);

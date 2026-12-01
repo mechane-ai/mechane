@@ -123,7 +123,13 @@ async function pollWork(input: WorkRequest, workspaceId: string, environmentId: 
   const pollInput = { workspaceId, environmentId, reclaimAfterMilliseconds, origin: input.origin };
 
   try {
-    await reconcileLostWork({ sessions: input.sessions, store: input.store, workspaceId, environmentId });
+    await reconcileLostWork({
+      sessions: input.sessions,
+      store: input.store,
+      configuration: input.configuration,
+      workspaceId,
+      environmentId,
+    });
   } catch (failure) {
     const available = await worker.poll(pollInput);
 

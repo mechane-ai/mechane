@@ -641,6 +641,13 @@ export async function startLocalStack(options: StackOptions): Promise<LocalStack
 
         return resources.gateway.registerFixturePrefix(answer);
       },
+      interceptGuestResults: (input) => {
+        if (resources.gateway === undefined) {
+          throw new Error('Guest result fixtures require the owned local container stack');
+        }
+
+        return resources.gateway.interceptResults(input);
+      },
       restart,
       stop,
     };

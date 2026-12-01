@@ -263,6 +263,7 @@ function checkpointProvider({ guest }: { readonly guest: GuestConnection }): Mac
       return Option.some(guest);
     },
     isAbsent: async () => false,
+    confirmsIdentity: async () => false,
     stop: unexpectedCheckpointOperation,
     restoredWorkspace: async () => false,
     snapshotReport: async () => Option.none(),

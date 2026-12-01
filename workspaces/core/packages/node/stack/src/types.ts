@@ -168,6 +168,8 @@ export type LocalSandbox = {
   readonly close: (deadlineMs?: number) => Promise<void>;
 };
 
+export type GuestResultFixture = { readonly sessionId: string; readonly answer: HttpHandler };
+
 export type LocalStack = {
   readonly origin: URL;
   readonly bootstrapWorkspaceId: typeof WorkspaceId.Encoded;
@@ -187,6 +189,7 @@ export type LocalStack = {
   readonly captureFailure: (label: string) => Promise<string>;
   readonly registerGuestFixture: (answer: HttpHandler) => GuestHttpFixture;
   readonly registerGuestFixturePrefix: (answer: HttpHandler) => GuestHttpFixture;
+  readonly interceptGuestResults: (input: GuestResultFixture) => () => void;
   readonly restart: (input?: RestartOptions) => Promise<void>;
   readonly stop: () => Promise<void>;
 };

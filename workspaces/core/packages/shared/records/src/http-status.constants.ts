@@ -19,6 +19,7 @@ export const HttpStatusCode = {
   NotAcceptable: 406,
   RequestTimedOut: 408,
   Conflict: 409,
+  Gone: 410,
   PreconditionFailed: 412,
   RangeNotSatisfiable: 416,
   PayloadTooLarge: 413,

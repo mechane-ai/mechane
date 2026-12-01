@@ -1,28 +1,41 @@
-import { HttpHeader, HttpMethod, HttpStatusCode, MediaType } from '@mechane/records';
-import { evidenceOwnerKey, MachineStatus } from '@mechane/sandbox-store';
+import { Bytes, HttpHeader, HttpMethod, HttpStatusCode, MediaType } from '@mechane/records';
+import { evidenceOwnerKey, FileCheckpointResult, MachineStatus } from '@mechane/sandbox-store';
 import {
+  GuestCapabilities,
   GuestSegment,
+  MANAGED_WORK_DURABILITY_HEADER,
+  MANAGED_WORK_DURABILITY_VERSION,
   MANAGED_WORK_FINGERPRINT_HEADER,
   SandboxStopOrigin,
   SandboxStopPhase,
 } from '@mechane/sandbox-wire';
 import type { ManagedWorkerClaimWire, SandboxOwner } from '@mechane/sandbox-wire';
-import { waitFor } from '@mechane/utilities';
-import { Array, DateTime, Duration, Option } from 'effect';
+import { capturePromise, waitFor } from '@mechane/utilities';
+import { Array, DateTime, Duration, Option, Result, Schema } from 'effect';
 import { createHash } from 'node:crypto';
-import { readyInteractiveMachine } from '../machines/ready-interactive-machine.ts';
+import { advanceCheckpoint } from '../checkpoints/advance-checkpoint.ts';
+import { checkpointInactiveEnvironment } from '../checkpoints/checkpoint-inactive-environment.ts';
+import { boundGuestResponse } from '../files/bound-guest-response.ts';
+import { prepareInteractiveMachine } from '../machines/ready-interactive-machine.ts';
 import type { GuestConnection, MachineIdInput, ProviderStepInput, WorkspaceProviderStepInput } from '../types.ts';
 import { advanceSandboxStop } from './advance-sandbox-stop.ts';
+import { observeInstalledMachineLoss } from './observe-installed-machine-loss.ts';
 import { requestSandboxStop } from './request-sandbox-stop.ts';
 import { workspaceOwnerKey } from './workspace-part-key.ts';
 
 type ClaimInput = WorkspaceProviderStepInput & { readonly claim: ManagedWorkerClaimWire };
-type LaunchInput = ClaimInput & { readonly beforeHandoff: () => Promise<void> };
+type TransportMode = { readonly isToolDurabilityEnforced: boolean };
+type ObserveInput = ClaimInput & TransportMode & { readonly canRetryHandoff: boolean };
+type LaunchInput = ClaimInput & TransportMode & { readonly beforeHandoff: () => Promise<void> };
+
 type ConnectedMachine = MachineIdInput & { readonly guest: GuestConnection };
 type GuestWorkInput = ConnectedMachine & { readonly init: RequestInit };
 type StopPhysicalInput = MachineIdInput & Pick<ProviderStepInput, 'provider'>;
 type DestroyInput = WorkspaceProviderStepInput & { readonly owner: SandboxOwner };
 
+const GuestCapabilitiesJson = Schema.fromJsonString(GuestCapabilities);
+const CAPABILITIES_MAX_BYTES = Bytes.make(1024);
+const CAPABILITIES_TIMEOUT = Duration.seconds(2);
 const START_SLICE = Duration.seconds(8);
 const START_RETRY = Duration.millis(250);
 const DELETE_MAX_KEYS = 1000;
@@ -45,10 +58,16 @@ async function requestWorker({ guest, machineId, init }: GuestWorkInput): Promis
   return response.status;
 }
 
-export async function startInstalledWorkspace({ claim, beforeHandoff, ...input }: LaunchInput): Promise<number> {
+export async function startInstalledWorkspace({
+  claim,
+  beforeHandoff,
+  isToolDurabilityEnforced,
+  ...input
+}: LaunchInput): Promise<number> {
   const started = DateTime.nowUnsafe();
   const deadline = DateTime.addDuration(started, START_SLICE);
-  let machine = await readyInteractiveMachine(input);
+  const admission = { ...input, canOpenInstalledMachine: true };
+  let machine = await prepareInteractiveMachine(admission);
 
   while (Option.isNone(machine)) {
     const now = DateTime.nowUnsafe();
@@ -60,7 +79,7 @@ export async function startInstalledWorkspace({ claim, beforeHandoff, ...input }
 
     await waitFor({ span: START_RETRY });
 
-    machine = await readyInteractiveMachine(input);
+    machine = await prepareInteractiveMachine(admission);
   }
 
   const machineId = machine.value.id;
@@ -70,25 +89,81 @@ export async function startInstalledWorkspace({ claim, beforeHandoff, ...input }
     return HttpStatusCode.Unavailable;
   }
 
+  // A missed capability probe retains the guest's protection while the negotiated result transport still checkpoints.
+  const canRecoverOnLoss =
+    isToolDurabilityEnforced &&
+    (await input.provider.confirmsIdentity({ machineId })) &&
+    (await supportsToolDurability({ guest: guest.value, machineId }));
+
+  const { store } = input;
+  const live = store.liveMachine();
+
+  if (!Option.exists(live, ({ id, status }) => id === machineId && status === MachineStatus.Ready)) {
+    return HttpStatusCode.Unavailable;
+  }
+
+  const state = store.workspace();
+  const baseline = Option.map(state.head, ({ generation }) => generation);
+  const proposed = Option.some(baseline);
+  const generation = Option.filter(proposed, () => canRecoverOnLoss);
   const now = DateTime.nowUnsafe();
 
-  input.store.noteWorkspaceActivity({ now });
-
-  const body = JSON.stringify(claim);
+  store.bindInstalledBaseline({ machineId, generation });
+  store.noteWorkspaceActivity({ now });
 
   await beforeHandoff();
 
-  return await requestWorker({
-    guest: guest.value,
-    machineId,
-    init: { method: HttpMethod.Post, headers: { [HttpHeader.ContentType]: MediaType.Json }, body },
-  });
+  return await handoffWorker({ guest: guest.value, machineId, claim, isToolDurabilityEnforced });
+}
+
+async function handoffWorker({
+  guest,
+  machineId,
+  claim,
+  isToolDurabilityEnforced,
+}: ConnectedMachine & Pick<ClaimInput, 'claim'> & TransportMode): Promise<number> {
+  const body = JSON.stringify(claim);
+  const headers = new Headers({ [HttpHeader.ContentType]: MediaType.Json });
+
+  if (isToolDurabilityEnforced) {
+    headers.set(MANAGED_WORK_DURABILITY_HEADER, MANAGED_WORK_DURABILITY_VERSION);
+  }
+
+  return await requestWorker({ guest, machineId, init: { method: HttpMethod.Post, headers, body } });
+}
+
+function guestCapabilitiesPath({ machineId }: MachineIdInput): string {
+  return `/${GuestSegment.Machines}/${machineId}/${GuestSegment.Capabilities}`;
+}
+
+async function supportsToolDurability({ guest, machineId }: ConnectedMachine): Promise<boolean> {
+  const path = guestCapabilitiesPath({ machineId });
+  const timeout = Duration.toMillis(CAPABILITIES_TIMEOUT);
+  const signal = AbortSignal.timeout(timeout);
+  const promise = guest.fetch({ path, init: { signal } });
+  const received = await capturePromise({ promise });
+
+  if (Result.isFailure(received)) {
+    return false;
+  }
+
+  const response = boundGuestResponse({ response: received.success, maximumBytes: CAPABILITIES_MAX_BYTES });
+  const reading = response.text();
+  const body = await capturePromise({ promise: reading });
+
+  if (response.status !== HttpStatusCode.Ok || Result.isFailure(body)) {
+    return false;
+  }
+
+  const decoded = Schema.decodeUnknownResult(GuestCapabilitiesJson)(body.success);
+
+  return Result.isSuccess(decoded) && decoded.success.isToolDurabilitySupported === true;
 }
 
 async function liveInstalledGuest({ store, provider }: ProviderStepInput): Promise<Option.Option<ConnectedMachine>> {
   const live = store.liveMachine();
 
-  if (Option.isNone(live)) {
+  if (Option.isNone(live) || live.value.status !== MachineStatus.Ready) {
     return Option.none();
   }
 
@@ -98,11 +173,20 @@ async function liveInstalledGuest({ store, provider }: ProviderStepInput): Promi
   return Option.map(connection, (guest) => ({ machineId, guest }));
 }
 
-export async function observeInstalledWorkspace({ claim, ...input }: ClaimInput): Promise<boolean> {
+export async function observeInstalledWorkspace({
+  claim,
+  canRetryHandoff,
+  isToolDurabilityEnforced,
+  ...input
+}: ObserveInput): Promise<number> {
   const live = await liveInstalledGuest(input);
 
   if (Option.isNone(live)) {
-    return false;
+    if (await observeInstalledMachineLoss(input)) {
+      return HttpStatusCode.Gone;
+    }
+
+    return HttpStatusCode.Unavailable;
   }
 
   const fingerprint = createHash('sha256').update(claim.workSecret).digest('hex');
@@ -112,19 +196,30 @@ export async function observeInstalledWorkspace({ claim, ...input }: ClaimInput)
     init: { method: HttpMethod.Head, headers: { [MANAGED_WORK_FINGERPRINT_HEADER]: fingerprint } },
   });
 
-  return status === HttpStatusCode.NoContent;
-}
-
-export async function touchInstalledWorkspace({ store, provider }: WorkspaceProviderStepInput): Promise<boolean> {
-  const live = await liveInstalledGuest({ store, provider });
-
-  if (Option.isNone(live)) {
-    return false;
+  if (status === HttpStatusCode.NoContent) {
+    return HttpStatusCode.Accepted;
   }
 
-  const { machineId, guest } = live.value;
+  if (canRetryHandoff && status === HttpStatusCode.NotFound) {
+    // The original physical guest deduplicates this fingerprint, even after its worker exits.
+    return await handoffWorker({ ...live.value, claim, isToolDurabilityEnforced });
+  }
 
-  return await guest.health({ machineId });
+  return HttpStatusCode.Unavailable;
+}
+
+export async function touchInstalledWorkspace({ store, provider }: WorkspaceProviderStepInput): Promise<number> {
+  const live = await liveInstalledGuest({ store, provider });
+
+  if (Option.isSome(live) && (await live.value.guest.health({ machineId: live.value.machineId }))) {
+    return HttpStatusCode.NoContent;
+  }
+
+  if (await observeInstalledMachineLoss({ store, provider })) {
+    return HttpStatusCode.Gone;
+  }
+
+  return HttpStatusCode.Unavailable;
 }
 
 async function stopPhysicalMachine({ provider, machineId }: StopPhysicalInput): Promise<boolean> {
@@ -161,7 +256,12 @@ export async function releaseInstalledWorkspace({
     return true;
   }
 
-  const guest = await provider.connect({ machineId });
+  const isLost = await observeInstalledMachineLoss({ store, provider });
+  let guest = Option.none<GuestConnection>();
+
+  if (!isLost) {
+    guest = await provider.connect({ machineId });
+  }
 
   if (Option.isSome(guest)) {
     const quiet = await requestWorker({ guest: guest.value, machineId, init: { method: HttpMethod.Delete } });
@@ -169,11 +269,18 @@ export async function releaseInstalledWorkspace({
     if (quiet !== HttpStatusCode.NoContent) {
       return false;
     }
-  } else if (!(await provider.isAbsent({ machineId }))) {
-    return false;
+  } else {
+    if (!isLost && !(await observeInstalledMachineLoss({ store, provider }))) {
+      return false;
+    }
+
+    const input = { store, provider, workspace, machineId };
+
+    if (!(await settleLostCheckpoint(input))) {
+      return false;
+    }
   }
 
-  // Even a lost guest gets an observable stop/file outcome. Only positive physical absence releases capacity.
   requestSandboxStop({ store, origin: SandboxStopOrigin.Explicit });
 
   const stopped = await advanceSandboxStop({ store, provider, workspace, machineId });
@@ -191,6 +298,39 @@ export async function releaseInstalledWorkspace({
   }
 
   return stopped.phase === SandboxStopPhase.Completed && (await provider.isAbsent({ machineId }));
+}
+
+type LostCheckpointInput = WorkspaceProviderStepInput & MachineIdInput;
+
+async function settleLostCheckpoint({ store, provider, workspace, machineId }: LostCheckpointInput): Promise<boolean> {
+  const state = store.workspace();
+  const checkpoint = Option.filter(state.checkpoint, (value) => value.machineId === machineId);
+
+  if (Option.isSome(checkpoint)) {
+    await advanceCheckpoint({ store, provider, workspace, checkpoint: checkpoint.value });
+
+    const current = store.workspace();
+
+    if (Option.isSome(current.checkpoint)) {
+      return false;
+    }
+  }
+
+  const recovery = store.workspace().recovery;
+
+  if (Option.isSome(recovery) && recovery.value.machineId === machineId) {
+    const installed = store.installedMachineRecovery({ machineId });
+
+    if (Option.exists(installed, (value) => value.isLost)) {
+      const saved = checkpointInactiveEnvironment({ store });
+
+      if (!FileCheckpointResult.guards.Failed(saved)) {
+        store.clearLiveRecovery(recovery.value);
+      }
+    }
+  }
+
+  return true;
 }
 
 async function deletePrefix({ workspace, prefix }: PrefixInput): Promise<boolean> {

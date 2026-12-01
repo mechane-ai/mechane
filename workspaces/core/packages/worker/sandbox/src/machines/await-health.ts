@@ -1,6 +1,6 @@
 import { MachineId } from '@mechane/records';
 import { MachineStatus } from '@mechane/sandbox-store';
-import { StartupPhase, WorkspaceRestoreSource } from '@mechane/sandbox-wire';
+import { StartupPhase, workspaceRestoreSize, WorkspaceRestoreSource } from '@mechane/sandbox-wire';
 import { waitFor } from '@mechane/utilities';
 import { DateTime, Duration, Option } from 'effect';
 import { writeRestoreStageTiming } from '../output/write-sandbox-diagnostic.ts';
@@ -119,7 +119,8 @@ export async function awaitHealth({
         const sameMachine = restoration.machineId === machineId && restoration.generation === snapshot.generation;
 
         const complete =
-          restoration.source === WorkspaceRestoreSource.Native || restoration.part === snapshot.archive.parts;
+          restoration.source === WorkspaceRestoreSource.Native ||
+          restoration.part === workspaceRestoreSize({ archive: snapshot.archive }).parts;
 
         return sameMachine && complete;
       });
@@ -134,8 +135,23 @@ export async function awaitHealth({
 
   const now = DateTime.nowUnsafe();
 
-  store.advanceStartup({ machineId, phase: StartupPhase.Ready, now });
-  store.readyMachine({ machineId, now });
+  store.atomic({
+    run: () => {
+      const capacity = store.capacity();
+      const installed = Option.exists(capacity, ({ owner }) => owner.isInstalled === true);
+
+      if (installed) {
+        const baseline = Option.map(state.head, ({ generation }) => generation);
+
+        const generation = Option.some(baseline);
+
+        store.bindInstalledBaseline({ machineId, generation });
+      }
+
+      store.advanceStartup({ machineId, phase: StartupPhase.Ready, now });
+      store.readyMachine({ machineId, now });
+    },
+  });
 
   return true;
 }

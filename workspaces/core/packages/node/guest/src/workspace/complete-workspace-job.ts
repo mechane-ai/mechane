@@ -9,7 +9,7 @@ type RestorePhaseInput = { readonly onRestorePhase: ObserveStartupPhase };
 
 type CompleteWorkspaceJobInput = WorkspaceFilesInput &
   WorkspaceRequest &
-  Pick<ArchiveWorkspaceInput, 'ownedProcessGroups' | 'retainFreeze'> &
+  Pick<ArchiveWorkspaceInput, 'ownedProcessGroups' | 'retainFreeze' | 'baselineCache'> &
   RestorePhaseInput & { readonly result: Deferred.Deferred<ServedAnswer, WorkspaceFailed> };
 
 /** Retains an archive or restore result for later polls without ending the guest when that operation fails. */

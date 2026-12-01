@@ -39,7 +39,11 @@ export async function askGuest({
   await Match.valueTags(answer, {
     Settled: ({ receipt }) => store.settleExecution({ executionId, machineId, receipt, now }),
     Unsettled: async () => await endOutlived({ store, provider, execution, now }),
-    Lost: () => store.loseMachine({ machineId, now }),
+    Lost: async () => {
+      if (await provider.isAbsent({ machineId })) {
+        store.atomic({ run: () => store.confirmInstalledLoss({ machineId, now }) });
+      }
+    },
   });
 
   // The claim wrote the execution's row, which nothing deletes.

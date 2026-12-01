@@ -1,6 +1,6 @@
 import { HttpMethod } from '@mechane/records';
 import { FileCheckpointResult } from '@mechane/sandbox-store';
-import { WorkspaceStep } from '@mechane/sandbox-wire';
+import { checkpointArchiveSegment, WorkspaceStep } from '@mechane/sandbox-wire';
 import { capturePromise } from '@mechane/utilities';
 import { DateTime, Duration, Option, Result } from 'effect';
 import { Hex } from 'effect/encoding';
@@ -32,6 +32,7 @@ export async function uploadCheckpointPart({
   part,
 }: UploadCheckpointPartInput): Promise<void> {
   const { generation } = checkpoint;
+  const segment = checkpointArchiveSegment({ archive });
   const bytes = await readCheckpointPart({ store, checkpoint, archive, guest, part });
   const selectedPart = Option.some(part);
   const key = workspacePartKey({ owner: workspace.owner, generation, part: selectedPart });
@@ -43,7 +44,7 @@ export async function uploadCheckpointPart({
 
   const uploaded = await workspace.bucket.put(key, bytes, {
     sha256,
-    customMetadata: { archiveSha256: archive.sha256 },
+    customMetadata: { archiveSha256: segment.sha256 },
     onlyIf: { etagDoesNotMatch: '*' },
   });
 
@@ -72,7 +73,7 @@ export async function uploadCheckpointPart({
   const isMatching =
     Option.contains(size, bytes.byteLength) &&
     Option.contains(actual, expected) &&
-    Option.contains(archiveDigest, archive.sha256);
+    Option.contains(archiveDigest, segment.sha256);
 
   if (isMatching) {
     return;

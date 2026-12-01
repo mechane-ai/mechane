@@ -2,7 +2,7 @@ import { RemoteSandboxId } from '@mechane/records';
 import { RELEASE } from '@mechane/releases';
 import { FileCheckpointPurpose } from '@mechane/sandbox-store';
 import type { SandboxStore } from '@mechane/sandbox-store';
-import { SandboxPhase } from '@mechane/sandbox-wire';
+import { checkpointArchiveSegment, SandboxPhase } from '@mechane/sandbox-wire';
 import type { SandboxReport } from '@mechane/sandbox-wire';
 import { Option, Result } from 'effect';
 import { storedProcessSummaries } from './stored-process-summaries.ts';
@@ -60,7 +60,7 @@ function environmentState({ store }: StoreInput): SandboxReport['environment'] {
       machineId: value.machineId,
       startedAt: value.startedAt,
       uploadedParts: value.part,
-      totalParts: Option.map(value.archive, ({ parts }) => parts),
+      totalParts: Option.map(value.archive, (archive) => checkpointArchiveSegment({ archive }).parts),
     };
 
     return {

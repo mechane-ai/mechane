@@ -1,11 +1,11 @@
 import type { ManagedHttpRoute } from '@mechane/managed-protocol';
 import { HttpHeader, HttpStatusCode, MediaType } from '@mechane/records';
+import { MANAGED_EXECUTION_REQUEST_MAX_BYTES } from '@mechane/sandbox-wire';
 import { Option } from 'effect';
 import { readJsonBody, readTextBody } from '../http/body.ts';
 import { ManagedHttpError } from './http-error.ts';
 import { decodeManagedBody } from './request-input.ts';
 
-const EXECUTION_REQUEST_MAX_BYTES = 33_554_432;
 const MANAGED_BETA = 'managed-agents-2026-04-01';
 const MEMORY_BETA = 'agent-memory-2026-07-22';
 const SKILLS_BETA = 'skills-2025-10-02';
@@ -85,7 +85,7 @@ export async function managedBody(route: ManagedHttpRoute, request: Request) {
   }
 
   if (/^\/v1\/(?:sessions|agents|environments)(?:\/|$)/u.test(route.path)) {
-    return decodeManagedBody({ route, raw: await readJsonBody(request, EXECUTION_REQUEST_MAX_BYTES) });
+    return decodeManagedBody({ route, raw: await readJsonBody(request, MANAGED_EXECUTION_REQUEST_MAX_BYTES) });
   }
 
   return decodeManagedBody({ route, raw: await readJsonBody(request) });

@@ -5,7 +5,12 @@ import { Option } from 'effect';
 type InactiveEnvironmentInput = {
   readonly store: Pick<
     SandboxStore,
-    'workspace' | 'latestReadyMachine' | 'machineDrain' | 'fileCheckpointResult' | 'portableMaintenance'
+    | 'workspace'
+    | 'latestReadyMachine'
+    | 'machineDrain'
+    | 'fileCheckpointResult'
+    | 'portableMaintenance'
+    | 'installedMachineRecovery'
   >;
 };
 
@@ -18,6 +23,24 @@ export function checkpointInactiveEnvironment({ store }: InactiveEnvironmentInpu
     return Option.match(head, {
       onNone: () => FileCheckpointResult.cases.Unallocated.make({}),
       onSome: ({ generation }) => FileCheckpointResult.cases.Committed.make({ generation }),
+    });
+  }
+
+  const installed = store.installedMachineRecovery({ machineId: previousMachine.value.id });
+
+  if (Option.isSome(installed) && installed.value.isLost) {
+    const expected = installed.value.generation;
+
+    if (Option.isNone(expected) && Option.isNone(head)) {
+      return FileCheckpointResult.cases.Unallocated.make({});
+    }
+
+    if (Option.isSome(expected) && Option.exists(head, ({ generation }) => generation === expected.value)) {
+      return FileCheckpointResult.cases.Committed.make({ generation: expected.value });
+    }
+
+    return FileCheckpointResult.cases.Failed.make({
+      reason: 'The last committed generation for the lost installed machine is unavailable',
     });
   }
 

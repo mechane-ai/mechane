@@ -54,5 +54,12 @@ export async function authenticateManagedResourceWorker({ store, request, isTool
 
   const scope: ManagedScope = { workspaceId: caller.workspaceId, principalId: caller.principalId, isAdmin: false };
 
-  return { workspaceId: caller.workspaceId, sessionId: caller.sessionId, leaseId: caller.leaseId, scope };
+  return {
+    workspaceId: caller.workspaceId,
+    sessionId: caller.sessionId,
+    environmentId: caller.environmentId,
+    workId: caller.workId,
+    leaseId: caller.leaseId,
+    scope,
+  };
 }

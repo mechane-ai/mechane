@@ -1,4 +1,4 @@
-import type { SandboxArchive } from '@mechane/sandbox-wire';
+import type { WorkspaceArchiveSegment } from '@mechane/sandbox-wire';
 import { WorkspaceStep } from '@mechane/sandbox-wire';
 import { Effect } from 'effect';
 import type { Scope } from 'effect';
@@ -16,7 +16,7 @@ import { ARCHIVE_FILE } from './constants.ts';
 export const splitArchive = Effect.fn('splitArchive')(function* ({
   folder,
   generation,
-}: WorkspaceFilesInput): Effect.fn.Return<SandboxArchive, WorkspaceFailed, Scope.Scope> {
+}: WorkspaceFilesInput): Effect.fn.Return<WorkspaceArchiveSegment, WorkspaceFailed, Scope.Scope> {
   const path = workspaceFilePath({ folder, generation, file: ARCHIVE_FILE });
   const file = yield* openWorkspaceFile({ path, generation, step: WorkspaceStep.Archive, mode: 'r' });
   const hash = createHash('sha256');

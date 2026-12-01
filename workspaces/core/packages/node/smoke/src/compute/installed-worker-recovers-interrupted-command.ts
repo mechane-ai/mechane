@@ -1,10 +1,17 @@
 import { HttpHeader, HttpMethod, HttpStatusCode } from '@mechane/records';
 import { MANAGED_WORK_PATH } from '@mechane/sandbox-wire';
 import { startHttpService } from '@mechane/stack';
-import { requireFixtures, startCommandGate, waitFor, withInstalledContext } from '@mechane/testing';
+import {
+  requireFixtures,
+  sendInstalledBashTurn,
+  startCommandGate,
+  waitFor,
+  withInstalledContext,
+} from '@mechane/testing';
 import type { ManagedContext, ScenarioInput } from '@mechane/testing';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { verifyLostInstalledResult } from './guest-loss-proof.ts';
 
 const EXPECTED_MODEL_CALLS = 2;
 
@@ -40,16 +47,11 @@ export async function installedWorkerRecoversInterruptedCommand({ stack }: Scena
     return response;
   });
 
-  async function observeRecovery({ client, session }: ManagedContext): Promise<void> {
+  async function observeRecovery(context: ManagedContext): Promise<void> {
+    const { client, session } = context;
     const command = `printf '%s\\n' '${marker}' >> effects && curl --fail --silent '${gate.url}' && cat effects`;
 
-    model.configure({
-      marker,
-      replies: [{ tools: [{ id: randomUUID(), name: 'bash', input: { command } }] }, { text: 'The shell finished' }],
-    });
-    await client.beta.sessions.events.send(session.id, {
-      events: [{ type: 'user.message', content: [{ type: 'text', text: marker }] }],
-    });
+    await sendInstalledBashTurn(context, { marker, commands: [command], reply: 'The shell finished' });
 
     await Promise.all([
       gate.waitForRequest({ count: 1 }),
@@ -107,4 +109,10 @@ export async function installedWorkerRecoversInterruptedCommand({ stack }: Scena
       await Promise.all([gate.close(), proxy.close()]);
     }
   }
+
+  await withInstalledContext({
+    stack,
+    name: `lost-result-${marker}`,
+    run: async (context) => await verifyLostInstalledResult({ context, sandbox }),
+  });
 }

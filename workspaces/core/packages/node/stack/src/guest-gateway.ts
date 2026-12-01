@@ -1,6 +1,6 @@
-import { canForwardManagedWorkerRequest } from '@mechane/managed-protocol';
+import { canForwardManagedWorkerRequest, matchManagedRoute } from '@mechane/managed-protocol';
 import { HttpHeader, HttpMethod, HttpStatusCode } from '@mechane/records';
-import { Record } from 'effect';
+import { Option, Record } from 'effect';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { readFile } from 'node:fs/promises';
@@ -11,7 +11,7 @@ import { handleFixtureRequest } from './fixtures/http.ts';
 import type { HttpHandler } from './fixtures/http.ts';
 import { closeHttpServer } from './http/close-http-server.ts';
 import type { PostgresTls } from './postgres-tls.ts';
-import type { GuestHttpFixture } from './types.ts';
+import type { GuestHttpFixture, GuestResultFixture } from './types.ts';
 
 type GatewayInput = { readonly target: URL; readonly tls: PostgresTls };
 type ForwardInput = { readonly incoming: IncomingMessage; readonly outgoing: ServerResponse; readonly target: URL };
@@ -21,6 +21,7 @@ export type GuestGateway = {
   readonly guestOrigin: URL;
   readonly registerFixture: (answer: HttpHandler) => GuestHttpFixture;
   readonly registerFixturePrefix: (answer: HttpHandler) => GuestHttpFixture;
+  readonly interceptResults: (input: GuestResultFixture) => () => void;
   readonly close: () => Promise<void>;
 };
 
@@ -34,6 +35,7 @@ export async function startGuestGateway({ target, tls }: GatewayInput): Promise<
   const cert = await readFile(tls.certificate);
   const fixtures = new Map<string, HttpHandler>();
   const services = new Map<string, HttpHandler>();
+  const resultFixtures = new Map<string, HttpHandler>();
 
   const server = createServer({ key, cert }, (incoming, outgoing) => {
     const path = requestPath(incoming, target);
@@ -82,6 +84,20 @@ export async function startGuestGateway({ target, tls }: GatewayInput): Promise<
       return;
     }
 
+    if (incoming.method === HttpMethod.Post && resultFixtures.size > 0) {
+      const route = matchManagedRoute({ method: incoming.method, pathname: path, isConsole: false });
+
+      if (Option.isSome(route) && route.value.operation === 'BetaSendEvents') {
+        const answer = resultFixtures.get(route.value.params['session_id'] ?? '');
+
+        if (answer !== undefined) {
+          void handleFixtureRequest({ incoming, outgoing, answer });
+
+          return;
+        }
+      }
+    }
+
     forward({ incoming, outgoing, target });
   });
 
@@ -127,7 +143,21 @@ export async function startGuestGateway({ target, tls }: GatewayInput): Promise<
         },
       };
     },
+    interceptResults: ({ sessionId, answer }) => {
+      if (resultFixtures.has(sessionId)) {
+        throw new Error('This session already has a guest result fixture');
+      }
+
+      resultFixtures.set(sessionId, answer);
+
+      return () => {
+        if (resultFixtures.get(sessionId) === answer) {
+          resultFixtures.delete(sessionId);
+        }
+      };
+    },
     close: async () => {
+      resultFixtures.clear();
       fixtures.clear();
       services.clear();
       await closeHttpServer(server);

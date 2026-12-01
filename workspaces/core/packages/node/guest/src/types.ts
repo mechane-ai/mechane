@@ -5,6 +5,7 @@ import type {
   ExecutionReceipt,
   ExecutionRequest,
   SandboxArchive,
+  WorkspaceArchiveRequest,
   WorkspaceStep,
 } from '@mechane/sandbox-wire';
 import type { Duration, Effect, Option } from 'effect';
@@ -71,6 +72,7 @@ export type WorkspaceRequest = {
   readonly part: number;
   readonly request: IncomingMessage;
   readonly archiveMode: ArchiveMode;
+  readonly incremental: WorkspaceArchiveRequest['incremental'];
 };
 
 /** The guest journal that keeps archive and restore jobs alive between HTTP polls. */

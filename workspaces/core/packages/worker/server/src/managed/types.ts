@@ -25,5 +25,11 @@ export type ManagedRequest = {
     readonly environmentId: string;
   }) => Promise<void>;
   readonly workspaceFiles: R2Bucket | undefined;
-  readonly workerSession?: { readonly workspaceId: string; readonly sessionId: string; readonly leaseId: string };
+  readonly workerSession?: {
+    readonly workspaceId: string;
+    readonly sessionId: string;
+    readonly environmentId: string;
+    readonly workId: string;
+    readonly leaseId: string;
+  };
 };

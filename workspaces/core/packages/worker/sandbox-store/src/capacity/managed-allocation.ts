@@ -1,3 +1,4 @@
+import { SHA256_PATTERN } from '@mechane/records';
 import { decodeOptionalStoredValue } from '@mechane/store';
 import type { Option } from 'effect';
 import { Schema } from 'effect';
@@ -15,7 +16,13 @@ export const AllocationPhase = {
 
 export type AllocationPhase = (typeof AllocationPhase)[keyof typeof AllocationPhase];
 
-const Allocation = Schema.Struct({ generation: Schema.Int, state: Schema.Enum(AllocationPhase) });
+const Allocation = Schema.Struct({
+  generation: Schema.Int,
+  state: Schema.Enum(AllocationPhase),
+  isToolDurabilityEnforced: Schema.optionalKey(Schema.Boolean),
+  fingerprint: Schema.optionalKey(Schema.String.check(Schema.isPattern(SHA256_PATTERN))),
+});
+
 type Allocation = typeof Allocation.Type;
 
 type StoreInput = { readonly storage: Pick<DurableObjectStorage, 'get' | 'put'> };
@@ -32,8 +39,8 @@ export function managedAllocationStore({ storage }: StoreInput): AllocationStore
 
       return decodeOptionalStoredValue({ value: stored, schema: Allocation });
     },
-    save: async ({ generation, state }) => {
-      await storage.put(ALLOCATION_KEY, { generation, state });
+    save: async (value) => {
+      await storage.put(ALLOCATION_KEY, value);
     },
   };
 }

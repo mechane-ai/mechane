@@ -2,7 +2,7 @@ import { decodeRequestPart } from '@mechane/protocol';
 import type { RequestInvalid, RouteNotFound } from '@mechane/protocol';
 import { HttpMethod, RecordId } from '@mechane/records';
 import { ArchiveMode, WorkspaceArchiveRequest, WorkspaceStep } from '@mechane/sandbox-wire';
-import { Effect, Schema } from 'effect';
+import { Effect, Option, Schema } from 'effect';
 import type { IncomingMessage } from 'node:http';
 import type { WorkspaceFailed } from '../errors.ts';
 import type { ServedAnswer, WorkspaceJournal } from '../types.ts';
@@ -49,14 +49,31 @@ export const routeWorkspace = Effect.fn('routeWorkspace')(function* ({
     return yield* notFound;
   }
 
+  const incremental = Option.none();
+
   if (step === WorkspaceStep.Checkpoint) {
-    const body = yield* readWorkspaceBody({ generation, step, part, request, archiveMode: ArchiveMode.Snapshot });
+    const body = yield* readWorkspaceBody({
+      generation,
+      step,
+      part,
+      request,
+      archiveMode: ArchiveMode.Snapshot,
+      incremental,
+    });
+
     const schema = Schema.fromJsonString(WorkspaceArchiveRequest);
     const value = body.toString('utf8');
     const archive = yield* decodeRequestPart({ schema, value });
 
-    return yield* workspace.answer({ generation, step, part, request, archiveMode: archive.mode });
+    return yield* workspace.answer({
+      generation,
+      step,
+      part,
+      request,
+      archiveMode: archive.mode,
+      incremental: archive.incremental,
+    });
   }
 
-  return yield* workspace.answer({ generation, step, part, request, archiveMode: ArchiveMode.Snapshot });
+  return yield* workspace.answer({ generation, step, part, request, archiveMode: ArchiveMode.Snapshot, incremental });
 });

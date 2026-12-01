@@ -1,6 +1,7 @@
-import { MachineId, RecordId, SandboxOperationId, Sequence, SHA256_PATTERN } from '@mechane/records';
+import { MachineId, ModelToolCallId, RecordId, SandboxOperationId, Sequence, SHA256_PATTERN } from '@mechane/records';
 import {
   ExecutionProgress,
+  ManagedWorkerClaim,
   SandboxArchive,
   SandboxCheckpointResult,
   SandboxRecoveryCheckpointRequest,
@@ -52,6 +53,12 @@ export const FileCheckpointPurpose = Schema.TaggedUnion({
   Drain: { operationId: SandboxOperationId, machineId: MachineId },
   Activation: { operationId: SandboxOperationId },
   Recovery: { operationId: SandboxOperationId, ...SandboxRecoveryCheckpointRequest.fields },
+  InstalledTool: {
+    operationId: SandboxOperationId,
+    workId: ManagedWorkerClaim.fields.workId,
+    toolId: ModelToolCallId,
+    resultDigest: Schema.String.check(Schema.isPattern(SHA256_PATTERN)),
+  },
 });
 
 export type FileCheckpointPurpose = typeof FileCheckpointPurpose.Type;

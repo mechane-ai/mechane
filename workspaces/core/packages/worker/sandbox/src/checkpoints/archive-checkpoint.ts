@@ -2,10 +2,13 @@ import { HttpHeader, HttpMethod, HttpStatusCode, MediaType } from '@mechane/reco
 import { FileCheckpointPurpose } from '@mechane/sandbox-store';
 import {
   ArchiveMode,
+  checkpointArchiveSegment,
+  sameWorkspaceBaseline,
   SANDBOX_ARCHIVE_PART_BYTES,
   SandboxAction,
   SandboxArchive,
   WORKSPACE_ARCHIVE_MAX_BYTES,
+  WORKSPACE_DIFFERENTIAL_MAX_BYTES,
   WorkspaceArchiveRequest,
   WorkspaceStep,
 } from '@mechane/sandbox-wire';
@@ -27,7 +30,8 @@ export async function archiveCheckpoint({ store, checkpoint, guest }: ArchiveChe
   const mode = archiveMode({ store, checkpoint });
 
   const codec = Schema.fromJsonString(WorkspaceArchiveRequest);
-  const body = Schema.encodeSync(codec)({ mode });
+  const incremental = incrementalRequest({ store, checkpoint, mode });
+  const body = Schema.encodeSync(codec)({ mode, incremental });
 
   if (!isCurrentCheckpoint({ store, checkpoint })) {
     return;
@@ -63,7 +67,7 @@ export async function archiveCheckpoint({ store, checkpoint, guest }: ArchiveChe
     phase: WorkspaceTransferPhase.ResponseBody,
     failurePhase: 'decode',
     response: observedResponse,
-    run: async () => decodeCheckpointArchive({ generation, body: text }),
+    run: async () => decodeCheckpointArchive({ generation, body: text, incremental }),
   });
 
   if (!isCurrentCheckpoint({ store, checkpoint })) {
@@ -79,6 +83,10 @@ type ArchiveModeInput = Pick<ArchiveCheckpointInput, 'store' | 'checkpoint'>;
 
 function archiveMode({ store, checkpoint }: ArchiveModeInput): ArchiveMode {
   const purpose = checkpoint.purpose;
+
+  if (FileCheckpointPurpose.guards.InstalledTool(purpose)) {
+    return ArchiveMode.InstalledTool;
+  }
 
   if (FileCheckpointPurpose.guards.Automatic(purpose)) {
     return ArchiveMode.Snapshot;
@@ -98,9 +106,45 @@ function archiveMode({ store, checkpoint }: ArchiveModeInput): ArchiveMode {
   return ArchiveMode.Snapshot;
 }
 
-type DecodeCheckpointArchiveInput = { readonly generation: string; readonly body: string };
+type IncrementalRequestInput = ArchiveModeInput & { readonly mode: ArchiveMode };
 
-function decodeCheckpointArchive({ generation, body }: DecodeCheckpointArchiveInput): SandboxArchive {
+function incrementalRequest({
+  store,
+  checkpoint,
+  mode,
+}: IncrementalRequestInput): WorkspaceArchiveRequest['incremental'] {
+  if (mode !== ArchiveMode.InstalledTool) {
+    return Option.none();
+  }
+
+  const { head } = store.workspace();
+
+  if (Option.isNone(head) || !Option.contains(checkpoint.parent, head.value.generation)) {
+    const baseline = Option.none();
+
+    return Option.some({ baseline });
+  }
+
+  const { generation, archive } = head.value;
+
+  if ('baseline' in archive) {
+    const baseline = Option.some(archive.baseline);
+
+    return Option.some({ baseline });
+  }
+
+  const baseline = Option.some({ generation, ...archive });
+
+  return Option.some({ baseline });
+}
+
+type DecodeCheckpointArchiveInput = {
+  readonly generation: string;
+  readonly body: string;
+  readonly incremental: WorkspaceArchiveRequest['incremental'];
+};
+
+function decodeCheckpointArchive({ generation, body, incremental }: DecodeCheckpointArchiveInput): SandboxArchive {
   const schema = Schema.toType(SandboxArchive);
   const codec = Schema.fromJsonString(schema);
   const decoded = Schema.decodeUnknownResult(codec)(body);
@@ -112,11 +156,20 @@ function decodeCheckpointArchive({ generation, body }: DecodeCheckpointArchiveIn
 
   const archive = Result.getOrThrow(checked);
 
-  if (
-    archive.bytes === 0 ||
-    archive.bytes > WORKSPACE_ARCHIVE_MAX_BYTES ||
-    archive.parts !== Math.ceil(archive.bytes / SANDBOX_ARCHIVE_PART_BYTES)
-  ) {
+  const segment = checkpointArchiveSegment({ archive });
+
+  const expected = Option.flatMap(incremental, ({ baseline }) => baseline);
+
+  const hasWrongBaseline =
+    'baseline' in archive &&
+    !Option.exists(expected, (baseline) => sameWorkspaceBaseline({ expected: baseline, observed: archive.baseline }));
+
+  const isOversizedDifferential = 'baseline' in archive && segment.bytes > WORKSPACE_DIFFERENTIAL_MAX_BYTES;
+  const isOutsideLimits = segment.bytes === 0 || segment.bytes > WORKSPACE_ARCHIVE_MAX_BYTES;
+  const expectedParts = Math.ceil(segment.bytes / SANDBOX_ARCHIVE_PART_BYTES);
+  const hasInvalidParts = isOutsideLimits || segment.parts !== expectedParts;
+
+  if (hasWrongBaseline || isOversizedDifferential || hasInvalidParts) {
     const cause = new WorkspaceTransferFailed({
       generation,
       step: WorkspaceStep.Archive,

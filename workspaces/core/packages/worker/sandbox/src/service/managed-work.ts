@@ -1,5 +1,12 @@
 import { HttpMethod, HttpStatusCode } from '@mechane/records';
-import { ManagedSandboxWorkAction, ManagedWorkerAllocation, ManagedWorkerClaim } from '@mechane/sandbox-wire';
+import {
+  MANAGED_WORK_DURABILITY_HEADER,
+  MANAGED_WORK_DURABILITY_VERSION,
+  ManagedGuestReplacement,
+  ManagedSandboxWorkAction,
+  ManagedWorkerAllocation,
+  ManagedWorkerClaim,
+} from '@mechane/sandbox-wire';
 import { Schema } from 'effect';
 import { boundManagedSandbox, InstalledSession } from './managed-sandbox.ts';
 import { readBody } from './read-body.ts';
@@ -9,6 +16,11 @@ const AllocationFields = { ...ManagedWorkerAllocation.fields, ...InstalledSessio
 const MANAGED_WORK_METHODS: ReadonlySet<string> = new Set([HttpMethod.Post, HttpMethod.Delete]);
 
 const Action = Schema.Union([
+  Schema.Struct({
+    ...InstalledSession.fields,
+    ...ManagedGuestReplacement.fields,
+    action: Schema.Literal(ManagedSandboxWorkAction.Replace),
+  }),
   Schema.Struct({
     ...AllocationFields,
     ...ManagedWorkerClaim.fields,
@@ -44,7 +56,20 @@ export async function serveManagedWork({ request, environment }: LaunchInput): P
     case ManagedSandboxWorkAction.Start: {
       const claim = Schema.encodeSync(ManagedWorkerClaim)(command);
 
-      return new Response(null, { status: await stub.managedStart({ generation, claim }) });
+      const version = request.headers.get(MANAGED_WORK_DURABILITY_HEADER);
+      const isToolDurabilityEnforced = version === MANAGED_WORK_DURABILITY_VERSION;
+
+      return new Response(null, { status: await stub.managedStart({ generation, claim, isToolDurabilityEnforced }) });
+    }
+    case ManagedSandboxWorkAction.Replace: {
+      const replacement = Schema.encodeSync(ManagedGuestReplacement)(command);
+      const receipt = await stub.managedReplace({ input: replacement });
+
+      if (receipt === null) {
+        return new Response(null, { status: HttpStatusCode.Conflict });
+      }
+
+      return Response.json(receipt);
     }
     case ManagedSandboxWorkAction.Touch:
       return new Response(null, { status: await stub.managedTouch({ generation }) });

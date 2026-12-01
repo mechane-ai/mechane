@@ -8,18 +8,38 @@ import type { RunInstalledCommand } from './installed-bash.ts';
 import { MANAGED_WORK_ACCEPTED, ManagedWorkerProcessInput } from './launch.ts';
 import { leaseTransport } from './lease-transport.ts';
 import { installedSessionTools } from './session-tools.ts';
+import { installedToolDurability, toolResultTransport } from './tool-result-transport.ts';
 
 type ProcessEntry = { readonly signal: AbortSignal; readonly runCommand: RunInstalledCommand };
 
 export async function runManagedWorker({ signal, runCommand }: ProcessEntry): Promise<void> {
   const received: ReadonlyArray<unknown> = await once(process, 'message', { signal });
-  const { claim, shell } = await Schema.decodeUnknownPromise(ManagedWorkerProcessInput)(received[0]);
+
+  const { claim, shell, isToolDurabilityEnforced } = await Schema.decodeUnknownPromise(ManagedWorkerProcessInput)(
+    received[0],
+  );
+
   const token = decodeWorkSecretToken(claim.workSecret);
   const lifetime = new AbortController();
   const sessionSignal = AbortSignal.any([signal, lifetime.signal]);
   const { apiOrigin, environmentId, sessionId, workId, workSecret } = claim;
   const transport = leaseTransport({ origin: apiOrigin, environmentId, workId, sessionId, signal: sessionSignal });
-  const client = new Anthropic({ authToken: token, baseURL: apiOrigin, logLevel: 'off', fetch: transport });
+  const durability = installedToolDurability({ isToolDurabilityEnforced });
+
+  let fetchResult = transport;
+
+  if (isToolDurabilityEnforced) {
+    fetchResult = toolResultTransport({
+      origin: apiOrigin,
+      sessionId,
+      token,
+      signal: sessionSignal,
+      transport,
+      durability,
+    });
+  }
+
+  const client = new Anthropic({ authToken: token, baseURL: apiOrigin, logLevel: 'off', fetch: fetchResult });
   const workdir = process.cwd();
   const computer = await startComputerRelay({ apiOrigin, sessionId, token, transport, signal: sessionSignal });
 
@@ -33,6 +53,7 @@ export async function runManagedWorker({ signal, runCommand }: ProcessEntry): Pr
     runCommand,
     signal: sessionSignal,
     workdir,
+    durability,
   });
 
   async function handleClaim(): Promise<void> {

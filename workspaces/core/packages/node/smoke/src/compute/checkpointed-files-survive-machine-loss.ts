@@ -20,6 +20,7 @@ import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { posix } from 'node:path';
 import { promisify } from 'node:util';
+import { InstalledAllocationStatus, stopReceiptPath, verifyBusyGuestFileLoss } from './guest-loss-proof.ts';
 
 const MULTIPART_FILE_BYTES = 33 * BYTES_PER_MEBIBYTE;
 
@@ -75,45 +76,25 @@ export async function checkpointedFilesSurviveMachineLoss({ stack }: ScenarioInp
 
       assert.equal(contents.trim(), digest);
 
-      const priorToLoss = await readInstalledComputer(context, SandboxReport, { path: '/workspace' });
-      const machineId = Option.getOrThrow(priorToLoss.sandboxId);
+      const previousMachineId = Option.getOrThrow(initial.sandboxId);
 
-      assert.notEqual(machineId, Option.getOrThrow(initial.sandboxId));
-
-      await sandbox.writeFile({ machineId, path: posix.join('/workspace', directory, 'unsaved'), contents: id });
-
-      const machines = await sandbox.readMachines();
-      const otherMachines = machines.filter((machine) => machine !== machineId);
-
-      await sandbox.loseMachine(machineId);
-
-      const afterLoss = await waitForInstalledRelease(context, { machineId });
-
-      assert.ok(afterLoss.isPhysicallyAbsent);
-      assert.deepEqual(await sandbox.readMachines(), otherMachines, 'Inspecting the lost guest created a replacement');
-      assert.equal(
-        afterLoss.receipt.phase,
-        SandboxStopPhase.Failed,
-        'A lost machine claimed to save its unsaved files',
-      );
-      assert.equal(Option.getOrThrow(afterLoss.report.environment.committedGeneration), head);
-
-      const recovered = await runInstalledBash(context, { command: `test ! -e '${directory}/unsaved' && ${readFile}` });
-
-      assert.equal(recovered.trim(), digest);
-      assert.deepEqual(
-        await readInstalledComputer(context, SandboxStopReceipt, { path: stopReceiptPath(afterLoss.receipt) }),
-        afterLoss.receipt,
-      );
-
-      const corrupt = await runInstalledBash(context, {
-        command: `printf retained > '${directory}/live-only' && mkdir '${directory}/unreadable' && chmod 000 '${directory}/unreadable' && printf ready`,
-      });
-
-      assert.equal(corrupt.trim(), 'ready');
+      await verifyBusyGuestFileLoss(context, { directory, previousMachineId, readFile, digest });
 
       const live = await readInstalledComputer(context, SandboxReport, { path: '/workspace' });
       const heldMachineId = Option.getOrThrow(live.sandboxId);
+      const machine = await sandbox.inspectMachine(heldMachineId);
+
+      assert.ok(machine !== undefined);
+      await promisify(execFile)('docker', [
+        'exec',
+        '--workdir',
+        '/workspace',
+        machine.containerId,
+        'sh',
+        '-c',
+        `printf retained > "${directory}/live-only" && mkdir "${directory}/unreadable" && chmod 000 "${directory}/unreadable"`,
+      ]);
+
       const blocked = await waitForInstalledRelease(context, { machineId: heldMachineId });
 
       assert.equal(blocked.receipt.phase, SandboxStopPhase.Failed, 'Unreadable files were recorded as saved');
@@ -121,7 +102,7 @@ export async function checkpointedFilesSurviveMachineLoss({ stack }: ScenarioInp
       assert.deepEqual(blocked.report.environment.committedGeneration, live.environment.committedGeneration);
 
       const recovery = Option.getOrThrow(blocked.report.environment.recovery);
-      const seen = await readInstalledComputer(context, Allocation, { path: '/allocation' });
+      const seen = await readInstalledComputer(context, InstalledAllocationStatus, { path: '/allocation' });
 
       assert.ok(seen.allocation?.state === 'releasing');
 
@@ -162,9 +143,6 @@ export async function checkpointedFilesSurviveMachineLoss({ stack }: ScenarioInp
       );
 
       // Undo only our permission fault on the retained guest before retrying the real owner checkpoint.
-      const machine = await sandbox.inspectMachine(heldMachineId);
-
-      assert.ok(machine !== undefined);
       await promisify(execFile)('docker', [
         'exec',
         machine.containerId,
@@ -210,16 +188,6 @@ export async function checkpointedFilesSurviveMachineLoss({ stack }: ScenarioInp
       );
     },
   });
-}
-
-const Allocation = Schema.Struct({
-  allocation: Schema.NullOr(
-    Schema.Struct({ generation: Schema.Int, state: Schema.Literals(['active', 'releasing', 'released']) }),
-  ),
-});
-
-function stopReceiptPath({ operationId }: Pick<SandboxStopReceipt, 'operationId'>): string {
-  return `/stop/${operationId}`;
 }
 
 function recoveryCheckpointPath({ operationId }: { readonly operationId: string }): string {

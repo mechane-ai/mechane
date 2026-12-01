@@ -209,6 +209,7 @@ export function machineCapacity({ store, provider, isAdmittingInstalled }: Machi
       stop,
       startupTimeout: provider.startupTimeout,
       isAbsent: provider.isAbsent,
+      confirmsIdentity: provider.confirmsIdentity,
       restoredWorkspace: async (input) => !isInstalled() && (await provider.restoredWorkspace(input)),
       snapshotReport: provider.snapshotReport,
     },

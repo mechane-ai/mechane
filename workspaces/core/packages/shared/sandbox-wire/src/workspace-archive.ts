@@ -1,12 +1,52 @@
 import { wireStruct } from '@mechane/records';
 import { Schema } from 'effect';
+import type { SandboxArchive, WorkspaceArchiveSegment } from './internal-maintenance.ts';
+import { WorkspaceArchiveBaseline } from './internal-maintenance.ts';
 
 /** A snapshot resumes writers after copying; a drain keeps them frozen until machine shutdown. */
-export const ArchiveMode = { Snapshot: 'snapshot', Drain: 'drain' } as const;
+export const ArchiveMode = { Snapshot: 'snapshot', InstalledTool: 'installed-tool', Drain: 'drain' } as const;
 
 export type ArchiveMode = (typeof ArchiveMode)[keyof typeof ArchiveMode];
 
 /** Declares the writer lifetime for a new immutable home archive. */
-export const WorkspaceArchiveRequest = wireStruct({ fields: { mode: Schema.Enum(ArchiveMode) } });
+export const WorkspaceArchiveRequest = wireStruct({
+  fields: {
+    mode: Schema.Enum(ArchiveMode),
+    incremental: Schema.OptionFromOptionalKey(
+      Schema.Struct({ baseline: Schema.OptionFromOptionalKey(WorkspaceArchiveBaseline) }),
+    ),
+  },
+});
 
 export type WorkspaceArchiveRequest = typeof WorkspaceArchiveRequest.Type;
+
+type ArchiveInput = { readonly archive: SandboxArchive };
+
+/** The segment written under the checkpoint's own generation. */
+export function checkpointArchiveSegment({ archive }: ArchiveInput): WorkspaceArchiveSegment {
+  if ('differential' in archive) {
+    return archive.differential;
+  }
+
+  return archive;
+}
+
+/** Transfer progress spans the baseline first and then the checkpoint's segment. */
+export function workspaceRestoreSize({ archive }: ArchiveInput): Pick<WorkspaceArchiveSegment, 'parts' | 'bytes'> {
+  if ('baseline' in archive) {
+    return {
+      parts: archive.baseline.parts + archive.differential.parts,
+      bytes: archive.baseline.bytes + archive.differential.bytes,
+    };
+  }
+
+  return { parts: archive.parts, bytes: archive.bytes };
+}
+
+type BaselineComparison = { readonly expected: WorkspaceArchiveBaseline; readonly observed: WorkspaceArchiveBaseline };
+
+export function sameWorkspaceBaseline({ expected, observed }: BaselineComparison): boolean {
+  const matchesIdentity = expected.generation === observed.generation && expected.sha256 === observed.sha256;
+
+  return matchesIdentity && expected.parts === observed.parts && expected.bytes === observed.bytes;
+}

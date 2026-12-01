@@ -1,4 +1,5 @@
 import type { WorkspaceRestoration, WorkspaceSnapshot } from '@mechane/sandbox-store';
+import { workspaceRestoreSize } from '@mechane/sandbox-wire';
 import { capturePromise } from '@mechane/utilities';
 import { Array, Result } from 'effect';
 import { WORKSPACE_RESTORE_CONCURRENT_PARTS } from '../../constants.ts';
@@ -21,7 +22,8 @@ export async function copySnapshotBatch({
   snapshot,
   restoration,
 }: CopySnapshotBatchInput): Promise<void> {
-  const nextPart = Math.min(restoration.part + WORKSPACE_RESTORE_CONCURRENT_PARTS, snapshot.archive.parts);
+  const { parts: restoreParts } = workspaceRestoreSize({ archive: snapshot.archive });
+  const nextPart = Math.min(restoration.part + WORKSPACE_RESTORE_CONCURRENT_PARTS, restoreParts);
   const parts = Array.range(restoration.part, nextPart - 1);
 
   const pending = parts.map((part) =>

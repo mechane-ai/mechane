@@ -1,7 +1,13 @@
 import { RequestInvalid } from '@mechane/protocol';
 import type { RouteNotFound } from '@mechane/protocol';
 import { Bytes, HttpMethod, HttpStatusCode } from '@mechane/records';
-import { MANAGED_WORK_FINGERPRINT_HEADER, MANAGED_WORK_MAX_BYTES, ManagedWorkerClaim } from '@mechane/sandbox-wire';
+import {
+  MANAGED_WORK_DURABILITY_HEADER,
+  MANAGED_WORK_DURABILITY_VERSION,
+  MANAGED_WORK_FINGERPRINT_HEADER,
+  MANAGED_WORK_MAX_BYTES,
+  ManagedWorkerClaim,
+} from '@mechane/sandbox-wire';
 import { Effect, Schema } from 'effect';
 import type { IncomingMessage } from 'node:http';
 import { readGuestBody } from '../read-guest-body.ts';
@@ -78,7 +84,8 @@ export const routeManagedWork = Effect.fn('routeManagedWork')(function* ({
   const bytes = yield* readGuestBody({ request, maximumBytes: MaximumClaimBytes, onLimit: invalid, onError: invalid });
   const json = bytes.toString('utf8');
   const claim = yield* Schema.decodeUnknownEffect(ClaimJson)(json).pipe(Effect.mapError(invalid));
-  const admitted = yield* checkProcess({ run: () => launch.start({ claim }) });
+  const isToolDurabilityEnforced = request.headers[MANAGED_WORK_DURABILITY_HEADER] === MANAGED_WORK_DURABILITY_VERSION;
+  const admitted = yield* checkProcess({ run: () => launch.start({ claim, isToolDurabilityEnforced }) });
 
   if (admitted) {
     return { status: HttpStatusCode.Accepted, headers: {}, body: '' };

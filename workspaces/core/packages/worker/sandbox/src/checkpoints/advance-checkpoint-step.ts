@@ -1,4 +1,5 @@
 import { FileCheckpointPurpose, FileCheckpointResult } from '@mechane/sandbox-store';
+import { checkpointArchiveSegment } from '@mechane/sandbox-wire';
 import { Array, DateTime, Option, Result } from 'effect';
 import { WORKSPACE_CHECKPOINT_CONCURRENT_PARTS } from '../constants.ts';
 import type { GuestConnection } from '../types.ts';
@@ -26,6 +27,10 @@ export async function advanceCheckpointStep({
     return;
   }
 
+  if (FileCheckpointPurpose.guards.InstalledTool(checkpoint.purpose)) {
+    assertCheckpointDeadline(input);
+  }
+
   if (FileCheckpointPurpose.guards.Recovery(checkpoint.purpose)) {
     const result = store.fileCheckpointResult({ purpose: checkpoint.purpose });
 
@@ -50,14 +55,16 @@ export async function advanceCheckpointStep({
   }
 
   const archivedInput = { ...input, archive: archive.value };
+  const segment = checkpointArchiveSegment({ archive: archive.value });
 
-  if (part === archive.value.parts) {
+  if (part === segment.parts) {
     await commitCheckpoint(archivedInput);
 
     return;
   }
 
-  const nextPart = Math.min(part + WORKSPACE_CHECKPOINT_CONCURRENT_PARTS, archive.value.parts);
+  const nextPart = Math.min(part + WORKSPACE_CHECKPOINT_CONCURRENT_PARTS, segment.parts);
+
   const parts = Array.range(part, nextPart - 1);
   const missingParts = await reconcileStoredCheckpoint({ ...archivedInput, parts });
 
@@ -96,7 +103,7 @@ export async function advanceCheckpointStep({
 
   store.saveCheckpoint(advanced);
 
-  if (nextPart === archive.value.parts) {
+  if (nextPart === segment.parts) {
     await commitCheckpoint({ ...archivedInput, checkpoint: advanced });
   }
 }
@@ -114,6 +121,10 @@ async function connectCheckpointGuest({
   }
 
   if (Option.isNone(guest)) {
+    if (!(await provider.isAbsent({ machineId })) || !isCurrentCheckpoint({ store, checkpoint })) {
+      return Option.none();
+    }
+
     const now = DateTime.nowUnsafe();
 
     store.atomic({
@@ -127,7 +138,7 @@ async function connectCheckpointGuest({
         }
 
         store.retireWorkspace({ generation });
-        store.loseMachine({ machineId, now });
+        store.confirmInstalledLoss({ machineId, now });
       },
     });
 

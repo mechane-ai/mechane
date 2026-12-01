@@ -1,17 +1,21 @@
-import type { SandboxArchive } from '@mechane/sandbox-wire';
-import { ArchiveMode, WorkspaceStep } from '@mechane/sandbox-wire';
-import { Effect } from 'effect';
+import type { SandboxArchive, WorkspaceArchiveRequest } from '@mechane/sandbox-wire';
+import { ArchiveMode, GuestScope, WorkspaceStep } from '@mechane/sandbox-wire';
+import { Effect, Option } from 'effect';
 import type { Scope } from 'effect';
 import { mkdir } from 'node:fs/promises';
 import { WorkspaceFailed } from '../errors.ts';
 import { freezeWorkspace } from '../quiescence/freeze-workspace.ts';
 import type { FreezeInput, FreezeLease } from '../quiescence/freeze.types.ts';
 import { workspaceFilePath } from '../workspace/workspace-file-path.ts';
+import type { ArchiveBaselineCache } from './capture-incremental-archive.ts';
+import { captureIncrementalArchive } from './capture-incremental-archive.ts';
 import { splitArchive } from './split-archive.ts';
 import { writeWorkspaceArchive } from './write-workspace-archive.ts';
 
 export type ArchiveWorkspaceInput = FreezeInput & {
   readonly archiveMode: ArchiveMode;
+  readonly baselineCache: ArchiveBaselineCache;
+  readonly incremental: WorkspaceArchiveRequest['incremental'];
   readonly retainFreeze: (lease: FreezeLease) => void;
 };
 
@@ -29,9 +33,7 @@ export const archiveWorkspace = Effect.fn('archiveWorkspace')(function* (
 
   const lease = yield* freezeWorkspace(input);
 
-  yield* writeWorkspaceArchive(input);
-
-  const archive = yield* splitArchive(input);
+  const archive = yield* captureArchive(input);
 
   if (input.archiveMode === ArchiveMode.Drain) {
     lease.retain();
@@ -40,3 +42,21 @@ export const archiveWorkspace = Effect.fn('archiveWorkspace')(function* (
 
   return archive;
 }, Effect.scoped);
+
+const captureArchive = Effect.fn('captureArchive')(function* (
+  input: ArchiveWorkspaceInput,
+): Effect.fn.Return<SandboxArchive, WorkspaceFailed> {
+  if (
+    input.archiveMode === ArchiveMode.InstalledTool &&
+    input.settings.scope === GuestScope.Container &&
+    Option.isSome(input.incremental)
+  ) {
+    return yield* captureIncrementalArchive({ ...input, baseline: input.incremental.value.baseline });
+  }
+
+  const snapshotFile = Option.none();
+
+  yield* writeWorkspaceArchive({ ...input, snapshotFile });
+
+  return yield* splitArchive(input);
+});

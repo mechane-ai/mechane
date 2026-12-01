@@ -10,7 +10,7 @@ export class InvalidSandboxRequestError extends Error {
   }
 }
 
-export async function readBody(request: Request): Promise<unknown> {
+export async function readBody(request: Request, maximumBytes = REQUEST_MAX_BYTES): Promise<unknown> {
   if (request.body === null) {
     throw new InvalidSandboxRequestError();
   }
@@ -31,7 +31,7 @@ export async function readBody(request: Request): Promise<unknown> {
 
       total.bytes += value.byteLength;
 
-      if (total.bytes > REQUEST_MAX_BYTES) {
+      if (total.bytes > maximumBytes) {
         await reader.cancel();
 
         throw new InvalidSandboxRequestError();

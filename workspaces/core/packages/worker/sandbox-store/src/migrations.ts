@@ -125,4 +125,17 @@ export const MIGRATIONS: ReadonlyArray<Migration> = [
       END
     `);
   },
+  ({ sql }) => {
+    sql.exec('ALTER TABLE machines ADD COLUMN installed_generation TEXT');
+    sql.exec('ALTER TABLE machines ADD COLUMN installed_loss_confirmed INTEGER NOT NULL DEFAULT 0');
+  },
+  ({ sql }) => {
+    sql.exec(`
+      CREATE INDEX pending_installed_tool_results
+      ON file_checkpoint_results (json_extract(purpose, '$.workId'))
+      WHERE json_extract(purpose, '$._tag') = 'InstalledTool'
+        AND json_extract(result, '$._tag') = 'Committed'
+        AND json_extract(result, '$.delivered') IS NULL
+    `);
+  },
 ];

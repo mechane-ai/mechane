@@ -167,6 +167,18 @@ export function createInstalledAllocationStore(context: StoreContext) {
 
       return { workId: row.workId, workSecret: credential.secret };
     },
+    async expireLost(input: InstalledAllocation): Promise<void> {
+      await context.client.query(
+        `UPDATE mechane.managed_work w
+            SET lease_until=LEAST(w.lease_until,clock_timestamp()),
+                state=CASE WHEN w.state='active' AND NOT w.effects_exposed THEN 'starting' ELSE w.state END
+           FROM mechane.managed_installed_allocations a
+          WHERE a.workspace_id=$1 AND a.environment_id=$2 AND a.session_id=$3 AND a.generation=$4
+            AND a.release_started_at IS NULL AND a.released_at IS NULL
+            AND (w.id,w.lease_id)=(a.work_id,a.lease_id)`,
+        [input.workspaceId, input.environmentId, input.sessionId, input.generation],
+      );
+    },
     async confirmRelease(input: InstalledAllocation): Promise<void> {
       await context.client.query(
         `WITH released AS (

@@ -1,11 +1,28 @@
-import { boundedText, Bytes, BYTES_PER_KIBIBYTE, MANAGED_SESSION_ID_PATTERN } from '@mechane/records';
+import {
+  boundedText,
+  Bytes,
+  BYTES_PER_KIBIBYTE,
+  MachineId,
+  MANAGED_SESSION_ID_PATTERN,
+  RecordId,
+  SHA256_DIGEST_PATTERN,
+  SHA256_PATTERN,
+} from '@mechane/records';
 import { Duration, Schema } from 'effect';
 import { SANDBOX_SERVICE_PREFIX } from './service.ts';
 
 export const MANAGED_WORK_PATH = [SANDBOX_SERVICE_PREFIX, 'managed-work'].join('/');
+export const MANAGED_WORK_DURABILITY_HEADER = 'x-mechane-work-durability';
+export const MANAGED_WORK_DURABILITY_VERSION = 'v1';
 export const MANAGED_WORK_FINGERPRINT_HEADER = 'x-mechane-work-fingerprint';
 export const MANAGED_WORK_MAX_BYTES = 64 * BYTES_PER_KIBIBYTE;
-export const ManagedSandboxWorkAction = { Start: 'start', Touch: 'touch', Release: 'release' } as const;
+
+export const ManagedSandboxWorkAction = {
+  Start: 'start',
+  Touch: 'touch',
+  Release: 'release',
+  Replace: 'replace',
+} as const;
 
 const workIdPattern = Schema.isPattern(/^work_[A-Za-z0-9_-]{1,128}$/u);
 const WorkId = Schema.String.check(workIdPattern);
@@ -34,6 +51,20 @@ export const ManagedWorkerAllocation = Schema.Struct({
   ...ManagedWorkerSession.fields,
   generation: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: Number.MAX_SAFE_INTEGER })),
 });
+
+export const ManagedGuestReplacement = Schema.Struct({
+  ...ManagedWorkerAllocation.fields,
+  machineId: MachineId,
+  workspaceGeneration: RecordId,
+  imageDigest: Schema.String.check(Schema.isPattern(SHA256_DIGEST_PATTERN)),
+});
+
+const machineObjectIdPattern = Schema.isPattern(SHA256_PATTERN);
+const machineObjectIdBrand = Schema.brand('MachineObjectId');
+
+export const MachineObjectId = Schema.String.check(machineObjectIdPattern).pipe(machineObjectIdBrand);
+
+export type ManagedGuestReplacementReceipt = { readonly machineObjectId: typeof MachineObjectId.Type };
 
 export const ManagedWorkerClaim = Schema.Struct({
   ...ManagedWorkerSession.fields,

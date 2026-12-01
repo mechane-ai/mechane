@@ -30,7 +30,7 @@ export async function observeMachine({ store, provider }: ProviderStepInput): Pr
 
 /** Ends a ready machine that stopped running; each execution it held without a receipt becomes uncertain. */
 async function loseStoppedMachine({ store, provider, machineId }: LoseStoppedMachineInput): Promise<void> {
-  if (Option.isNone(await provider.connect({ machineId }))) {
-    store.loseMachine({ machineId, now: DateTime.nowUnsafe() });
+  if (Option.isNone(await provider.connect({ machineId })) && (await provider.isAbsent({ machineId }))) {
+    store.atomic({ run: () => store.confirmInstalledLoss({ machineId, now: DateTime.nowUnsafe() }) });
   }
 }

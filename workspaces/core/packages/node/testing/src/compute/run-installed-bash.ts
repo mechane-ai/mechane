@@ -1,26 +1,17 @@
 import { randomUUID } from 'node:crypto';
-import { requireFixtures } from '../fixtures.ts';
 import type { ManagedContext } from '../managed-context.ts';
 import { waitFor } from '../wait-for.ts';
+import { sendInstalledBashTurn } from './send-installed-bash-turn.ts';
 
 const SHELL_TIMEOUT_MS = 90_000;
 
 type BashInput = { readonly command: string; readonly timeoutMs?: number };
 
 export async function runInstalledBash(context: ManagedContext, input: BashInput): Promise<string> {
-  const { stack, client, session } = context;
-  const { model } = requireFixtures(stack);
+  const { client, session } = context;
   const marker = randomUUID();
   const done = `Observed ${marker}`;
-
-  model.configure({
-    marker,
-    replies: [{ tools: [{ id: randomUUID(), name: 'bash', input: { command: input.command } }] }, { text: done }],
-  });
-
-  const response = await client.beta.sessions.events.send(session.id, {
-    events: [{ type: 'user.message', content: [{ type: 'text', text: marker }] }],
-  });
+  const response = await sendInstalledBashTurn(context, { marker, commands: [input.command], reply: done });
 
   const inputId = response.data?.[0]?.id;
 

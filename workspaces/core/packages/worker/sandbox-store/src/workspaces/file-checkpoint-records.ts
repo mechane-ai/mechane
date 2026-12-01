@@ -7,11 +7,20 @@ import { FileCheckpointPurpose, FileCheckpointResult } from './schemas.ts';
 type CheckpointOperationInput = { readonly purpose: Pick<FileCheckpointPurpose, '_tag' | 'operationId'> };
 type ClaimCheckpointInput = { readonly purpose: FileCheckpointPurpose; readonly now: DateTime.Utc };
 type FinishCheckpointInput = CheckpointOperationInput & { readonly result: FileCheckpointResult };
+type InstalledToolPurpose = typeof FileCheckpointPurpose.cases.InstalledTool.Type;
+type ToolWork = Pick<InstalledToolPurpose, 'workId'>;
+type ToolOperation = Pick<InstalledToolPurpose, 'operationId'>;
 type RecoveryCheckpointInput = Pick<FileCheckpointPurpose, 'operationId'>;
 type ReadOperationInput = { readonly key: string };
 
 const ResultJson = Schema.fromJsonString(FileCheckpointResult);
 const PurposeJson = Schema.fromJsonString(FileCheckpointPurpose);
+
+const ToolReceiptRow = Schema.Struct({
+  purpose: Schema.fromJsonString(FileCheckpointPurpose.cases.InstalledTool),
+  result: Schema.fromJsonString(FileCheckpointResult.cases.Committed),
+});
+
 const RecoveryPurposeJson = Schema.fromJsonString(FileCheckpointPurpose.cases.Recovery);
 const RecoveryPurposeRow = Schema.Struct({ purpose: RecoveryPurposeJson });
 
@@ -31,6 +40,7 @@ const OPERATION_PREFIX = {
   Drain: 'drain',
   Activation: 'activation',
   Recovery: 'recovery',
+  InstalledTool: 'installed-tool',
 } as const;
 
 export class FileCheckpointIdentityReused extends Schema.TaggedError<FileCheckpointIdentityReused>()(
@@ -147,7 +157,39 @@ export function fileCheckpointRecords({ sql }: RecordsInput) {
     return BackgroundWork.cases.Idle.make({});
   }
 
+  function nextInstalledToolResult({ workId }: ToolWork): Option.Option<typeof ToolReceiptRow.Type> {
+    const cursor = sql.exec(
+      `SELECT purpose, result FROM file_checkpoint_results
+       WHERE json_extract(purpose, '$._tag') = 'InstalledTool' AND json_extract(purpose, '$.workId') = ?
+         AND json_extract(result, '$._tag') = 'Committed' AND json_extract(result, '$.delivered') IS NULL
+       ORDER BY rowid LIMIT 1`,
+      workId,
+    );
+
+    return decodeFirst({ cursor, schema: ToolReceiptRow });
+  }
+
+  function installedToolCheckpointResult({ operationId }: ToolOperation): Option.Option<FileCheckpointResult> {
+    const key = `${OPERATION_PREFIX.InstalledTool}-${operationId}`;
+    const checkpoint = readOperation({ key });
+
+    return Option.map(checkpoint, ({ result }) => result);
+  }
+
+  function markInstalledToolDelivered({ operationId }: ToolOperation): void {
+    const key = `${OPERATION_PREFIX.InstalledTool}-${operationId}`;
+
+    sql.exec(
+      `UPDATE file_checkpoint_results SET result=json_set(result, '$.delivered', 1)
+       WHERE operation_id=? AND json_extract(result, '$._tag')='Committed'`,
+      key,
+    );
+  }
+
   return {
+    installedToolCheckpointResult,
+    nextInstalledToolResult,
+    markInstalledToolDelivered,
     readFileCheckpoint,
     fileCheckpointResult,
     recoveryCheckpointResult,

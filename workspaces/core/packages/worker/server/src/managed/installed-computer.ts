@@ -3,10 +3,12 @@ import type { ControlStore, ManagedScope } from '@mechane/control-store';
 import { HttpHeader, HttpMethod, HttpStatusCode, MediaType } from '@mechane/records';
 import type { RuntimeConfiguration } from '@mechane/runtime';
 import {
+  INSTALLED_TOOL_CHECKPOINT,
   InstalledCheckpointRepair,
   installedComputerAccess,
   installedComputerQuery,
   installedComputerServicePath,
+  MANAGED_EXECUTION_REQUEST_MAX_BYTES,
 } from '@mechane/sandbox-wire';
 import { Option, Redacted, Result, Schema } from 'effect';
 import { readJsonBody, readTextBody } from '../http/body.ts';
@@ -220,6 +222,12 @@ export async function proxyInstalledComputer(
       }
 
       return await submit(Schema.encodeSync(Schema.fromJsonString(InstalledCheckpointRepair))(submitted.success));
+    }
+
+    if (resource === INSTALLED_TOOL_CHECKPOINT) {
+      const body = await readTextBody(request, MANAGED_EXECUTION_REQUEST_MAX_BYTES);
+
+      return await submit(body);
     }
 
     return await submit(await readTextBody(request));

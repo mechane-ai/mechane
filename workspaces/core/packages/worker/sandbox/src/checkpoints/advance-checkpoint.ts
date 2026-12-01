@@ -79,7 +79,10 @@ export async function advanceCheckpoint({
         return;
       }
 
-      if (FileCheckpointPurpose.guards.Automatic(checkpoint.purpose)) {
+      if (
+        FileCheckpointPurpose.guards.Automatic(checkpoint.purpose) ||
+        FileCheckpointPurpose.guards.InstalledTool(checkpoint.purpose)
+      ) {
         return;
       }
 

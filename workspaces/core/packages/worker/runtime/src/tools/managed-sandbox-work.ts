@@ -1,5 +1,11 @@
 import { HttpHeader, HttpMethod, HttpStatusCode, MediaType } from '@mechane/records';
-import { MANAGED_WORK_PATH, ManagedSandboxWorkAction, ManagedWorkerClaim } from '@mechane/sandbox-wire';
+import {
+  MANAGED_WORK_DURABILITY_HEADER,
+  MANAGED_WORK_DURABILITY_VERSION,
+  MANAGED_WORK_PATH,
+  ManagedSandboxWorkAction,
+  ManagedWorkerClaim,
+} from '@mechane/sandbox-wire';
 import type { ManagedWorkerClaimWire, ManagedWorkerSession } from '@mechane/sandbox-wire';
 import { waitFor } from '@mechane/utilities';
 import { DateTime, Duration, Redacted, Schema } from 'effect';
@@ -32,12 +38,16 @@ async function requestManagedWorkspace({ sandbox, method, command }: RequestInpu
   const url = new URL(MANAGED_WORK_PATH, sandbox.origin);
   const bearer = Redacted.value(sandbox.bearer);
 
-  const response = await fetch(url, {
-    method,
-    redirect: 'manual',
-    headers: { [HttpHeader.Authorization]: `Bearer ${bearer}`, [HttpHeader.ContentType]: MediaType.Json },
-    body: JSON.stringify(command),
+  const headers = new Headers({
+    [HttpHeader.Authorization]: `Bearer ${bearer}`,
+    [HttpHeader.ContentType]: MediaType.Json,
   });
+
+  if ('action' in command && command.action === ManagedSandboxWorkAction.Start) {
+    headers.set(MANAGED_WORK_DURABILITY_HEADER, MANAGED_WORK_DURABILITY_VERSION);
+  }
+
+  const response = await fetch(url, { method, redirect: 'manual', headers, body: JSON.stringify(command) });
 
   await response.body?.cancel();
 
@@ -57,17 +67,38 @@ export async function startManagedSandboxWorker({
   workspaceId,
   generation,
   ...claim
-}: Connection & Allocation & ManagedWorkerClaim): Promise<void> {
+}: Connection & Allocation & ManagedWorkerClaim): Promise<boolean> {
   const encoded = Schema.encodeSync(ManagedWorkerClaim)(claim);
   const command = { workspaceId, generation, ...encoded, action: ManagedSandboxWorkAction.Start };
 
-  await deliverManagedAction({ sandbox, command, method: HttpMethod.Post }, HttpStatusCode.Accepted);
+  const status = await requestManagedWorkspace({ sandbox, command, method: HttpMethod.Post });
+
+  if (status === HttpStatusCode.Gone) {
+    return true;
+  }
+
+  if (status !== HttpStatusCode.Accepted) {
+    throw new ManagedSandboxResponseError(status);
+  }
+
+  return false;
 }
 
-export async function touchManagedSandboxWorker({ sandbox, ...allocation }: Connection & Allocation): Promise<void> {
+export async function touchManagedSandboxWorker({ sandbox, ...allocation }: Connection & Allocation): Promise<boolean> {
   const command = { ...allocation, action: ManagedSandboxWorkAction.Touch };
 
-  await deliverManagedAction({ sandbox, command, method: HttpMethod.Post }, HttpStatusCode.NoContent);
+  const status = await requestManagedWorkspace({ sandbox, command, method: HttpMethod.Post });
+
+  switch (status) {
+    case HttpStatusCode.Gone:
+      return true;
+    case HttpStatusCode.NoContent:
+    case HttpStatusCode.Conflict:
+    case HttpStatusCode.Unavailable:
+      return false;
+    default:
+      throw new ManagedSandboxResponseError(status);
+  }
 }
 
 export async function releaseManagedSandboxWorker({ sandbox, ...allocation }: Connection & Allocation): Promise<void> {

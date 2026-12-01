@@ -1,0 +1,198 @@
+import type { ModelToolCallId } from '@mechane/records';
+import { HttpHeader, HttpMethod, HttpStatusCode, MediaType } from '@mechane/records';
+import {
+  INSTALLED_TOOL_CHECKPOINT,
+  installedComputerPath,
+  InstalledToolResult,
+  installedToolResultId,
+  InstalledToolResultKind,
+  WORKSPACE_RESTORE_SECONDS,
+} from '@mechane/sandbox-wire';
+import type { ManagedWorkerClaim } from '@mechane/sandbox-wire';
+import { Duration, Option, Result, Schema } from 'effect';
+import { setTimeout as delay } from 'node:timers/promises';
+
+const POLL_INTERVAL = Duration.millis(250);
+const CHECKPOINT_WAIT = Duration.seconds(WORKSPACE_RESTORE_SECONDS);
+const ResultEvents = Schema.Array(Schema.Unknown);
+const SuccessfulEvents = Schema.Array(InstalledToolResult);
+const ResultBatch = Schema.Struct({ events: ResultEvents });
+const PENDING: ReadonlySet<number> = new Set([HttpStatusCode.Accepted, HttpStatusCode.NoContent]);
+
+type SessionIdentity = Pick<ManagedWorkerClaim, 'sessionId'>;
+type ToolIdentity = { readonly toolId: ModelToolCallId };
+
+export type ToolDurability = {
+  readonly isReadOnly: (tool: ToolIdentity) => boolean;
+  readonly markReadOnly: (tool: ToolIdentity) => void;
+  readonly forgetReadOnly: (tool: ToolIdentity) => void;
+  readonly isMountSaved: () => boolean;
+  readonly markMountSaved: () => void;
+};
+
+type TransportInput = SessionIdentity & {
+  readonly origin: string;
+  readonly token: string;
+  readonly transport: typeof fetch;
+  readonly signal: AbortSignal;
+  readonly durability: ToolDurability;
+};
+
+type CheckpointPoll = Pick<TransportInput, 'transport' | 'signal'> & {
+  readonly checkpointUrl: URL;
+  readonly headers: NonNullable<RequestInit['headers']>;
+  readonly event: InstalledToolResult;
+};
+
+type DurabilityMode = { readonly isToolDurabilityEnforced: boolean };
+
+export function installedToolDurability({ isToolDurabilityEnforced }: DurabilityMode): ToolDurability {
+  const readOnly = new Set<ModelToolCallId>();
+  const mount = { isSaved: false };
+
+  return {
+    isReadOnly: ({ toolId }) => readOnly.has(toolId),
+    markReadOnly: ({ toolId }) => {
+      if (isToolDurabilityEnforced) {
+        readOnly.add(toolId);
+      }
+    },
+    forgetReadOnly: ({ toolId }) => {
+      readOnly.delete(toolId);
+    },
+    isMountSaved: () => mount.isSaved,
+    markMountSaved: () => {
+      mount.isSaved = true;
+    },
+  };
+}
+
+function eventsPath({ sessionId }: SessionIdentity): string {
+  return ['/v1/sessions', sessionId, 'events'].join('/');
+}
+
+async function pollCheckpoint({ transport, checkpointUrl, headers, signal, event }: CheckpointPoll): Promise<Response> {
+  const initial = JSON.stringify({ event });
+  const toolId = installedToolResultId({ event });
+  const poll = JSON.stringify({ toolId });
+  const intervalMs = Duration.toMillis(POLL_INTERVAL);
+
+  for (let body = initial; ;) {
+    const response = await transport(checkpointUrl, { method: HttpMethod.Post, headers, body, signal });
+
+    if (!PENDING.has(response.status)) {
+      return response;
+    }
+
+    const nextBody: string = (() => {
+      if (response.status === HttpStatusCode.Accepted) {
+        return poll;
+      }
+
+      return initial;
+    })();
+
+    body = nextBody;
+
+    await cancelBody({ response });
+    await delay(intervalMs, undefined, { signal });
+  }
+}
+
+type ResponseInput = { readonly response: Response };
+
+async function cancelBody({ response }: ResponseInput): Promise<void> {
+  const body = Option.fromNullOr(response.body);
+
+  if (Option.isSome(body)) {
+    await body.value.cancel();
+  }
+}
+
+type EventBatch = typeof ResultBatch.Type;
+
+async function successfulResults({ events }: EventBatch): Promise<ReadonlyArray<InstalledToolResult>> {
+  const recognize = Schema.decodeUnknownResult(InstalledToolResultKind);
+  const decode = Schema.decodeUnknownPromise(SuccessfulEvents);
+
+  const isSuccessful: (raw: unknown) => boolean = (raw) => {
+    const kind = recognize(raw);
+
+    return Result.isSuccess(kind) && kind.success.is_error !== true;
+  };
+
+  const recognized = events.filter(isSuccessful);
+
+  return await decode(recognized);
+}
+
+export function toolResultTransport({
+  origin,
+  sessionId,
+  token,
+  transport,
+  signal,
+  durability,
+}: TransportInput): typeof fetch {
+  const eventPath = eventsPath({ sessionId });
+  const checkpointPath = installedComputerPath({ sessionId, resource: INSTALLED_TOOL_CHECKPOINT });
+  const checkpointUrl = new URL(checkpointPath, origin);
+  const headers = { [HttpHeader.Authorization]: `Bearer ${token}`, [HttpHeader.ContentType]: MediaType.Json };
+
+  return async (input, init) => {
+    const address: string = (() => {
+      if (typeof input === 'object' && 'url' in input) {
+        return input.url;
+      }
+
+      return String(input);
+    })();
+
+    const url = new URL(address);
+
+    if (url.pathname !== eventPath || url.origin !== checkpointUrl.origin) {
+      return await transport(input, init);
+    }
+
+    const request = new Request(input, init);
+
+    if (request.method !== HttpMethod.Post) {
+      return await transport(request);
+    }
+
+    const copy = request.clone();
+    const payload: unknown = await copy.json();
+    const { events } = await Schema.decodeUnknownPromise(ResultBatch)(payload);
+    const successful = await successfulResults({ events });
+    const waitMs = Duration.toMillis(CHECKPOINT_WAIT);
+    const deadline = AbortSignal.timeout(waitMs);
+    const checkpointSignal = AbortSignal.any([signal, request.signal, deadline]);
+
+    for (const event of successful) {
+      const toolId = installedToolResultId({ event });
+
+      if (!durability.isReadOnly({ toolId })) {
+        const response = await pollCheckpoint({ transport, checkpointUrl, headers, signal: checkpointSignal, event });
+
+        if (response.status !== HttpStatusCode.Ok) {
+          return response;
+        }
+
+        await cancelBody({ response });
+        durability.markMountSaved();
+      }
+    }
+
+    const published = await transport(request);
+
+    if (published.ok) {
+      for (const event of successful) {
+        const toolId = installedToolResultId({ event });
+
+        durability.forgetReadOnly({ toolId });
+      }
+    }
+
+    return published;
+  };
+}

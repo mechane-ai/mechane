@@ -77,6 +77,7 @@ function idleStopFixture(transport?: GuestTransport) {
     },
     connect: async () => Option.some(guest),
     isAbsent: async () => false,
+    confirmsIdentity: async () => false,
     restoredWorkspace: async () => false,
     snapshotReport: async () => Option.none(),
   };

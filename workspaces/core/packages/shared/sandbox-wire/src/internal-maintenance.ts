@@ -1,5 +1,6 @@
 import {
   BYTES_PER_KIBIBYTE,
+  RecordId,
   RecordText,
   RemoteSandboxId,
   SandboxOperationId,
@@ -67,15 +68,27 @@ export const SandboxReport = wireStruct({
 
 export type SandboxReport = typeof SandboxReport.Type;
 
-/** A verified filesystem archive stored as bounded R2 parts. */
-export const SandboxArchive = wireStruct({
-  fields: {
-    bytes: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
-    parts: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
-    sha256: Schema.String.check(Schema.isPattern(SHA256_PATTERN)),
-  },
+/** One checksummed tar stream stored as bounded R2 parts. */
+export const WorkspaceArchiveSegment = Schema.Struct({
+  bytes: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+  parts: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+  sha256: Schema.String.check(Schema.isPattern(SHA256_PATTERN)),
 });
 
+export type WorkspaceArchiveSegment = typeof WorkspaceArchiveSegment.Type;
+
+export const WorkspaceArchiveBaseline = Schema.Struct({ generation: RecordId, ...WorkspaceArchiveSegment.fields });
+export type WorkspaceArchiveBaseline = typeof WorkspaceArchiveBaseline.Type;
+
+/** A differential is cumulative against a single immutable full baseline. */
+export const WorkspaceDifferentialArchive = Schema.Struct({
+  baseline: WorkspaceArchiveBaseline,
+  differential: WorkspaceArchiveSegment,
+});
+
+export type WorkspaceDifferentialArchive = typeof WorkspaceDifferentialArchive.Type;
+
+export const SandboxArchive = Schema.Union([WorkspaceArchiveSegment, WorkspaceDifferentialArchive]);
 export type SandboxArchive = typeof SandboxArchive.Type;
 
 export const SANDBOX_ARCHIVE_PART_BYTES = 1024 * BYTES_PER_KIBIBYTE;

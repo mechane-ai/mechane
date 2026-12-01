@@ -47,6 +47,8 @@ export type MachineProvider = {
   readonly connect: (input: MachineIdInput) => Promise<Option.Option<GuestConnection>>;
   /** Positive platform absence only; unavailable health and inspection errors cannot establish loss. */
   readonly isAbsent: (input: MachineIdInput) => Promise<boolean>;
+  /** Control-plane evidence that this physical instance belongs to the requested machine. */
+  readonly confirmsIdentity: (input: MachineIdInput) => Promise<boolean>;
   /** Confirms the machine stopped. A rejection does not acknowledge stop or permit capacity release. */
   readonly stop: (input: MachineStopInput) => Promise<void>;
   /** A provider cache may accelerate only the exact committed generation on this physical machine. */

@@ -139,6 +139,7 @@ export function hostProvider({
     stop,
     startupTimeout,
     isAbsent,
+    confirmsIdentity: async () => false,
     restoredWorkspace: async () => false,
     snapshotReport: async () => Option.none(),
   };

@@ -1,6 +1,6 @@
 import { MachineId } from '@mechane/records';
 import { FileCheckpointPurpose, FileCheckpointResult } from '@mechane/sandbox-store';
-import { guestWorkspacePath, SANDBOX_FAILURE_MAX_CHARS } from '@mechane/sandbox-wire';
+import { checkpointArchiveSegment, guestWorkspacePath, SANDBOX_FAILURE_MAX_CHARS } from '@mechane/sandbox-wire';
 import { DateTime, Duration, Option, Schema } from 'effect';
 import { AUTOMATIC_CHECKPOINT_RETRY } from '../constants.ts';
 import { WorkspaceTransferFailed, WorkspaceTransferPhase } from '../errors.ts';
@@ -34,6 +34,12 @@ export function failCheckpoint({ store, checkpoint, cause, elapsed }: FailedChec
     const result = FileCheckpointResult.cases.Failed.make({ reason });
 
     store.finishFileCheckpoint({ purpose: checkpoint.purpose, result });
+
+    if (FileCheckpointPurpose.guards.InstalledTool(checkpoint.purpose)) {
+      store.saveCheckpoint({ ...checkpoint, isAborting: true });
+
+      return;
+    }
 
     if (FileCheckpointPurpose.guards.Recovery(checkpoint.purpose)) {
       return;
@@ -69,7 +75,7 @@ function failureReason({
       return WorkspaceTransferPhase.Archive;
     }
 
-    if (checkpoint.part < checkpoint.archive.value.parts) {
+    if (checkpoint.part < checkpointArchiveSegment({ archive: checkpoint.archive.value }).parts) {
       return WorkspaceTransferPhase.Parts;
     }
 

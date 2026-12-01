@@ -48,7 +48,11 @@ export async function openLiveMachine({ store, provider }: ProviderStepInput): P
     if (isRestoring) {
       const guest = await provider.connect({ machineId: machine.id });
 
-      if (Option.isNone(guest) && Option.isSome(restoration)) {
+      if (Option.isNone(guest)) {
+        if (Option.isNone(restoration) || !(await provider.isAbsent({ machineId: machine.id }))) {
+          return Option.none();
+        }
+
         const now = DateTime.nowUnsafe();
 
         const reason =
@@ -69,7 +73,15 @@ export async function openLiveMachine({ store, provider }: ProviderStepInput): P
 
             store.failStartup({ machineId: machine.id, failure: StartupFailure.GuestLost, now });
             store.failMachine({ machineId: machine.id, startupDeadline: now, now });
-            store.failRestoration({ restoration: current.value, reason });
+
+            const capacity = store.capacity();
+            const installed = Option.exists(capacity, ({ owner }) => owner.isInstalled === true);
+
+            if (installed) {
+              store.clearRestoration(current.value);
+            } else {
+              store.failRestoration({ restoration: current.value, reason });
+            }
           },
         });
 

@@ -1,5 +1,5 @@
 import { SandboxContainerNetwork } from '@mechane/deployment';
-import { MachineId, RecordId } from '@mechane/records';
+import { HttpStatusCode, MachineId, RecordId } from '@mechane/records';
 import type { WorkspaceSnapshot } from '@mechane/sandbox-store';
 import { NativeSnapshotCaptureStatus, NativeSnapshotSelection } from '@mechane/sandbox-wire';
 import { serialCalls } from '@mechane/utilities';
@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import type { TestContext } from 'node:test';
 import { containerProvider } from '../src/providers/container-provider.ts';
 import type { ContainerProviderInput } from '../src/providers/types.ts';
+import { createManagedMachineController } from '../src/service/managed-machine-controller.ts';
 import type { MachineProvider, MachineStartInput } from '../src/types.ts';
 
 const machineId = MachineId.make('d0649924-d872-4d32-9ec7-23e663c81cd0');
@@ -32,7 +33,10 @@ type FixtureInput = {
   readonly shouldFailDiagnosticWrites?: boolean;
 };
 
+type ControllerLifecycle = Omit<Parameters<typeof createManagedMachineController>[0], 'storage'>;
+
 type NativeFixture = {
+  readonly openController: (lifecycle: ControllerLifecycle) => ReturnType<typeof createManagedMachineController>;
   readonly provider: MachineProvider;
   readonly snapshotError: Error;
   readonly counts: () => {
@@ -209,6 +213,7 @@ function createNativeFixture({
   });
 
   return {
+    openController: (lifecycle) => createManagedMachineController({ ...lifecycle, storage }),
     provider,
     snapshotError,
     counts: () => ({ starts, destroys, inspections, snapshotStarts, startRequests }),
@@ -489,3 +494,63 @@ for (const { owner, id: replacement } of [
     await fixture.settle();
   });
 }
+
+await test('an installed worker retry keeps the first negotiated result transport after a restart', async () => {
+  const claim = {
+    sessionId: 'sess_fixture',
+    environmentId: 'env_fixture',
+    workId: 'work_fixture',
+    workSecret: 'fixture',
+    apiOrigin: 'https://example.invalid',
+  };
+
+  for (const isToolDurabilityEnforced of [false, true]) {
+    const { openController } = createNativeFixture();
+    const first = { generation: 1, claim, isToolDurabilityEnforced };
+    const retry = { ...first, isToolDurabilityEnforced: !isToolDurabilityEnforced };
+
+    const base = {
+      touch: async () => HttpStatusCode.Unavailable,
+      release: async () => false,
+      destroy: async () => false,
+    };
+
+    const beforeHandoff = openController({
+      ...base,
+      start: async (handoff) => {
+        assert.equal(handoff.isToolDurabilityEnforced, isToolDurabilityEnforced);
+
+        return HttpStatusCode.Unavailable;
+      },
+      observed: async () => assert.fail('The guest was never handed work'),
+    });
+
+    assert.equal(await beforeHandoff.start(first), HttpStatusCode.Unavailable);
+
+    const duringHandoff = openController({
+      ...base,
+      start: async (handoff) => {
+        assert.equal(handoff.isToolDurabilityEnforced, isToolDurabilityEnforced);
+        await handoff.beforeHandoff();
+
+        return HttpStatusCode.Unavailable;
+      },
+      observed: async () => assert.fail('The first handoff had not started'),
+    });
+
+    assert.equal(await duringHandoff.start(retry), HttpStatusCode.Unavailable);
+
+    const afterHandoff = openController({
+      ...base,
+      start: async () => assert.fail('A retry cannot start a second guest'),
+      observed: async (handoff) => {
+        assert.equal(handoff.canRetryHandoff, true);
+        assert.equal(handoff.isToolDurabilityEnforced, isToolDurabilityEnforced);
+
+        return HttpStatusCode.Accepted;
+      },
+    });
+
+    assert.equal(await afterHandoff.start(retry), HttpStatusCode.Accepted);
+  }
+});

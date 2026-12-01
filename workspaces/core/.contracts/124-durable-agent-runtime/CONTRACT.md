@@ -150,10 +150,12 @@ forwarding credentials to another destination.
 Keep credentials out of durable model context, tool arguments, and inspection output. Resolve configured references at
 the trusted boundary. Distinguish a failure reserving or authorizing a model request from a failure sending it to
 the provider. Preserve the native retry and budget classification. Treat private completion as quiet. Public
-messages and reactions require addressed tools under contract 125. A terminal command result and a committed home revision are separate facts. Persist the command's known
-outcome without waiting for background file transfer; checkpoint failure cannot rewrite that outcome or claim saved
-files and successful retirement. Required file barriers retain their own blocking result. Preserve actual files,
-credentials, receipts, and historical evidence during cutover.
+messages and reactions require addressed tools under contract 125. Persist a command's known exit outcome independently
+of its workspace checkpoint. For an installed guest that supports durable tool results, publish a successful
+file-changing tool result only after committing its workspace generation under the original tool identity. Treat Bash
+and tools with unknown file behavior as capable of writing. A failed save preserves the known exit outcome and exposes
+the file failure. When an acknowledgement is lost, reconcile the same result before authorizing another effect.
+Preserve actual files, credentials, receipts, and historical evidence during cutover.
 
 A routine targets one existing managed session. Persist its occurrence UUID before delivery and commit its session
 event and queue admission together. Retrying after an ambiguous response must return that event without queueing

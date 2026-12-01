@@ -8,6 +8,11 @@ import type { QualificationEvidence, QualificationRequest, QualifiedFile } from 
 import type { FileDigest } from '../types.ts';
 import type { CandidateChecks } from './shard-schema.ts';
 
+const GUEST_RECOVERY_GUARANTEES: ReadonlyArray<string> = [
+  'an installed session recovers a single confirmed command result after acknowledgement loss, restart, and guest loss',
+  'acknowledged files and recovery receipts survive the hard loss of a busy installed guest',
+];
+
 type WriteEvidenceInput = {
   readonly folder: string;
   readonly source: string;
@@ -95,6 +100,10 @@ export async function writeAcceptanceEvidence({
     inputs_sha256: qualificationInputDigest({ inputs }),
   } as const;
 
+  const hasGuestRecoveryProof = GUEST_RECOVERY_GUARANTEES.every((guarantee) =>
+    checked.catalog.guarantees.includes(guarantee),
+  );
+
   const reports: ReadonlyArray<QualificationEvidence> = [
     {
       ...binding,
@@ -114,6 +123,7 @@ export async function writeAcceptanceEvidence({
         catalog: checked.catalog,
         worker_sha256: workerSha256,
         guest_manifest: checked.guestImage,
+        ...(hasGuestRecoveryProof && { guest_recovery: 'durable-tool-recovery-v1' }),
         cli: checked.cli,
       },
     },

@@ -12,6 +12,7 @@ export const MANAGED_WORK_ACCEPTED = 'accepted';
 
 export const ManagedWorkerProcessInput = Schema.Struct({
   claim: ManagedWorkerClaim,
+  isToolDurabilityEnforced: Schema.Boolean,
   shell: Schema.Record(Schema.NonEmptyString, Schema.String),
 });
 
@@ -28,7 +29,7 @@ type WorkProcess = {
 };
 
 type LauncherInput = { readonly settings: GuestSettings; readonly isFrozen: () => boolean };
-type LaunchInput = { readonly claim: ManagedWorkerClaim };
+type LaunchInput = Pick<typeof ManagedWorkerProcessInput.Type, 'claim' | 'isToolDurabilityEnforced'>;
 type FingerprintInput = { readonly digest: string };
 type ChildInput = LaunchInput & FingerprintInput & { readonly settings: GuestSettings; readonly entry: string };
 
@@ -39,7 +40,7 @@ export type ManagedWorkLauncher = {
   readonly observed: (input: FingerprintInput) => Promise<boolean>;
 };
 
-function launchChild({ claim, settings, entry, digest }: ChildInput): WorkProcess {
+function launchChild({ claim, settings, entry, digest, isToolDurabilityEnforced }: ChildInput): WorkProcess {
   const request = { environment: Option.none() };
   const shell = shellEnvironment({ settings, request });
 
@@ -84,7 +85,7 @@ function launchChild({ claim, settings, entry, digest }: ChildInput): WorkProces
 
   const encodedClaim = Schema.encodeSync(ManagedWorkerClaim)(claim);
 
-  child.send({ claim: encodedClaim, shell }, (error) => {
+  child.send({ claim: encodedClaim, shell, isToolDurabilityEnforced }, (error) => {
     const failure = Option.fromNullishOr(error);
 
     if (Option.isSome(failure)) {
@@ -122,7 +123,7 @@ function launchChild({ claim, settings, entry, digest }: ChildInput): WorkProces
 export function createManagedWorkLauncher({ settings, isFrozen }: LauncherInput): ManagedWorkLauncher {
   let held = Option.none<WorkProcess>();
 
-  async function start({ claim }: LaunchInput): Promise<boolean> {
+  async function start({ claim, isToolDurabilityEnforced }: LaunchInput): Promise<boolean> {
     if (settings.scope !== GuestScope.Container || isFrozen()) {
       return false;
     }
@@ -143,7 +144,7 @@ export function createManagedWorkLauncher({ settings, isFrozen }: LauncherInput)
       return false;
     }
 
-    const child = launchChild({ claim, settings, entry: guestCommand.entry.value, digest });
+    const child = launchChild({ claim, settings, entry: guestCommand.entry.value, digest, isToolDurabilityEnforced });
     held = Option.some(child);
 
     return await child.admission;

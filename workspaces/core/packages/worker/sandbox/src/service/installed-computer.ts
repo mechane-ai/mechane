@@ -12,9 +12,16 @@ import {
   BrowserAction,
   BrowserRequestId,
   ExecutionEnvironment,
+  INSTALLED_TOOL_CHECKPOINT,
+  INSTALLED_TOOL_DELIVERY,
+  INSTALLED_TOOL_RECOVERY,
   InstalledCheckpointRepair,
   installedComputerAccess,
   InstalledProcessSubmission,
+  InstalledToolDelivery,
+  InstalledToolRecovery,
+  InstalledToolSubmission,
+  MANAGED_EXECUTION_REQUEST_MAX_BYTES,
   ManagedWorkerAllocation,
   ManagedWorkerClaim,
   ProcessHandle,
@@ -52,6 +59,23 @@ export async function serveInstalledComputer({
   session,
   resource,
 }: ComputerRequest): Promise<Response | null> {
+  if (request.method === HttpMethod.Post && resource === INSTALLED_TOOL_RECOVERY) {
+    const identity = Schema.decodeUnknownSync(InstalledToolRecovery)(await readBody(request));
+
+    return Response.json(await stub.nextInstalledToolResult(identity));
+  }
+
+  if (request.method === HttpMethod.Post && resource === INSTALLED_TOOL_DELIVERY) {
+    const body = await readBody(request);
+    const { workId } = Schema.decodeUnknownSync(InstalledToolRecovery)(body);
+    const { toolId } = Schema.decodeUnknownSync(InstalledToolDelivery)(body);
+    const delivery = Schema.encodeSync(InstalledToolDelivery)({ toolId });
+
+    await stub.deliverInstalledToolResult({ workId, ...delivery });
+
+    return new Response(null, { status: HttpStatusCode.NoContent });
+  }
+
   const classification = installedComputerAccess({ method: request.method, resource });
 
   if (Option.isNone(classification)) {
@@ -103,6 +127,25 @@ export async function serveInstalledComputer({
 
   const value = Number(request.headers.get(HttpHeader.MechaneAllocationGeneration));
   const generation = Schema.decodeUnknownSync(ManagedWorkerAllocation.fields.generation)(value);
+
+  if (resource === INSTALLED_TOOL_CHECKPOINT) {
+    const body = await readBody(request, MANAGED_EXECUTION_REQUEST_MAX_BYTES);
+    const decoded = Schema.decodeUnknownSync(InstalledToolSubmission)(body);
+    const submission = Schema.encodeSync(InstalledToolSubmission)(decoded);
+    const result = await stub.managedToolCheckpoint({ generation, workId, submission });
+
+    switch (result._tag) {
+      case 'Unallocated':
+        return new Response(null, { status: HttpStatusCode.NoContent });
+      case 'Pending':
+        return new Response(null, { status: HttpStatusCode.Accepted });
+      case 'Committed':
+        return Response.json(result);
+      case 'Failed':
+        return Response.json(result, { status: HttpStatusCode.PreconditionFailed });
+    }
+  }
+
   const runId = SandboxRunId.make(internalRecordId(workId));
   const toolCallId = Schema.decodeUnknownSync(ModelToolCallId)(id);
 

@@ -1,6 +1,6 @@
 import { MachineStatus } from '@mechane/sandbox-store';
 import type { WorkspaceRestoration, WorkspaceSnapshot } from '@mechane/sandbox-store';
-import { StartupFailure, StartupPhase, WorkspaceRestoreSource } from '@mechane/sandbox-wire';
+import { StartupFailure, StartupPhase, workspaceRestoreSize, WorkspaceRestoreSource } from '@mechane/sandbox-wire';
 import { capturePromise } from '@mechane/utilities';
 import { Array, DateTime, Duration, Option, Result } from 'effect';
 import {
@@ -35,6 +35,7 @@ export async function restoreSnapshot({
   deadline: admissionDeadline,
 }: RestoreSnapshotInput): Promise<boolean> {
   const { generation, archive } = snapshot;
+  const { parts: restoreParts, bytes: restoreBytes } = workspaceRestoreSize({ archive });
   const observedAt = DateTime.nowUnsafe();
 
   let restored = store.workspace().restoration;
@@ -44,7 +45,7 @@ export async function restoreSnapshot({
     (value) => value.machineId === machineId && value.generation === generation,
   );
 
-  const hasRemainingParts = Option.exists(restored, (value) => value.part < archive.parts);
+  const hasRemainingParts = Option.exists(restored, (value) => value.part < restoreParts);
 
   if (!isSameRestore || hasRemainingParts) {
     store.advanceStartup({ machineId, phase: StartupPhase.Transfer, now: observedAt });
@@ -112,7 +113,7 @@ export async function restoreSnapshot({
 
   const restoration = restored.value;
 
-  if (restoration.part === archive.parts) {
+  if (restoration.part === restoreParts) {
     return await activateSnapshot({ store, guest, restoration, archive });
   }
 
@@ -134,7 +135,7 @@ export async function restoreSnapshot({
     batchParts = WORKSPACE_RESTORE_ADMISSION_BATCH_PARTS;
   }
 
-  const partLimit = Math.min(restoration.part + batchParts, archive.parts);
+  const partLimit = Math.min(restoration.part + batchParts, restoreParts);
   const parts = Array.range(restoration.part, partLimit - 1);
   const batches = Array.chunksOf(parts, WORKSPACE_RESTORE_CONCURRENT_PARTS);
 
@@ -185,7 +186,7 @@ export async function restoreSnapshot({
     if (
       advanced.value.machineId !== machineId ||
       advanced.value.generation !== generation ||
-      advanced.value.part !== Math.min(part + WORKSPACE_RESTORE_CONCURRENT_PARTS, archive.parts)
+      advanced.value.part !== Math.min(part + WORKSPACE_RESTORE_CONCURRENT_PARTS, restoreParts)
     ) {
       return false;
     }
@@ -195,14 +196,14 @@ export async function restoreSnapshot({
       restoration: {
         generation,
         source: WorkspaceRestoreSource.Archive,
-        bytes: archive.bytes,
-        parts: archive.parts,
+        bytes: restoreBytes,
+        parts: restoreParts,
         copiedParts: advanced.value.part,
       },
       now: copiedAt,
     });
 
-    if (advanced.value.part === archive.parts) {
+    if (advanced.value.part === restoreParts) {
       return await activateSnapshot({ store, guest, restoration: advanced.value, archive });
     }
   }

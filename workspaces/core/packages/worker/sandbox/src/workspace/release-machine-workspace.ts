@@ -1,4 +1,5 @@
-import { DateTime, Option } from 'effect';
+import { Option } from 'effect';
+import { connectLiveMachine } from '../machines/connect-live-machine.ts';
 import type { MachineIdInput, WorkspaceProviderStepInput } from '../types.ts';
 import { hasCapturedAutomaticCheckpoint, releaseWorkspace } from './release-workspace.ts';
 
@@ -26,13 +27,9 @@ export async function releaseMachineWorkspace({
     return true;
   }
 
-  const guest = await provider.connect({ machineId });
+  const guest = await connectLiveMachine({ store, provider, machineId });
 
   if (Option.isNone(guest)) {
-    const now = DateTime.nowUnsafe();
-
-    store.loseMachine({ machineId, now });
-
     return false;
   }
 

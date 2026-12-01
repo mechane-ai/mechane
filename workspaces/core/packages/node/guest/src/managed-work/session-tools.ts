@@ -1,6 +1,7 @@
 import type { EnvironmentWorkerTools } from '@anthropic-ai/sdk/lib/environments/worker';
 import type { BetaRunnableTool } from '@anthropic-ai/sdk/lib/tools/BetaRunnableTool';
 import { betaAgentToolset20260401 } from '@anthropic-ai/sdk/tools/agent-toolset/node';
+import { ModelToolCallId } from '@mechane/records';
 import type { ManagedWorkerClaim } from '@mechane/sandbox-wire';
 import { capturePromise } from '@mechane/utilities';
 import { Option, Predicate, Result } from 'effect';
@@ -9,8 +10,10 @@ import { readCommandEnvironment } from './command-environment.ts';
 import type { startComputerRelay } from './computer-relay.ts';
 import { installedBash } from './installed-bash.ts';
 import type { RunInstalledCommand } from './installed-bash.ts';
+import type { ToolDurability } from './tool-result-transport.ts';
 
 const BASH = 'bash';
+const READ_ONLY_TOOLS: ReadonlySet<string> = new Set(['read', 'glob', 'grep']);
 const MOUNTED_RESOURCE_TYPES: ReadonlySet<string> = new Set(['github_repository', 'file']);
 
 type SessionTools = {
@@ -23,6 +26,7 @@ type SessionTools = {
   readonly computer: Awaited<ReturnType<typeof startComputerRelay>>;
   readonly runCommand: RunInstalledCommand;
   readonly signal: AbortSignal;
+  readonly durability: ToolDurability;
 };
 
 type Mounted = Awaited<ReturnType<typeof prepareManagedGitCheckout>>;
@@ -40,6 +44,7 @@ export function installedSessionTools({
   computer,
   runCommand,
   signal,
+  durability,
 }: SessionTools): InstalledTools {
   const mount = { pending: Option.none<Mount>() };
   const exporter = createSessionOutputExporter({ origin, token, transport, workspace: workdir, signal });
@@ -111,6 +116,17 @@ export function installedSessionTools({
         const result = await capturePromise({ promise: runPromise });
 
         await exporter.flush();
+
+        const invocation = Option.fromNullishOr(toolContext);
+        const isMountReady = !hasMountedResources || durability.isMountSaved();
+
+        const isRead = isMountReady && READ_ONLY_TOOLS.has(tool.name);
+
+        if (isRead && Option.isSome(invocation) && Result.isSuccess(result)) {
+          const toolId = ModelToolCallId.make(invocation.value.toolUse.id);
+
+          durability.markReadOnly({ toolId });
+        }
 
         return Result.getOrThrow(result);
       },

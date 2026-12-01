@@ -1,6 +1,6 @@
 import { MachineStatus } from '@mechane/sandbox-store';
 import type { WorkspaceSnapshot } from '@mechane/sandbox-store';
-import { StartupPhase, WorkspaceRestoreSource } from '@mechane/sandbox-wire';
+import { StartupPhase, workspaceRestoreSize, WorkspaceRestoreSource } from '@mechane/sandbox-wire';
 import { DateTime, Option } from 'effect';
 import type { MachineIdInput, WorkspaceProviderStepInput } from '../types.ts';
 import { verifyGenerationManifest } from './generation-manifest.ts';
@@ -56,15 +56,12 @@ export async function restoreCachedWorkspace({
     part: 0,
     source: WorkspaceRestoreSource.Native,
   });
+
+  const size = workspaceRestoreSize({ archive: snapshot.archive });
+
   store.observeRestoration({
     machineId,
-    restoration: {
-      generation: snapshot.generation,
-      source: WorkspaceRestoreSource.Native,
-      bytes: snapshot.archive.bytes,
-      parts: snapshot.archive.parts,
-      copiedParts: 0,
-    },
+    restoration: { generation: snapshot.generation, source: WorkspaceRestoreSource.Native, ...size, copiedParts: 0 },
     now,
   });
   store.advanceStartup({ machineId, phase: StartupPhase.Restore, now });

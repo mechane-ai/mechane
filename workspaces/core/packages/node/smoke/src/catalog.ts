@@ -204,8 +204,10 @@ export const CATALOG = [
   },
   {
     family: 'compute',
-    guarantee: 'an installed worker recovers a command across acknowledgement loss and control-plane restart',
-    regression: 'a repeated delivery runs the external effect twice or loses its tool result',
+    guarantee:
+      'an installed session recovers a single confirmed command result after acknowledgement loss, restart, and guest loss',
+    regression: 'recovery loses or repeats a confirmed tool result or accepts a late callback from the lost guest',
+    timeoutMs: 300_000,
     run: installedWorkerRecoversInterruptedCommand,
   },
   {
@@ -288,9 +290,9 @@ export const CATALOG = [
   },
   {
     family: 'compute',
-    guarantee: 'committed files and recovery receipts survive machine loss and replacement',
+    guarantee: 'acknowledged files and recovery receipts survive the hard loss of a busy installed guest',
     regression:
-      'machine loss discards committed files, bypasses a failed checkpoint fence, or rewrites a recovery receipt',
+      'machine loss discards acknowledged files, repeats an uncertain effect, or bypasses a failed checkpoint fence',
     timeoutMs: 660_000,
     run: checkpointedFilesSurviveMachineLoss,
   },

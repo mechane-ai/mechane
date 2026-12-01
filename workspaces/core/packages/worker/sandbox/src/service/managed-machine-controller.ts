@@ -3,16 +3,20 @@ import { AllocationPhase, managedAllocationStore } from '@mechane/sandbox-store'
 import type { ManagedWorkerClaimWire } from '@mechane/sandbox-wire';
 import { serialCalls } from '@mechane/utilities';
 import { Option, Schema } from 'effect';
+import { createHash } from 'node:crypto';
 
 type Generation = { readonly generation: number };
 type ScopedEffect<T> = Generation & { readonly run: () => Promise<T> };
-type StartClaim = Generation & { readonly claim: ManagedWorkerClaimWire };
+type WorkerClaim = { readonly claim: ManagedWorkerClaimWire; readonly isToolDurabilityEnforced: boolean };
+type StartClaim = Generation & WorkerClaim;
+type WorkerObservation = WorkerClaim & { readonly canRetryHandoff: boolean };
+type GuestHandoff = WorkerClaim & { readonly beforeHandoff: () => Promise<void> };
 
 type MachineLifecycle = {
   readonly storage: Pick<DurableObjectStorage, 'get' | 'put'>;
-  readonly start: (claim: ManagedWorkerClaimWire, beforeHandoff: () => Promise<void>) => Promise<number>;
-  readonly observed: (claim: ManagedWorkerClaimWire) => Promise<boolean>;
-  readonly touch: () => Promise<boolean>;
+  readonly start: (input: GuestHandoff) => Promise<number>;
+  readonly observed: (input: WorkerObservation) => Promise<number>;
+  readonly touch: () => Promise<number>;
   readonly release: () => Promise<boolean>;
   readonly destroy: () => Promise<boolean>;
 };
@@ -63,31 +67,52 @@ export function createManagedMachineController(lifecycle: MachineLifecycle) {
     },
     withActive: async <T>(effect: ScopedEffect<T>): Promise<T> => await withState(AllocationPhase.Active, effect),
     withRelease: async <T>(effect: ScopedEffect<T>): Promise<T> => await withState(AllocationPhase.Releasing, effect),
-    async start({ generation, claim }: StartClaim): Promise<number> {
+    async start({ generation, claim, isToolDurabilityEnforced }: StartClaim): Promise<number> {
+      const fingerprint = createHash('sha256').update(claim.workSecret).digest('hex');
+
       return await changeAllocation(async (current) => {
+        let isDurabilityNegotiated = isToolDurabilityEnforced;
+
         if (Option.isSome(current)) {
           const held = current.value;
 
           if (held.state === AllocationPhase.Active && held.generation === generation) {
-            // A lost reply may follow a completed tool effect. Only the original worker can acknowledge it again.
-            if (await lifecycle.observed(claim)) {
-              return HttpStatusCode.Accepted;
+            if (held.fingerprint !== undefined && held.fingerprint !== fingerprint) {
+              return HttpStatusCode.Conflict;
             }
 
-            return HttpStatusCode.Unavailable;
+            return await lifecycle.observed({
+              claim,
+              canRetryHandoff: held.fingerprint === fingerprint,
+              isToolDurabilityEnforced: held.isToolDurabilityEnforced === true,
+            });
           }
 
-          const repeated = held.state === AllocationPhase.Preparing && held.generation === generation;
+          const matchesFingerprint = held.fingerprint === undefined || held.fingerprint === fingerprint;
+
+          const repeated =
+            held.state === AllocationPhase.Preparing && held.generation === generation && matchesFingerprint;
+
           const next = held.state === AllocationPhase.Released && held.generation < generation;
 
           if (!repeated && !next) {
             return HttpStatusCode.Conflict;
           }
+
+          if (repeated) {
+            isDurabilityNegotiated = held.isToolDurabilityEnforced === true;
+          }
         }
 
-        await allocation.save({ generation, state: AllocationPhase.Preparing });
+        const reservation = { generation, fingerprint, isToolDurabilityEnforced: isDurabilityNegotiated };
 
-        return await lifecycle.start(claim, () => allocation.save({ generation, state: AllocationPhase.Active }));
+        await allocation.save({ ...reservation, state: AllocationPhase.Preparing });
+
+        async function beforeHandoff(): Promise<void> {
+          await allocation.save({ ...reservation, state: AllocationPhase.Active });
+        }
+
+        return await lifecycle.start({ claim, beforeHandoff, isToolDurabilityEnforced: isDurabilityNegotiated });
       });
     },
     async touch({ generation }: Generation): Promise<number> {
@@ -96,11 +121,7 @@ export function createManagedMachineController(lifecycle: MachineLifecycle) {
           return HttpStatusCode.Conflict;
         }
 
-        if (await lifecycle.touch()) {
-          return HttpStatusCode.NoContent;
-        }
-
-        return HttpStatusCode.Unavailable;
+        return await lifecycle.touch();
       });
     },
     async release({ generation }: Generation): Promise<number> {

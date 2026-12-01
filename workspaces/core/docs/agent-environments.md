@@ -68,15 +68,15 @@ files. A second session gets its own workspace, even when both sessions select t
 mounts attached memory stores outside the home. Installed sessions restore the portable home and load the session’s
 current memory resources on the next allocation. External workers decide how to store and recover their own files.
 
-A tool result can arrive before its files are saved. On graceful release the installed environment quiesces the worker,
-commits the home and stops the machine. The next allocation restores the committed generation before starting the
-worker. An abrupt machine loss can lose changes made since the last checkpoint. The environment report records the saved
-generation, capture or restore progress, and any failure.
+On an installed guest qualified for durable tool results, a successful file-changing tool result means the workspace
+edit is saved. For example, if Bash edits a file and you receive the successful tool result, the next tool in the same
+session can read those bytes after a machine replacement. Later edits can supersede them. Background processes and
+writes still in flight can be interrupted. An interrupted external action with an unknown outcome needs reconciliation
+before anyone repeats it.
 
-For example, Bash can exit successfully after editing a file. On this runtime, use the normal stop operation and wait
-for its completed receipt to confirm the guest's final files were saved. The
-[guest recovery contract](../.contracts/122-developer-environments/CONTRACT.md#local-adaptations) defines what a release
-must demonstrate before it can promise that acknowledging the edit makes it recoverable.
+Older guests can deliver a result before the workspace save completes. Let their normal stop operation finish to
+preserve their latest files. The environment report records the committed generation, capture or restore progress, and
+any failure. See the [guest recovery contract](../.contracts/122-developer-environments/CONTRACT.md#local-adaptations).
 
 When you stop a persistent local stack or apply new environment source, the supervisor holds new launches and lets
 active workers finish. It waits for their files to be saved and their machines to stop before replacing the host. A

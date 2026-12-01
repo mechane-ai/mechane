@@ -6,10 +6,13 @@ import { capturePromise } from '@mechane/utilities';
 import { DateTime, Deferred, Duration, Effect, Option, Result } from 'effect';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { checkpointInactiveEnvironment } from '../src/checkpoints/checkpoint-inactive-environment.ts';
 import { commitCheckpoint } from '../src/checkpoints/commit-checkpoint.ts';
 import { managePortable } from '../src/maintenance/manage-portable.ts';
 import type { MachineProvider, WorkspaceFiles } from '../src/types.ts';
 import { destroyInstalledWorkspace } from '../src/workspace/installed-session-workspace.ts';
+import { observeInstalledMachineLoss } from '../src/workspace/observe-installed-machine-loss.ts';
+import { retireWorkspace } from '../src/workspace/retire-workspace.ts';
 import { workspaceOwnerKey } from '../src/workspace/workspace-part-key.ts';
 import { sqliteStore } from './store/sqlite-store.ts';
 
@@ -113,6 +116,7 @@ function retirementFixture({ beforePut = async () => undefined }: FixtureInput =
     restoredWorkspace: async () => false,
     snapshotReport: async () => Option.none(),
     isAbsent: async () => false,
+    confirmsIdentity: async () => false,
     stop: async (input) => {
       assert.equal(input.machineId, machineId);
       assert.equal(Option.isNone(input.checkpoint), true);
@@ -138,6 +142,39 @@ function retirementFixture({ beforePut = async () => undefined }: FixtureInput =
 
   return { ...input, checkpoint, objects, close: database.close };
 }
+
+void test('retirement releases a full baseline only after the last differential is superseded', async (context) => {
+  const fixture = retirementFixture();
+  const { store } = fixture;
+
+  context.after(fixture.close);
+
+  const base = Option.getOrThrow(store.workspace().head);
+  const baseline = { generation: previous, ...archive };
+  const differential = { baseline, differential: archive };
+  const first = { ...base, generation, parent: Option.some(previous), archive: differential };
+
+  store.commitWorkspace({ ...first, shouldClearRecovery: false });
+
+  const subsequentGeneration = RecordId.make('78c9dbb4-3b15-4200-8407-3714c791a6b3');
+  const subsequent = { ...first, generation: subsequentGeneration, parent: Option.some(generation) };
+
+  store.commitWorkspace({ ...subsequent, shouldClearRecovery: false });
+  await retireWorkspace(fixture);
+
+  const baseKey = `sandboxes/retirement/${previous}/manifest.json`;
+
+  assert.ok(fixture.objects.has(baseKey));
+
+  const replacement = RecordId.make('635a2d14-68cc-4e45-a2bc-451fcfab1fee');
+  const full = { ...base, generation: replacement, parent: Option.some(subsequentGeneration) };
+
+  store.commitWorkspace({ ...full, shouldClearRecovery: false });
+  await retireWorkspace(fixture);
+  await retireWorkspace(fixture);
+
+  assert.ok(!fixture.objects.has(baseKey));
+});
 
 void test(
   'explicit retirement fences a delayed automatic manifest before deleting its home',
@@ -369,5 +406,57 @@ void test('installed session deletion retries partial batches and preserves adja
     assert.deepEqual(fixture.objects, retained);
   } finally {
     fixture.close();
+  }
+});
+
+void test('installed recovery requires physical absence and the recorded generation', async () => {
+  const fixture = retirementFixture();
+  const { store } = fixture;
+
+  try {
+    store.bindInstalledBaseline({ machineId, generation: Option.some(Option.some(previous)) });
+
+    const head = Option.getOrThrow(store.workspace().head);
+
+    store.commitWorkspace({ ...head, generation, parent: Option.some(previous), shouldClearRecovery: false });
+
+    assert.equal(await observeInstalledMachineLoss(fixture), false);
+    assert.equal(Option.getOrThrow(store.liveMachine()).id, machineId);
+
+    const provider = { ...fixture.provider, isAbsent: async () => true };
+
+    assert.equal(await observeInstalledMachineLoss({ store, provider }), true);
+    assert.equal(Option.isNone(store.liveMachine()), true);
+    assert.deepEqual(checkpointInactiveEnvironment({ store }), { _tag: 'Committed', generation });
+
+    store.clearWorkspace();
+
+    assert.equal(checkpointInactiveEnvironment({ store })._tag, 'Failed');
+  } finally {
+    fixture.close();
+  }
+});
+
+void test('confirmed legacy loss and an explicit empty installed baseline have different recovery outcomes', async () => {
+  const cases = [
+    { baseline: Option.none(), result: 'Failed' },
+    { baseline: Option.some(Option.none()), result: 'Unallocated' },
+  ];
+
+  for (const { baseline, result } of cases) {
+    const fixture = retirementFixture();
+    const { store } = fixture;
+
+    try {
+      store.clearWorkspace();
+      store.bindInstalledBaseline({ machineId, generation: baseline });
+
+      const provider = { ...fixture.provider, isAbsent: async () => true };
+
+      assert.equal(await observeInstalledMachineLoss({ store, provider }), true);
+      assert.equal(checkpointInactiveEnvironment({ store })._tag, result);
+    } finally {
+      fixture.close();
+    }
   }
 });

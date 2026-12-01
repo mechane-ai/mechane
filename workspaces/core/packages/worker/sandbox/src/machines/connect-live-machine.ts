@@ -19,9 +19,11 @@ export async function connectLiveMachine({
   const guest = await provider.connect({ machineId });
 
   if (Option.isNone(guest)) {
-    const now = DateTime.nowUnsafe();
+    if (await provider.isAbsent({ machineId })) {
+      const now = DateTime.nowUnsafe();
 
-    store.loseMachine({ machineId, now });
+      store.atomic({ run: () => store.confirmInstalledLoss({ machineId, now }) });
+    }
 
     return Option.none();
   }

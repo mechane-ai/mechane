@@ -7,7 +7,7 @@ import { CONTAINER_INACTIVITY } from '../constants.ts';
 import { ContainerStartupStep } from '../output/write-container-startup-timing.ts';
 import type { MachineIdInput, MachineProvider } from '../types.ts';
 import { containerGuest } from './container-guest.ts';
-import { requireContainerMachine } from './container-machine.ts';
+import { CONTAINER_MACHINE_LABEL, requireContainerMachine } from './container-machine.ts';
 import { containerWorkspaceCache } from './container-workspace-cache.ts';
 import { machineStartupTimeout } from './machine-startup-timeout.ts';
 import { observeContainerStartup } from './observe-container-startup.ts';
@@ -142,6 +142,20 @@ export function containerProvider({
     },
     connect: () => containerGuest({ container }),
     isAbsent: async () => !container.running,
+    confirmsIdentity: async ({ machineId }) => {
+      function isRunning(): boolean {
+        return container.running;
+      }
+
+      if (!isRunning()) {
+        return false;
+      }
+
+      const inspected = await container.inspect();
+      const observation = Option.fromNullishOr(inspected);
+
+      return isRunning() && Option.exists(observation, ({ labels }) => labels[CONTAINER_MACHINE_LABEL] === machineId);
+    },
     restoredWorkspace: cache.restoredWorkspace,
     snapshotReport: cache.report,
     stop: async ({ machineId, checkpoint }) => {

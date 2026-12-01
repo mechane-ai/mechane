@@ -10,6 +10,7 @@ export { startInstalledProcess } from './compute/managed-process-start.ts';
 export { readInstalledComputer } from './compute/read-installed-computer.ts';
 export { createInstalledContext } from './compute/create-installed-context.ts';
 export { runInstalledBash } from './compute/run-installed-bash.ts';
+export { sendInstalledBashTurn } from './compute/send-installed-bash-turn.ts';
 export { requestInstalledComputer } from './compute/request-installed-computer.ts';
 export { createManagedContext } from './managed-context.ts';
 export type { ManagedContext } from './managed-context.ts';

@@ -19,6 +19,9 @@ export function createWorkLossStore(context: StoreContext) {
          FROM mechane.managed_work w JOIN mechane.managed_sessions s ON s.id=w.session_id AND s.workspace_id=w.workspace_id
          WHERE w.workspace_id=$1 AND w.environment_id=$2 AND ($3::text IS NULL OR w.session_id=$3)
            AND w.effects_exposed AND w.lease_id IS NOT NULL AND (w.stopped_at IS NOT NULL OR w.lease_until<=clock_timestamp())
+           AND NOT EXISTS (
+             SELECT 1 FROM mechane.managed_installed_allocations a
+              WHERE (a.work_id,a.lease_id)=(w.id,w.lease_id) AND a.released_at IS NULL)
          ORDER BY w.lease_until,w.id LIMIT $4`,
         [input.workspaceId, input.environmentId, input.sessionId ?? null, input.maxRows],
       );

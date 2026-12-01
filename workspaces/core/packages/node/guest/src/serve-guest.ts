@@ -1,6 +1,6 @@
 import { createBrowserRuntime } from '@mechane/browser';
 import type { GuestStatus } from '@mechane/sandbox-wire';
-import { StartupPhase } from '@mechane/sandbox-wire';
+import { ArchiveMode, StartupPhase, WorkspaceStep } from '@mechane/sandbox-wire';
 import { Effect, FiberSet, Option, Queue } from 'effect';
 import type { Scope } from 'effect';
 import { delimiter, join } from 'node:path';
@@ -112,7 +112,11 @@ export const serveGuest = Effect.fn('serveGuest')(function* (): Effect.fn.Return
     ledger,
     fibers,
     ownedProcessGroups,
-    isBusy: () => browser.isBusy() || launchManagedWork.isRunning(),
+    isBusy: ({ step, archiveMode }) => {
+      const isToolCheckpoint = step === WorkspaceStep.Checkpoint && archiveMode === ArchiveMode.InstalledTool;
+
+      return browser.isBusy() || (!isToolCheckpoint && launchManagedWork.isRunning());
+    },
     onRestorePhase,
   });
 

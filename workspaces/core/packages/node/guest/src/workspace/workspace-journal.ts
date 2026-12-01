@@ -2,6 +2,7 @@ import { HttpHeader, HttpMethod, HttpStatusCode } from '@mechane/records';
 import type { RecordId } from '@mechane/records';
 import { ArchiveMode, WorkspaceStep } from '@mechane/sandbox-wire';
 import { Deferred, Effect, Fiber, FiberSet, Option, Schema } from 'effect';
+import { makeArchiveBaselineCache } from '../archives/capture-incremental-archive.ts';
 import type { ObserveStartupPhase } from '../bootstrap/startup-progress.ts';
 import type { ExecutionUnstarted } from '../errors.ts';
 import { WorkspaceFailed } from '../errors.ts';
@@ -17,7 +18,7 @@ type WorkspaceJournalInput = {
   readonly ledger: ExecutionLedger;
   readonly fibers: FiberSet.FiberSet<void, ExecutionUnstarted>;
   readonly ownedProcessGroups: () => ReadonlyArray<number>;
-  readonly isBusy: () => boolean;
+  readonly isBusy: (input: Pick<WorkspaceRequest, 'step' | 'archiveMode'>) => boolean;
 };
 
 type WorkspaceJob = {
@@ -42,6 +43,8 @@ export function workspaceJournal({
   isBusy,
   onRestorePhase,
 }: WorkspaceJournalInput): WorkspaceJournal {
+  const baselineCache = makeArchiveBaselineCache();
+
   const state = {
     generation: Option.none<RecordId>(),
     job: Option.none<WorkspaceJob>(),
@@ -91,7 +94,7 @@ export function workspaceJournal({
       if (isRunning) {
         const capture = Option.exists(
           state.job,
-          (job) => job.archiveMode === ArchiveMode.Snapshot && job.step === WorkspaceStep.Checkpoint,
+          (job) => job.archiveMode !== ArchiveMode.Drain && job.step === WorkspaceStep.Checkpoint,
         );
 
         if (!capture || Option.isNone(state.fiber)) {
@@ -138,7 +141,7 @@ export function workspaceJournal({
 
       if (
         step === WorkspaceStep.Checkpoint &&
-        archiveMode === ArchiveMode.Snapshot &&
+        archiveMode !== ArchiveMode.Drain &&
         knownAnswer.status === HttpStatusCode.Ok
       ) {
         ledger.resume();
@@ -147,7 +150,7 @@ export function workspaceJournal({
       return knownAnswer;
     }
 
-    if (isBusy() || !ledger.quiesce()) {
+    if (isBusy({ step, archiveMode }) || !ledger.quiesce()) {
       return PENDING;
     }
 
@@ -173,6 +176,7 @@ export function workspaceJournal({
       result,
       ownedProcessGroups,
       retainFreeze,
+      baselineCache,
       onRestorePhase,
     });
 

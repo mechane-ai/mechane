@@ -1,5 +1,6 @@
 import { HttpMethod, HttpStatusCode } from '@mechane/records';
 import type { WorkspaceRestoration, WorkspaceSnapshot } from '@mechane/sandbox-store';
+import type { SandboxArchive } from '@mechane/sandbox-wire';
 import { WorkspaceStep } from '@mechane/sandbox-wire';
 import { Option } from 'effect';
 import type { GuestConnection, WorkspaceProviderStepInput } from '../../types.ts';
@@ -25,7 +26,8 @@ export async function copySnapshotPart({
 }: CopySnapshotPartInput): Promise<boolean> {
   const { generation } = snapshot;
   const { machineId } = restoration;
-  const body = await readSnapshotPart({ workspace, snapshot, part });
+  const { archive } = snapshot;
+  const body = await readRestorePart({ workspace, snapshot, part, archive });
   const selectedPart = Option.some(part);
 
   if (!isCurrentRestoration({ store, restoration })) {
@@ -45,4 +47,25 @@ export async function copySnapshotPart({
   });
 
   return response.status === HttpStatusCode.Ok;
+}
+
+type ReadRestorePartInput = Pick<CopySnapshotPartInput, 'workspace' | 'snapshot' | 'part'> & {
+  readonly archive: SandboxArchive;
+};
+
+/** Maps a logical restore index to the part under its original generation key. */
+async function readRestorePart({ workspace, snapshot, archive, part }: ReadRestorePartInput): Promise<ArrayBuffer> {
+  if ('baseline' in archive) {
+    const { baseline } = archive;
+
+    if (part < baseline.parts) {
+      const source = { generation: baseline.generation, parent: Option.none(), archive: baseline };
+
+      return await readSnapshotPart({ workspace, snapshot: source, part });
+    }
+
+    return await readSnapshotPart({ workspace, snapshot, part: part - baseline.parts });
+  }
+
+  return await readSnapshotPart({ workspace, snapshot, part });
 }

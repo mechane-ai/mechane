@@ -1,4 +1,4 @@
-import { WorkspaceStep } from '@mechane/sandbox-wire';
+import { checkpointArchiveSegment, WorkspaceStep } from '@mechane/sandbox-wire';
 import { Option, Result } from 'effect';
 import { WorkspaceTransferFailed } from '../errors.ts';
 import { snapshotPartBytes } from '../workspace/snapshots/snapshot-part-bytes.ts';
@@ -35,7 +35,9 @@ export async function reconcileCheckpointPart({
   const metadata = Option.fromNullishOr(object.value.customMetadata);
   const digest = Option.map(metadata, (value) => value['archiveSha256']);
 
-  if (object.value.size !== expected || !Option.contains(digest, archive.sha256)) {
+  const segment = checkpointArchiveSegment({ archive });
+
+  if (object.value.size !== expected || !Option.contains(digest, segment.sha256)) {
     const cause = new WorkspaceTransferFailed({
       generation,
       step: WorkspaceStep.Part,
