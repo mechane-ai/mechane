@@ -6,7 +6,7 @@ import {
   ManagedSandboxWorkAction,
   ManagedWorkerClaim,
 } from '@mechane/sandbox-wire';
-import type { ManagedWorkerClaimWire, ManagedWorkerSession } from '@mechane/sandbox-wire';
+import type { ManagedWorkerSession } from '@mechane/sandbox-wire';
 import { waitFor } from '@mechane/utilities';
 import { DateTime, Duration, Redacted, Schema } from 'effect';
 import type { RuntimeConfiguration } from '../config.ts';
@@ -14,12 +14,12 @@ import type { RuntimeConfiguration } from '../config.ts';
 type Connection = Pick<RuntimeConfiguration, 'sandbox'>;
 type Session = typeof ManagedWorkerSession.Type & { readonly workspaceId: string };
 type Allocation = Session & { readonly generation: number };
-type Action = (typeof ManagedSandboxWorkAction)[keyof typeof ManagedSandboxWorkAction];
+type LeaseAction = typeof ManagedSandboxWorkAction.Touch | typeof ManagedSandboxWorkAction.Release;
 
 type Command =
   | Session
-  | (Allocation & { readonly action: Action })
-  | (Allocation & ManagedWorkerClaimWire & { readonly action: Action });
+  | (Allocation & { readonly action: LeaseAction })
+  | (Allocation & ManagedWorkerClaim & { readonly action: typeof ManagedSandboxWorkAction.Start });
 
 type RequestInput = Connection & { readonly method: HttpMethod; readonly command: Command };
 
@@ -32,6 +32,25 @@ export class ManagedSandboxResponseError extends Error {
     this.name = 'ManagedSandboxResponseError';
     this.status = status;
   }
+}
+
+function encodeCommand({ command }: Pick<RequestInput, 'command'>): string {
+  const { workspaceId, environmentId, sessionId } = command;
+  const session = { workspaceId, environmentId, sessionId };
+
+  if (!('action' in command)) {
+    return JSON.stringify(session);
+  }
+
+  const { action, generation } = command;
+
+  if (action === ManagedSandboxWorkAction.Start) {
+    const claim = Schema.encodeSync(ManagedWorkerClaim)(command);
+
+    return JSON.stringify({ workspaceId, generation, ...claim, action });
+  }
+
+  return JSON.stringify({ ...session, generation, action });
 }
 
 async function requestManagedWorkspace({ sandbox, method, command }: RequestInput): Promise<number> {
@@ -47,7 +66,8 @@ async function requestManagedWorkspace({ sandbox, method, command }: RequestInpu
     headers.set(MANAGED_WORK_DURABILITY_HEADER, MANAGED_WORK_DURABILITY_VERSION);
   }
 
-  const response = await fetch(url, { method, redirect: 'manual', headers, body: JSON.stringify(command) });
+  const body = encodeCommand({ command });
+  const response = await fetch(url, { method, redirect: 'manual', headers, body });
 
   await response.body?.cancel();
 
@@ -68,8 +88,7 @@ export async function startManagedSandboxWorker({
   generation,
   ...claim
 }: Connection & Allocation & ManagedWorkerClaim): Promise<boolean> {
-  const encoded = Schema.encodeSync(ManagedWorkerClaim)(claim);
-  const command = { workspaceId, generation, ...encoded, action: ManagedSandboxWorkAction.Start };
+  const command = { workspaceId, generation, ...claim, action: ManagedSandboxWorkAction.Start };
 
   const status = await requestManagedWorkspace({ sandbox, command, method: HttpMethod.Post });
 
@@ -124,7 +143,13 @@ async function eraseWorkspaceSlice(input: RequestInput): Promise<boolean> {
   return true;
 }
 
-export async function destroySessionWorkspace({ sandbox, ...command }: Connection & Session): Promise<boolean> {
+export async function destroySessionWorkspace({
+  sandbox,
+  workspaceId,
+  environmentId,
+  sessionId,
+}: Connection & Session): Promise<boolean> {
+  const command = { workspaceId, environmentId, sessionId };
   const deadline = DateTime.addDuration(DateTime.nowUnsafe(), DELETE_SLICE);
   const request = { sandbox, method: HttpMethod.Delete, command };
 

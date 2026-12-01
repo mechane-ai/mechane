@@ -1,7 +1,8 @@
 import { sha256Hex } from '@mechane/program';
 import { Effect, Schema } from 'effect';
 import { writeFile } from 'node:fs/promises';
-import { join } from 'node:path';
+import { tmpdir } from 'node:os';
+import { join, resolve } from 'node:path';
 import {
   CONSOLE_SHARD,
   CONTAINER_FREE_SHARDS,
@@ -28,6 +29,7 @@ import {
 import { shardLogName, ShardReceipt, shardReceiptName, ShardSummary } from './shard-schema.ts';
 
 const SHARD_SUMMARY_PREFIX = 'SMOKE_SHARD_SUMMARY ';
+const SHARD_FAILURE_MAX_CHARS = 16_384;
 const ShardName = Schema.Literals(QUALIFICATION_SHARDS);
 
 type ShardRuntimeInput = {
@@ -58,6 +60,37 @@ async function prepareShardRuntime({
   }
 
   return await prepareQualificationGuest({ settings, receipt, manifest });
+}
+
+type ShardFailure = { readonly cause: unknown; readonly shard: QualificationShard; readonly folder: string };
+
+type FailureDetail = Pick<DistributionFailed, 'step' | 'reason'>;
+
+function shardFailure({ cause, shard, folder }: ShardFailure): FailureDetail {
+  const isKnown = Schema.is(DistributionFailed)(cause);
+
+  const step: DistributionStep = (() => {
+    if (isKnown) {
+      return cause.step;
+    }
+
+    return DistributionStep.Command;
+  })();
+
+  const detail: string = (() => {
+    if (isKnown) {
+      return cause.reason;
+    }
+
+    return String(cause);
+  })();
+
+  const contents = detail.slice(0, SHARD_FAILURE_MAX_CHARS);
+  const sanitized = sanitizeCandidateLog({ contents, temporary: folder });
+  const temporaryRoot = resolve(tmpdir());
+  const reason = sanitized.replaceAll(temporaryRoot, '/tmp');
+
+  return { step, reason: `Qualification shard ${shard}: ${reason}` };
 }
 
 /** Runs one qualification shard over an immutable candidate and writes its signed shard receipt. */
@@ -145,7 +178,7 @@ export const acceptShard = Effect.fn('acceptShard')(function* ({
           };
         },
       }),
-    catch: (cause) => new DistributionFailed({ step: DistributionStep.Command, reason: String(cause) }),
+    catch: (cause) => new DistributionFailed(shardFailure({ cause, shard, folder: settings.folder })),
   });
 
   const { artifacts, installation } = yield* verifyCandidateUnchanged({ settings, candidate, scope });

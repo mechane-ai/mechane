@@ -228,7 +228,8 @@ export async function waitForInstalledRelease(input: ReconcileContext & Installe
     return false;
   }
 
-  const target = { ...input, generation: current.generation };
+  const { workspaceId, environmentId, sessionId } = input;
+  const target = { workspaceId, environmentId, sessionId, generation: current.generation };
 
   return await awaitInstalledProgress(async () => {
     if (current.state === 'active' && resolveSandboxBackend(input.configuration).kind === 'cloudflare') {
@@ -237,7 +238,7 @@ export async function waitForInstalledRelease(input: ReconcileContext & Installe
       }
     }
 
-    return await reconcileInstalledRelease(target);
+    return await reconcileInstalledRelease({ ...input, generation: target.generation });
   });
 }
 
