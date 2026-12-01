@@ -5,6 +5,7 @@ import { Effect, Option, Record, Schema } from 'effect';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DistributionMode, DistributionStep } from './constants.ts';
+import type { QualificationCoverage } from './constants.ts';
 import { DistributionFailed } from './errors.ts';
 import type { DistributionSettings } from './types.ts';
 
@@ -46,7 +47,27 @@ const DEFAULT_FOLDER_MODES: ReadonlySet<DistributionMode> = new Set([
 const REUSE_MODES: ReadonlySet<DistributionMode> = new Set([DistributionMode.Build, DistributionMode.Candidate]);
 
 const USAGE_MESSAGE =
-  'use candidate [OUTPUT], accept OUTPUT ARTIFACTS_SHA256, accept-shard OUTPUT ARTIFACTS_SHA256 SHARD, accept-static OUTPUT ARTIFACTS_SHA256, merge-qualification OUTPUT ARTIFACTS_SHA256 SHARDS_DIR, build [OUTPUT], verify OUTPUT, preview-module OUTPUT, or verify-qualified OUTPUT SHA256';
+  'use candidate [OUTPUT], accept OUTPUT ARTIFACTS_SHA256, accept-shard OUTPUT ARTIFACTS_SHA256 SHARD, accept-static OUTPUT ARTIFACTS_SHA256, merge-qualification OUTPUT ARTIFACTS_SHA256 SHARDS_DIR [--ci-release|--ci-compute|--ci-full], build [OUTPUT], verify OUTPUT, preview-module OUTPUT, or verify-qualified OUTPUT SHA256';
+
+const COVERAGE_BY_FLAG: ReadonlyMap<string, QualificationCoverage> = new Map([
+  ['--ci-release', 'release'],
+  ['--ci-compute', 'compute'],
+  ['--ci-full', 'full'],
+]);
+
+function readCoverage({
+  mode,
+  flag,
+}: {
+  readonly mode: DistributionMode;
+  readonly flag: string | undefined;
+}): QualificationCoverage | undefined {
+  if (mode === DistributionMode.MergeQualification && flag !== undefined) {
+    return COVERAGE_BY_FLAG.get(flag);
+  }
+
+  return undefined;
+}
 
 /** The staging folder provided by the guest bundler contains one module graph for each output file. */
 export function guestNoticesDirectory(): string {
@@ -75,9 +96,13 @@ export const loadDistributionSettings = Effect.fn('loadDistributionSettings')(fu
   const isMissingRequiredFolder = !permitsDefaultFolder && isMissingFolder;
   const isReuse = REUSE_MODES.has(mode) && argument === '--reuse-guest';
 
+  const ciQualification = readCoverage({ mode, flag: fifthArgument });
+
   const hasExtraArguments: boolean = (() => {
     if (needsShardTarget) {
-      return fifthArgument !== undefined || extra.length > 0;
+      const hasUnrecognizedFlag = fifthArgument !== undefined && ciQualification === undefined;
+
+      return hasUnrecognizedFlag || extra.length > 0;
     }
 
     return fourthArgument !== undefined || fifthArgument !== undefined || extra.length > 0;
@@ -146,6 +171,7 @@ export const loadDistributionSettings = Effect.fn('loadDistributionSettings')(fu
     nodeExecutable: process.execPath,
     argument,
     shardTarget: fourthArgument,
+    ciQualification,
     reuseGuest: Option.none(),
   };
 });

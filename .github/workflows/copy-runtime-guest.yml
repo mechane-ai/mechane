@@ -39,6 +39,9 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
       - name: Stage the qualified guest in this repository
         env:
           GH_TOKEN: ${{ github.token }}
@@ -156,6 +159,12 @@ jobs:
           if [[ -n "$SOURCE_TAG" ]]; then
             gh release download "$SOURCE_TAG" --repo "$repo" --pattern "$source_file" --dir "$directory"
             mv -- "$directory/$source_file" "$directory/$target_file"
+          elif grep -Fxq "${prefix}guest-transport.json" <<< "$entries"; then
+            transport="$directory/guest-transport.json"
+            unzip -p "$zip" "${prefix}guest-transport.json" > "$transport"
+            run_attempt=$(jq -er '.run_attempt' <<< "$run")
+            bash .config/runtime-guest-transport.sh "$transport" "$CANDIDATE_RUN_ID" "$commit" \
+              "$run_attempt" "$directory/$target_file"
           else
             unzip -p "$zip" "$prefix$target_file" > "$directory/$target_file"
           fi

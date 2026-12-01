@@ -19,12 +19,68 @@ on:
         description: Exact qualification.json SHA-256 for the selected existing guest release
         required: false
         type: string
+      run_full_qualification:
+        description: Run the complete catalog, including the browser flows
+        required: false
+        default: false
+        type: boolean
 permissions:
   contents: read
 concurrency:
   group: runtime-candidate-${{ github.sha }}
   cancel-in-progress: false
 jobs:
+  check-source:
+    if: github.repository == 'mechane-ai/mechane'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    env:
+      GITHUB_TOKEN: ${{ github.token }}
+      MECHANE_BASE_BRANCH: origin/main
+    outputs:
+      artifact_id: ${{ steps.archive.outputs.artifact-id }}
+      log_sha256: ${{ steps.source.outputs.log_sha256 }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Verify the selected source before setup
+        env:
+          EXPECTED_COMMIT: ${{ inputs.source_commit || github.sha }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$EXPECTED_COMMIT"
+          test "$EXPECTED_COMMIT" = "$GITHUB_SHA"
+      - uses: ./.github/actions/setup
+        with:
+          tools: node pnpm go github:macromackie/tenet github:macromackie/ev-grep aqua:koalaman/shellcheck aqua:rhysd/actionlint
+      - name: Check source and public repository guidance
+        id: source
+        run: |
+          set -euo pipefail
+          log="$RUNNER_TEMP/qualification-static.log"
+          run_checks() {
+            mise run contracts:check &&
+              mise run repository:check &&
+              mise -C workspaces/core run check:static
+          }
+          if ! run_checks 2>&1 | tee "$log.full"; then
+            tail -c 262144 "$log.full" > "$log"
+            exit 1
+          fi
+          tail -c 262144 "$log.full" > "$log"
+          log_sha256=$(sha256sum "$log" | cut -d ' ' -f 1)
+          printf 'log_sha256=%s\n' "$log_sha256" >> "$GITHUB_OUTPUT"
+      - name: Retain the source check log
+        id: archive
+        if: always()
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: mechane-source-check-${{ github.sha }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/qualification-static.log
+          if-no-files-found: ignore
+          retention-days: 3
   build:
     if: github.repository == 'mechane-ai/mechane'
     runs-on: ubuntu-24.04
@@ -40,6 +96,9 @@ jobs:
       cli_other_artifact_id: ${{ steps.archive_cli_other.outputs.artifact-id }}
       cli_other_archive_sha256: ${{ steps.inventory.outputs.cli_other_archive_sha256 }}
       artifacts_sha256: ${{ steps.inventory.outputs.artifacts_sha256 }}
+      build_attempt: ${{ steps.inventory.outputs.build_attempt }}
+      shard_matrix: ${{ steps.matrix.outputs.shard_matrix }}
+      qualification: ${{ steps.matrix.outputs.qualification }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -85,7 +144,7 @@ jobs:
           fi
       - uses: ./.github/actions/setup
         with:
-          tools: node pnpm bun go github:macromackie/tenet aqua:koalaman/shellcheck aqua:rhysd/actionlint
+          tools: node pnpm bun go
       - name: Select a qualified guest with identical build inputs
         id: guest
         env:
@@ -104,10 +163,51 @@ jobs:
         with:
           version: v0.38.2
           driver-opts: image=moby/buildkit:v0.33.1@sha256:cec9f139f45e93c5c69c60f8b07cfad9f43f4ef6b6a6cd917527fea5ff2e3dea
-      - name: Check public repository guidance
+      - name: Select the release or full qualification shards
+        id: matrix
+        env:
+          RUN_FULL: ${{ inputs.run_full_qualification || false }}
+          RELEASE_BASE: ${{ steps.guest.outputs.base_commit }}
         run: |
-          mise run contracts:check
-          mise run repository:check
+          set -euo pipefail
+          elements_manifest=workspaces/core/packages/browser/elements/package.json
+          elements_manifest_matches() {
+            {
+              git show "$RELEASE_BASE:$elements_manifest" &&
+                git show "HEAD:$elements_manifest"
+            } | jq -es '
+              length == 2
+              and all(.[]; .version | type == "string" and test("^[0-9]+[.][0-9]+[.][0-9]+$"))
+              and (map(del(.version)) | .[0] == .[1])
+            ' > /dev/null
+          }
+
+          COVERAGE=compute
+          if [[ "$RUN_FULL" == true ]]; then
+            COVERAGE=full
+          elif [[ "$RELEASE_BASE" =~ ^[0-9a-f]{40}$ ]] &&
+            git merge-base --is-ancestor "$RELEASE_BASE" HEAD &&
+            git diff --quiet "$RELEASE_BASE" HEAD -- . \
+              ':(exclude,glob)workspaces/core/packages/browser/**' \
+              ':(exclude,glob)workspaces/core/docs/**/*.md' \
+              ':(exclude)workspaces/core/packages/shared/releases/src/release.ts' \
+              ':(exclude)workspaces/core/packages/node/cli/reference.json' &&
+            git diff --quiet "$RELEASE_BASE" HEAD -- ':(glob)workspaces/core/packages/browser/**/package.json' \
+              ":(exclude)$elements_manifest" &&
+            elements_manifest_matches; then
+            COVERAGE=release
+          fi
+          export COVERAGE
+          printf 'qualification=--ci-%s\n' "$COVERAGE" >> "$GITHUB_OUTPUT"
+          mise exec -- node --input-type=module <<'NODE'
+          import { appendFileSync } from 'node:fs';
+          import { CONTAINER_FREE_SHARDS } from './workspaces/core/packages/node/distribution/src/constants.ts';
+          import { qualificationShards } from './workspaces/core/packages/node/distribution/src/candidate/qualification-shards.ts';
+
+          const include = qualificationShards(process.env.COVERAGE)
+            .map(shard => ({ shard, needs_container: !CONTAINER_FREE_SHARDS.has(shard) }));
+          appendFileSync(process.env.GITHUB_OUTPUT, `shard_matrix=${JSON.stringify({ include })}\n`);
+          NODE
       - name: Build the selected candidate once
         env:
           REUSE_GUEST_DIRECTORY: ${{ steps.guest.outputs.directory }}
@@ -141,6 +241,7 @@ jobs:
           guest_archive_sha256=$(sha256sum "$RUNNER_TEMP/mechane-candidate-guest.tar" | cut -d ' ' -f 1)
           cli_other_archive_sha256=$(sha256sum "$RUNNER_TEMP/mechane-candidate-cli-other.tar" | cut -d ' ' -f 1)
           {
+            printf 'build_attempt=%s\n' "$GITHUB_RUN_ATTEMPT"
             printf 'artifacts_sha256=%s\n' "$artifacts_sha256"
             printf 'core_archive_sha256=%s\n' "$core_archive_sha256"
             printf 'guest_archive_sha256=%s\n' "$guest_archive_sha256"
@@ -163,7 +264,7 @@ jobs:
           path: ${{ runner.temp }}/mechane-candidate-guest.tar
           if-no-files-found: error
           compression-level: 0
-          retention-days: 3
+          retention-days: 7
       - name: Retain unqualified cross-platform CLIs for canonical sealing
         id: archive_cli_other
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
@@ -196,6 +297,8 @@ jobs:
     env:
       GITHUB_TOKEN: ${{ github.token }}
       MECHANE_BASE_BRANCH: origin/main
+    outputs:
+      receipt_artifact_id: ${{ steps.receipt.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -240,8 +343,8 @@ jobs:
           test ! -e "$CANDIDATE_DIRECTORY/qualification.json"
       - uses: ./.github/actions/setup
         with:
-          tools: node pnpm go opentofu github:macromackie/tenet github:macromackie/ev-grep aqua:koalaman/shellcheck aqua:rhysd/actionlint
-      - name: Qualify static, infrastructure, and shipped-format checks
+          tools: node pnpm go opentofu aqua:koalaman/shellcheck
+      - name: Qualify infrastructure and shipped-format checks
         env:
           ARTIFACTS_SHA256: ${{ needs.build.outputs.artifacts_sha256 }}
         run: |
@@ -250,10 +353,11 @@ jobs:
             2>&1 | tee "$RUNNER_TEMP/mechane-static.log"
           mkdir -p "$RUNNER_TEMP/mechane-static-output"
           cp "$CANDIDATE_DIRECTORY/qualification-static-receipt.json" \
-            "$CANDIDATE_DIRECTORY/qualification-static.log" \
+            "$CANDIDATE_DIRECTORY/qualification-infrastructure.log" \
             "$CANDIDATE_DIRECTORY/qualification-shipped-formats.log" \
             "$RUNNER_TEMP/mechane-static-output/"
       - name: Upload static receipt
+        id: receipt
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: mechane-static-${{ github.sha }}-attempt-${{ github.run_attempt }}
@@ -284,34 +388,7 @@ jobs:
     timeout-minutes: 25
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          - shard: auth
-            needs_container: false
-          - shard: managed-core
-            needs_container: false
-          - shard: managed-advanced
-            needs_container: false
-          - shard: lifecycle-context
-            needs_container: false
-          - shard: lifecycle-core
-            needs_container: false
-          - shard: lifecycle-recovery
-            needs_container: false
-          - shard: console
-            needs_container: true
-          - shard: compute-core
-            needs_container: true
-          - shard: compute-capacity
-            needs_container: true
-          - shard: compute-browser
-            needs_container: true
-          - shard: compute-drain
-            needs_container: true
-          - shard: compute-recovery
-            needs_container: true
-          - shard: compute-restore
-            needs_container: true
+      matrix: ${{ fromJSON(needs.build.outputs.shard_matrix) }}
     env:
       GITHUB_TOKEN: ${{ github.token }}
       MECHANE_BASE_BRANCH: origin/main
@@ -349,16 +426,11 @@ jobs:
               exit 1
             fi
           fi
-      - name: Download the exact unqualified core build
+      - name: Download the exact unqualified build parts for this shard
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          artifact-ids: ${{ needs.build.outputs.core_artifact_id }}
-          path: ${{ runner.temp }}/mechane-build-download
-      - name: Download the exact unqualified guest build
-        if: matrix.needs_container
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          artifact-ids: ${{ needs.build.outputs.guest_artifact_id }}
+          artifact-ids: ${{ matrix.needs_container && format('{0},{1}', needs.build.outputs.core_artifact_id, needs.build.outputs.guest_artifact_id) || needs.build.outputs.core_artifact_id }}
+          merge-multiple: true
           path: ${{ runner.temp }}/mechane-build-download
       - name: Verify and unpack the selected build
         env:
@@ -433,9 +505,12 @@ jobs:
           if-no-files-found: ignore
           retention-days: 3
   qualify:
-    needs: [build, qualify-static, qualify-shard]
+    needs: [build, check-source, qualify-static, qualify-shard]
     runs-on: ubuntu-24.04
     timeout-minutes: 25
+    permissions:
+      actions: read
+      contents: read
     env:
       GITHUB_TOKEN: ${{ github.token }}
       MECHANE_BASE_BRANCH: origin/main
@@ -452,6 +527,7 @@ jobs:
           CORE_ARTIFACT_ID: ${{ needs.build.outputs.core_artifact_id }}
           CORE_ARCHIVE_SHA256: ${{ needs.build.outputs.core_archive_sha256 }}
           GUEST_ARTIFACT_ID: ${{ needs.build.outputs.guest_artifact_id }}
+          BUILD_ATTEMPT: ${{ needs.build.outputs.build_attempt }}
           GUEST_ARCHIVE_SHA256: ${{ needs.build.outputs.guest_archive_sha256 }}
           CLI_OTHER_ARTIFACT_ID: ${{ needs.build.outputs.cli_other_artifact_id }}
           CLI_OTHER_ARCHIVE_SHA256: ${{ needs.build.outputs.cli_other_archive_sha256 }}
@@ -464,46 +540,66 @@ jobs:
             exit 1
           fi
           if [[ ! "$CORE_ARTIFACT_ID" =~ ^[1-9][0-9]*$ || ! "$CORE_ARCHIVE_SHA256" =~ ^[0-9a-f]{64}$ ||
-            ! "$GUEST_ARTIFACT_ID" =~ ^[1-9][0-9]*$ || ! "$GUEST_ARCHIVE_SHA256" =~ ^[0-9a-f]{64}$ ||
+            ! "$GUEST_ARTIFACT_ID" =~ ^[1-9][0-9]*$ || ! "$BUILD_ATTEMPT" =~ ^[1-9][0-9]*$ || ! "$GUEST_ARCHIVE_SHA256" =~ ^[0-9a-f]{64}$ ||
             ! "$CLI_OTHER_ARTIFACT_ID" =~ ^[1-9][0-9]*$ || ! "$CLI_OTHER_ARCHIVE_SHA256" =~ ^[0-9a-f]{64}$ ||
             ! "$ARTIFACTS_SHA256" =~ ^[0-9a-f]{64}$ ]]; then
             printf '::error::Select all completed build artifact IDs and exact SHA-256 digests.\n'
             exit 1
           fi
-      - name: Download the complete unqualified build parts
+      - name: Download the exact unqualified non-guest build parts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          artifact-ids: ${{ needs.build.outputs.core_artifact_id }},${{ needs.build.outputs.guest_artifact_id }},${{ needs.build.outputs.cli_other_artifact_id }}
+          artifact-ids: ${{ needs.build.outputs.core_artifact_id }},${{ needs.build.outputs.cli_other_artifact_id }}
           merge-multiple: true
           path: ${{ runner.temp }}/mechane-build-download
+      - name: Download the exact completed source log
+        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          artifact-ids: ${{ needs.check-source.outputs.artifact_id }}
+          path: ${{ runner.temp }}/mechane-shards
       - name: Download the static receipt
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          name: mechane-static-${{ github.sha }}-attempt-${{ github.run_attempt }}
+          artifact-ids: ${{ needs.qualify-static.outputs.receipt_artifact_id }}
           path: ${{ runner.temp }}/mechane-shards
-      - name: Download all completed shard receipts
+      - name: Select the latest completed receipt for each required shard in this run
+        id: shard_receipts
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SHARD_MATRIX: ${{ needs.build.outputs.shard_matrix }}
+        run: |
+          set -euo pipefail
+          ids=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" |
+            jq -ser --argjson matrix "$SHARD_MATRIX" --arg commit "$GITHUB_SHA" '
+              [.[].artifacts[] | select(.expired == false)] as $artifacts |
+              [$matrix.include[].shard as $shard |
+                [$artifacts[] | select(.name | startswith("mechane-shard-" + $shard + "-" + $commit + "-attempt-"))
+                  | . + { attempt: (.name | split("-attempt-") | last | tonumber) }]
+                | max_by(.attempt) | .id // error("Missing completed shard receipt: " + $shard)]
+              | join(",")
+            ')
+          printf 'ids=%s\n' "$ids" >> "$GITHUB_OUTPUT"
+      - name: Download all selected shard receipts
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          pattern: mechane-shard-*-${{ github.sha }}-attempt-${{ github.run_attempt }}
+          artifact-ids: ${{ steps.shard_receipts.outputs.ids }}
           merge-multiple: true
           path: ${{ runner.temp }}/mechane-shards
-      - name: Verify and unpack the complete build
+      - name: Verify source evidence and unpack the non-guest build
         env:
           CORE_ARCHIVE_SHA256: ${{ needs.build.outputs.core_archive_sha256 }}
-          GUEST_ARCHIVE_SHA256: ${{ needs.build.outputs.guest_archive_sha256 }}
+          SOURCE_LOG_SHA256: ${{ needs.check-source.outputs.log_sha256 }}
           CLI_OTHER_ARCHIVE_SHA256: ${{ needs.build.outputs.cli_other_archive_sha256 }}
           ARTIFACTS_SHA256: ${{ needs.build.outputs.artifacts_sha256 }}
         run: |
           set -euo pipefail
           core_archive="$RUNNER_TEMP/mechane-build-download/mechane-candidate-core.tar"
-          guest_archive="$RUNNER_TEMP/mechane-build-download/mechane-candidate-guest.tar"
           cli_other_archive="$RUNNER_TEMP/mechane-build-download/mechane-candidate-cli-other.tar"
           printf '%s  %s\n' "$CORE_ARCHIVE_SHA256" "$core_archive" | sha256sum -c
-          printf '%s  %s\n' "$GUEST_ARCHIVE_SHA256" "$guest_archive" | sha256sum -c
+          printf '%s  %s\n' "$SOURCE_LOG_SHA256" "$RUNNER_TEMP/mechane-shards/qualification-static.log" | sha256sum -c
           printf '%s  %s\n' "$CLI_OTHER_ARCHIVE_SHA256" "$cli_other_archive" | sha256sum -c
           mkdir "$CANDIDATE_DIRECTORY"
           tar -xf "$core_archive" -C "$CANDIDATE_DIRECTORY"
-          tar -xf "$guest_archive" -C "$CANDIDATE_DIRECTORY"
           tar -xf "$cli_other_archive" -C "$CANDIDATE_DIRECTORY"
           printf '%s  %s\n' "$ARTIFACTS_SHA256" "$CANDIDATE_DIRECTORY/artifacts.json" | sha256sum -c
           test ! -e "$CANDIDATE_DIRECTORY/qualification.json"
@@ -513,11 +609,37 @@ jobs:
       - name: Seal canonical qualification from static and shard receipts
         env:
           ARTIFACTS_SHA256: ${{ needs.build.outputs.artifacts_sha256 }}
+          QUALIFICATION: ${{ needs.build.outputs.qualification }}
         run: |
           set -euo pipefail
           mise -C workspaces/core run distribution:merge-qualification -- \
-            "$CANDIDATE_DIRECTORY" "$ARTIFACTS_SHA256" "$RUNNER_TEMP/mechane-shards" \
+            "$CANDIDATE_DIRECTORY" "$ARTIFACTS_SHA256" "$RUNNER_TEMP/mechane-shards" "$QUALIFICATION" \
             2>&1 | tee "$RUNNER_TEMP/mechane-acceptance.log"
+      - name: Record the exact guest transport for promotion
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GUEST_ARTIFACT_ID: ${{ needs.build.outputs.guest_artifact_id }}
+          GUEST_ARCHIVE_SHA256: ${{ needs.build.outputs.guest_archive_sha256 }}
+          BUILD_ATTEMPT: ${{ needs.build.outputs.build_attempt }}
+        run: |
+          set -euo pipefail
+          guest_name="mechane-unqualified-guest-$GITHUB_SHA-attempt-$BUILD_ATTEMPT"
+          guest_artifact=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$GUEST_ARTIFACT_ID")
+          if ! jq -e --argjson id "$GUEST_ARTIFACT_ID" --argjson run "$GITHUB_RUN_ID" \
+            --argjson repo "$GITHUB_REPOSITORY_ID" --arg name "$guest_name" --arg commit "$GITHUB_SHA" '
+              .id == $id and .name == $name and .expired == false
+              and (.digest | test("^sha256:[0-9a-f]{64}$"))
+              and ((.expires_at | fromdateiso8601) >= (now + 73 * 3600))
+              and (.workflow_run | .id == $run and .repository_id == $repo and .head_repository_id == $repo
+                and .head_sha == $commit)
+            ' <<< "$guest_artifact" > /dev/null; then
+            printf '::error::The same-run guest archive must remain available through promotion. Re-run the full workflow to refresh the build.\n'
+            exit 1
+          fi
+          jq -n --argjson guest_artifact_id "$GUEST_ARTIFACT_ID" \
+            --arg guest_archive_sha256 "$GUEST_ARCHIVE_SHA256" --argjson build_attempt "$BUILD_ATTEMPT" \
+            '{guest_artifact_id: $guest_artifact_id, guest_archive_sha256: $guest_archive_sha256, build_attempt: $build_attempt}' \
+            > "$CANDIDATE_DIRECTORY/guest-transport.json"
       - name: Retain the qualified candidate for promotion
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:

@@ -6,7 +6,7 @@ import { CORE_FOLDER, DistributionStep, QUALIFICATION_SHARDS } from '../constant
 import { DistributionFailed } from '../errors.ts';
 import { readDocument } from '../files/read-document.ts';
 import type { ArtifactQualification } from '../qualification.ts';
-import type { DistributionInput, FileDigest } from '../types.ts';
+import type { DistributionInput, FileDigest, VerificationScope } from '../types.ts';
 import {
   executeDistributionCommand,
   existingQualification,
@@ -15,12 +15,14 @@ import {
   verifyCandidateUnchanged,
 } from './candidate-context.ts';
 import type { VerifiedCandidate } from './candidate-context.ts';
+import { qualificationShards } from './qualification-shards.ts';
 import {
   CatalogSummary,
   FORMATS_LOG_NAME,
   shardLogName,
   ShardReceipt,
   shardReceiptName,
+  SOURCE_CHECK_LOG_NAME,
   STATIC_LOG_NAME,
   STATIC_RECEIPT_NAME,
   StaticReceipt,
@@ -28,8 +30,10 @@ import {
 import type { CandidateChecks, QualificationTools } from './shard-schema.ts';
 
 const SUMMARY_PREFIX = 'SMOKE_CATALOG_SUMMARY ';
+const ExpectedCatalog = Schema.Record(Schema.Literals(QUALIFICATION_SHARDS), CatalogSummary);
+const CatalogWithShards = Schema.Struct({ shards: ExpectedCatalog });
 
-async function readExpectedCatalog({ settings }: DistributionInput): Promise<CatalogSummary> {
+async function readExpectedCatalog({ settings }: DistributionInput): Promise<typeof ExpectedCatalog.Type> {
   const expectedRaw = await executeDistributionCommand({
     settings,
     command: settings.nodeExecutable,
@@ -39,10 +43,26 @@ async function readExpectedCatalog({ settings }: DistributionInput): Promise<Cat
   const summaryLine = expectedRaw.split('\n').find((entry) => entry.startsWith(SUMMARY_PREFIX));
 
   if (summaryLine === undefined) {
-    throw new Error('Could not read the expected smoke catalog summary');
+    throw new Error('Could not read the expected smoke catalog shards');
   }
 
-  return Schema.decodeUnknownSync(Schema.fromJsonString(CatalogSummary))(summaryLine.slice(SUMMARY_PREFIX.length));
+  return Schema.decodeUnknownSync(Schema.fromJsonString(CatalogWithShards))(summaryLine.slice(SUMMARY_PREFIX.length))
+    .shards;
+}
+
+async function readSourceLog({
+  settings,
+  shardsFolder,
+}: DistributionInput & { readonly shardsFolder: string }): Promise<string> {
+  if (settings.ciQualification !== undefined) {
+    return await readFile(join(shardsFolder, SOURCE_CHECK_LOG_NAME), 'utf8');
+  }
+
+  return await executeDistributionCommand({
+    settings,
+    command: 'mise',
+    args: ['-C', CORE_FOLDER, 'run', 'check:static'],
+  });
 }
 
 type VerifyShardInput = {
@@ -140,12 +160,29 @@ export const mergeQualification = Effect.fn('mergeQualification')(function* ({
   }
 
   const shardsFolder = resolve(settings.shardTarget);
-  const candidate = yield* verifyAcceptanceCandidate({ settings });
-  const existing = yield* existingQualification({ settings });
 
-  if (existing !== null) {
-    return existing;
+  const scope: VerificationScope = (() => {
+    if (settings.ciQualification === undefined) {
+      return 'complete';
+    }
+
+    return 'without-guest';
+  })();
+
+  const candidate = yield* verifyAcceptanceCandidate({ settings, scope });
+
+  if (scope === 'complete') {
+    const existing = yield* existingQualification({ settings });
+
+    if (existing !== null) {
+      return existing;
+    }
   }
+
+  const sourceLog = yield* Effect.tryPromise({
+    try: () => readSourceLog({ settings, shardsFolder }),
+    catch: (cause) => new DistributionFailed({ step: DistributionStep.Command, reason: String(cause) }),
+  });
 
   const staticReceipt = yield* readDocument({ path: join(shardsFolder, STATIC_RECEIPT_NAME), schema: StaticReceipt });
 
@@ -171,7 +208,16 @@ export const mergeQualification = Effect.fn('mergeQualification')(function* ({
 
   const loaded: Array<LoadedShard> = [];
 
-  for (const shard of QUALIFICATION_SHARDS) {
+  const coverage = settings.ciQualification ?? 'full';
+  const shards = qualificationShards(coverage);
+  const expectedGuarantees: Array<string> = [];
+
+  const expectedCatalog = yield* Effect.tryPromise({
+    try: () => readExpectedCatalog({ settings }),
+    catch: (cause) => new DistributionFailed({ step: DistributionStep.Command, reason: String(cause) }),
+  });
+
+  for (const shard of shards) {
     const receiptPath = join(shardsFolder, shardReceiptName({ shard }));
     const receipt = yield* readDocument({ path: receiptPath, schema: ShardReceipt });
 
@@ -194,6 +240,20 @@ export const mergeQualification = Effect.fn('mergeQualification')(function* ({
       });
     }
 
+    const expected = expectedCatalog[shard];
+
+    if (
+      receipt.catalog.count !== expected.count ||
+      receipt.catalog.guarantees.length !== expected.guarantees.length ||
+      !expected.guarantees.every((guarantee, index) => receipt.catalog.guarantees[index] === guarantee)
+    ) {
+      return yield* new DistributionFailed({
+        step: DistributionStep.Verify,
+        reason: `qualification shard ${shard} does not match its catalog guarantees`,
+      });
+    }
+
+    expectedGuarantees.push(...expected.guarantees);
     loaded.push({ receipt, log });
   }
 
@@ -212,12 +272,7 @@ export const mergeQualification = Effect.fn('mergeQualification')(function* ({
     });
   }
 
-  const expected = yield* Effect.tryPromise({
-    try: () => readExpectedCatalog({ settings }),
-    catch: (cause) => new DistributionFailed({ step: DistributionStep.Command, reason: String(cause) }),
-  });
-
-  const unchanged = yield* verifyCandidateUnchanged({ settings, candidate });
+  const unchanged = yield* verifyCandidateUnchanged({ settings, candidate, scope });
 
   const staticMismatch = verifyStaticMatch({ receipt: staticReceipt, candidate, installation: unchanged.installation });
 
@@ -248,26 +303,18 @@ export const mergeQualification = Effect.fn('mergeQualification')(function* ({
     });
   }
 
-  const seen = new Set(guarantees);
-  const missing = expected.guarantees.filter((guarantee) => !seen.has(guarantee));
-
-  if (missing.length > 0 || guarantees.length !== expected.count) {
-    return yield* new DistributionFailed({
-      step: DistributionStep.Verify,
-      reason: `qualification shards do not match the full smoke catalog (${guarantees.length}/${expected.count})`,
-    });
-  }
-
   const combinedLog = loaded.map(({ receipt, log }) => `=== shard ${receipt.shard} ===\n${log}`).join('\n');
 
   const checked: CandidateChecks = {
     logs: [
+      { name: SOURCE_CHECK_LOG_NAME, contents: sourceLog },
       { name: STATIC_LOG_NAME, contents: staticLog },
       { name: FORMATS_LOG_NAME, contents: formatsLog },
       { name: 'qualification-guest-image.log', contents: guestShard.receipt.guest_image_log },
       { name: 'qualification-artifact-scenarios.log', contents: combinedLog },
     ],
-    catalog: { count: expected.count, guarantees: expected.guarantees },
+    catalog: { count: expectedGuarantees.length, guarantees: expectedGuarantees },
+    coverage,
     guestImage: candidate.manifest.guest.digest,
     cli: firstShard.receipt.cli,
     tools: firstShard.receipt.tools,

@@ -1,13 +1,13 @@
 import type { Option } from 'effect';
 import type { ShardReceipt, StaticReceipt } from './candidate/shard-schema.ts';
-import type { DistributionMode } from './constants.ts';
+import type { DistributionMode, QualificationCoverage } from './constants.ts';
 import type { ArtifactQualification } from './qualification.ts';
 import type { Artifact, ArtifactReceipt } from './schemas.ts';
 
 export type GuestReuseSelection = { readonly folder: string; readonly qualificationSha256: string };
 
 /** Controls which candidate asset subsets a partial qualification worker verifies before canonical sealing. */
-export type VerificationScope = 'complete' | 'core' | 'runtime';
+export type VerificationScope = 'complete' | 'core' | 'runtime' | 'without-guest';
 
 /** The chosen output folder and the environment allowed into build tools. */
 export type DistributionSettings = {
@@ -17,6 +17,7 @@ export type DistributionSettings = {
   readonly nodeExecutable: string;
   readonly argument?: string | undefined;
   readonly shardTarget?: string | undefined;
+  readonly ciQualification?: QualificationCoverage | undefined;
   readonly reuseGuest: Option.Option<GuestReuseSelection>;
 };
 

@@ -15,6 +15,7 @@ import { verifyRuntimeRelease } from './verify-runtime-release.ts';
 type VerifyDistributionInput = DistributionInput & { readonly scope?: VerificationScope | undefined };
 
 const VERIFY_STEP_CONCURRENCY = 4;
+const SCOPES_WITH_GUEST: ReadonlySet<VerificationScope> = new Set(['complete', 'runtime']);
 
 /** Verifies a release receipt, module contents, guest identity (when in scope), and CLI manifest before publication. */
 export const verifyDistribution = Effect.fn('verifyDistribution')(function* ({
@@ -43,7 +44,7 @@ export const verifyDistribution = Effect.fn('verifyDistribution')(function* ({
     verifyRuntimeRelease({ settings, receipt, manifest }),
   ];
 
-  if (scope !== 'core') {
+  if (SCOPES_WITH_GUEST.has(scope)) {
     checks.push(verifyGuestAsset({ settings, manifest, receipt }));
   }
 

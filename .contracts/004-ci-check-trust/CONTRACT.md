@@ -40,14 +40,21 @@ Confirm that check jobs receive no production credentials and no cache authority
 
 ## Local adaptations
 
-The local exception to the automatic complete-graph rule is `.github/workflows/check.yml`: it runs the complete source
-graph through `mise run check:static` on `ubuntu-24.04` for pull requests, pushes to `main`, and manual runs in both
-repositories. Automatic checks build no runtime candidates, start no Docker services, and upload no release assets.
-Runtime guarantees remain required at candidate acceptance before publication, rather than on every source push.
-It grants `contents: read` only, pins third-party actions to full commit hashes, restores no cache, and receives no deployment credential.
-Repository actions run from the checked-out source under `.github/actions`.
-It checks out the full history and sets `MECHANE_BASE_BRANCH` to the pull request's target, or `main`, so the owned checks hold each ratchet's baseline to the merge base's.
-Concurrency cancels only a superseded pull-request run, never a run on `main`.
+The Check workflow runs one required job on `ubuntu-24.04` in both repositories. The
+[source check selector](../../.config/check-source.sh) compares the checkout with the exact push predecessor or pull
+request merge commit's target parent. A successful main push Check in the same repository must confirm that base before selecting part
+of the graph. Manual runs, unknown paths, removed paths, and unavailable receipts use the complete static graph.
+The selected commit caps the ratchet baselines when available.
+
+Recognized prose changes get Git diff validation. Hosted deployment shell edits get pinned ShellCheck, and affected
+provider and OpenTofu inputs get focused source checks. Recognized product edits get types, formatting, rule and
+reference checks, native tests, and type-aware lint of changed files and importers from the newly generated boundary
+graph. Browser changes run browser type checking and skip unrelated native and reference checks. The browser path accepts
+Elements manifest edits only when the release version is the sole change. Complete lint, Knip and duplicate detection
+remain part of local static checks and the public candidate's parallel source check. Elements production builds and complete provider
+qualification run with their release paths. The Check workflow starts no runtime services and uploads no release assets.
+It grants read-only contents and Actions access, pins third-party actions, and restores no cache.
+Concurrency cancels only superseded pull-request runs. Manual and push runs use distinct groups.
 The owned checks reject unpinned third-party actions, local action paths outside `.github/actions`, and workflows without `permissions`.
 The pinned actionlint validator checks every workflow's GitHub Actions syntax and expression contexts, including manual
 workflows before dispatch. Run it through `mise run factory:check` in the private source and `mise run repository:check`
@@ -71,13 +78,16 @@ without rebuilding. Transfer their executable modes in a tar archive and select 
 archive digest, and artifact-inventory digest from the completed build job. Check the selected source and digests before
 acceptance; an expired or missing artifact requires a fresh build.
 Name unqualified builds, qualified candidates, and diagnostic artifacts distinctly, with their source and run attempt.
-Retain them for three days without overwriting previous attempts. Upload the promotable candidate only after complete
-acceptance seals its qualification. The workflow cannot publish or deploy. A skipped job or unqualified artifact is not
-qualification. The publisher still requires the selected complete qualification receipt.
-Optional guest reuse requires both a runtime release tag and its exact qualification digest before any download.
+Retain them for three days without overwriting previous attempts. Retain the guest build for seven days and verify
+that it remains available for at least the qualified artifact’s retention period before uploading the qualification. Upload the promotable candidate only after complete
+acceptance seals its qualification. The workflow cannot publish or deploy. A skipped required job or unqualified artifact is not
+qualification. The publisher requires the selected qualification receipt. The qualified artifact carries the exact
+same-run guest transport reference. Promotion verifies the reconstructed guest against the sealed inventory.
+An explicit guest selection requires both a runtime release tag and its exact qualification digest before download.
+Automatic reuse resolves the latest immutable runtime release and requires an identical generated guest input record.
 Download only the current repository's release assets into the job's temporary directory. Pass the selected folder and
 digest to the existing canonical builder; its complete qualification and guest-input checks remain authoritative.
-A mismatch fails the candidate rather than falling back to another image or an unverified reuse path.
+An explicit mismatch fails the candidate. Changed inputs under automatic selection build a fresh guest.
 Source selection failures name the failed check. A failed Git inspection must reject the candidate rather than count
 as a clean checkout; capture Git results before comparing them.
 Retain at most 256 KiB from each build or acceptance command log, including failures. Retain at most 256 KiB total from

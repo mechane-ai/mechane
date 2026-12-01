@@ -52,6 +52,10 @@ function requiredAssetNames(scope: VerificationScope): ReadonlySet<string> | nul
     names.push(hostCli);
   }
 
+  if (scope === 'without-guest') {
+    names.push(...Record.values(CliTarget).map((target) => releaseBinaryName({ target })));
+  }
+
   if (scope === 'runtime') {
     names.push(assetName({ kind: 'guest' }));
   }

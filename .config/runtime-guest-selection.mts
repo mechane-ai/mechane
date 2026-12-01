@@ -19,13 +19,33 @@ const directory = join(temporary, 'mechane-qualified-guest');
 const gh = (args: string[]) => execFileSync('gh', args, { encoding: 'utf8' });
 const read = (path: string) => JSON.parse(readFileSync(join(directory, path), 'utf8'));
 
+function execFileSyncRelease(route: string): string | null {
+  try {
+    return gh(['api', `repos/${repository}/${route}`]);
+  } catch (cause) {
+    if (!explicit && cause instanceof Error && 'stderr' in cause && String(cause.stderr).includes('(HTTP 404)')) {
+      console.log('No runtime release is available for guest reuse. Build a fresh image.');
+      return null;
+    }
+    throw cause;
+  }
+}
+
 async function selectGuest(): Promise<void> {
   const route = explicit ? 'releases/tags/' + explicit : 'releases/latest';
   if (explicit && !tagPattern.test(explicit)) throw new Error('Use an exact runtime release tag.');
-  const release = JSON.parse(gh(['api', `repos/${repository}/${route}`]));
+  const response = execFileSyncRelease(route);
+  if (response === null) return;
+
+  const release = JSON.parse(response);
   const tag: string = release.tag_name;
-  if (release.immutable !== true || release.draft !== false || !tagPattern.test(tag))
+  if (release.immutable !== true || release.draft !== false || !tagPattern.test(tag)) {
+    if (!explicit) {
+      console.log('No immutable runtime release is available for guest reuse. Build a fresh image.');
+      return;
+    }
     throw new Error('Guest reuse requires an immutable qualified runtime release.');
+  }
   const assets: { name: string; digest: string | null }[] = release.assets;
   const qualification = assets.find(({ name }) => name === 'qualification.json')?.digest?.slice(7);
   if (!qualification || !sha256.test(qualification))
@@ -60,6 +80,8 @@ async function selectGuest(): Promise<void> {
   }
   check('qualification.json', qualification);
   const sealed = read('qualification.json');
+  if (!/^[0-9a-f]{40}$/.test(sealed.public_commit))
+    throw new Error('Previous guest qualification has no exact public source commit.');
   check('artifacts.json', sealed.artifacts.sha256);
   const inventory = read('artifacts.json');
   check(
@@ -80,7 +102,10 @@ async function selectGuest(): Promise<void> {
     for (const file of input) required.add(file.path);
   for (const check of sealed.checks) required.add(check.evidence.path);
   download(required);
-  appendFileSync(resultFile, `directory=${directory}\nqualification=${qualification}\n`);
+  appendFileSync(
+    resultFile,
+    `directory=${directory}\nqualification=${qualification}\nbase_commit=${sealed.public_commit}\n`,
+  );
 }
 
 await selectGuest();

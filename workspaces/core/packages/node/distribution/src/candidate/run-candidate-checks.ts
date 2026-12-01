@@ -12,7 +12,7 @@ import {
   sanitizeCandidateLog,
   withExtractedModule,
 } from './candidate-context.ts';
-import { CatalogSummary } from './shard-schema.ts';
+import { CatalogSummary, SOURCE_CHECK_LOG_NAME } from './shard-schema.ts';
 import type { CandidateChecks, CandidateLog } from './shard-schema.ts';
 
 const SUMMARY_PREFIX = 'SMOKE_CATALOG_SUMMARY ';
@@ -36,6 +36,12 @@ export async function runCandidateChecks({
     manifest,
     release,
     run: async ({ temporary, module }) => {
+      const sourceCheck = await executeDistributionCommand({
+        settings,
+        command: 'mise',
+        args: ['-C', CORE_FOLDER, 'run', 'check:static'],
+      });
+
       const staticLogs = await runStaticAndFormatChecks({ settings, module, temporary });
 
       await executeDistributionCommand({
@@ -76,6 +82,7 @@ export async function runCandidateChecks({
       }
 
       const logs: ReadonlyArray<CandidateLog> = [
+        { name: SOURCE_CHECK_LOG_NAME, contents: sanitizeCandidateLog({ contents: sourceCheck, temporary }) },
         ...staticLogs,
         {
           name: 'qualification-guest-image.log',
@@ -87,7 +94,7 @@ export async function runCandidateChecks({
         },
       ];
 
-      return { logs, catalog, guestImage: manifest.guest.digest, cli, tools };
+      return { logs, catalog, coverage: 'full', guestImage: manifest.guest.digest, cli, tools };
     },
   });
 }

@@ -40,7 +40,11 @@ A cache hit does not prove the input closure, so confirm that a changed input in
 
 Run commands from the factory root after `.config/bootstrap.sh`. `mise run check:static` checks source without rebuilding
 runtime artifacts; `mise run check:fast` selects affected behavior; `mise run check` runs the complete source graph.
-Automatic CI uses the complete static graph in both repositories. The separate public candidate workflow builds after
+Automatic Check selects the source checks described in
+[Check trust](../004-ci-check-trust/CONTRACT.md). Full local `check:static` and candidate acceptance retain complete
+lint, Knip and duplicate detection. The public candidate checks the exact source in parallel with its build.
+The Elements production build and provider checks run through their local
+commands and release qualification. The separate public candidate workflow builds after
 the checked publisher assigns a runtime version, or when an operator selects a source commit. Runtime publication
 requires the canonical acceptance of the candidate's exact built artifacts.
 The root `mise.toml` pins Node, pnpm, Bun, Go, OpenTofu, celld, Tenet, ev-grep, ShellCheck and actionlint.
@@ -66,13 +70,14 @@ sweep. Fast selection does not bundle every program merely to decide whether any
 conservatively invalidate their owning target. Added, renamed and deleted inputs participate in identities.
 The check needs a local container engine and package, tool and fixture-image downloads. It needs no cloud account, deployment credential or paid model. Publication, installation and cloud qualification remain explicit operator tasks outside the check graph.
 
-Runtime candidate acceptance runs static checks and the complete retained catalog against one immutable build. Its
-generated qualification binds the selected source, artifacts, fixtures, configuration, and actual reports. That accepted
-candidate can be promoted without another build or a duplicate source-mode catalog. A cached inner-loop result does not
-substitute for complete candidate acceptance. Hosted-only guarantees still require their declared provider target.
-The runtime candidate workflow retains the completed build independently from its acceptance attempt. A retry
-runs complete acceptance in fresh execution state against the same selected artifact inventory, without recompiling
-its application bytes.
+Runtime candidate acceptance runs full static checks, infrastructure validation, shipped-format checks and the
+required artifact scenarios against exact built bytes. The release profile covers browser and product documentation changes from an
+immutable released ancestor with the same guest inputs. An Elements version bump can use that profile if the rest of
+its manifest is unchanged. Other changes and unknown ancestry also run extended compute scenarios. Full local acceptance and explicit full qualification dispatch run the entire
+retained catalog, including browser flows. The qualification binds the coverage profile and executed guarantees to
+the selected source, artifact inventory, installation, inputs, and actual reports. Hosted-only guarantees require
+their declared provider target. The public workflow runs source checks alongside the build and retains the completed
+build independently so failed acceptance jobs can retry against the same selected bytes.
 Reuse a loaded guest by its selected OCI manifest and platform. A source replay also compares the current guest
 build inputs with the selected build record.
 

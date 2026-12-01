@@ -2,7 +2,7 @@ import { ArtifactDigest } from '@mechane/program';
 import { GitCommit } from '@mechane/records';
 import { Schema } from 'effect';
 import { QUALIFICATION_FORMAT_VERSION, QUALIFICATION_SHARDS } from '../constants.ts';
-import type { QualificationShard } from '../constants.ts';
+import type { QualificationCoverage, QualificationShard } from '../constants.ts';
 
 export const CatalogSummary = Schema.Struct({
   count: Schema.Int.check(Schema.isGreaterThan(0)),
@@ -29,6 +29,7 @@ export type CandidateLog = { readonly name: string; readonly contents: string };
 export type CandidateChecks = {
   readonly logs: ReadonlyArray<CandidateLog>;
   readonly catalog: CatalogSummary;
+  readonly coverage: QualificationCoverage;
   readonly guestImage: string;
   readonly cli: string;
   readonly tools: QualificationTools;
@@ -53,7 +54,8 @@ export const ShardReceipt = Schema.Struct({
 export type ShardReceipt = typeof ShardReceipt.Type;
 
 export const STATIC_RECEIPT_NAME = 'qualification-static-receipt.json';
-export const STATIC_LOG_NAME = 'qualification-static.log';
+export const STATIC_LOG_NAME = 'qualification-infrastructure.log';
+export const SOURCE_CHECK_LOG_NAME = 'qualification-static.log';
 export const FORMATS_LOG_NAME = 'qualification-shipped-formats.log';
 
 export const StaticReceipt = Schema.Struct({

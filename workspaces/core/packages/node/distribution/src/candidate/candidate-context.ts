@@ -300,7 +300,7 @@ export async function runStaticAndFormatChecks({
   const staticLog = await executeDistributionCommand({
     settings,
     command: 'mise',
-    args: ['-C', CORE_FOLDER, 'run', 'check:static', ':::', 'infrastructure:verify', module],
+    args: ['-C', CORE_FOLDER, 'run', 'infrastructure:verify', module],
   });
 
   const formats = await executeDistributionCommand({
@@ -313,7 +313,7 @@ export async function runStaticAndFormatChecks({
   });
 
   return [
-    { name: 'qualification-static.log', contents: sanitizeCandidateLog({ contents: staticLog, temporary }) },
+    { name: 'qualification-infrastructure.log', contents: sanitizeCandidateLog({ contents: staticLog, temporary }) },
     { name: 'qualification-shipped-formats.log', contents: sanitizeCandidateLog({ contents: formats, temporary }) },
   ];
 }

@@ -57,7 +57,12 @@ export async function writeAcceptanceEvidence({
     }),
   );
   inputs.fixtures.push(
-    await put('qualification-fixtures.json', { fixture_only: true, public_commit: source, catalog: checked.catalog }),
+    await put('qualification-fixtures.json', {
+      fixture_only: true,
+      public_commit: source,
+      coverage: checked.coverage,
+      catalog: checked.catalog,
+    }),
   );
   inputs.policy.push(await put('qualification-source.json', { public_commit: source, source_tree: tree.trim() }));
   inputs.configuration.push(
@@ -100,6 +105,7 @@ export async function writeAcceptanceEvidence({
       ...binding,
       name: 'artifact-scenarios',
       details: {
+        coverage: checked.coverage,
         catalog: checked.catalog,
         worker_sha256: workerSha256,
         guest_manifest: checked.guestImage,

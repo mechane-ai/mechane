@@ -18,7 +18,7 @@ export const ChecksCommand = {
   Record: 'record',
   Compare: 'compare',
   Changed: 'changed',
-  CiPlan: 'ci-plan',
+  LintAffected: 'lint-affected',
   Affected: 'affected',
   RunAffected: 'run-affected',
   RunTarget: 'run-target',

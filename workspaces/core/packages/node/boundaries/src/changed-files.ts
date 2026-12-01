@@ -35,25 +35,33 @@ const CONFIGURATION_NAMES: ReadonlySet<string> = new Set([
 /** The workspace's folder of lint rules and declared values, each a configuration, and of the ratchets' baselines. */
 const LINT_FOLDER = 'lint/';
 
-type ChangedFilesInput = { readonly baseBranch: string; readonly inherited: Readonly<Record<string, string>> };
+type ChangedFilesInput = {
+  readonly baseBranch: string;
+  readonly inherited: Readonly<Record<string, string>>;
+  readonly checkedMetadata: ReadonlyArray<string>;
+};
 
 /**
- * The changed set, sorted and relative to the workspace: each file that differs from the merge base of `HEAD` and
- * `baseBranch` or that git does not track yet. Each file that imports one of them through the last cruise's graph joins
- * it. A changed configuration, which an installed contract's asset file is too, or no graph yet makes every file
- * changed; a changed baseline does not.
+ * Collects changed and untracked workspace files and their importers from the last dependency graph. A missing graph or
+ * changed configuration widens the set to every file. The caller can exclude metadata it already checked.
  */
 export const changedFiles = Effect.fn('changedFiles')(function* ({
   baseBranch,
   inherited,
+  checkedMetadata,
 }: ChangedFilesInput): Effect.fn.Return<ReadonlyArray<string>, InputUnreadable> {
   const files = yield* trackedFiles({ inherited });
   const workspace = folderPrefixPath({ folder: relative(FACTORY_FOLDER, WORKSPACE_FOLDER) });
 
-  const changed = [
+  const metadata = checkedMetadata.map((path) => relative(FACTORY_FOLDER, path));
+  const workspaceMetadata = new Set(metadata);
+
+  const changes = [
     ...(yield* committedChanges({ baseBranch, inherited })),
     ...(yield* gitLines({ args: ['ls-files', '--others', '--exclude-standard', '--full-name'], inherited })),
   ];
+
+  const changed = changes.filter((path) => !workspaceMetadata.has(path));
 
   const lintFolder = `${workspace}${LINT_FOLDER}`;
   const baselineFolder = folderPrefixPath({ folder: `${workspace}${BASELINE_FOLDER}` });
@@ -84,7 +92,7 @@ export const changedFiles = Effect.fn('changedFiles')(function* ({
 const committedChanges = Effect.fn('committedChanges')(function* ({
   baseBranch,
   inherited,
-}: ChangedFilesInput): Effect.fn.Return<ReadonlyArray<string>, InputUnreadable> {
+}: Pick<ChangedFilesInput, 'baseBranch' | 'inherited'>): Effect.fn.Return<ReadonlyArray<string>, InputUnreadable> {
   const base = yield* mergeBase({ baseBranch, inherited });
 
   return yield* gitLines({ args: ['diff', '--name-only', '--diff-filter=d', base], inherited });

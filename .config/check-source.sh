@@ -1,0 +1,137 @@
+#!/usr/bin/env bash
+set -euo pipefail
+
+base=''
+scope=full
+check_provider=true
+check_tofu=true
+elements_manifest=workspaces/core/packages/browser/elements/package.json
+head=$(git rev-parse HEAD)
+
+case "${GITHUB_EVENT_NAME:-}" in
+  pull_request)
+    first_parent=$(git rev-parse --verify HEAD^1 2>/dev/null || true)
+    if [[ -n "$first_parent" && "$first_parent" == "${EVENT_BASE:-}" ]]; then
+      base=$first_parent
+    fi
+    ;;
+  push)
+    if [[ ${EVENT_BASE:-} =~ ^[0-9a-f]{40}$ ]] && git merge-base --is-ancestor "$EVENT_BASE" "$head" 2>/dev/null; then
+      base=$EVENT_BASE
+    fi
+    ;;
+esac
+
+# Require a completed main push Check for the exact base before selecting a subset.
+checked_base() {
+  local result
+  result=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/check.yml/runs?branch=main&event=push&head_sha=$base&status=success&per_page=1" \
+    --jq ".workflow_runs[] | select(.path == \".github/workflows/check.yml\" and .event == \"push\" and .head_branch == \"main\" and .head_sha == \"$base\" and .conclusion == \"success\") | .repository.id") || return 1
+  [[ "$result" == "$GITHUB_REPOSITORY_ID" ]]
+}
+
+# Ambient declarations may affect files outside the import graph.
+has_local_types() {
+  local path=$1 previous='' current
+  local declaration='(^|[^[:alnum:]_$])declare([^[:alnum:]_$]|$)'
+  if git cat-file -e "$base:$path" 2>/dev/null; then
+    previous=$(git show "$base:$path") || return 1
+  fi
+  current=$(cat "$path") || return 1
+  [[ ! "$previous" =~ $declaration && ! "$current" =~ $declaration ]]
+}
+
+# Compare the whole manifest except for the Elements release version.
+only_elements_version_changed() {
+  local previous current
+  local without_version='select(.version | strings | test("^[0-9]+[.][0-9]+[.][0-9]+$")) | del(.version)'
+  previous=$(git show "$base:$elements_manifest" | jq -ce "$without_version") || return 1
+  current=$(jq -ce "$without_version" "$elements_manifest") || return 1
+  [[ "$previous" == "$current" ]]
+}
+
+if [[ -n "$base" && "$base" != "$head" ]]; then
+  changed=$(mktemp)
+  trap 'rm -f "$changed"' EXIT
+  if git diff --no-renames --name-only -z "$base" "$head" -- >"$changed" && [[ -s "$changed" ]]; then
+    check_provider=false
+    check_tofu=false
+    selected='diff'
+    while IFS= read -r -d '' path; do
+      case "$path" in
+        workspaces/core/infrastructure/provider/*)
+          check_provider=true
+          ;;
+        workspaces/core/infrastructure/modules/*|workspaces/core/infrastructure/examples/*|.config/installations/*/*.tf)
+          check_tofu=true
+          ;;
+        workspaces/core/infrastructure/*|mise.lock|mise.toml)
+          check_provider=true
+          check_tofu=true
+          ;;
+      esac
+      if [[ "$selected" == full ]]; then
+        continue
+      fi
+      if [[ ! "$path" =~ ^[a-zA-Z0-9_./@+-]+$ || ! -f "$path" || -L "$path" ]]; then
+        selected=full
+        continue
+      fi
+      case "$path" in
+        .context/*.md|.config/installations/*/README.md|workspaces/core/docs/*.md|workspaces/core/packages/browser/elements/*.md)
+          ;;
+        workspaces/core/infrastructure/provider/*.go|workspaces/core/infrastructure/modules/*.tf|workspaces/core/infrastructure/examples/*.tf|.config/installations/*/*.tf)
+          ;;
+        .config/deploy-hosted.sh)
+          case "$selected" in
+            diff|shell) selected=shell ;;
+            *) selected=full ;;
+          esac
+          ;;
+        "$elements_manifest")
+          if ! only_elements_version_changed; then
+            selected=full
+          elif [[ "$selected" == diff ]]; then
+            selected=browser
+          elif [[ "$selected" == shell ]]; then
+            selected=full
+          fi
+          ;;
+        workspaces/core/packages/browser/elements/packages/*/src/*.ts|workspaces/core/packages/browser/elements/packages/*/src/*.tsx|workspaces/core/packages/browser/elements/packages/*/src/*.css|workspaces/core/packages/browser/elements/recipes/*.tsx|workspaces/core/packages/*/*/src/*.ts|workspaces/core/packages/*/*/src/*.tsx|workspaces/core/packages/browser/*/src/*.css)
+          if [[ "$selected" == shell || "$path" == *.d.ts || ! "$path" =~ ^(workspaces/core/packages/(browser|node|shared|worker)/[^/]+)/ ]]; then
+            selected=full
+          elif [[ ! -f "${BASH_REMATCH[1]}/package.json" ]]; then
+            selected=full
+          elif [[ "$path" =~ ^workspaces/core/packages/node/(boundaries|checks|checks-kernel|distribution|locks|modules|normalizers|owned-rules|program|rule-generator|rule-shapes|rules)/ || "$path" == workspaces/core/packages/shared/releases/* ]]; then
+            selected=full
+          elif [[ "$path" != *.css ]] && ! has_local_types "$path"; then
+            selected=full
+          elif [[ "$path" != workspaces/core/packages/browser/* ]]; then
+            selected=product
+          elif [[ "$selected" == diff ]]; then
+            selected=browser
+          fi
+          ;;
+        *)
+          selected=full
+          ;;
+      esac
+    done <"$changed"
+    if [[ "$selected" != full ]] && checked_base; then
+      git diff --check "$base" "$head" --
+      scope=$selected
+    fi
+  fi
+fi
+
+infrastructure_tools=''
+if [[ "$check_provider" == true ]]; then
+  infrastructure_tools=go
+fi
+if [[ "$check_tofu" == true ]]; then
+  infrastructure_tools="${infrastructure_tools:+$infrastructure_tools }opentofu"
+fi
+
+printf 'Source check scope: %s (provider: %s, OpenTofu: %s)\n' "$scope" "$check_provider" "$check_tofu"
+printf 'scope=%s\nbase=%s\nprovider=%s\ntofu=%s\ninfrastructure_tools=%s\n' \
+  "$scope" "$base" "$check_provider" "$check_tofu" "$infrastructure_tools" >>"$GITHUB_OUTPUT"

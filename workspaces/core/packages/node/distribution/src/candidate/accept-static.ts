@@ -14,7 +14,7 @@ import {
 } from './candidate-context.ts';
 import { FORMATS_LOG_NAME, STATIC_LOG_NAME, STATIC_RECEIPT_NAME, StaticReceipt } from './shard-schema.ts';
 
-/** Runs static, infrastructure, and shipped-format checks in parallel with smoke shards and seals their receipt. */
+/** Runs infrastructure and shipped-format checks in parallel with smoke shards and seals their receipt. */
 export const acceptStatic = Effect.fn('acceptStatic')(function* ({
   settings,
 }: DistributionInput): Effect.fn.Return<StaticReceipt, DistributionFailed> {
