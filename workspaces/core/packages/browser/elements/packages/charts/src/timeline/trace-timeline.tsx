@@ -1,11 +1,12 @@
 import * as stylex from '@stylexjs/stylex';
+import { X } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
 import type { KeyboardEvent, ReactNode, PointerEvent as ReactPointerEvent, WheelEvent } from 'react';
-import { Badge, Button, Row, Text } from '../../../core/src/index.ts';
+import { Badge, Button, FilterChips, Row, Text } from '../../../core/src/index.ts';
 import { chartToneColors } from '../../../foundations/src/chart-tones.ts';
 import type { ChartTone } from '../../../foundations/src/chart-tones.ts';
-import { conditions } from '../../../foundations/src/constants.stylex.ts';
-import { colors, controls, radii, spacing, typography } from '../../../foundations/src/tokens.stylex.ts';
+import { conditions, layers } from '../../../foundations/src/constants.stylex.ts';
+import { colors, radii, shadows, spacing, typography } from '../../../foundations/src/tokens.stylex.ts';
 import { ChartCursor } from '../chart-cursor.tsx';
 import { ChartData } from '../chart-data.tsx';
 import { ChartReadout } from '../chart-frame.tsx';
@@ -21,7 +22,7 @@ import type { FigureProps, FigureSelectionProps } from '../figure/figure-props.t
 import { useTones } from '../figure/tone-scope.tsx';
 import { PlotAxes } from '../plot/plot-axes.tsx';
 import { plotBox, plotMargins } from '../plot/plot-layout.ts';
-import type { PlotTick } from '../plot/plot-layout.ts';
+import type { PlotBox, PlotTick } from '../plot/plot-layout.ts';
 import { BarMark } from '../plot/plot-marks.tsx';
 import { PlotClip, PlotSurface, usePlotSize } from '../plot/plot-surface.tsx';
 import { continuousScale } from '../plot/scale.ts';
@@ -30,10 +31,10 @@ import { linearTicks } from '../plot/ticks.ts';
 import {
   clampRange,
   computeRelatedIds,
-  fitBarLabel,
   fitSpanRange,
   packLaneSpans,
   panRange,
+  scaleRange,
   shiftRange,
   TRACE_BAR_HEIGHT,
   TRACE_BAR_MIN_WIDTH,
@@ -54,11 +55,13 @@ export type TraceTimelineProps = FigureProps &
     readonly links?: ReadonlyArray<TraceLink> | undefined;
     /** Full trace domain in `offsetFormat` units, such as `[0, 47.5]` seconds or `[0, 47500]` ms. */
     readonly domain: NumericDomain;
-    /** Optional categories used to color-code bars and render clickable filter pills. */
+    /** Optional categories used to color-code bars and render clickable filter chips. */
     readonly categories?: ReadonlyArray<TraceCategory> | undefined;
     /** Controlled visible time window inside `domain`. Leave unset for uncontrolled zoom/pan. */
     readonly visibleRange?: NumericDomain | undefined;
     readonly onVisibleRangeChange?: ((range: NumericDomain) => void) | undefined;
+    /** Called when the reader clears selection via Escape, empty canvas click, re-clicking the span, or Clear. */
+    readonly onClearSelection?: (() => void) | undefined;
     /** How offsets and durations are formatted along the axis and selection bar. */
     readonly offsetFormat: ValueFormat;
     /**
@@ -84,64 +87,48 @@ const HIT_SLOP = 4;
 const CURSOR_WIDTH = 10;
 const TICK_SPACING_PX = 96;
 const MIN_TICKS = 3;
-const BAR_LABEL_OFFSET_X = 5;
 const MINIMAP_STEP_DIVISOR = 200;
+const WHEEL_DELTA_CLAMP = 80;
+const WHEEL_ZOOM_SENSITIVITY = 0.004;
+const DRAG_THRESHOLD_PX = 4;
+const BAR_CORNER_RADIUS = 2;
+const HOVER_CARD_MIN_WIDTH = 180;
+const HOVER_CARD_MAX_WIDTH = 280;
+const HOVER_CARD_GAP = 8;
+const HOVER_CARD_FLIP_THRESHOLD = 64;
+const SCRUB_PILL_HALF_PAD = 28;
+const SCRUB_PILL_DROP = 2;
 
 const styles = stylex.create({
   shell: { display: 'grid', gap: spacing.xs, minWidth: 0 },
-  categoryBar: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: spacing.xs, paddingInline: spacing.xs },
-  categoryChip: {
-    'display': 'inline-flex',
-    'alignItems': 'center',
-    'gap': spacing.xs,
-    'height': 26,
-    'paddingInline': spacing.sm,
-    'borderRadius': radii.md,
-    'borderWidth': 1,
-    'borderStyle': 'solid',
-    'borderColor': colors.line,
-    'backgroundColor': colors.surface,
-    'color': colors.ink,
-    'fontFamily': typography.fontFamily,
-    'fontSize': typography.captionSize,
-    'cursor': 'pointer',
-    'outlineStyle': 'none',
-    ':hover': { backgroundColor: { [conditions.hoverPointer]: colors.canvas } },
-    ':focus-visible': {
-      outlineColor: colors.focus,
-      outlineStyle: 'solid',
-      outlineWidth: controls.focusWidth,
-      outlineOffset: 1,
-    },
-  },
-  categoryChipActive: { borderColor: colors.ink, backgroundColor: colors.canvas },
-  categoryChipMuted: { opacity: 0.45 },
   swatch: (color: string) => ({
     display: 'inline-block',
-    width: 8,
-    height: 8,
-    borderRadius: radii.sm,
+    width: 7,
+    height: 7,
+    borderRadius: BAR_CORNER_RADIUS,
     backgroundColor: color,
     flexShrink: 0,
   }),
   minimapBox: {
     position: 'relative',
+    boxSizing: 'border-box',
     borderWidth: 1,
     borderStyle: 'solid',
     borderColor: colors.line,
-    borderRadius: radii.md,
+    borderRadius: radii.sm,
     backgroundColor: colors.canvas,
     overflow: 'hidden',
   },
+  minimapFrame: (left: number, width: number) => ({ marginInlineStart: left, width }),
   minimapSvg: { display: 'block', width: '100%', height: MINIMAP_HEIGHT, userSelect: 'none' },
-  minimapBar: (color: string) => ({ fill: color, fillOpacity: 0.7 }),
+  minimapBar: (color: string) => ({ fill: color, fillOpacity: 0.72 }),
   plotWrap: { position: 'relative', minWidth: 0, outlineStyle: 'none' },
   pannable: { cursor: 'grab' },
   panning: { cursor: 'grabbing', userSelect: 'none' },
   separator: { pointerEvents: 'none' },
   laneBand: { fill: colors.canvas, fillOpacity: 0.55, pointerEvents: 'none' },
   laneTrack: { fill: colors.line, fillOpacity: 0.35, pointerEvents: 'none' },
-  linkGroup: { opacity: 0.9 },
+  linkGroup: { opacity: 0.9, pointerEvents: 'none' },
   linkGroupReceded: { opacity: 0.25 },
   linkPath: {
     fill: 'none',
@@ -150,15 +137,71 @@ const styles = stylex.create({
     strokeLinejoin: 'round',
     vectorEffect: 'non-scaling-stroke',
   },
-  barLabel: {
-    fill: colors.inverse,
+  scrubHairline: {
+    stroke: colors.muted,
+    strokeOpacity: 0.5,
+    strokeWidth: 1,
+    pointerEvents: 'none',
+    vectorEffect: 'non-scaling-stroke',
+  },
+  scrubPill: {
+    position: 'absolute',
+    transform: 'translateX(-50%)',
+    pointerEvents: 'none',
+    zIndex: layers.tooltip,
+    paddingInline: spacing.xs,
+    borderRadius: radii.sm,
+    backgroundColor: colors.ink,
+    color: colors.inverse,
     fontFamily: typography.fontFamily,
     fontSize: typography.captionSize,
+    lineHeight: typography.captionLineHeight,
     fontVariantNumeric: 'tabular-nums',
-    pointerEvents: 'none',
-    userSelect: 'none',
+    whiteSpace: 'nowrap',
   },
-  barLabelReceded: { opacity: 0.45 },
+  scrubPillPos: (left: number, top: number) => ({ left, top }),
+  hoverCard: {
+    position: 'absolute',
+    boxSizing: 'border-box',
+    pointerEvents: 'none',
+    zIndex: layers.tooltip,
+    display: 'grid',
+    gap: spacing.xxs,
+    paddingBlock: spacing.xs,
+    paddingInline: spacing.sm,
+    borderWidth: 1,
+    borderStyle: 'solid',
+    borderColor: colors.line,
+    borderRadius: radii.sm,
+    backgroundColor: colors.surface,
+    boxShadow: shadows.popup,
+    color: colors.ink,
+    fontFamily: typography.fontFamily,
+    fontSize: typography.captionSize,
+    lineHeight: typography.captionLineHeight,
+  },
+  hoverCardAbove: (left: number, width: number, bottom: number) => ({ left, width, bottom }),
+  hoverCardBelow: (left: number, width: number, top: number) => ({ left, width, top }),
+  hoverHeader: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, minWidth: 0 },
+  hoverLane: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: spacing.xs,
+    minWidth: 0,
+    color: colors.muted,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+  },
+  hoverTiming: { color: colors.muted, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', flexShrink: 0 },
+  hoverTitle: {
+    color: colors.ink,
+    fontWeight: typography.mediumWeight,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+  },
+  hoverDetail: { color: colors.muted, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   windowText: {
     fontSize: typography.captionSize,
     color: colors.muted,
@@ -176,7 +219,7 @@ const styles = stylex.create({
     borderWidth: 1,
     borderStyle: 'solid',
     borderColor: colors.line,
-    borderRadius: radii.md,
+    borderRadius: radii.sm,
     backgroundColor: colors.canvas,
     minWidth: 0,
   },
@@ -209,7 +252,7 @@ const styles = stylex.create({
     'gap': spacing.xs,
     'height': 28,
     'paddingInline': spacing.sm,
-    'borderRadius': radii.md,
+    'borderRadius': radii.sm,
     'borderWidth': 1,
     'borderStyle': 'solid',
     'borderColor': colors.line,
@@ -223,6 +266,84 @@ const styles = stylex.create({
   },
 });
 
+type PlacedSpan = {
+  readonly span: TraceSpan;
+  readonly rank: number;
+  readonly laneIndex: number;
+  readonly laneLabel: string;
+  readonly rawX1: number;
+  readonly rawX2: number;
+  readonly x1: number;
+  readonly x2: number;
+  readonly y: number;
+  readonly isVisible: boolean;
+  readonly tone: ChartTone;
+  readonly duration: string;
+  readonly offset: string;
+  readonly isEmphasized: boolean;
+};
+
+type PointerTrack = {
+  readonly clientX: number;
+  readonly clientY: number;
+  readonly range: NumericDomain | null;
+  readonly hasDragged: boolean;
+};
+
+function TraceHoverOverlay({
+  mark,
+  box,
+  linkLabel,
+}: {
+  readonly mark: PlacedSpan;
+  readonly box: PlotBox;
+  readonly linkLabel?: string | undefined;
+}): ReactNode {
+  const cardWidth = Math.min(HOVER_CARD_MAX_WIDTH, Math.max(HOVER_CARD_MIN_WIDTH, box.innerWidth));
+  const preferredLeft = (mark.x1 + mark.x2) * HALF - cardWidth * HALF;
+  const cardLeft = Math.max(box.left, Math.min(Math.max(box.left, box.right - cardWidth), preferredLeft));
+  const barTop = mark.y - TRACE_BAR_HEIGHT * HALF;
+  const barBottom = mark.y + TRACE_BAR_HEIGHT * HALF;
+  const isAbove = barTop >= HOVER_CARD_FLIP_THRESHOLD;
+  const minPillLeft = Math.min(box.right, box.left + SCRUB_PILL_HALF_PAD);
+  const maxPillLeft = Math.max(minPillLeft, box.right - SCRUB_PILL_HALF_PAD);
+  const pillLeft = Math.max(minPillLeft, Math.min(maxPillLeft, mark.x1));
+  const headerLabel = linkLabel ?? mark.laneLabel;
+
+  const hasDistinctDetail =
+    mark.span.detail !== undefined && mark.span.detail !== '' && mark.span.detail !== mark.span.label;
+
+  return (
+    <>
+      <div
+        aria-hidden
+        {...stylex.props(
+          styles.hoverCard,
+          isAbove
+            ? styles.hoverCardAbove(cardLeft, cardWidth, box.height - barTop + HOVER_CARD_GAP)
+            : styles.hoverCardBelow(cardLeft, cardWidth, barBottom + HOVER_CARD_GAP),
+        )}
+      >
+        <div {...stylex.props(styles.hoverHeader)}>
+          <span {...stylex.props(styles.hoverLane)}>
+            <span {...stylex.props(styles.swatch(chartToneColors[mark.tone]))} />
+            <span>{headerLabel}</span>
+          </span>
+          <span {...stylex.props(styles.hoverTiming)}>{`${mark.duration} · +${mark.offset}`}</span>
+        </div>
+        <span {...stylex.props(styles.hoverTitle)}>{mark.span.label}</span>
+        {hasDistinctDetail && <span {...stylex.props(styles.hoverDetail)}>{mark.span.detail}</span>}
+      </div>
+      <span
+        aria-hidden
+        {...stylex.props(styles.scrubPill, styles.scrubPillPos(pillLeft, box.bottom + SCRUB_PILL_DROP))}
+      >
+        {`+${mark.offset}`}
+      </span>
+    </>
+  );
+}
+
 /**
  * An APM-style swimlane span timeline for multi-step execution traces. It draws color-coded duration bars stacked per
  * lane on a relative time axis. Readers can zoom and pan, highlight causally related spans, and trigger wired actions.
@@ -235,6 +356,7 @@ export function TraceTimeline({
   categories,
   visibleRange,
   onVisibleRangeChange,
+  onClearSelection,
   offsetFormat,
   selected,
   onSelectedChange,
@@ -254,7 +376,7 @@ export function TraceTimeline({
   const [internalRange, setInternalRange] = useState<NumericDomain>(domain);
   const [activeCategory, setActiveCategory] = useState<string | null>(null);
   const [isPanning, setIsPanning] = useState(false);
-  const panOriginRef = useRef<{ readonly clientX: number; readonly range: NumericDomain } | null>(null);
+  const panOriginRef = useRef<PointerTrack | null>(null);
 
   if (frame.status === 'loading') {
     return <FigureLoading {...frame} height="regular" />;
@@ -282,6 +404,13 @@ export function TraceTimeline({
   }
 
   const categoryMap = new Map((categories ?? []).map((category) => [category.id, category]));
+  const categoryCounts = new Map<string, number>();
+
+  for (const span of spans) {
+    if (span.category !== undefined) {
+      categoryCounts.set(span.category, (categoryCounts.get(span.category) ?? 0) + 1);
+    }
+  }
 
   const margins = plotMargins({
     width: size.width,
@@ -302,7 +431,8 @@ export function TraceTimeline({
   const height = margins.top + totalRows * TRACE_ROW_HEIGHT + lanes.length * TRACE_LANE_PADDING * 2 + margins.bottom;
   const box = plotBox({ width: size.width, height, margins });
   const scale = continuousScale({ domain: activeRange, range: [box.left, box.right] });
-  const minimapScale = continuousScale({ domain, range: [box.left, box.right] });
+  const minimapWidth = Math.max(1, box.innerWidth);
+  const minimapScale = continuousScale({ domain, range: [0, minimapWidth] });
 
   const bands: Array<{
     readonly lane: TraceLane;
@@ -369,7 +499,7 @@ export function TraceTimeline({
     )
     .map((entry) => entry.span);
 
-  const placed = ordered.map((span, rank) => {
+  const placed: ReadonlyArray<PlacedSpan> = ordered.map((span, rank) => {
     const band = bandByLaneId.get(span.laneId);
     const laneIndex = band?.index ?? 0;
     const row = rowBySpanId.get(span.id) ?? 0;
@@ -453,9 +583,10 @@ export function TraceTimeline({
     if (event.ctrlKey || event.metaKey || event.shiftKey) {
       event.preventDefault();
 
-      const direction = event.deltaY < 0 ? 'in' : 'out';
+      const clamped = Math.max(-WHEEL_DELTA_CLAMP, Math.min(WHEEL_DELTA_CLAMP, event.deltaY));
+      const factor = Math.exp(clamped * WHEEL_ZOOM_SENSITIVITY);
 
-      setRange(zoomRange({ visible: activeRange, domain, direction, anchorRatio }));
+      setRange(scaleRange({ visible: activeRange, domain, factor, anchorRatio }));
 
       return;
     }
@@ -470,7 +601,7 @@ export function TraceTimeline({
   }
 
   function handlePointerDown(event: ReactPointerEvent<HTMLDivElement>): void {
-    if (!isZoomed || event.button !== 0 || event.pointerType === 'touch') {
+    if (event.button !== 0 || event.pointerType === 'touch') {
       return;
     }
 
@@ -484,13 +615,22 @@ export function TraceTimeline({
     });
 
     if (hit !== undefined) {
+      panOriginRef.current = null;
+
       return;
     }
 
-    panOriginRef.current = { clientX: event.clientX, range: activeRange };
+    panOriginRef.current = {
+      clientX: event.clientX,
+      clientY: event.clientY,
+      range: isZoomed ? activeRange : null,
+      hasDragged: false,
+    };
 
-    setIsPanning(true);
-    event.currentTarget.setPointerCapture(event.pointerId);
+    if (isZoomed) {
+      setIsPanning(true);
+      event.currentTarget.setPointerCapture(event.pointerId);
+    }
   }
 
   function handlePointerMove(event: ReactPointerEvent<HTMLDivElement>): void {
@@ -501,6 +641,16 @@ export function TraceTimeline({
     }
 
     const dx = event.clientX - origin.clientX;
+    const dy = event.clientY - origin.clientY;
+
+    if (!origin.hasDragged && Math.hypot(dx, dy) > DRAG_THRESHOLD_PX) {
+      panOriginRef.current = { ...origin, hasDragged: true };
+    }
+
+    if (origin.range === null) {
+      return;
+    }
+
     const originSpan = origin.range[1] - origin.range[0];
     const delta = -(dx / Math.max(1, box.innerWidth)) * originSpan;
 
@@ -508,6 +658,21 @@ export function TraceTimeline({
   }
 
   function handlePointerUp(): void {
+    const origin = panOriginRef.current;
+
+    panOriginRef.current = null;
+
+    setIsPanning(false);
+
+    const isEmptyClick = origin !== null && !origin.hasDragged;
+    const hasSelection = selected !== null && selected !== undefined;
+
+    if (isEmptyClick && hasSelection) {
+      onClearSelection?.();
+    }
+  }
+
+  function handlePointerCancel(): void {
     panOriginRef.current = null;
 
     setIsPanning(false);
@@ -542,6 +707,13 @@ export function TraceTimeline({
         if (isZoomed) {
           event.preventDefault();
           setRange(panRange({ visible: activeRange, domain, direction: 'right' }));
+        }
+
+        break;
+      case 'Escape':
+        if (selected !== null && selected !== undefined && onClearSelection !== undefined) {
+          event.preventDefault();
+          onClearSelection();
         }
 
         break;
@@ -644,6 +816,12 @@ export function TraceTimeline({
               Inspect span
             </Button>
           )}
+          {onClearSelection !== undefined && (
+            <Button variant="ghost" density="compact" onClick={onClearSelection} aria-label="Clear selection">
+              <X size={14} aria-hidden />
+              Clear
+            </Button>
+          )}
         </Row>
       </div>
     );
@@ -663,9 +841,25 @@ export function TraceTimeline({
       }}
       locate={locate}
       selected={selected ?? null}
-      onSelect={onSelectedChange}
+      onSelect={
+        onSelectedChange === undefined && onClearSelection === undefined
+          ? undefined
+          : (id, details) => {
+              const isMultiClick = details.event instanceof MouseEvent && details.event.detail >= 2;
+
+              if (id === selected && !isMultiClick && onClearSelection !== undefined) {
+                onClearSelection();
+
+                return;
+              }
+
+              onSelectedChange?.(id, details);
+            }
+      }
       render={(figureProps, { inspected, cursor }) => {
         const cursorMark = placed.find((mark) => mark.span.id === cursor);
+        const inspectedMark = inspected === null ? undefined : placedById.get(inspected);
+        const isInspectedVisible = inspectedMark !== undefined && inspectedMark.isVisible;
 
         return (
           <FigureFrame
@@ -683,38 +877,22 @@ export function TraceTimeline({
             ) : (
               <div {...stylex.props(styles.shell)}>
                 {hasCategories && (
-                  <div role="group" aria-label="Filter by span category" {...stylex.props(styles.categoryBar)}>
-                    {visibleCategories.map((category) => {
-                      const isActive = activeCategory === category.id;
-                      const isMuted = activeCategory !== null && !isActive;
-
-                      return (
-                        <button
-                          key={category.id}
-                          type="button"
-                          aria-pressed={isActive}
-                          onClick={() => setActiveCategory((prev) => (prev === category.id ? null : category.id))}
-                          {...stylex.props(
-                            styles.categoryChip,
-                            isActive && styles.categoryChipActive,
-                            isMuted && styles.categoryChipMuted,
-                          )}
-                        >
-                          <span {...stylex.props(styles.swatch(chartToneColors[category.tone]))} />
-                          <span>{category.label}</span>
-                        </button>
-                      );
-                    })}
-                    {activeCategory !== null && (
-                      <Button variant="ghost" onClick={() => setActiveCategory(null)}>
-                        Show all
-                      </Button>
-                    )}
-                  </div>
+                  <FilterChips
+                    label="Filter by span category"
+                    allLabel="All"
+                    value={activeCategory}
+                    onValueChange={setActiveCategory}
+                    options={visibleCategories.map((category) => ({
+                      id: category.id,
+                      label: category.label,
+                      color: chartToneColors[category.tone],
+                      count: categoryCounts.get(category.id) ?? 0,
+                    }))}
+                  />
                 )}
 
                 {isMinimapVisible && fullSpan > 0 && (
-                  <div {...stylex.props(styles.minimapBox)}>
+                  <div {...stylex.props(styles.minimapBox, styles.minimapFrame(box.left, minimapWidth))}>
                     <ChartRange
                       value={isZoomed ? activeRange : null}
                       onValueChange={(nextRange) => setRange(nextRange ?? domain)}
@@ -725,19 +903,21 @@ export function TraceTimeline({
                         `${formatTimeOffset(range[0] - domain[0])} to ${formatTimeOffset(range[1] - domain[0])}`
                       }
                       label={`${title} zoom minimap`}
-                      left={box.left}
-                      width={box.innerWidth}
+                      left={0}
+                      width={minimapWidth}
                       height={MINIMAP_HEIGHT}
                     >
                       <svg
                         aria-hidden
-                        viewBox={`0 0 ${box.width} ${MINIMAP_HEIGHT}`}
+                        width={minimapWidth}
+                        height={MINIMAP_HEIGHT}
+                        viewBox={`0 0 ${minimapWidth} ${MINIMAP_HEIGHT}`}
                         {...stylex.props(styles.minimapSvg)}
                       >
                         {placed.map((mark) => {
                           const mx1 = minimapScale.position(mark.span.start);
                           const mx2 = Math.max(mx1 + 2, minimapScale.position(mark.span.end));
-                          const laneRatio = lanes.length > 1 ? mark.laneIndex / (lanes.length - 1) : 0.5;
+                          const laneRatio = lanes.length > 1 ? mark.laneIndex / (lanes.length - 1) : HALF;
                           const my = MINIMAP_PAD + laneRatio * (MINIMAP_HEIGHT - MINIMAP_PAD * 2 - MINIMAP_BAR_HEIGHT);
 
                           return (
@@ -747,7 +927,7 @@ export function TraceTimeline({
                               y={my}
                               width={Math.max(2, mx2 - mx1)}
                               height={MINIMAP_BAR_HEIGHT}
-                              rx={1.5}
+                              rx={BAR_CORNER_RADIUS}
                               {...stylex.props(styles.minimapBar(chartToneColors[mark.tone]))}
                             />
                           );
@@ -762,7 +942,7 @@ export function TraceTimeline({
                   onPointerDown={handlePointerDown}
                   onPointerMove={handlePointerMove}
                   onPointerUp={handlePointerUp}
-                  onPointerCancel={handlePointerUp}
+                  onPointerCancel={handlePointerCancel}
                   onKeyDown={handleKeyDown}
                   onDoubleClick={() => {
                     if (selectedPlaced !== undefined && onActivateSpan !== undefined) {
@@ -776,6 +956,7 @@ export function TraceTimeline({
                     box={box}
                     label={plotLabel({ title, marks: 'spans', isSelectable: onSelectedChange !== undefined })}
                     readoutId={readoutId}
+                    overlay={isInspectedVisible ? <TraceHoverOverlay mark={inspectedMark} box={box} /> : undefined}
                   >
                     {bands.map((band, index) =>
                       index % 2 === 1 ? (
@@ -814,7 +995,7 @@ export function TraceTimeline({
                             }
                             width={box.innerWidth}
                             height={TRACE_BAR_HEIGHT}
-                            rx={4}
+                            rx={BAR_CORNER_RADIUS}
                             {...stylex.props(styles.laneTrack)}
                           />
                         )),
@@ -825,31 +1006,21 @@ export function TraceTimeline({
                         }
 
                         const width = Math.max(TRACE_BAR_MIN_WIDTH, mark.x2 - mark.x1);
-                        const inlineText = fitBarLabel(mark.span.label, mark.duration, width);
 
                         return (
-                          <g key={mark.span.id}>
-                            <BarMark
-                              mark={mark.span.id}
-                              x={mark.x1}
-                              y={mark.y - TRACE_BAR_HEIGHT * HALF}
-                              width={width}
-                              height={TRACE_BAR_HEIGHT}
-                              tone={mark.tone}
-                              emphasis={mark.isEmphasized ? 'normal' : 'receded'}
-                              isInspected={inspected === mark.span.id}
-                              isSelected={selected === mark.span.id}
-                            />
-                            {inlineText !== undefined && (
-                              <text
-                                x={mark.x1 + BAR_LABEL_OFFSET_X}
-                                y={mark.y + 4}
-                                {...stylex.props(styles.barLabel, !mark.isEmphasized && styles.barLabelReceded)}
-                              >
-                                {inlineText}
-                              </text>
-                            )}
-                          </g>
+                          <BarMark
+                            key={mark.span.id}
+                            mark={mark.span.id}
+                            x={mark.x1}
+                            y={mark.y - TRACE_BAR_HEIGHT * HALF}
+                            width={width}
+                            height={TRACE_BAR_HEIGHT}
+                            rx={BAR_CORNER_RADIUS}
+                            tone={mark.tone}
+                            emphasis={mark.isEmphasized ? 'normal' : 'receded'}
+                            isInspected={inspected === mark.span.id}
+                            isSelected={selected === mark.span.id}
+                          />
                         );
                       })}
                       {(links ?? []).map((traceLink) => {
@@ -892,11 +1063,20 @@ export function TraceTimeline({
                               <title>{traceLink.label}</title>
                             )}
                             <path d={geometry.path} stroke={color} {...stylex.props(styles.linkPath)} />
-                            <polygon points={geometry.arrowPoints} fill={color} />
+                            <path d={geometry.arrowPath} stroke={color} {...stylex.props(styles.linkPath)} />
                           </g>
                         );
                       })}
                     </PlotClip>
+                    {isInspectedVisible && (
+                      <line
+                        x1={inspectedMark.x1}
+                        x2={inspectedMark.x1}
+                        y1={box.top}
+                        y2={box.bottom}
+                        {...stylex.props(styles.scrubHairline)}
+                      />
+                    )}
                     {cursorMark !== undefined && cursorMark.isVisible && (
                       <ChartCursor
                         x={(cursorMark.x1 + cursorMark.x2) * HALF}

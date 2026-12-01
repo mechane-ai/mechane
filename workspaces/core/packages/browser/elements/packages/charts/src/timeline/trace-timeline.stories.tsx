@@ -156,6 +156,7 @@ function SyncedTraceDemo(): ReactNode {
           offsetFormat={seconds}
           selected={selectedId}
           onSelectedChange={(id) => setSelectedId(id)}
+          onClearSelection={() => setSelectedId(null)}
           spanActions={(span) => [
             { id: 'inspect', label: `Inspect ${span.label}`, onSelect: () => setSelectedId(span.id) },
           ]}
@@ -172,6 +173,7 @@ function SyncedTraceDemo(): ReactNode {
           offsetFormat={seconds}
           selected={selectedId}
           onSelectedChange={(id) => setSelectedId(id)}
+          onClearSelection={() => setSelectedId(null)}
           items={sampleSpans.map((span) => ({
             id: span.id,
             parentId: span.parentId,

@@ -63,19 +63,21 @@ export const TRACE_BAR_MIN_WIDTH = 4;
 
 const HALF = 0.5;
 const MIN_WINDOW_RATIO = 0.005;
-const ZOOM_FACTOR = 0.5;
+const ZOOM_BUTTON_FACTOR = 0.7;
 const PAN_RATIO = 0.2;
 const FIT_PAD_RATIO = 0.15;
-const LABEL_CHAR_WIDTH = 6.2;
-const LABEL_PADDING_PX = 10;
-const MIN_LABEL_USABLE_PX = 36;
-const MIN_LABEL_CHARS = 3;
-const LINK_CURVE_MIN = 18;
-const LINK_CURVE_MAX = 72;
-const LINK_CURVE_RATIO = 0.45;
-const LINK_OVERLAP_TOLERANCE = 2;
-const LINK_ARROW_LENGTH = 6;
-const LINK_ARROW_HALF_WIDTH = 3.2;
+const LINK_CURVE_MIN = 4;
+const LINK_CURVE_MAX = 48;
+const LINK_CURVE_RATIO = 0.5;
+const LINK_FORWARD_MIN_GAP = 14;
+const LINK_SAME_ROW_MIN_GAP = 6;
+const LINK_SAME_ROW_ARC_HEIGHT = 8;
+const LINK_VERTICAL_CURVE_MIN = 6;
+const LINK_VERTICAL_CURVE_MAX = 28;
+const LINK_TARGET_INSET = 1;
+const LINK_TARGET_ENTRY_MAX = 6;
+const LINK_CHEVRON_LENGTH = 4;
+const LINK_CHEVRON_HALF_WIDTH = 3;
 
 export function traceProblem({
   lanes,
@@ -153,26 +155,25 @@ export function clampRange(range: NumericDomain, domain: NumericDomain): Numeric
   return [nextStart, nextEnd];
 }
 
-export function zoomRange({
+export function scaleRange({
   visible,
   domain,
-  direction,
+  factor,
   anchorRatio = HALF,
 }: {
   readonly visible: NumericDomain;
   readonly domain: NumericDomain;
-  readonly direction: 'in' | 'out';
+  readonly factor: number;
   readonly anchorRatio?: number | undefined;
 }): NumericDomain {
   const [min, max] = domain;
   const currentSpan = visible[1] - visible[0];
   const fullSpan = max - min;
 
-  if (fullSpan <= 0) {
+  if (fullSpan <= 0 || !Number.isFinite(factor) || factor <= 0) {
     return domain;
   }
 
-  const factor = direction === 'in' ? ZOOM_FACTOR : 1 / ZOOM_FACTOR;
   const nextSpan = Math.min(fullSpan, Math.max(fullSpan * MIN_WINDOW_RATIO, currentSpan * factor));
   const anchor = visible[0] + currentSpan * anchorRatio;
   let nextStart = anchor - nextSpan * anchorRatio;
@@ -189,6 +190,22 @@ export function zoomRange({
   }
 
   return [nextStart, nextEnd];
+}
+
+export function zoomRange({
+  visible,
+  domain,
+  direction,
+  anchorRatio = HALF,
+}: {
+  readonly visible: NumericDomain;
+  readonly domain: NumericDomain;
+  readonly direction: 'in' | 'out';
+  readonly anchorRatio?: number | undefined;
+}): NumericDomain {
+  const factor = direction === 'in' ? ZOOM_BUTTON_FACTOR : 1 / ZOOM_BUTTON_FACTOR;
+
+  return scaleRange({ visible, domain, factor, anchorRatio });
 }
 
 export function panRange({
@@ -302,7 +319,7 @@ export function computeRelatedIds(
 
 export type TraceSpanGeometry = { readonly x1: number; readonly x2: number; readonly y: number };
 
-export type TraceLinkGeometry = { readonly path: string; readonly arrowPoints: string };
+export type TraceLinkGeometry = { readonly path: string; readonly arrowPath: string };
 
 type CurvePoints = {
   readonly sx: number;
@@ -323,26 +340,39 @@ function resolveCurvePoints({
   readonly to: TraceSpanGeometry;
 }): CurvePoints {
   const isSameRow = Math.abs(from.y - to.y) < 1;
-  const isForward = to.x1 >= from.x2 - LINK_OVERLAP_TOLERANCE;
+  const gapX = to.x1 - from.x2;
+  const halfBar = TRACE_BAR_HEIGHT * HALF;
+  const minForwardGap = isSameRow ? LINK_SAME_ROW_MIN_GAP : LINK_FORWARD_MIN_GAP;
 
-  if (isForward || isSameRow) {
+  if (gapX >= minForwardGap) {
     const sx = from.x2;
     const sy = from.y;
-    const ex = to.x1;
+    const ex = to.x1 - LINK_TARGET_INSET;
     const ey = to.y;
-    const controlOffset = Math.max(LINK_CURVE_MIN, Math.min(LINK_CURVE_MAX, Math.abs(ex - sx) * LINK_CURVE_RATIO));
+    const controlOffset = Math.min(LINK_CURVE_MAX, Math.max(LINK_CURVE_MIN, (ex - sx) * LINK_CURVE_RATIO));
 
     return { sx, sy, c1x: sx + controlOffset, c1y: sy, c2x: ex - controlOffset, c2y: ey, ex, ey };
   }
 
-  const dirY = to.y > from.y ? 1 : -1;
-  const sx = Math.max(from.x1, Math.min(from.x2, to.x1));
-  const sy = from.y + dirY * TRACE_BAR_HEIGHT * HALF;
-  const ex = to.x1;
-  const ey = to.y - dirY * TRACE_BAR_HEIGHT * HALF;
-  const midY = (sy + ey) * HALF;
+  if (isSameRow) {
+    const sx = from.x2;
+    const sy = from.y - halfBar;
+    const ex = to.x1;
+    const ey = to.y - halfBar - LINK_TARGET_INSET;
+    const arcY = sy - LINK_SAME_ROW_ARC_HEIGHT;
 
-  return { sx, sy, c1x: sx, c1y: midY, c2x: ex, c2y: midY, ex, ey };
+    return { sx, sy, c1x: sx, c1y: arcY, c2x: ex, c2y: arcY, ex, ey };
+  }
+
+  const dirY = to.y > from.y ? 1 : -1;
+  const targetWidth = Math.max(0, to.x2 - to.x1);
+  const ex = to.x1 + Math.min(LINK_TARGET_ENTRY_MAX, targetWidth * HALF);
+  const ey = to.y - dirY * (halfBar + LINK_TARGET_INSET);
+  const sx = Math.max(from.x1, Math.min(from.x2, ex));
+  const sy = from.y + dirY * halfBar;
+  const controlY = Math.min(LINK_VERTICAL_CURVE_MAX, Math.max(LINK_VERTICAL_CURVE_MIN, Math.abs(ey - sy) * HALF));
+
+  return { sx, sy, c1x: sx, c1y: sy + dirY * controlY, c2x: ex, c2y: ey - dirY * controlY, ex, ey };
 }
 
 export function traceLinkGeometry({
@@ -359,20 +389,17 @@ export function traceLinkGeometry({
   const ux = tangentLen > 0 ? tangentX / tangentLen : 1;
   const uy = tangentLen > 0 ? tangentY / tangentLen : 0;
 
-  const baseX = ex - ux * LINK_ARROW_LENGTH;
-  const baseY = ey - uy * LINK_ARROW_LENGTH;
-  const wing1X = baseX - uy * LINK_ARROW_HALF_WIDTH;
-  const wing1Y = baseY + ux * LINK_ARROW_HALF_WIDTH;
-  const wing2X = baseX + uy * LINK_ARROW_HALF_WIDTH;
-  const wing2Y = baseY - ux * LINK_ARROW_HALF_WIDTH;
+  const baseX = ex - ux * LINK_CHEVRON_LENGTH;
+  const baseY = ey - uy * LINK_CHEVRON_LENGTH;
+  const wing1X = baseX - uy * LINK_CHEVRON_HALF_WIDTH;
+  const wing1Y = baseY + ux * LINK_CHEVRON_HALF_WIDTH;
+  const wing2X = baseX + uy * LINK_CHEVRON_HALF_WIDTH;
+  const wing2Y = baseY - ux * LINK_CHEVRON_HALF_WIDTH;
 
-  const strokeEndX = ex - ux * (LINK_ARROW_LENGTH - 1);
-  const strokeEndY = ey - uy * (LINK_ARROW_LENGTH - 1);
+  const path = `M ${sx} ${sy} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${ex} ${ey}`;
+  const arrowPath = `M ${wing1X} ${wing1Y} L ${ex} ${ey} L ${wing2X} ${wing2Y}`;
 
-  const path = `M ${sx} ${sy} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${strokeEndX} ${strokeEndY}`;
-  const arrowPoints = `${ex},${ey} ${wing1X},${wing1Y} ${wing2X},${wing2Y}`;
-
-  return { path, arrowPoints };
+  return { path, arrowPath };
 }
 
 function packSingleLane({
@@ -414,29 +441,4 @@ export function packLaneSpans({
   const rowCountByLane = perLane.map((item) => item.rowCount);
 
   return { rowBySpanId, rowCountByLane };
-}
-
-export function fitBarLabel(label: string, duration: string, widthPx: number): string | undefined {
-  const usable = widthPx - LABEL_PADDING_PX;
-
-  if (usable < MIN_LABEL_USABLE_PX) {
-    return undefined;
-  }
-
-  const maxChars = Math.floor(usable / LABEL_CHAR_WIDTH);
-  const full = `${label} · ${duration}`;
-
-  if (full.length <= maxChars) {
-    return full;
-  }
-
-  if (label.length <= maxChars) {
-    return label;
-  }
-
-  if (maxChars <= MIN_LABEL_CHARS) {
-    return undefined;
-  }
-
-  return `${label.slice(0, maxChars - 1)}…`;
 }

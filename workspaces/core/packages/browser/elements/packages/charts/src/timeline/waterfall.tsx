@@ -10,9 +10,9 @@ import {
 } from '@ui-sdk/react/waterfall';
 import type { WaterfallProps as SpansProps } from '@ui-sdk/react/waterfall';
 import { useState } from 'react';
-import type { ReactNode, Ref } from 'react';
-import { Text } from '../../../core/src/index.ts';
-import { chartToneColors } from '../../../foundations/src/chart-tones.ts';
+import type { KeyboardEvent, ReactNode, Ref } from 'react';
+import { Button, Row, Text } from '../../../core/src/index.ts';
+import { chartToneColors, chartToneOutlines } from '../../../foundations/src/chart-tones.ts';
 import type { ChartTone } from '../../../foundations/src/chart-tones.ts';
 import { conditions } from '../../../foundations/src/constants.stylex.ts';
 import { colors, controls, radii, shadows, spacing, typography } from '../../../foundations/src/tokens.stylex.ts';
@@ -75,6 +75,8 @@ export type WaterfallProps = Pick<
   /** The selected row, which takes focus, so an owner can return focus to it. */
   readonly selectedRef?: Ref<HTMLDivElement> | undefined;
   readonly onSelectedChange: (id: string, details: WaterfallSelectDetails) => void;
+  /** Called when the reader clears selection via Escape or clicking the already-selected row. */
+  readonly onClearSelection?: (() => void) | undefined;
   /** Optional row ids kept at full emphasis while non-matching rows recede. */
   readonly highlightedIds?: ReadonlyArray<string> | undefined;
   /** Called when the reader activates a row by double-clicking it. */
@@ -90,13 +92,16 @@ const INDENT_STEP_PX = 14;
 const MIN_BAR_PERCENT = 0.5;
 const TICKS = [0, 0.5, 1] as const;
 const PERCENT = 100;
+const BAR_Y = 2;
+const BAR_HEIGHT = 14;
+const BAR_RADIUS = 2;
 
 const styles = stylex.create({
   frame: { minWidth: 0, fontFamily: typography.fontFamily, containerType: 'inline-size' },
   grid: {
     display: 'grid',
     gridTemplateColumns: {
-      default: 'minmax(160px, 1.4fr) minmax(160px, 2.2fr) minmax(96px, 0.7fr)',
+      default: 'minmax(200px, 280px) minmax(240px, 1fr) minmax(108px, 140px)',
       [NARROW_LAYOUT]: 'minmax(0, 1fr) minmax(0, 1fr)',
     },
     alignItems: 'center',
@@ -171,12 +176,19 @@ const styles = stylex.create({
     display: 'inline-block',
     width: 6,
     height: 6,
-    borderRadius: radii.sm,
+    borderRadius: BAR_RADIUS,
     backgroundColor: color,
     flexShrink: 0,
   }),
   nameText: { minWidth: 0, flex: 1, display: 'grid', gap: spacing.xxs },
-  truncate: { display: 'block', overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' },
+  labelLine: { display: 'flex', alignItems: 'baseline', gap: spacing.xs, minWidth: 0 },
+  childCount: {
+    color: colors.muted,
+    fontSize: typography.captionSize,
+    fontVariantNumeric: 'tabular-nums',
+    flexShrink: 0,
+  },
+  truncate: { display: 'block', minWidth: 0, overflow: 'hidden', whiteSpace: 'nowrap', textOverflow: 'ellipsis' },
   plot: {
     minWidth: 0,
     marginInline: POINT_RADIUS_PX,
@@ -195,6 +207,7 @@ const styles = stylex.create({
   guide: { stroke: colors.line },
   toned: (color: string) => ({ color }),
   filled: { fill: 'currentColor' },
+  intervalBar: { strokeWidth: 1, vectorEffect: 'non-scaling-stroke' },
   hollow: { fill: colors.surface, stroke: 'currentColor', strokeWidth: 2 },
   summary: {
     minWidth: 0,
@@ -208,6 +221,28 @@ const styles = stylex.create({
   },
   empty: { margin: 0, padding: spacing.lg },
 });
+
+function countDescendants(parentId: string, childrenByParent: ReadonlyMap<string, ReadonlyArray<string>>): number {
+  const visited = new Set<string>([parentId]);
+  const stack = [...(childrenByParent.get(parentId) ?? [])];
+  let count = 0;
+
+  while (stack.length > 0) {
+    const current = stack.pop();
+
+    if (current !== undefined && !visited.has(current)) {
+      visited.add(current);
+
+      count += 1;
+
+      for (const next of childrenByParent.get(current) ?? []) {
+        stack.push(next);
+      }
+    }
+  }
+
+  return count;
+}
 
 /**
  * Recorded intervals and instants of many rows on one time scale, such as the steps of a request or an agent run. Every
@@ -226,17 +261,19 @@ export function Waterfall({
   selected,
   selectedRef,
   onSelectedChange,
+  onClearSelection,
   highlightedIds,
   onActivate,
   offsetFormat,
-  ...frame
+  ...figure
 }: WaterfallProps): ReactNode {
+  const { actions: callerActions, ...frame } = figure;
   const { title, locale } = frame;
   const [collapsedIds, setCollapsedIds] = useState<ReadonlySet<string>>(() => new Set());
   const problem = waterfallProblem({ items, start, end });
 
   if (problem !== undefined) {
-    return <FigureInvalid {...frame} message={problem} />;
+    return <FigureInvalid {...frame} actions={callerActions} message={problem} />;
   }
 
   const rangeStart = visibleRange === undefined ? start : Math.max(start, Math.min(end, visibleRange[0]));
@@ -247,10 +284,24 @@ export function Waterfall({
   const hasTiming = items.some((item) => item.geometry.kind !== 'unavailable');
 
   const itemById = new Map(items.map((item) => [item.id, item]));
+  const childrenByParent = new Map<string, Array<string>>();
 
-  const parentIdsWithChildren = new Set(
-    items.flatMap((item) => (item.parentId !== undefined && itemById.has(item.parentId) ? [item.parentId] : [])),
-  );
+  for (const item of items) {
+    if (item.parentId !== undefined && itemById.has(item.parentId)) {
+      const list = childrenByParent.get(item.parentId);
+
+      if (list === undefined) {
+        childrenByParent.set(item.parentId, [item.id]);
+      } else {
+        list.push(item.id);
+      }
+    }
+  }
+
+  const parentIdsWithChildren = new Set(childrenByParent.keys());
+  const hasHierarchy = parentIdsWithChildren.size > 0;
+  const hasCollapsed = collapsedIds.size > 0;
+  const isAllCollapsed = hasHierarchy && [...parentIdsWithChildren].every((parentId) => collapsedIds.has(parentId));
 
   function resolveDepth(item: WaterfallItem): number {
     if (item.depth !== undefined) {
@@ -326,6 +377,66 @@ export function Waterfall({
     });
   }
 
+  function handleRowKeyDownCapture({
+    event,
+    itemId,
+    hasChildren,
+    isCollapsed,
+  }: {
+    readonly event: KeyboardEvent<HTMLDivElement>;
+    readonly itemId: string;
+    readonly hasChildren: boolean;
+    readonly isCollapsed: boolean;
+  }): void {
+    const hasSelection = selected !== null && selected !== undefined;
+
+    if (event.key === 'Escape' && hasSelection && onClearSelection !== undefined) {
+      event.preventDefault();
+      onClearSelection();
+
+      return;
+    }
+
+    if (!hasChildren) {
+      return;
+    }
+
+    const isRowOrHeader =
+      event.target === event.currentTarget ||
+      (event.target instanceof Element && event.target.closest('[role="rowheader"]') !== null);
+
+    if (!isRowOrHeader) {
+      return;
+    }
+
+    if (event.key === 'ArrowLeft' && !isCollapsed) {
+      event.preventDefault();
+      toggleCollapse(itemId);
+    } else if (event.key === 'ArrowRight' && isCollapsed) {
+      event.preventDefault();
+      toggleCollapse(itemId);
+    }
+  }
+
+  const headerActions = hasHierarchy ? (
+    <Row>
+      <Button variant="ghost" density="compact" disabled={!hasCollapsed} onClick={() => setCollapsedIds(new Set())}>
+        Expand all
+      </Button>
+      <Button
+        variant="ghost"
+        density="compact"
+        disabled={isAllCollapsed}
+        onClick={() => setCollapsedIds(new Set(parentIdsWithChildren))}
+      >
+        Collapse all
+      </Button>
+      {callerActions}
+    </Row>
+  ) : (
+    callerActions
+  );
+
   const isCompact = density === 'compact';
 
   const rows =
@@ -377,6 +488,7 @@ export function Waterfall({
           const depth = resolveDepth(item);
           const hasChildren = parentIdsWithChildren.has(item.id);
           const isCollapsed = collapsedIds.has(item.id);
+          const hiddenChildCount = hasChildren && isCollapsed ? countDescendants(item.id, childrenByParent) : 0;
 
           return (
             <WaterfallRow
@@ -384,6 +496,14 @@ export function Waterfall({
               value={item.id}
               ref={isSelected ? selectedRef : undefined}
               aria-controls={item.controls}
+              onClick={(event) => {
+                if (isSelected && onClearSelection !== undefined && event.detail < 2) {
+                  onClearSelection();
+                }
+              }}
+              onKeyDownCapture={(event) =>
+                handleRowKeyDownCapture({ event, itemId: item.id, hasChildren, isCollapsed })
+              }
               onDoubleClick={() => onActivate?.(item.id)}
               {...stylex.props(
                 styles.grid,
@@ -412,8 +532,13 @@ export function Waterfall({
                     <span {...stylex.props(styles.leafDot(toneColor))} />
                   )}
                   <div {...stylex.props(styles.nameText)}>
-                    <span title={`${item.label} — ${item.detail}`} {...stylex.props(styles.truncate)}>
-                      <Text>{item.label}</Text>
+                    <span {...stylex.props(styles.labelLine)}>
+                      <span title={`${item.label} — ${item.detail}`} {...stylex.props(styles.truncate)}>
+                        <Text>{item.label}</Text>
+                      </span>
+                      {hiddenChildCount > 0 && (
+                        <span {...stylex.props(styles.childCount)}>{`(${hiddenChildCount})`}</span>
+                      )}
                     </span>
                     {!isCompact && (
                       <span title={item.detail} {...stylex.props(styles.truncate)}>
@@ -442,7 +567,13 @@ export function Waterfall({
                         {...stylex.props(styles.guide)}
                       />
                     ))}
-                    <WaterfallMark geometry={item.geometry} scale={scale} rangeStart={rangeStart} rangeEnd={rangeEnd} />
+                    <WaterfallMark
+                      geometry={item.geometry}
+                      tone={tone}
+                      scale={scale}
+                      rangeStart={rangeStart}
+                      rangeEnd={rangeEnd}
+                    />
                   </svg>
                 )}
               </WaterfallBar>
@@ -457,7 +588,11 @@ export function Waterfall({
       </Spans>
     );
 
-  return <FigureFrame {...frame}>{rows}</FigureFrame>;
+  return (
+    <FigureFrame {...frame} actions={headerActions}>
+      {rows}
+    </FigureFrame>
+  );
 }
 
 function waterfallProblem({ items, start, end }: Pick<WaterfallProps, 'items' | 'start' | 'end'>): string | undefined {
@@ -498,11 +633,13 @@ function waterfallProblem({ items, start, end }: Pick<WaterfallProps, 'items' | 
 
 function WaterfallMark({
   geometry,
+  tone,
   scale,
   rangeStart,
   rangeEnd,
 }: {
   readonly geometry: WaterfallGeometry;
+  readonly tone: WaterfallTone;
   readonly scale: ContinuousScale;
   readonly rangeStart: number;
   readonly rangeEnd: number;
@@ -526,7 +663,18 @@ function WaterfallMark({
 
       const width = Math.max(MIN_BAR_PERCENT, Math.min(PERCENT - x, rawWidth));
 
-      return <rect x={`${x}%`} y={5} width={`${width}%`} height={8} rx={2.5} {...stylex.props(styles.filled)} />;
+      return (
+        <rect
+          x={`${x}%`}
+          y={BAR_Y}
+          width={`${width}%`}
+          height={BAR_HEIGHT}
+          rx={BAR_RADIUS}
+          fill={chartToneColors[tone]}
+          stroke={chartToneOutlines[tone]}
+          {...stylex.props(styles.intervalBar)}
+        />
+      );
     }
     case 'point': {
       if (geometry.at < rangeStart || geometry.at > rangeEnd) {

@@ -7,6 +7,8 @@ export { agentAvatarShapes } from './agent-avatar-glyphs.tsx';
 export type { AgentAppearance, AgentAvatarColor, AgentAvatarProps, AgentAvatarSize } from './agent-avatar.tsx';
 export { AgentAvatar, agentAppearance, agentAvatarColors } from './agent-avatar.tsx';
 export { CopyValue } from './copy-value.tsx';
+export type { FilterChipOption, FilterChipsProps } from './filter-chips.tsx';
+export { FilterChips } from './filter-chips.tsx';
 export { RouteLink } from './route-link.tsx';
 export { Accordion, Collapsible } from './disclosure.tsx';
 export type { PanelProps } from './surfaces.tsx';

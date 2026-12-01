@@ -2,7 +2,9 @@ import * as stylex from '@stylexjs/stylex';
 import { mergeProps } from '@ui-sdk/react/primitive';
 import { ChevronRight } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
-import { colors, radii, spacing, typography } from '../../foundations/src/tokens.stylex.ts';
+import { RouteLink } from '../../core/src/index.ts';
+import { conditions } from '../../foundations/src/constants.stylex.ts';
+import { colors, controls, radii, spacing, typography } from '../../foundations/src/tokens.stylex.ts';
 
 const styles = stylex.create({
   root: {
@@ -22,6 +24,22 @@ const styles = stylex.create({
     margin: 0,
   },
   item: { display: 'inline-flex', alignItems: 'center', gap: spacing.sm, minWidth: 0, overflowWrap: 'anywhere' },
+  link: {
+    'color': colors.muted,
+    'textDecorationLine': 'none',
+    'borderRadius': radii.sm,
+    ':hover': {
+      color: { [conditions.hoverPointer]: colors.ink },
+      textDecorationLine: { [conditions.hoverPointer]: 'underline' },
+    },
+    ':active': { color: colors.ink, textDecorationLine: 'underline' },
+    ':focus-visible': {
+      outlineWidth: controls.focusWidth,
+      outlineStyle: 'solid',
+      outlineColor: colors.focus,
+      outlineOffset: 2,
+    },
+  },
   current: { color: colors.ink },
   separator: { display: 'inline-flex', alignItems: 'center', color: colors.faint },
   key: {
@@ -48,6 +66,7 @@ const styles = stylex.create({
 type BreadcrumbRootProps = Omit<ComponentProps<'nav'>, 'aria-label'> & { readonly 'aria-label': string };
 type BreadcrumbListProps = ComponentProps<'ol'>;
 type BreadcrumbItemProps = ComponentProps<'li'>;
+type BreadcrumbLinkProps = ComponentProps<typeof RouteLink>;
 type BreadcrumbCurrentProps = ComponentProps<'span'>;
 type KbdProps = Omit<ComponentProps<'kbd'>, 'children'> & { readonly children: string };
 
@@ -61,6 +80,10 @@ function BreadcrumbList(props: BreadcrumbListProps): ReactNode {
 
 function BreadcrumbItem(props: BreadcrumbItemProps): ReactNode {
   return <li {...mergeProps(stylex.props(styles.item), props)} />;
+}
+
+function BreadcrumbLink(props: BreadcrumbLinkProps): ReactNode {
+  return <RouteLink {...mergeProps(stylex.props(styles.link), props)} />;
 }
 
 function BreadcrumbCurrent(props: BreadcrumbCurrentProps): ReactNode {
@@ -83,6 +106,7 @@ export const Breadcrumb = {
   Root: BreadcrumbRoot,
   List: BreadcrumbList,
   Item: BreadcrumbItem,
+  Link: BreadcrumbLink,
   Current: BreadcrumbCurrent,
   Separator: BreadcrumbSeparator,
 };

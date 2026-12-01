@@ -110,6 +110,7 @@ function SelectableWaterfall({
       emptyLabel="No timing records are available."
       selected={selectedId}
       onSelectedChange={setSelectedId}
+      onClearSelection={() => setSelectedId(null)}
       offsetFormat={milliseconds}
     />
   );
@@ -135,6 +136,46 @@ function SelectableWaterfall({
 }
 
 export const Recommended: Story = { render: () => <SelectableWaterfall items={intervals} /> };
+
+const nestedIntervals: ReadonlyArray<WaterfallItem> = [
+  {
+    id: 'run',
+    label: 'Agent run',
+    detail: 'Coordinator turn',
+    summary: '1,100 ms',
+    tone: 'series1',
+    geometry: { kind: 'interval', start: 0, end: 1100 },
+  },
+  {
+    id: 'tool-call',
+    parentId: 'run',
+    label: 'Tool execution',
+    detail: 'bash · posthog sql',
+    summary: '520 ms',
+    tone: 'series2',
+    geometry: { kind: 'interval', start: 220, end: 740 },
+  },
+  {
+    id: 'http-post',
+    parentId: 'tool-call',
+    label: 'External API request',
+    detail: 'POST /api/v1/query -> 200',
+    summary: '310 ms',
+    tone: 'series3',
+    geometry: { kind: 'interval', start: 300, end: 610 },
+  },
+  {
+    id: 'judge',
+    parentId: 'run',
+    label: 'Verification pass',
+    detail: '4/4 criteria passed',
+    summary: '260 ms',
+    tone: 'series5',
+    geometry: { kind: 'interval', start: 820, end: 1080 },
+  },
+];
+
+export const NestedHierarchy: Story = { render: () => <SelectableWaterfall items={nestedIntervals} /> };
 
 export const Report: Story = {
   render: () => <SelectableWaterfall items={intervals} report={{ meta: '3 recorded intervals' }} />,

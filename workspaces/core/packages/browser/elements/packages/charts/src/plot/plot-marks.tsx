@@ -150,6 +150,7 @@ export type BarMarkProps = MarkState & {
   readonly y: number;
   readonly width: number;
   readonly height: number;
+  readonly rx?: number | undefined;
   readonly tone: ChartTone;
   readonly isHollow?: boolean | undefined;
   readonly emphasis?: MarkEmphasis | undefined;
@@ -163,6 +164,7 @@ export function BarMark({
   y,
   width,
   height,
+  rx,
   tone,
   isHollow = false,
   emphasis = 'normal',
@@ -179,6 +181,7 @@ export function BarMark({
       y={y}
       width={Math.max(0, width)}
       height={Math.max(0, height)}
+      rx={rx}
       fill={color}
       stroke={isHollow ? color : chartToneOutlines[tone]}
       {...stylex.props(
