@@ -66,18 +66,15 @@ const MIN_WINDOW_RATIO = 0.005;
 const ZOOM_BUTTON_FACTOR = 0.7;
 const PAN_RATIO = 0.2;
 const FIT_PAD_RATIO = 0.15;
-const LINK_CURVE_MIN = 4;
-const LINK_CURVE_MAX = 48;
-const LINK_CURVE_RATIO = 0.5;
-const LINK_FORWARD_MIN_GAP = 14;
-const LINK_SAME_ROW_MIN_GAP = 6;
-const LINK_SAME_ROW_ARC_HEIGHT = 8;
-const LINK_VERTICAL_CURVE_MIN = 6;
-const LINK_VERTICAL_CURVE_MAX = 28;
-const LINK_TARGET_INSET = 1;
-const LINK_TARGET_ENTRY_MAX = 6;
-const LINK_CHEVRON_LENGTH = 4;
-const LINK_CHEVRON_HALF_WIDTH = 3;
+const LINK_FORWARD_MIN_GAP = 10;
+const LINK_CORNER_RADIUS = 6;
+const LINK_MID_STEP_MAX = 12;
+const LINK_ARROW_LENGTH = 5;
+const LINK_ARROW_HALF_WIDTH = 3;
+const LINK_ANCHOR_INSET = 2;
+const LINK_TARGET_OFFSET = 6;
+const LINK_SAME_ROW_HOP = 8;
+const ALIGN_EPSILON = 0.5;
 
 export function traceProblem({
   lanes,
@@ -321,58 +318,89 @@ export type TraceSpanGeometry = { readonly x1: number; readonly x2: number; read
 
 export type TraceLinkGeometry = { readonly path: string; readonly arrowPath: string };
 
-type CurvePoints = {
-  readonly sx: number;
-  readonly sy: number;
-  readonly c1x: number;
-  readonly c1y: number;
-  readonly c2x: number;
-  readonly c2y: number;
-  readonly ex: number;
-  readonly ey: number;
-};
+function rightArrowPath(tipX: number, tipY: number): string {
+  const baseX = tipX - LINK_ARROW_LENGTH;
 
-function resolveCurvePoints({
+  return `M ${baseX} ${tipY - LINK_ARROW_HALF_WIDTH} L ${tipX} ${tipY} L ${baseX} ${tipY + LINK_ARROW_HALF_WIDTH} Z`;
+}
+
+function verticalArrowPath(tipX: number, tipY: number, dirY: 1 | -1): string {
+  const baseY = tipY - dirY * LINK_ARROW_LENGTH;
+
+  return `M ${tipX - LINK_ARROW_HALF_WIDTH} ${baseY} L ${tipX} ${tipY} L ${tipX + LINK_ARROW_HALF_WIDTH} ${baseY} Z`;
+}
+
+function forwardOrthogonalGeometry({
+  fromEnd,
+  fromY,
+  toStart,
+  toY,
+}: {
+  readonly fromEnd: number;
+  readonly fromY: number;
+  readonly toStart: number;
+  readonly toY: number;
+}): TraceLinkGeometry {
+  const endX = toStart - LINK_ARROW_LENGTH;
+  const dy = toY - fromY;
+  const arrowPath = rightArrowPath(toStart, toY);
+
+  if (Math.abs(dy) < 1) {
+    return { path: `M ${fromEnd} ${fromY} L ${endX} ${toY}`, arrowPath };
+  }
+
+  const dirY: 1 | -1 = dy > 0 ? 1 : -1;
+  const horizontalSpan = endX - fromEnd;
+  const midX = fromEnd + Math.min(LINK_MID_STEP_MAX, horizontalSpan * HALF);
+  const radius = Math.min(LINK_CORNER_RADIUS, Math.abs(dy) * HALF, midX - fromEnd, endX - midX);
+
+  const path = [
+    `M ${fromEnd} ${fromY}`,
+    `L ${midX - radius} ${fromY}`,
+    `Q ${midX} ${fromY} ${midX} ${fromY + dirY * radius}`,
+    `L ${midX} ${toY - dirY * radius}`,
+    `Q ${midX} ${toY} ${midX + radius} ${toY}`,
+    `L ${endX} ${toY}`,
+  ].join(' ');
+
+  return { path, arrowPath };
+}
+
+function sameRowHopGeometry({
   from,
   to,
 }: {
   readonly from: TraceSpanGeometry;
   readonly to: TraceSpanGeometry;
-}): CurvePoints {
-  const isSameRow = Math.abs(from.y - to.y) < 1;
-  const gapX = to.x1 - from.x2;
-  const halfBar = TRACE_BAR_HEIGHT * HALF;
-  const minForwardGap = isSameRow ? LINK_SAME_ROW_MIN_GAP : LINK_FORWARD_MIN_GAP;
-
-  if (gapX >= minForwardGap) {
-    const sx = from.x2;
-    const sy = from.y;
-    const ex = to.x1 - LINK_TARGET_INSET;
-    const ey = to.y;
-    const controlOffset = Math.min(LINK_CURVE_MAX, Math.max(LINK_CURVE_MIN, (ex - sx) * LINK_CURVE_RATIO));
-
-    return { sx, sy, c1x: sx + controlOffset, c1y: sy, c2x: ex - controlOffset, c2y: ey, ex, ey };
-  }
-
-  if (isSameRow) {
-    const sx = from.x2;
-    const sy = from.y - halfBar;
-    const ex = to.x1;
-    const ey = to.y - halfBar - LINK_TARGET_INSET;
-    const arcY = sy - LINK_SAME_ROW_ARC_HEIGHT;
-
-    return { sx, sy, c1x: sx, c1y: arcY, c2x: ex, c2y: arcY, ex, ey };
-  }
-
-  const dirY = to.y > from.y ? 1 : -1;
+}): TraceLinkGeometry {
+  const barHalf = TRACE_BAR_HEIGHT * HALF;
+  const topY = from.y - barHalf;
+  const targetEdgeY = to.y - barHalf;
+  const arrowBaseY = targetEdgeY - LINK_ARROW_LENGTH;
   const targetWidth = Math.max(0, to.x2 - to.x1);
-  const ex = to.x1 + Math.min(LINK_TARGET_ENTRY_MAX, targetWidth * HALF);
-  const ey = to.y - dirY * (halfBar + LINK_TARGET_INSET);
-  const sx = Math.max(from.x1, Math.min(from.x2, ex));
-  const sy = from.y + dirY * halfBar;
-  const controlY = Math.min(LINK_VERTICAL_CURVE_MAX, Math.max(LINK_VERTICAL_CURVE_MIN, Math.abs(ey - sy) * HALF));
+  const targetX = to.x1 + Math.min(LINK_TARGET_OFFSET, targetWidth * HALF);
+  const startX = Math.max(Math.min(from.x2, from.x1 + LINK_ANCHOR_INSET), from.x2);
+  const hopY = Math.min(topY - LINK_SAME_ROW_HOP, arrowBaseY - LINK_CORNER_RADIUS);
+  const dx = targetX - startX;
+  const arrowPath = verticalArrowPath(targetX, targetEdgeY, 1);
 
-  return { sx, sy, c1x: sx, c1y: sy + dirY * controlY, c2x: ex, c2y: ey - dirY * controlY, ex, ey };
+  if (Math.abs(dx) < ALIGN_EPSILON) {
+    return { path: `M ${targetX} ${hopY} L ${targetX} ${arrowBaseY}`, arrowPath };
+  }
+
+  const dirX = dx >= 0 ? 1 : -1;
+  const radius = Math.min(LINK_CORNER_RADIUS, Math.abs(dx) * HALF, topY - hopY, arrowBaseY - hopY);
+
+  const path = [
+    `M ${startX} ${topY}`,
+    `L ${startX} ${hopY + radius}`,
+    `Q ${startX} ${hopY} ${startX + dirX * radius} ${hopY}`,
+    `L ${targetX - dirX * radius} ${hopY}`,
+    `Q ${targetX} ${hopY} ${targetX} ${hopY + radius}`,
+    `L ${targetX} ${arrowBaseY}`,
+  ].join(' ');
+
+  return { path, arrowPath };
 }
 
 export function traceLinkGeometry({
@@ -382,22 +410,65 @@ export function traceLinkGeometry({
   readonly from: TraceSpanGeometry;
   readonly to: TraceSpanGeometry;
 }): TraceLinkGeometry {
-  const { sx, sy, c1x, c1y, c2x, c2y, ex, ey } = resolveCurvePoints({ from, to });
-  const tangentX = ex - c2x;
-  const tangentY = ey - c2y;
-  const tangentLen = Math.hypot(tangentX, tangentY);
-  const ux = tangentLen > 0 ? tangentX / tangentLen : 1;
-  const uy = tangentLen > 0 ? tangentY / tangentLen : 0;
+  const fromEnd = from.x2;
+  const fromY = from.y;
+  const toStart = to.x1;
+  const toY = to.y;
 
-  const baseX = ex - ux * LINK_CHEVRON_LENGTH;
-  const baseY = ey - uy * LINK_CHEVRON_LENGTH;
-  const wing1X = baseX - uy * LINK_CHEVRON_HALF_WIDTH;
-  const wing1Y = baseY + ux * LINK_CHEVRON_HALF_WIDTH;
-  const wing2X = baseX + uy * LINK_CHEVRON_HALF_WIDTH;
-  const wing2Y = baseY - ux * LINK_CHEVRON_HALF_WIDTH;
+  if (toStart - fromEnd >= LINK_FORWARD_MIN_GAP) {
+    return forwardOrthogonalGeometry({ fromEnd, fromY, toStart, toY });
+  }
 
-  const path = `M ${sx} ${sy} C ${c1x} ${c1y}, ${c2x} ${c2y}, ${ex} ${ey}`;
-  const arrowPath = `M ${wing1X} ${wing1Y} L ${ex} ${ey} L ${wing2X} ${wing2Y}`;
+  const dy = toY - fromY;
+
+  if (Math.abs(dy) < 1) {
+    return sameRowHopGeometry({ from, to });
+  }
+
+  const dirY: 1 | -1 = dy > 0 ? 1 : -1;
+  const barHalf = TRACE_BAR_HEIGHT * HALF;
+  const sourceEdgeY = fromY + dirY * barHalf;
+  const targetEdgeY = toY - dirY * barHalf;
+  const arrowBaseY = targetEdgeY - dirY * LINK_ARROW_LENGTH;
+  const targetWidth = Math.max(0, to.x2 - toStart);
+  const targetX = toStart + Math.min(LINK_TARGET_OFFSET, targetWidth * HALF);
+  const anchorMinX = Math.min(fromEnd, from.x1 + LINK_ANCHOR_INSET);
+  const anchorX = Math.max(anchorMinX, Math.min(fromEnd, targetX));
+  const arrowPath = verticalArrowPath(targetX, targetEdgeY, dirY);
+  const dx = targetX - anchorX;
+
+  if (Math.abs(dx) < ALIGN_EPSILON) {
+    return { path: `M ${anchorX} ${sourceEdgeY} L ${targetX} ${arrowBaseY}`, arrowPath };
+  }
+
+  if (targetX > fromEnd) {
+    const horizLen = targetX - fromEnd;
+    const vertLen = Math.abs(arrowBaseY - fromY);
+    const radius = Math.min(LINK_CORNER_RADIUS, horizLen, vertLen);
+
+    const path = [
+      `M ${fromEnd} ${fromY}`,
+      `L ${targetX - radius} ${fromY}`,
+      `Q ${targetX} ${fromY} ${targetX} ${fromY + dirY * radius}`,
+      `L ${targetX} ${arrowBaseY}`,
+    ].join(' ');
+
+    return { path, arrowPath };
+  }
+
+  const dirX = dx >= 0 ? 1 : -1;
+  const vertSpan = Math.abs(arrowBaseY - sourceEdgeY);
+  const radius = Math.min(LINK_CORNER_RADIUS, vertSpan * HALF, Math.abs(dx) * HALF);
+  const midY = (sourceEdgeY + arrowBaseY) * HALF;
+
+  const path = [
+    `M ${anchorX} ${sourceEdgeY}`,
+    `L ${anchorX} ${midY - dirY * radius}`,
+    `Q ${anchorX} ${midY} ${anchorX + dirX * radius} ${midY}`,
+    `L ${targetX - dirX * radius} ${midY}`,
+    `Q ${targetX} ${midY} ${targetX} ${midY + dirY * radius}`,
+    `L ${targetX} ${arrowBaseY}`,
+  ].join(' ');
 
   return { path, arrowPath };
 }

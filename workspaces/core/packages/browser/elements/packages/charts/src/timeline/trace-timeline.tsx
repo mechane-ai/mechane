@@ -51,7 +51,7 @@ export type TraceTimelineProps = FigureProps &
   FigureSelectionProps & {
     readonly lanes: ReadonlyArray<TraceLane>;
     readonly spans: ReadonlyArray<TraceSpan>;
-    /** Optional directed handoff or causal links drawn as curved arrows between spans across lanes. */
+    /** Optional directed handoff or causal links drawn as orthogonal arrows between spans across lanes. */
     readonly links?: ReadonlyArray<TraceLink> | undefined;
     /** Full trace domain in `offsetFormat` units, such as `[0, 47.5]` seconds or `[0, 47500]` ms. */
     readonly domain: NumericDomain;
@@ -93,11 +93,12 @@ const WHEEL_ZOOM_SENSITIVITY = 0.004;
 const DRAG_THRESHOLD_PX = 4;
 const BAR_CORNER_RADIUS = 2;
 const HOVER_CARD_MIN_WIDTH = 180;
-const HOVER_CARD_MAX_WIDTH = 280;
+const HOVER_CARD_MAX_WIDTH = 340;
 const HOVER_CARD_GAP = 8;
 const HOVER_CARD_FLIP_THRESHOLD = 64;
 const SCRUB_PILL_HALF_PAD = 28;
 const SCRUB_PILL_DROP = 2;
+const PLOT_TOP_MARGIN = 4;
 
 const styles = stylex.create({
   shell: { display: 'grid', gap: spacing.xs, minWidth: 0 },
@@ -137,6 +138,7 @@ const styles = stylex.create({
     strokeLinejoin: 'round',
     vectorEffect: 'non-scaling-stroke',
   },
+  linkArrow: { stroke: 'none' },
   scrubHairline: {
     stroke: colors.muted,
     strokeOpacity: 0.5,
@@ -183,16 +185,8 @@ const styles = stylex.create({
   hoverCardAbove: (left: number, width: number, bottom: number) => ({ left, width, bottom }),
   hoverCardBelow: (left: number, width: number, top: number) => ({ left, width, top }),
   hoverHeader: { display: 'flex', alignItems: 'center', justifyContent: 'space-between', gap: spacing.sm, minWidth: 0 },
-  hoverLane: {
-    display: 'inline-flex',
-    alignItems: 'center',
-    gap: spacing.xs,
-    minWidth: 0,
-    color: colors.muted,
-    overflow: 'hidden',
-    textOverflow: 'ellipsis',
-    whiteSpace: 'nowrap',
-  },
+  hoverLane: { display: 'flex', alignItems: 'center', gap: spacing.xs, minWidth: 0, flex: 1, color: colors.muted },
+  hoverLaneText: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
   hoverTiming: { color: colors.muted, fontVariantNumeric: 'tabular-nums', whiteSpace: 'nowrap', flexShrink: 0 },
   hoverTitle: {
     color: colors.ink,
@@ -216,11 +210,15 @@ const styles = stylex.create({
     gap: spacing.sm,
     paddingBlock: spacing.sm,
     paddingInline: spacing.md,
-    borderWidth: 1,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
+    borderInlineWidth: 0,
     borderStyle: 'solid',
     borderColor: colors.line,
-    borderRadius: radii.sm,
-    backgroundColor: colors.canvas,
+    borderRadius: 0,
+    backgroundColor: colors.surface,
+    color: colors.ink,
+    boxShadow: shadows.selection,
     minWidth: 0,
   },
   selectionMeta: {
@@ -327,7 +325,7 @@ function TraceHoverOverlay({
         <div {...stylex.props(styles.hoverHeader)}>
           <span {...stylex.props(styles.hoverLane)}>
             <span {...stylex.props(styles.swatch(chartToneColors[mark.tone]))} />
-            <span>{headerLabel}</span>
+            <span {...stylex.props(styles.hoverLaneText)}>{headerLabel}</span>
           </span>
           <span {...stylex.props(styles.hoverTiming)}>{`${mark.duration} · +${mark.offset}`}</span>
         </div>
@@ -412,12 +410,22 @@ export function TraceTimeline({
     }
   }
 
-  const margins = plotMargins({
+  const visibleCategories = (categories ?? []).filter((category) => (categoryCounts.get(category.id) ?? 0) > 0);
+  const hasCategories = visibleCategories.length > 0;
+
+  const effectiveCategory =
+    activeCategory !== null && visibleCategories.some((category) => category.id === activeCategory)
+      ? activeCategory
+      : null;
+
+  const baseMargins = plotMargins({
     width: size.width,
     valueLabels: lanes.map((lane) => lane.label),
     hasXTitle: true,
     hasYTitle: false,
   });
+
+  const margins = { ...baseMargins, top: PLOT_TOP_MARGIN };
 
   const innerWidth = Math.max(1, size.width - margins.left - margins.right);
   const minDurationExtent = visibleSpan > 0 ? (visibleSpan / innerWidth) * (TRACE_BAR_MIN_WIDTH + 2) : 0;
@@ -512,7 +520,7 @@ export function TraceTimeline({
     const tone = resolveTone(span, laneIndex);
     const duration = formatTimeOffset(span.end - span.start);
     const offset = formatTimeOffset(span.start - domain[0]);
-    const isCategoryMatch = activeCategory === null || span.category === activeCategory;
+    const isCategoryMatch = effectiveCategory === null || span.category === effectiveCategory;
     const isHighlightMatch = activeHighlight === null || activeHighlight.has(span.id);
     const isEmphasized = isCategoryMatch && isHighlightMatch;
 
@@ -771,8 +779,6 @@ export function TraceTimeline({
   const actionsForSelected =
     selectedPlaced !== undefined && spanActions !== undefined ? spanActions(selectedPlaced.span) : [];
 
-  const visibleCategories = categories ?? [];
-  const hasCategories = visibleCategories.length > 0;
   const hasDefaultInspect = onActivateSpan !== undefined && actionsForSelected.length === 0;
 
   const selectionBar =
@@ -880,7 +886,7 @@ export function TraceTimeline({
                   <FilterChips
                     label="Filter by span category"
                     allLabel="All"
-                    value={activeCategory}
+                    value={effectiveCategory}
                     onValueChange={setActiveCategory}
                     options={visibleCategories.map((category) => ({
                       id: category.id,
@@ -1063,7 +1069,7 @@ export function TraceTimeline({
                               <title>{traceLink.label}</title>
                             )}
                             <path d={geometry.path} stroke={color} {...stylex.props(styles.linkPath)} />
-                            <path d={geometry.arrowPath} stroke={color} {...stylex.props(styles.linkPath)} />
+                            <path d={geometry.arrowPath} fill={color} {...stylex.props(styles.linkArrow)} />
                           </g>
                         );
                       })}

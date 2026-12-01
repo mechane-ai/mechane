@@ -9,6 +9,7 @@ import {
   WaterfallRowHeader,
 } from '@ui-sdk/react/waterfall';
 import type { WaterfallProps as SpansProps } from '@ui-sdk/react/waterfall';
+import { ChevronsDownUp, ChevronsUpDown } from 'lucide-react';
 import { useState } from 'react';
 import type { KeyboardEvent, ReactNode, Ref } from 'react';
 import { Button, Row, Text } from '../../../core/src/index.ts';
@@ -88,7 +89,10 @@ export type WaterfallProps = Pick<
 const NARROW_LAYOUT = '@container (max-width:650px)';
 const POINT_RADIUS_PX = 5;
 const MAX_DEPTH = 6;
-const INDENT_STEP_PX = 14;
+const INDENT_STEP_PX = 16;
+const TREE_GUIDE_OFFSET_PX = 8;
+const TOGGLE_SIZE_PX = 16;
+const ICON_SIZE_PX = 14;
 const MIN_BAR_PERCENT = 0.5;
 const TICKS = [0, 0.5, 1] as const;
 const PERCENT = 100;
@@ -105,14 +109,14 @@ const styles = stylex.create({
       [NARROW_LAYOUT]: 'minmax(0, 1fr) minmax(0, 1fr)',
     },
     alignItems: 'center',
-    rowGap: spacing.xxs,
+    rowGap: { default: 0, [NARROW_LAYOUT]: spacing.xxs },
     columnGap: spacing.md,
     width: '100%',
     boxSizing: 'border-box',
-    paddingInline: spacing.md,
+    paddingInline: spacing.sm,
   },
   head: {
-    height: controls.height,
+    height: controls.compactHeight,
     color: colors.muted,
     fontSize: typography.captionSize,
     borderBottomWidth: 1,
@@ -154,14 +158,25 @@ const styles = stylex.create({
       outlineOffset: 2,
     },
   },
-  nameWrap: { display: 'flex', alignItems: 'center', gap: spacing.xs, minWidth: 0 },
-  indent: (px: number) => ({ paddingInlineStart: px }),
+  rowHeaderCell: { height: '100%', display: 'flex', alignItems: 'stretch' },
+  nameWrap: { display: 'flex', alignItems: 'center', minWidth: 0, width: '100%', height: '100%' },
+  treeGutter: { display: 'inline-flex', alignItems: 'stretch', alignSelf: 'stretch', flexShrink: 0 },
+  treeGuideSlot: { position: 'relative', width: INDENT_STEP_PX, flexShrink: 0 },
+  treeGuideLine: {
+    position: 'absolute',
+    insetBlock: 0,
+    insetInlineStart: TREE_GUIDE_OFFSET_PX,
+    width: 1,
+    backgroundColor: colors.line,
+    pointerEvents: 'none',
+  },
+  nameContent: { display: 'flex', alignItems: 'center', gap: spacing.xs, minWidth: 0, flex: 1 },
   toggle: {
     'display': 'inline-flex',
     'alignItems': 'center',
     'justifyContent': 'center',
-    'width': 18,
-    'height': 18,
+    'width': TOGGLE_SIZE_PX,
+    'height': TOGGLE_SIZE_PX,
     'flexShrink': 0,
     'padding': 0,
     'borderWidth': 0,
@@ -171,6 +186,14 @@ const styles = stylex.create({
     'fontSize': typography.captionSize,
     'cursor': 'pointer',
     ':hover': { backgroundColor: { [conditions.hoverPointer]: colors.line }, color: colors.ink },
+  },
+  leafSlot: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    width: TOGGLE_SIZE_PX,
+    height: TOGGLE_SIZE_PX,
+    flexShrink: 0,
   },
   leafDot: (color: string) => ({
     display: 'inline-block',
@@ -300,7 +323,6 @@ export function Waterfall({
 
   const parentIdsWithChildren = new Set(childrenByParent.keys());
   const hasHierarchy = parentIdsWithChildren.size > 0;
-  const hasCollapsed = collapsedIds.size > 0;
   const isAllCollapsed = hasHierarchy && [...parentIdsWithChildren].every((parentId) => collapsedIds.has(parentId));
 
   function resolveDepth(item: WaterfallItem): number {
@@ -418,24 +440,32 @@ export function Waterfall({
     }
   }
 
-  const headerActions = hasHierarchy ? (
-    <Row>
-      <Button variant="ghost" density="compact" disabled={!hasCollapsed} onClick={() => setCollapsedIds(new Set())}>
-        Expand all
-      </Button>
-      <Button
-        variant="ghost"
-        density="compact"
-        disabled={isAllCollapsed}
-        onClick={() => setCollapsedIds(new Set(parentIdsWithChildren))}
-      >
-        Collapse all
-      </Button>
-      {callerActions}
-    </Row>
-  ) : (
-    callerActions
-  );
+  const toggleAllButton = hasHierarchy ? (
+    <Button
+      variant="ghost"
+      density="compact"
+      onClick={() => setCollapsedIds(isAllCollapsed ? new Set() : new Set(parentIdsWithChildren))}
+    >
+      {isAllCollapsed ? (
+        <ChevronsUpDown size={ICON_SIZE_PX} aria-hidden />
+      ) : (
+        <ChevronsDownUp size={ICON_SIZE_PX} aria-hidden />
+      )}
+      {isAllCollapsed ? 'Expand all' : 'Collapse all'}
+    </Button>
+  ) : null;
+
+  const headerActions =
+    toggleAllButton === null ? (
+      callerActions
+    ) : callerActions === undefined ? (
+      toggleAllButton
+    ) : (
+      <Row>
+        {toggleAllButton}
+        {callerActions}
+      </Row>
+    );
 
   const isCompact = density === 'compact';
 
@@ -513,40 +543,55 @@ export function Waterfall({
                 isReceded && styles.receded,
               )}
             >
-              <WaterfallRowHeader {...stylex.props(styles.cell)}>
-                <div {...stylex.props(styles.nameWrap, depth > 0 && styles.indent(depth * INDENT_STEP_PX))}>
-                  {hasChildren ? (
-                    <button
-                      type="button"
-                      aria-label={isCollapsed ? `Expand ${item.label}` : `Collapse ${item.label}`}
-                      aria-expanded={!isCollapsed}
-                      onClick={(event) => {
-                        event.stopPropagation();
-                        toggleCollapse(item.id);
-                      }}
-                      {...stylex.props(styles.toggle)}
-                    >
-                      {isCollapsed ? '▸' : '▾'}
-                    </button>
-                  ) : (
-                    <span {...stylex.props(styles.leafDot(toneColor))} />
-                  )}
-                  <div {...stylex.props(styles.nameText)}>
-                    <span {...stylex.props(styles.labelLine)}>
-                      <span title={`${item.label} — ${item.detail}`} {...stylex.props(styles.truncate)}>
-                        <Text>{item.label}</Text>
-                      </span>
-                      {hiddenChildCount > 0 && (
-                        <span {...stylex.props(styles.childCount)}>{`(${hiddenChildCount})`}</span>
-                      )}
+              <WaterfallRowHeader {...stylex.props(styles.cell, styles.rowHeaderCell)}>
+                <div {...stylex.props(styles.nameWrap)}>
+                  {depth > 0 && (
+                    <span aria-hidden {...stylex.props(styles.treeGutter)}>
+                      {Array.from({ length: depth }, (_, level) => (
+                        <span key={level} {...stylex.props(styles.treeGuideSlot)}>
+                          <span {...stylex.props(styles.treeGuideLine)} />
+                        </span>
+                      ))}
                     </span>
-                    {!isCompact && (
-                      <span title={item.detail} {...stylex.props(styles.truncate)}>
-                        <Text variant="caption" tone="muted">
-                          {item.detail}
-                        </Text>
+                  )}
+                  <div {...stylex.props(styles.nameContent)}>
+                    {hasChildren ? (
+                      <button
+                        type="button"
+                        aria-label={isCollapsed ? `Expand ${item.label}` : `Collapse ${item.label}`}
+                        aria-expanded={!isCollapsed}
+                        onClick={(event) => {
+                          event.stopPropagation();
+                          toggleCollapse(item.id);
+                        }}
+                        {...stylex.props(styles.toggle)}
+                      >
+                        {isCollapsed ? '▸' : '▾'}
+                      </button>
+                    ) : hasHierarchy ? (
+                      <span aria-hidden {...stylex.props(styles.leafSlot)}>
+                        <span {...stylex.props(styles.leafDot(toneColor))} />
                       </span>
+                    ) : (
+                      <span {...stylex.props(styles.leafDot(toneColor))} />
                     )}
+                    <div {...stylex.props(styles.nameText)}>
+                      <span {...stylex.props(styles.labelLine)}>
+                        <span title={`${item.label} — ${item.detail}`} {...stylex.props(styles.truncate)}>
+                          <Text>{item.label}</Text>
+                        </span>
+                        {hiddenChildCount > 0 && (
+                          <span {...stylex.props(styles.childCount)}>{`(${hiddenChildCount})`}</span>
+                        )}
+                      </span>
+                      {!isCompact && (
+                        <span title={item.detail} {...stylex.props(styles.truncate)}>
+                          <Text variant="caption" tone="muted">
+                            {item.detail}
+                          </Text>
+                        </span>
+                      )}
+                    </div>
                   </div>
                 </div>
               </WaterfallRowHeader>

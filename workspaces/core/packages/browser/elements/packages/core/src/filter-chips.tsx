@@ -1,7 +1,7 @@
 import * as stylex from '@stylexjs/stylex';
 import type { ReactNode } from 'react';
 import { conditions } from '../../foundations/src/constants.stylex.ts';
-import { colors, controls, radii, typography } from '../../foundations/src/tokens.stylex.ts';
+import { colors, controls, radii, spacing, typography } from '../../foundations/src/tokens.stylex.ts';
 
 /** One selectable category or facet chip inside `FilterChips`. */
 export type FilterChipOption = {
@@ -20,7 +20,9 @@ export type FilterChipsProps = {
   readonly allLabel?: string | undefined;
 };
 
-const SWATCH_RADIUS = 2;
+const CHIP_HEIGHT = 26;
+const SWATCH_SIZE = 6;
+const SWATCH_RADIUS = 1.5;
 
 const styles = stylex.create({
   group: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: controls.compactGap },
@@ -29,14 +31,14 @@ const styles = stylex.create({
     'alignItems': 'center',
     'gap': controls.compactGap,
     'boxSizing': 'border-box',
-    'height': controls.compactHeight,
-    'paddingInline': controls.compactPaddingInline,
+    'height': CHIP_HEIGHT,
+    'paddingInline': spacing.sm,
     'borderRadius': radii.sm,
     'borderWidth': 1,
     'borderStyle': 'solid',
-    'borderColor': colors.line,
-    'backgroundColor': colors.surface,
-    'color': colors.ink,
+    'borderColor': 'transparent',
+    'backgroundColor': 'transparent',
+    'color': colors.muted,
     'fontFamily': typography.fontFamily,
     'fontWeight': typography.regularWeight,
     'fontSize': typography.captionSize,
@@ -45,8 +47,11 @@ const styles = stylex.create({
     'whiteSpace': 'nowrap',
     'cursor': 'pointer',
     'outlineStyle': 'none',
-    ':hover': { backgroundColor: { [conditions.hoverPointer]: colors.canvas } },
-    ':active': { backgroundColor: colors.line },
+    ':hover': {
+      backgroundColor: { [conditions.hoverPointer]: colors.canvas },
+      color: { [conditions.hoverPointer]: colors.ink },
+    },
+    ':active': { backgroundColor: colors.line, color: colors.ink },
     ':focus-visible': {
       outlineWidth: controls.focusWidth,
       outlineStyle: 'solid',
@@ -55,25 +60,26 @@ const styles = stylex.create({
     },
   },
   chipSelected: {
-    'backgroundColor': colors.ink,
-    'borderColor': colors.ink,
-    'color': colors.inverse,
+    'backgroundColor': colors.canvas,
+    'borderColor': colors.line,
+    'color': colors.ink,
+    'fontWeight': typography.mediumWeight,
     ':hover': {
-      backgroundColor: { [conditions.hoverPointer]: colors.inkHover },
-      borderColor: { [conditions.hoverPointer]: colors.inkHover },
+      backgroundColor: { [conditions.hoverPointer]: colors.canvas },
+      borderColor: { [conditions.hoverPointer]: colors.line },
+      color: { [conditions.hoverPointer]: colors.ink },
     },
-    ':active': { backgroundColor: colors.inkHover, borderColor: colors.inkHover },
+    ':active': { backgroundColor: colors.line, borderColor: colors.line, color: colors.ink },
   },
   swatch: (color: string) => ({
     display: 'inline-block',
-    width: 7,
-    height: 7,
+    width: SWATCH_SIZE,
+    height: SWATCH_SIZE,
     borderRadius: SWATCH_RADIUS,
     backgroundColor: color,
     flexShrink: 0,
   }),
-  count: { color: colors.muted, fontVariantNumeric: 'tabular-nums' },
-  countSelected: { color: colors.inverse, opacity: 0.72 },
+  count: { color: colors.muted, fontWeight: typography.regularWeight, fontVariantNumeric: 'tabular-nums' },
 });
 
 /**
@@ -106,9 +112,7 @@ export function FilterChips({ label, options, value, onValueChange, allLabel }: 
           >
             {option.color !== undefined && <span aria-hidden {...stylex.props(styles.swatch(option.color))} />}
             <span>{option.label}</span>
-            {option.count !== undefined && (
-              <span {...stylex.props(styles.count, isSelected && styles.countSelected)}>{option.count}</span>
-            )}
+            {option.count !== undefined && <span {...stylex.props(styles.count)}>{option.count}</span>}
           </button>
         );
       })}
