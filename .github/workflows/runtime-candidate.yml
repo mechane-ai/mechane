@@ -90,11 +90,15 @@ jobs:
       MECHANE_BASE_BRANCH: origin/main
     outputs:
       core_artifact_id: ${{ steps.archive_core.outputs.artifact-id }}
+      core_artifact_digest: ${{ steps.archive_core.outputs.artifact-digest }}
       core_archive_sha256: ${{ steps.inventory.outputs.core_archive_sha256 }}
       guest_artifact_id: ${{ steps.archive_guest.outputs.artifact-id }}
+      guest_artifact_digest: ${{ steps.archive_guest.outputs.artifact-digest }}
       guest_archive_sha256: ${{ steps.inventory.outputs.guest_archive_sha256 }}
       cli_other_artifact_id: ${{ steps.archive_cli_other.outputs.artifact-id }}
+      cli_other_artifact_digest: ${{ steps.archive_cli_other.outputs.artifact-digest }}
       cli_other_archive_sha256: ${{ steps.inventory.outputs.cli_other_archive_sha256 }}
+      metadata_artifact_id: ${{ steps.archive_metadata.outputs.artifact-id }}
       artifacts_sha256: ${{ steps.inventory.outputs.artifacts_sha256 }}
       build_attempt: ${{ steps.inventory.outputs.build_attempt }}
       shard_matrix: ${{ steps.matrix.outputs.shard_matrix }}
@@ -256,7 +260,7 @@ jobs:
           path: ${{ runner.temp }}/mechane-candidate-core.tar
           if-no-files-found: error
           compression-level: 0
-          retention-days: 3
+          retention-days: 7
       - name: Retain unqualified guest build for container shards
         id: archive_guest
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
@@ -266,7 +270,7 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
-      - name: Retain unqualified cross-platform CLIs for canonical sealing
+      - name: Retain unqualified cross-platform CLIs for promotion
         id: archive_cli_other
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
@@ -274,7 +278,18 @@ jobs:
           path: ${{ runner.temp }}/mechane-candidate-cli-other.tar
           if-no-files-found: error
           compression-level: 0
-          retention-days: 3
+          retention-days: 7
+      - name: Retain only the release metadata for canonical sealing
+        id: archive_metadata
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: mechane-build-metadata-${{ github.sha }}-attempt-${{ github.run_attempt }}
+          path: |
+            ${{ env.CANDIDATE_DIRECTORY }}/artifacts.json
+            ${{ env.CANDIDATE_DIRECTORY }}/installation.json
+            ${{ env.CANDIDATE_DIRECTORY }}/release.json
+          if-no-files-found: error
+          retention-days: 7
       - name: Collect bounded build diagnostics
         if: always()
         run: |
@@ -527,34 +542,23 @@ jobs:
       - name: Verify the qualification inputs
         env:
           EXPECTED_COMMIT: ${{ inputs.source_commit || github.sha }}
-          CORE_ARTIFACT_ID: ${{ needs.build.outputs.core_artifact_id }}
-          CORE_ARCHIVE_SHA256: ${{ needs.build.outputs.core_archive_sha256 }}
-          GUEST_ARTIFACT_ID: ${{ needs.build.outputs.guest_artifact_id }}
-          BUILD_ATTEMPT: ${{ needs.build.outputs.build_attempt }}
-          GUEST_ARCHIVE_SHA256: ${{ needs.build.outputs.guest_archive_sha256 }}
-          CLI_OTHER_ARTIFACT_ID: ${{ needs.build.outputs.cli_other_artifact_id }}
-          CLI_OTHER_ARCHIVE_SHA256: ${{ needs.build.outputs.cli_other_archive_sha256 }}
-          ARTIFACTS_SHA256: ${{ needs.build.outputs.artifacts_sha256 }}
+          METADATA_ARTIFACT_ID: ${{ needs.build.outputs.metadata_artifact_id }}
         run: |
           set -euo pipefail
           checkout_commit=$(git rev-parse HEAD)
-          if [[ "$checkout_commit" != "$EXPECTED_COMMIT" ]]; then
+          if [[ "$checkout_commit" != "$EXPECTED_COMMIT" || "$EXPECTED_COMMIT" != "$GITHUB_SHA" ]]; then
             printf '::error::The qualification checkout differs from the selected source commit.\n'
             exit 1
           fi
-          if [[ ! "$CORE_ARTIFACT_ID" =~ ^[1-9][0-9]*$ || ! "$CORE_ARCHIVE_SHA256" =~ ^[0-9a-f]{64}$ ||
-            ! "$GUEST_ARTIFACT_ID" =~ ^[1-9][0-9]*$ || ! "$BUILD_ATTEMPT" =~ ^[1-9][0-9]*$ || ! "$GUEST_ARCHIVE_SHA256" =~ ^[0-9a-f]{64}$ ||
-            ! "$CLI_OTHER_ARTIFACT_ID" =~ ^[1-9][0-9]*$ || ! "$CLI_OTHER_ARCHIVE_SHA256" =~ ^[0-9a-f]{64}$ ||
-            ! "$ARTIFACTS_SHA256" =~ ^[0-9a-f]{64}$ ]]; then
-            printf '::error::Select all completed build artifact IDs and exact SHA-256 digests.\n'
+          if [[ ! "$METADATA_ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]; then
+            printf '::error::Select the exact build metadata artifact.\n'
             exit 1
           fi
-      - name: Download the exact unqualified non-guest build parts
+      - name: Download the exact build metadata
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
-          artifact-ids: ${{ needs.build.outputs.core_artifact_id }},${{ needs.build.outputs.cli_other_artifact_id }}
-          merge-multiple: true
-          path: ${{ runner.temp }}/mechane-build-download
+          artifact-ids: ${{ needs.build.outputs.metadata_artifact_id }}
+          path: ${{ env.CANDIDATE_DIRECTORY }}
       - name: Download the exact completed source log
         uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
@@ -588,24 +592,12 @@ jobs:
           artifact-ids: ${{ steps.shard_receipts.outputs.ids }}
           merge-multiple: true
           path: ${{ runner.temp }}/mechane-shards
-      - name: Verify source evidence and unpack the non-guest build
+      - name: Verify source evidence
         env:
-          CORE_ARCHIVE_SHA256: ${{ needs.build.outputs.core_archive_sha256 }}
           SOURCE_LOG_SHA256: ${{ needs.check-source.outputs.log_sha256 }}
-          CLI_OTHER_ARCHIVE_SHA256: ${{ needs.build.outputs.cli_other_archive_sha256 }}
-          ARTIFACTS_SHA256: ${{ needs.build.outputs.artifacts_sha256 }}
         run: |
           set -euo pipefail
-          core_archive="$RUNNER_TEMP/mechane-build-download/mechane-candidate-core.tar"
-          cli_other_archive="$RUNNER_TEMP/mechane-build-download/mechane-candidate-cli-other.tar"
-          printf '%s  %s\n' "$CORE_ARCHIVE_SHA256" "$core_archive" | sha256sum -c
           printf '%s  %s\n' "$SOURCE_LOG_SHA256" "$RUNNER_TEMP/mechane-shards/qualification-static.log" | sha256sum -c
-          printf '%s  %s\n' "$CLI_OTHER_ARCHIVE_SHA256" "$cli_other_archive" | sha256sum -c
-          mkdir "$CANDIDATE_DIRECTORY"
-          tar -xf "$core_archive" -C "$CANDIDATE_DIRECTORY"
-          tar -xf "$cli_other_archive" -C "$CANDIDATE_DIRECTORY"
-          printf '%s  %s\n' "$ARTIFACTS_SHA256" "$CANDIDATE_DIRECTORY/artifacts.json" | sha256sum -c
-          test ! -e "$CANDIDATE_DIRECTORY/qualification.json"
       - uses: ./.github/actions/setup
         with:
           tools: node pnpm
@@ -618,38 +610,31 @@ jobs:
           mise -C workspaces/core run distribution:merge-qualification -- \
             "$CANDIDATE_DIRECTORY" "$ARTIFACTS_SHA256" "$RUNNER_TEMP/mechane-shards" "$QUALIFICATION" \
             2>&1 | tee "$RUNNER_TEMP/mechane-acceptance.log"
-      - name: Record the exact guest transport for promotion
+      - name: Seal the exact build transports for promotion
         env:
           GH_TOKEN: ${{ github.token }}
-          GUEST_ARTIFACT_ID: ${{ needs.build.outputs.guest_artifact_id }}
-          GUEST_ARCHIVE_SHA256: ${{ needs.build.outputs.guest_archive_sha256 }}
           BUILD_ATTEMPT: ${{ needs.build.outputs.build_attempt }}
+          CORE_ARTIFACT_ID: ${{ needs.build.outputs.core_artifact_id }}
+          CORE_ARTIFACT_DIGEST: ${{ needs.build.outputs.core_artifact_digest }}
+          CORE_ARCHIVE_SHA256: ${{ needs.build.outputs.core_archive_sha256 }}
+          GUEST_ARTIFACT_ID: ${{ needs.build.outputs.guest_artifact_id }}
+          GUEST_ARTIFACT_DIGEST: ${{ needs.build.outputs.guest_artifact_digest }}
+          GUEST_ARCHIVE_SHA256: ${{ needs.build.outputs.guest_archive_sha256 }}
+          CLI_OTHER_ARTIFACT_ID: ${{ needs.build.outputs.cli_other_artifact_id }}
+          CLI_OTHER_ARTIFACT_DIGEST: ${{ needs.build.outputs.cli_other_artifact_digest }}
+          CLI_OTHER_ARCHIVE_SHA256: ${{ needs.build.outputs.cli_other_archive_sha256 }}
         run: |
-          set -euo pipefail
-          guest_name="mechane-unqualified-guest-$GITHUB_SHA-attempt-$BUILD_ATTEMPT"
-          guest_artifact=$(gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/$GUEST_ARTIFACT_ID")
-          if ! jq -e --argjson id "$GUEST_ARTIFACT_ID" --argjson run "$GITHUB_RUN_ID" \
-            --argjson repo "$GITHUB_REPOSITORY_ID" --arg name "$guest_name" --arg commit "$GITHUB_SHA" '
-              .id == $id and .name == $name and .expired == false
-              and (.digest | test("^sha256:[0-9a-f]{64}$"))
-              and ((.expires_at | fromdateiso8601) >= (now + 73 * 3600))
-              and (.workflow_run | .id == $run and .repository_id == $repo and .head_repository_id == $repo
-                and .head_sha == $commit)
-            ' <<< "$guest_artifact" > /dev/null; then
-            printf '::error::The same-run guest archive must remain available through promotion. Re-run the full workflow to refresh the build.\n'
-            exit 1
-          fi
-          jq -n --argjson guest_artifact_id "$GUEST_ARTIFACT_ID" \
-            --arg guest_archive_sha256 "$GUEST_ARCHIVE_SHA256" --argjson build_attempt "$BUILD_ATTEMPT" \
-            '{guest_artifact_id: $guest_artifact_id, guest_archive_sha256: $guest_archive_sha256, build_attempt: $build_attempt}' \
-            > "$CANDIDATE_DIRECTORY/guest-transport.json"
-      - name: Retain the qualified candidate for promotion
+          bash .config/runtime-candidate-transport.sh seal "$CANDIDATE_DIRECTORY/candidate-transport.json" \
+            "$GITHUB_RUN_ID" "$GITHUB_SHA" "$GITHUB_RUN_ATTEMPT" "$BUILD_ATTEMPT" \
+            "$CORE_ARTIFACT_ID" "$CORE_ARTIFACT_DIGEST" "$CORE_ARCHIVE_SHA256" \
+            "$GUEST_ARTIFACT_ID" "$GUEST_ARTIFACT_DIGEST" "$GUEST_ARCHIVE_SHA256" \
+            "$CLI_OTHER_ARTIFACT_ID" "$CLI_OTHER_ARTIFACT_DIGEST" "$CLI_OTHER_ARCHIVE_SHA256"
+      - name: Retain the qualified seal for promotion
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: mechane-candidate-${{ github.sha }}-attempt-${{ github.run_attempt }}
           path: ${{ env.CANDIDATE_DIRECTORY }}
           if-no-files-found: error
-          compression-level: 0
           retention-days: 3
       - name: Collect bounded qualification diagnostics
         if: always()

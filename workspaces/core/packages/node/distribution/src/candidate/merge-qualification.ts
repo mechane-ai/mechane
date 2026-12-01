@@ -166,7 +166,7 @@ export const mergeQualification = Effect.fn('mergeQualification')(function* ({
       return 'complete';
     }
 
-    return 'without-guest';
+    return 'metadata';
   })();
 
   const candidate = yield* verifyAcceptanceCandidate({ settings, scope });

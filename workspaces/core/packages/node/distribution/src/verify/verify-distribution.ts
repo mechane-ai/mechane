@@ -37,6 +37,10 @@ export const verifyDistribution = Effect.fn('verifyDistribution')(function* ({
     });
   }
 
+  if (scope === 'metadata') {
+    return receipt;
+  }
+
   const checks: Array<Effect.Effect<void, DistributionFailed>> = [
     verifyGuestProvenance({ settings, manifest }),
     verifyModule({ settings, manifest }),

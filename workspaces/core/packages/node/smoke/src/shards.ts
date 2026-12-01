@@ -8,9 +8,11 @@ export const SMOKE_SHARDS = [
   'managed-advanced',
   'lifecycle-context',
   'lifecycle-core',
+  'lifecycle-evals',
   'lifecycle-recovery',
   'console',
-  'compute-core',
+  'compute-installed',
+  'compute-execution',
   'compute-capacity',
   'compute-browser',
   'compute-drain',
@@ -38,15 +40,17 @@ const CONTAINER_SCENARIO_NAMES: ReadonlySet<string> = new Set([
 const LIFECYCLE_CORE_NAMES: ReadonlySet<string> = new Set([
   'workspaceBudgetGuardsSession',
   'interruptRedirectsSession',
-  'gradesOnlyValidIsolatedEvaluations',
   'credentialsStayOutOfDurableExecution',
   'remoteToolGrantsHonorPolicy',
 ]);
 
-const COMPUTE_CORE_NAMES: ReadonlySet<string> = new Set([
+const COMPUTE_INSTALLED_NAMES: ReadonlySet<string> = new Set([
   'installedWorkerRecoversInterruptedCommand',
   'installedWorkerMountsAndExportsFiles',
   'installedWorkerFinishesInterruptedTool',
+]);
+
+const COMPUTE_EXECUTION_NAMES: ReadonlySet<string> = new Set([
   'backgroundProcessKeepsItsCompletion',
   'executionGrantIsCurrentAndTransient',
 ]);
@@ -92,12 +96,16 @@ function scenariosForShard({ catalog, shard }: ShardSelectionInput): ReadonlyArr
       return catalog.filter(({ family }) => family === 'context');
     case 'lifecycle-core':
       return catalog.filter(({ run }) => LIFECYCLE_CORE_NAMES.has(run.name));
+    case 'lifecycle-evals':
+      return catalog.filter(({ family }) => family === 'evals');
     case 'lifecycle-recovery':
       return catalog.filter(({ family }) => family === 'recovery');
     case 'console':
       return catalog.filter(({ family }) => family === 'console');
-    case 'compute-core':
-      return catalog.filter(({ run }) => COMPUTE_CORE_NAMES.has(run.name));
+    case 'compute-installed':
+      return catalog.filter(({ run }) => COMPUTE_INSTALLED_NAMES.has(run.name));
+    case 'compute-execution':
+      return catalog.filter(({ run }) => COMPUTE_EXECUTION_NAMES.has(run.name));
     case 'compute-capacity':
       return catalog.filter(({ run }) => COMPUTE_CAPACITY_NAMES.has(run.name));
     case 'compute-browser':

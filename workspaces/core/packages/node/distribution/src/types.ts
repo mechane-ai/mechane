@@ -7,7 +7,7 @@ import type { Artifact, ArtifactReceipt } from './schemas.ts';
 export type GuestReuseSelection = { readonly folder: string; readonly qualificationSha256: string };
 
 /** Controls which candidate asset subsets a partial qualification worker verifies before canonical sealing. */
-export type VerificationScope = 'complete' | 'core' | 'runtime' | 'without-guest';
+export type VerificationScope = 'complete' | 'core' | 'runtime' | 'metadata';
 
 /** The chosen output folder and the environment allowed into build tools. */
 export type DistributionSettings = {

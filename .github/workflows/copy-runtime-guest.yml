@@ -159,6 +159,12 @@ jobs:
           if [[ -n "$SOURCE_TAG" ]]; then
             gh release download "$SOURCE_TAG" --repo "$repo" --pattern "$source_file" --dir "$directory"
             mv -- "$directory/$source_file" "$directory/$target_file"
+          elif grep -Fxq "${prefix}candidate-transport.json" <<< "$entries"; then
+            transport="$directory/candidate-transport.json"
+            unzip -p "$zip" "${prefix}candidate-transport.json" > "$transport"
+            run_attempt=$(jq -er '.run_attempt' <<< "$run")
+            bash .config/runtime-candidate-transport.sh guest "$transport" "$CANDIDATE_RUN_ID" "$commit" \
+              "$run_attempt" "$directory/$target_file"
           elif grep -Fxq "${prefix}guest-transport.json" <<< "$entries"; then
             transport="$directory/guest-transport.json"
             unzip -p "$zip" "${prefix}guest-transport.json" > "$transport"

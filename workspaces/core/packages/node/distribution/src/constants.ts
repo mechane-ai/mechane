@@ -33,9 +33,11 @@ export const QUALIFICATION_SHARDS = [
   'managed-advanced',
   'lifecycle-context',
   'lifecycle-core',
+  'lifecycle-evals',
   'lifecycle-recovery',
   'console',
-  'compute-core',
+  'compute-installed',
+  'compute-execution',
   'compute-capacity',
   'compute-browser',
   'compute-drain',
@@ -52,6 +54,7 @@ export const CONTAINER_FREE_SHARDS: ReadonlySet<QualificationShard> = new Set([
   'managed-advanced',
   'lifecycle-context',
   'lifecycle-core',
+  'lifecycle-evals',
   'lifecycle-recovery',
 ]);
 

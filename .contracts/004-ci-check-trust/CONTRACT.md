@@ -84,11 +84,11 @@ without rebuilding. Transfer their executable modes in a tar archive and select 
 archive digest, and artifact-inventory digest from the completed build job. Check the selected source and digests before
 acceptance; an expired or missing artifact requires a fresh build.
 Name unqualified builds, qualified candidates, and diagnostic artifacts distinctly, with their source and run attempt.
-Retain them for three days without overwriting previous attempts. Retain the guest build for seven days and verify
-that it remains available for at least the qualified artifact’s retention period before uploading the qualification. Upload the promotable candidate only after complete
-acceptance seals its qualification. The workflow cannot publish or deploy. A skipped required job or unqualified artifact is not
-qualification. The publisher requires the selected qualification receipt. The qualified artifact carries the exact
-same-run guest transport reference. Promotion verifies the reconstructed guest against the sealed inventory.
+Retain qualified seals and diagnostics for three days and original build archives for seven days without overwriting
+previous attempts. The seal records the receipts and the exact same-run build artifact IDs and digests. Verify that
+every build archive remains available for the full retention period of the seal. Upload the seal only after complete
+acceptance. The workflow cannot publish or deploy. A skipped required job or unqualified artifact is not qualification.
+The publisher requires the selected qualification receipt and verifies the reconstructed bytes against its sealed inventory.
 An explicit guest selection requires both a runtime release tag and its exact qualification digest before download.
 Automatic reuse resolves the latest immutable runtime release and requires an identical generated guest input record.
 Download only the current repository's release assets into the job's temporary directory. Pass the selected folder and

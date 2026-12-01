@@ -36,6 +36,10 @@ function requiredAssetNames(scope: VerificationScope): ReadonlySet<string> | nul
     return null;
   }
 
+  if (scope === 'metadata') {
+    return new Set(['installation.json', 'release.json']);
+  }
+
   const names = [
     assetName({ kind: 'cloudflare' }),
     assetName({ kind: 'setup-provider' }),
@@ -50,10 +54,6 @@ function requiredAssetNames(scope: VerificationScope): ReadonlySet<string> | nul
 
   if (hostCli !== null) {
     names.push(hostCli);
-  }
-
-  if (scope === 'without-guest') {
-    names.push(...Record.values(CliTarget).map((target) => releaseBinaryName({ target })));
   }
 
   if (scope === 'runtime') {
