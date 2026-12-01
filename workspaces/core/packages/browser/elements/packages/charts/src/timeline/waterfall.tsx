@@ -86,7 +86,8 @@ export type WaterfallProps = Pick<
   readonly offsetFormat: ValueFormat;
 };
 
-const NARROW_LAYOUT = '@container (max-width:650px)';
+const COMPACT_3COL = '@container (min-width:480px) and (max-width:680px)';
+const NARROW_LAYOUT = '@container (max-width:479px)';
 const POINT_RADIUS_PX = 5;
 const MAX_DEPTH = 6;
 const INDENT_STEP_PX = 16;
@@ -105,18 +106,21 @@ const styles = stylex.create({
   grid: {
     display: 'grid',
     gridTemplateColumns: {
-      default: 'minmax(200px, 280px) minmax(240px, 1fr) minmax(108px, 140px)',
-      [NARROW_LAYOUT]: 'minmax(0, 1fr) minmax(0, 1fr)',
+      default: 'minmax(180px, 280px) minmax(180px, 1fr) minmax(96px, 140px)',
+      [COMPACT_3COL]: 'minmax(140px, 210px) minmax(140px, 1fr) minmax(84px, 112px)',
+      [NARROW_LAYOUT]: 'minmax(0, 1fr) auto',
     },
     alignItems: 'center',
     rowGap: { default: 0, [NARROW_LAYOUT]: spacing.xxs },
-    columnGap: spacing.md,
+    columnGap: { default: spacing.md, [COMPACT_3COL]: spacing.sm, [NARROW_LAYOUT]: spacing.sm },
     width: '100%',
     boxSizing: 'border-box',
     paddingInline: spacing.sm,
   },
   head: {
-    height: controls.compactHeight,
+    height: { default: controls.compactHeight, [NARROW_LAYOUT]: 'auto' },
+    minHeight: controls.compactHeight,
+    paddingBlock: { default: 0, [NARROW_LAYOUT]: spacing.xs },
     color: colors.muted,
     fontSize: typography.captionSize,
     borderBottomWidth: 1,
@@ -144,8 +148,16 @@ const styles = stylex.create({
     },
     ':last-child': { borderBottomWidth: 0 },
   },
-  rowComfortable: { height: 52 },
-  rowCompact: { height: 36 },
+  rowComfortable: {
+    height: { default: 52, [NARROW_LAYOUT]: 'auto' },
+    minHeight: 52,
+    paddingBlock: { default: 0, [NARROW_LAYOUT]: spacing.xs },
+  },
+  rowCompact: {
+    height: { default: 36, [NARROW_LAYOUT]: 'auto' },
+    minHeight: 36,
+    paddingBlock: { default: 0, [NARROW_LAYOUT]: spacing.xs },
+  },
   active: { backgroundColor: colors.canvas, boxShadow: shadows.selection },
   receded: { opacity: 0.42 },
   cell: {
@@ -163,6 +175,7 @@ const styles = stylex.create({
   treeGutter: { display: 'inline-flex', alignItems: 'stretch', alignSelf: 'stretch', flexShrink: 0 },
   treeGuideSlot: { position: 'relative', width: INDENT_STEP_PX, flexShrink: 0 },
   treeGuideLine: {
+    display: { default: 'block', [NARROW_LAYOUT]: 'none' },
     position: 'absolute',
     insetBlock: 0,
     insetInlineStart: TREE_GUIDE_OFFSET_PX,
@@ -222,9 +235,11 @@ const styles = stylex.create({
     display: 'flex',
     justifyContent: 'space-between',
     alignItems: 'center',
+    gap: spacing.xs,
     fontSize: typography.captionSize,
     lineHeight: typography.captionLineHeight,
     fontVariantNumeric: 'tabular-nums',
+    whiteSpace: 'nowrap',
   },
   svg: { display: 'block', width: '100%', height: 18, overflow: 'visible' },
   guide: { stroke: colors.line },
@@ -491,7 +506,7 @@ export function Waterfall({
         {...stylex.props(styles.frame)}
       >
         <WaterfallHeaderRow {...stylex.props(styles.grid, styles.head)}>
-          <WaterfallColumnHeader>
+          <WaterfallColumnHeader {...stylex.props(styles.cell)}>
             <Text variant="caption" tone="muted">
               {rowLabel}
             </Text>

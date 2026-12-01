@@ -6,7 +6,7 @@ import { Badge, Button, FilterChips, Row, Text } from '../../../core/src/index.t
 import { chartToneColors } from '../../../foundations/src/chart-tones.ts';
 import type { ChartTone } from '../../../foundations/src/chart-tones.ts';
 import { conditions, layers } from '../../../foundations/src/constants.stylex.ts';
-import { colors, radii, shadows, spacing, typography } from '../../../foundations/src/tokens.stylex.ts';
+import { colors, controls, radii, shadows, spacing, typography } from '../../../foundations/src/tokens.stylex.ts';
 import { ChartCursor } from '../chart-cursor.tsx';
 import { ChartData } from '../chart-data.tsx';
 import { ChartReadout } from '../chart-frame.tsx';
@@ -92,16 +92,18 @@ const WHEEL_DELTA_CLAMP = 80;
 const WHEEL_ZOOM_SENSITIVITY = 0.004;
 const DRAG_THRESHOLD_PX = 4;
 const BAR_CORNER_RADIUS = 2;
-const HOVER_CARD_MIN_WIDTH = 180;
 const HOVER_CARD_MAX_WIDTH = 340;
 const HOVER_CARD_GAP = 8;
 const HOVER_CARD_FLIP_THRESHOLD = 64;
 const SCRUB_PILL_HALF_PAD = 28;
 const SCRUB_PILL_DROP = 2;
 const PLOT_TOP_MARGIN = 4;
+const COMPACT_PLOT_WIDTH = 680;
+const COMPACT_LEFT_SHARE = 0.3;
+const WIDE_LEFT_SHARE = 0.35;
 
 const styles = stylex.create({
-  shell: { display: 'grid', gap: spacing.xs, minWidth: 0 },
+  shell: { display: 'grid', gridTemplateColumns: 'minmax(0, 1fr)', gap: spacing.sm, minWidth: 0 },
   swatch: (color: string) => ({
     display: 'inline-block',
     width: 7,
@@ -113,14 +115,13 @@ const styles = stylex.create({
   minimapBox: {
     position: 'relative',
     boxSizing: 'border-box',
-    borderWidth: 1,
-    borderStyle: 'solid',
-    borderColor: colors.line,
+    minWidth: 0,
+    boxShadow: `inset 0 0 0 1px ${colors.line}`,
     borderRadius: radii.sm,
     backgroundColor: colors.canvas,
     overflow: 'hidden',
   },
-  minimapFrame: (left: number, width: number) => ({ marginInlineStart: left, width }),
+  minimapFrame: (left: number, right: number) => ({ marginInlineStart: left, marginInlineEnd: right }),
   minimapSvg: { display: 'block', width: '100%', height: MINIMAP_HEIGHT, userSelect: 'none' },
   minimapBar: (color: string) => ({ fill: color, fillOpacity: 0.72 }),
   plotWrap: { position: 'relative', minWidth: 0, outlineStyle: 'none' },
@@ -229,7 +230,13 @@ const styles = stylex.create({
     minWidth: 0,
     flex: '1 1 240px',
   },
-  selectionTitle: { overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap', maxWidth: 340 },
+  selectionTitle: {
+    minWidth: 0,
+    overflow: 'hidden',
+    textOverflow: 'ellipsis',
+    whiteSpace: 'nowrap',
+    maxWidth: 'min(100%, 340px)',
+  },
   selectionTiming: {
     fontSize: typography.captionSize,
     color: colors.muted,
@@ -237,18 +244,27 @@ const styles = stylex.create({
     whiteSpace: 'nowrap',
   },
   selectionDetail: {
+    minWidth: 0,
     fontSize: typography.captionSize,
     color: colors.muted,
     overflow: 'hidden',
     textOverflow: 'ellipsis',
     whiteSpace: 'nowrap',
-    maxWidth: 360,
+    maxWidth: 'min(100%, 360px)',
+  },
+  selectionActions: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    gap: spacing.sm,
+    marginInlineStart: 'auto',
+    minWidth: 0,
   },
   actionLink: {
     'display': 'inline-flex',
     'alignItems': 'center',
     'gap': spacing.xs,
-    'height': 28,
+    'height': controls.compactHeight,
     'paddingInline': spacing.sm,
     'borderRadius': radii.sm,
     'borderWidth': 1,
@@ -297,7 +313,7 @@ function TraceHoverOverlay({
   readonly box: PlotBox;
   readonly linkLabel?: string | undefined;
 }): ReactNode {
-  const cardWidth = Math.min(HOVER_CARD_MAX_WIDTH, Math.max(HOVER_CARD_MIN_WIDTH, box.innerWidth));
+  const cardWidth = Math.max(1, Math.min(HOVER_CARD_MAX_WIDTH, box.innerWidth));
   const preferredLeft = (mark.x1 + mark.x2) * HALF - cardWidth * HALF;
   const cardLeft = Math.max(box.left, Math.min(Math.max(box.left, box.right - cardWidth), preferredLeft));
   const barTop = mark.y - TRACE_BAR_HEIGHT * HALF;
@@ -423,6 +439,7 @@ export function TraceTimeline({
     valueLabels: lanes.map((lane) => lane.label),
     hasXTitle: true,
     hasYTitle: false,
+    leftShare: size.width < COMPACT_PLOT_WIDTH ? COMPACT_LEFT_SHARE : WIDE_LEFT_SHARE,
   });
 
   const margins = { ...baseMargins, top: PLOT_TOP_MARGIN };
@@ -744,6 +761,7 @@ export function TraceTimeline({
       <span {...stylex.props(styles.windowText)}>{windowSummary}</span>
       <Button
         variant="outline"
+        density="compact"
         onClick={() => setRange(zoomRange({ visible: activeRange, domain, direction: 'out' }))}
         disabled={!isZoomed}
         aria-label="Zoom out"
@@ -752,6 +770,7 @@ export function TraceTimeline({
       </Button>
       <Button
         variant="outline"
+        density="compact"
         onClick={() => setRange(zoomRange({ visible: activeRange, domain, direction: 'in' }))}
         disabled={fullSpan <= 0}
         aria-label="Zoom in"
@@ -761,6 +780,7 @@ export function TraceTimeline({
       {selectedPlaced !== undefined && (
         <Button
           variant="outline"
+          density="compact"
           onClick={() => setRange(fitSpanRange(selectedPlaced.span, domain))}
           aria-label="Zoom to selected span"
         >
@@ -768,7 +788,7 @@ export function TraceTimeline({
         </Button>
       )}
       {isZoomed && (
-        <Button variant="ghost" onClick={() => setRange(domain)} aria-label="Reset zoom">
+        <Button variant="ghost" density="compact" onClick={() => setRange(domain)} aria-label="Reset zoom">
           Reset
         </Button>
       )}
@@ -799,10 +819,10 @@ export function TraceTimeline({
             </span>
           )}
         </div>
-        <Row>
+        <div {...stylex.props(styles.selectionActions)}>
           {actionsForSelected.map((action) =>
             action.href === undefined ? (
-              <Button key={action.id} variant="outline" onClick={action.onSelect}>
+              <Button key={action.id} variant="outline" density="compact" onClick={action.onSelect}>
                 {action.label}
               </Button>
             ) : (
@@ -818,7 +838,7 @@ export function TraceTimeline({
             ),
           )}
           {hasDefaultInspect && (
-            <Button variant="solid" onClick={() => onActivateSpan(selectedPlaced.span)}>
+            <Button variant="solid" density="compact" onClick={() => onActivateSpan(selectedPlaced.span)}>
               Inspect span
             </Button>
           )}
@@ -828,7 +848,7 @@ export function TraceTimeline({
               Clear
             </Button>
           )}
-        </Row>
+        </div>
       </div>
     );
 
@@ -898,7 +918,12 @@ export function TraceTimeline({
                 )}
 
                 {isMinimapVisible && fullSpan > 0 && (
-                  <div {...stylex.props(styles.minimapBox, styles.minimapFrame(box.left, minimapWidth))}>
+                  <div
+                    {...stylex.props(
+                      styles.minimapBox,
+                      styles.minimapFrame(box.left, Math.max(0, box.width - box.right)),
+                    )}
+                  >
                     <ChartRange
                       value={isZoomed ? activeRange : null}
                       onValueChange={(nextRange) => setRange(nextRange ?? domain)}
@@ -915,9 +940,9 @@ export function TraceTimeline({
                     >
                       <svg
                         aria-hidden
-                        width={minimapWidth}
                         height={MINIMAP_HEIGHT}
                         viewBox={`0 0 ${minimapWidth} ${MINIMAP_HEIGHT}`}
+                        preserveAspectRatio="none"
                         {...stylex.props(styles.minimapSvg)}
                       >
                         {placed.map((mark) => {

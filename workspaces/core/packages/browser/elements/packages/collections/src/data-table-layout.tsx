@@ -130,7 +130,8 @@ export function TableCellContent({
 }): ReactNode {
   const geometry = columnGeometry[role];
   const shouldTruncateByDefault = isFixed && geometry.shouldTruncate;
-  const isTruncated = typeof children === 'string' && (shouldTruncate ?? shouldTruncateByDefault);
+  const shouldTruncateString = typeof children === 'string' && (shouldTruncate ?? shouldTruncateByDefault);
+  const isTruncated = shouldTruncate === true || shouldTruncateString;
 
   return (
     <span {...stylex.props(styles.cellViewport, !isFixed && styles.contentViewport)}>

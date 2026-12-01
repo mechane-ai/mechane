@@ -185,6 +185,7 @@ export const tableStyles = stylex.create({
   },
   primaryRow: { display: 'flex', alignItems: 'center', gap: spacing.sm, minWidth: 0 },
   primaryText: { width: 'auto', flexShrink: 1 },
+  mono: { fontFamily: typography.monoFamily, fontVariantNumeric: 'tabular-nums' },
   adornment: { display: 'inline-flex', alignItems: 'center', flexShrink: 0 },
   secondaryText: { color: colors.muted, fontSize: typography.captionSize, lineHeight: typography.captionLineHeight },
   cellViewport: {

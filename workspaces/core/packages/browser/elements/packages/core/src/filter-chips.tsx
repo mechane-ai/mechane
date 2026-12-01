@@ -25,7 +25,7 @@ const SWATCH_SIZE = 6;
 const SWATCH_RADIUS = 1.5;
 
 const styles = stylex.create({
-  group: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: controls.compactGap },
+  group: { display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: controls.compactGap, minWidth: 0 },
   chip: {
     'display': 'inline-flex',
     'alignItems': 'center',

@@ -9,6 +9,8 @@ export type DataTableTextProps = {
   readonly secondary?: string | undefined;
   readonly leading?: ReactNode;
   readonly trailing?: ReactNode;
+  /** Renders the primary value in monospace with tabular numerals and single-line ellipsis truncation. */
+  readonly isMono?: boolean | undefined;
 };
 
 export type DataTableTextPlaceholderProps = { readonly leading?: ReactNode; readonly isSecondary?: boolean };
@@ -36,13 +38,23 @@ function TextCellLayout({
   );
 }
 
-export function DataTableText({ children, secondary, leading, trailing }: DataTableTextProps): ReactNode {
+export function DataTableText({
+  children,
+  secondary,
+  leading,
+  trailing,
+  isMono = false,
+}: DataTableTextProps): ReactNode {
   const hasTrailing = Children.toArray(trailing).length > 0;
 
   return (
     <TextCellLayout leading={leading}>
       <span {...stylex.props(styles.primaryRow)}>
-        <span data-record-text title={children} {...stylex.props(styles.text, styles.primaryText, styles.truncated)}>
+        <span
+          data-record-text
+          title={typeof children === 'string' ? children : undefined}
+          {...stylex.props(styles.text, styles.primaryText, styles.truncated, isMono && styles.mono)}
+        >
           {children}
         </span>
         {hasTrailing && <span {...stylex.props(styles.adornment)}>{trailing}</span>}

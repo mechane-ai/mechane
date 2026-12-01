@@ -71,7 +71,7 @@ const styles = stylex.create({
     paddingBlockEnd: spacing.lg,
   },
   unprinted: { paddingBlockEnd: 0 },
-  title: { flex: '1 1 0', minWidth: 0, overflowWrap: 'anywhere' },
+  title: { flex: '1 1 180px', minWidth: 0, overflowWrap: 'anywhere' },
   caption: {
     margin: 0,
     fontSize: typography.inputSize,
