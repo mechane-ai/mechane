@@ -110,7 +110,7 @@ view controls in `PageNavigation.actions`, outside the scrolling links. Do not n
 collection toolbar. Embedded navigation belongs only inside a containing toolbar that already owns its separator.
 
 Compose page headers with `PageToolbar` and `ToolbarAction`, including navigation links and copy behavior through
-`render`. Use `RecordPage` for record bodies and `PageContent` for report sections inside an existing page frame.
+`render`. Use `RecordPage` for record bodies and `PageInset` for report sections inside an existing page frame.
 These components own page insets and section gaps. Use `FormActions` for form submission rows and `SettingsRow` for
 settings labels and their shared field column. The containing form owns separation above its actions.
 Do not repair these compositions with local gutters or action margins.
@@ -118,6 +118,11 @@ Do not repair these compositions with local gutters or action margins.
 Assign each edge one separator and each gutter one layout owner. A table owns its cell insets; its page does not add
 a second inset around rows. A reading column may constrain prose without constraining the toolbar or table.
 Use supported layout modes rather than negative margins or application selectors targeting component internals.
+The default children of `PageLayout`, `PageSection`, `RecordPage.Body`, and `WorkbenchScroll` span the available content pane.
+The outer edges of a section heading and its table meet both pane edges. Inset prose and forms locally with
+`PageInset`, or pass an inset summary in `PageSection.summary`. At desktop and phone widths, compare both
+edges of the rendered heading and table to the pane independently of their internal text insets.
+
 Parent `Row` and `Stack` own alignment and gaps. Structural gaps use the shared 4px scale; borders and measured optical
 alignment have separate geometry. Detail titles and prose wrap without widening their container.
 
@@ -134,6 +139,8 @@ Page and collection headings remain standard even beside a compact chart caption
 Give the expanded sidebar header its inset at the slot, rather than in supplied branding or selectors. Use
 `NavigationSection` for group-label geometry. Keep collapsed rails and phone drawers within their supported layout;
 an expanded header's padding must not squeeze a collapsed control. Ordinary navigation uses the shared control height.
+Workspace selectors belong in `AppShell.sidebarControls`. In expanded navigation and the drawer, their outer edges
+align with the navigation row backgrounds. In the collapsed sidebar those controls leave the layout and Tab order.
 Expanded navigation uses 8px outer and item insets; collapsed items centre in the rail. Logos and avatars retain their
 content geometry instead of inheriting an icon size.
 

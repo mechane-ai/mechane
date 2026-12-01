@@ -6,15 +6,16 @@ import { conditions } from '../../foundations/src/constants.stylex.ts';
 import { colors, controls, pageGeometry, spacing, typography } from '../../foundations/src/tokens.stylex.ts';
 import type { PageNavigationProps } from '../../navigation/src/index.ts';
 import { RouteLink } from '../../navigation/src/index.ts';
-import { DetailPage } from './detail-page.tsx';
 import { frame } from './frame.stylex.ts';
 import { PageTitle } from './page-context.tsx';
 import { PageLayout } from './page-layout.tsx';
 
 const styles = stylex.create({
-  root: {
+  body: {
     display: 'flex',
-    flexDirection: 'column',
+    flexWrap: 'wrap',
+    alignItems: 'flex-start',
+    gap: pageGeometry.sectionGap,
     minWidth: 0,
     color: colors.ink,
     fontFamily: typography.fontFamily,
@@ -41,7 +42,6 @@ const styles = stylex.create({
   },
   backIcon: { flexShrink: 0 },
   backLabel: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
-  body: { display: 'flex', flexWrap: 'wrap', alignItems: 'flex-start', gap: pageGeometry.sectionGap, minWidth: 0 },
   content: {
     display: 'flex',
     flexDirection: 'column',
@@ -64,15 +64,14 @@ const styles = stylex.create({
   },
 });
 
-export type RecordPageBodyProps = { readonly children: ReactNode; readonly isWide?: boolean };
-export type RecordPageContentProps = { readonly children: ReactNode };
+export type RecordPageBodyProps = { readonly children: ReactNode };
+export type RecordPageInsetProps = { readonly children: ReactNode };
 
 type RecordBackProps = {
   readonly backLabel: string;
   readonly backHref: string;
   readonly onBack?: () => void;
   readonly actions?: ReactNode;
-  readonly showNavigation?: boolean;
 };
 
 export type RecordPageHeaderProps = {
@@ -120,29 +119,17 @@ function RecordLayout<Item extends string>({
   readonly children: ReactNode;
 }): ReactNode {
   return (
-    <PageLayout
-      showBreadcrumb
-      showNavigation={props.showNavigation ?? true}
-      actions={props.actions}
-      title={<RecordBackLink {...props} />}
-      navigation={navigation}
-    >
+    <PageLayout showBreadcrumb actions={props.actions} title={<RecordBackLink {...props} />} navigation={navigation}>
       {children}
     </PageLayout>
   );
 }
 
-function RecordPageBody({ children, isWide = false }: RecordPageBodyProps): ReactNode {
-  return (
-    <div {...stylex.props(styles.root)}>
-      <DetailPage isWide={isWide}>
-        <div {...stylex.props(styles.body)}>{children}</div>
-      </DetailPage>
-    </div>
-  );
+function RecordPageBody({ children }: RecordPageBodyProps): ReactNode {
+  return <div {...stylex.props(styles.body)}>{children}</div>;
 }
 
-function RecordPageContent({ children }: RecordPageContentProps): ReactNode {
+function RecordPageInset({ children }: RecordPageInsetProps): ReactNode {
   return <div {...stylex.props(styles.content)}>{children}</div>;
 }
 
@@ -175,7 +162,7 @@ function RecordPageAside({ children, label = 'Properties' }: RecordPageAsideProp
 export const RecordPage = {
   Layout: RecordLayout,
   Body: RecordPageBody,
-  Content: RecordPageContent,
+  Content: RecordPageInset,
   Header: RecordPageHeader,
   Aside: RecordPageAside,
 };

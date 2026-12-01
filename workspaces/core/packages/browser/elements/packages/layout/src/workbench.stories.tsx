@@ -1,9 +1,11 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
+import { expect } from 'storybook/test';
 import { Conversation, Message, PromptInput } from '../../ai/src/index.ts';
-import { Button, Heading, Muted, Row, Stack, Subheading } from '../../core/src/index.ts';
+import { Button, Heading, Muted, Row, Subheading } from '../../core/src/index.ts';
 import { AppShell } from './app-shell.tsx';
+import { PageInset } from './page-inset.tsx';
 import { PageLayout } from './page-layout.tsx';
 import { Navigation, NavigationLink } from './sidebar.tsx';
 import { Workbench, WorkbenchFooter, WorkbenchScroll } from './workbench.tsx';
@@ -17,7 +19,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Supported. Workbench fills the available body of PageLayout. Its optional header is for content that needs a second heading. Place Conversation directly inside for its own scroll anchoring. WorkbenchScroll owns one gutter for other content, or uses flush when a collection owns row insets. It requires an accessible label and remains keyboard focusable; applications supply scrollRestorationId when their router restores the region. WorkbenchFooter separates a persistent composer from the scroll region. For a full-page detail that preserves an inactive conversation, use ViewStack with AppShell focus. The optional inspector remains available for smaller contextual details. At a workbench width of at most 860px, it fills the content area while the main column stays mounted. Applications own navigation, closing, focus restoration, and data.',
+          'Supported. Workbench fills the available body of PageLayout. Its optional header is for content that needs a second heading. Place Conversation directly inside for its own scroll anchoring. WorkbenchScroll leaves the pane edges free for headers and collections. Put a PageInset around prose or controls. It requires an accessible label and remains keyboard focusable; applications supply scrollRestorationId when their router restores the region. WorkbenchFooter separates a persistent composer from the scroll region. For a full-page detail that preserves an inactive conversation, use ViewStack with AppShell focus. The optional inspector remains available for smaller contextual details. At a workbench width of at most 860px, it fills the content area while the main column stays mounted. Applications own navigation, closing, focus restoration, and data.',
       },
     },
   },
@@ -46,13 +48,13 @@ function Example(): ReactNode {
               ? {
                   label: 'Execution details',
                   content: (
-                    <Stack>
+                    <PageInset>
                       <Row shouldSpaceBetween>
                         <Subheading>Execution details</Subheading>
                         <Button onClick={() => setOpen(false)}>Close inspector</Button>
                       </Row>
                       <Muted>The application supplies recorded evidence here.</Muted>
-                    </Stack>
+                    </PageInset>
                   ),
                 }
               : undefined
@@ -98,18 +100,19 @@ export const Recommended: Story = { render: () => <Example /> };
 export const Narrow: Story = { ...Recommended, globals: { viewport: { value: 'narrow', isRotated: false } } };
 
 export const EmbeddedInspector: Story = {
+  tags: ['interaction'],
   render: () => (
     <div style={{ width: 720, maxWidth: '100%' }}>
-      <PageLayout showNavigation={false} title="Selected operation">
+      <PageLayout title="Selected operation">
         <Workbench
           header={<Subheading>Prepare release notes</Subheading>}
           inspector={{
             label: 'Execution details',
             content: (
-              <Stack>
+              <PageInset>
                 <Subheading>Execution details</Subheading>
                 <Muted>The inspector uses the full available column at this width.</Muted>
-              </Stack>
+              </PageInset>
             ),
           }}
         >
@@ -120,4 +123,11 @@ export const EmbeddedInspector: Story = {
       </PageLayout>
     </div>
   ),
+  play: async ({ canvas, canvasElement }) => {
+    const inspector = canvas.getByRole('complementary', { name: 'Execution details' });
+
+    await expect(canvasElement.querySelectorAll('aside[aria-label="Execution details"]')).toHaveLength(1);
+    await expect(inspector).toBeVisible();
+    await expect(canvas.queryByRole('region', { name: 'Recorded output' })).toBeNull();
+  },
 };

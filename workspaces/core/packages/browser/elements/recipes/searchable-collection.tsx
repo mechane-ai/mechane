@@ -1,7 +1,7 @@
 import { Button } from '@mechane-ai/elements';
-import { DataTable } from '@mechane-ai/elements/collections';
+import { DataTable, DataTablePlaceholder } from '@mechane-ai/elements/collections';
 import type { DataTableColumn, DataTableSort } from '@mechane-ai/elements/collections';
-import { Notice } from '@mechane-ai/elements/feedback';
+import { AsyncRegion, Notice } from '@mechane-ai/elements/feedback';
 import { PageLayout } from '@mechane-ai/elements/layout';
 
 export type Worker = { readonly id: string; readonly name: string; readonly status: string };
@@ -41,66 +41,76 @@ export function SearchableCollection({ query, result, onQueryChange, onRetry, wo
   const page = result.page;
   const isPending = result.status === 'pending';
   const isReady = result.status === 'ready';
-  const hasResults = page !== undefined;
+
+  const placeholder = <DataTablePlaceholder caption="Workers" columns={columns} />;
+
+  const failure = result.status === 'failed' && (
+    <Notice hasError>
+      Could not load workers. <Button onClick={onRetry}>Retry</Button>
+    </Notice>
+  );
 
   return (
-    <PageLayout title="Workers" showNavigation={false}>
-      {isPending && <Notice>Loading workers…</Notice>}
-      {result.status === 'failed' && (
-        <Notice hasError>
-          Could not load workers. <Button onClick={onRetry}>Retry</Button>
-        </Notice>
+    <PageLayout title="Workers">
+      {isPending && page === undefined ? (
+        <AsyncRegion state="pending" label="Workers" placeholder={placeholder} />
+      ) : (
+        <AsyncRegion state={page === undefined ? 'failed' : 'ready'} label="Workers" placeholder={placeholder}>
+          {failure}
+          {page !== undefined && (
+            <DataTable
+              caption="Workers"
+              hideCaption
+              columns={columns}
+              rows={page.rows}
+              getRowId={(worker) => worker.id}
+              resultStatus={result.status}
+              query={{
+                mode: 'controlled',
+                search: {
+                  label: 'Find workers',
+                  value: query.text,
+                  onChange: (text) => onQueryChange({ ...query, text, page: 1 }),
+                },
+                filters: [
+                  {
+                    id: 'status',
+                    label: 'Status',
+                    defaultValue: '',
+                    value: query.status,
+                    options: [
+                      { value: '', label: 'All statuses' },
+                      { value: 'Available', label: 'Available' },
+                      { value: 'Busy', label: 'Busy' },
+                    ],
+                    onChange: (status) => onQueryChange({ ...query, status, page: 1 }),
+                  },
+                ],
+              }}
+              sort={query.sort}
+              onSortChange={(sort) => onQueryChange({ ...query, sort, page: 1 })}
+              rowAction={{
+                label: (worker) => `Open ${worker.name}`,
+                href: workerHref,
+                ...(onOpen !== undefined && { onActivate: onOpen }),
+              }}
+              pagination={{
+                description: `Page ${page.number}`,
+                previous: {
+                  disabled: !isReady || query.page <= 1,
+                  onClick: () => onQueryChange({ ...query, page: query.page - 1 }),
+                },
+                next: {
+                  disabled: !isReady || !page.hasNext,
+                  onClick: () => onQueryChange({ ...query, page: query.page + 1 }),
+                },
+              }}
+              empty="No workers yet."
+              filteredEmpty="No workers match your search or filters."
+            />
+          )}
+        </AsyncRegion>
       )}
-      <DataTable
-        caption="Workers"
-        hideCaption
-        columns={columns}
-        rows={page?.rows ?? []}
-        getRowId={(worker) => worker.id}
-        resultStatus={result.status}
-        query={{
-          mode: 'controlled',
-          search: {
-            label: 'Find workers',
-            value: query.text,
-            onChange: (text) => onQueryChange({ ...query, text, page: 1 }),
-          },
-          filters: [
-            {
-              id: 'status',
-              label: 'Status',
-              defaultValue: '',
-              value: query.status,
-              options: [
-                { value: '', label: 'All statuses' },
-                { value: 'Available', label: 'Available' },
-                { value: 'Busy', label: 'Busy' },
-              ],
-              onChange: (status) => onQueryChange({ ...query, status, page: 1 }),
-            },
-          ],
-        }}
-        sort={query.sort}
-        onSortChange={(sort) => onQueryChange({ ...query, sort, page: 1 })}
-        rowAction={{
-          label: (worker) => `Open ${worker.name}`,
-          href: workerHref,
-          ...(onOpen !== undefined && { onActivate: onOpen }),
-        }}
-        pagination={{
-          description: hasResults ? `Page ${page.number}` : '',
-          previous: {
-            disabled: !isReady || query.page <= 1,
-            onClick: () => onQueryChange({ ...query, page: query.page - 1 }),
-          },
-          next: {
-            disabled: !isReady || page?.hasNext !== true,
-            onClick: () => onQueryChange({ ...query, page: query.page + 1 }),
-          },
-        }}
-        empty={isReady && 'No workers yet.'}
-        filteredEmpty={isReady && 'No workers match your search or filters.'}
-      />
     </PageLayout>
   );
 }

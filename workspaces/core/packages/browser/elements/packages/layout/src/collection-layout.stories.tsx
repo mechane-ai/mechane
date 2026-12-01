@@ -78,7 +78,7 @@ function CollectionExample({ initialState = 'ready' }: { readonly initialState?:
   const placeholder = <DataTablePlaceholder caption="Records" columns={columns} window={{ height: 'fill' }} />;
 
   return (
-    <PageLayout title="Records" showNavigation={false} actions={controls.actions}>
+    <PageLayout title="Records" actions={controls.actions}>
       <TableQueryFrame search filters isFiltered={query.isFiltered}>
         <CollectionLayout>
           {state === 'pending' ? (
@@ -206,27 +206,22 @@ function RecordReport({
 
   const content = (
     <TableQueryFrame search filters isFiltered={isFiltered}>
-      <PageSection
-        title="Services"
-        actions={controls.actions}
-        summary={summary}
-        breakdown={
-          isPending ? (
-            <DataTablePlaceholder caption="Records" columns={reportColumns} />
-          ) : (
-            <DataTable
-              query={{ mode: 'frame' }}
-              rows={rows}
-              columns={reportColumns}
-              getRowId={(row) => row.id}
-              caption="Reported requests"
-              hideCaption
-              onRowHighlightChange={setHighlightedId}
-              empty="No reported requests."
-            />
-          )
-        }
-      />
+      <PageSection title="Services" actions={controls.actions} summary={summary}>
+        {isPending ? (
+          <DataTablePlaceholder caption="Records" columns={reportColumns} />
+        ) : (
+          <DataTable
+            query={{ mode: 'frame' }}
+            rows={rows}
+            columns={reportColumns}
+            getRowId={(row) => row.id}
+            caption="Reported requests"
+            hideCaption
+            onRowHighlightChange={setHighlightedId}
+            empty="No reported requests."
+          />
+        )}
+      </PageSection>
     </TableQueryFrame>
   );
 

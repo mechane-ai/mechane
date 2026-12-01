@@ -2,7 +2,7 @@ import * as stylex from '@stylexjs/stylex';
 import { Button as SdkButton } from '@ui-sdk/react/button';
 import type { ButtonState } from '@ui-sdk/react/button';
 import { Check, Copy } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useId, useRef, useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
 import { accessibility } from '../../foundations/src/accessibility.ts';
 import { conditions } from '../../foundations/src/constants.stylex.ts';
@@ -92,6 +92,8 @@ export function CopyValue({
 }: CopyValueProps): ReactNode {
   const [feedback, setFeedback] = useState<CopyFeedback>({ value, status: 'idle' });
   const operation = useRef(0);
+  const id = useId();
+  const actionLabel = `Copy ${label}`;
   const status = feedback.value === value ? feedback.status : 'idle';
 
   useEffect(
@@ -154,20 +156,25 @@ export function CopyValue({
       }}
       {...mergeStyles<ButtonState>({ className, style, styles: stylex.props(render === undefined && styles.button) })}
       type="button"
-      aria-label={`Copy ${label}`}
+      aria-label={display === 'icon' ? actionLabel : undefined}
+      aria-labelledby={props['aria-labelledby'] ?? (display === 'value' ? `${id}-action ${id}-display` : undefined)}
       aria-busy={status === 'pending' || props['aria-busy']}
       disabled={disabled || status === 'pending'}
       focusableWhenDisabled={status === 'pending' || props.focusableWhenDisabled === true}
-      title={props.title ?? (typeof value === 'string' ? value : label)}
     >
       {display === 'value' && (
-        <span {...stylex.props(styles.labels)}>
+        <span id={`${id}-display`} {...stylex.props(styles.labels)}>
           <span aria-hidden={status === 'copied'} {...stylex.props(styles.value, valueVisibility[status])}>
             {children ?? (typeof value === 'string' ? value : label)}
           </span>
           <span aria-hidden={status !== 'copied'} {...stylex.props(styles.value, copiedVisibility[status])}>
             Copied
           </span>
+        </span>
+      )}
+      {display === 'value' && (
+        <span id={`${id}-action`} {...stylex.props(accessibility.hidden)}>
+          {actionLabel}
         </span>
       )}
       <Icon size={display === 'icon' ? 16 : 12} aria-hidden {...stylex.props(styles.icon)} />

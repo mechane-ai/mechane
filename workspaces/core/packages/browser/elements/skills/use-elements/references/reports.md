@@ -2,7 +2,10 @@
 
 Give the route a `LoadingScope` from `/feedback` with a navigation identity. Keep the shell mounted. Wrap the entering
 page in one `ContentReveal` so its heading and body enter together. A selection change inside a page should preserve the
-controls and focus.
+controls and focus. When a link, history entry or record selection opens a different destination, retire its outgoing
+content immediately, including any actions or agent handles for that content. The destination can render cached content
+or reserve its pending area while the read or route module loads. A placeholder delay controls only when the placeholder
+becomes visible.
 
 Render the **same** `AsyncRegion` across a read's pending and ready states. Pass a skeleton matching the result geometry
 as its placeholder. Mounting the region only in the pending branch discards its history and skips the ready fade. Group

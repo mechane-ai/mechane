@@ -24,7 +24,7 @@ const columns = [
  */
 export function SectionedReport({ sections }: ReportProps) {
   return (
-    <PageLayout title="Work overview" showNavigation={false}>
+    <PageLayout title="Work overview">
       {sections.map((section) => (
         <PageSection
           key={section.id}
@@ -35,23 +35,22 @@ export function SectionedReport({ sections }: ReportProps) {
               <Metric {...section.metric} variant="headline" />
             </MetricGrid>
           }
-          breakdown={
-            <DataTable
-              caption={section.title}
-              hideCaption
-              rows={section.contributors}
-              getRowId={(row) => row.id}
-              columns={columns}
-              query={{
-                mode: 'local',
-                search: (row) => row.name,
-                filters: [{ id: 'team', label: 'Team', value: (row) => row.team }],
-              }}
-              empty="No contributing work items."
-              filteredEmpty="No matching work items."
-            />
-          }
-        />
+        >
+          <DataTable
+            caption={section.title}
+            hideCaption
+            rows={section.contributors}
+            getRowId={(row) => row.id}
+            columns={columns}
+            query={{
+              mode: 'local',
+              search: (row) => row.name,
+              filters: [{ id: 'team', label: 'Team', value: (row) => row.team }],
+            }}
+            empty="No contributing work items."
+            filteredEmpty="No matching work items."
+          />
+        </PageSection>
       ))}
     </PageLayout>
   );

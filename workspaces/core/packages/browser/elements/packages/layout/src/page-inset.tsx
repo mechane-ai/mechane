@@ -3,7 +3,7 @@ import { createContext, useContext } from 'react';
 import type { ReactNode } from 'react';
 import { pageGeometry } from '../../foundations/src/tokens.stylex.ts';
 
-const InsidePageContent = createContext(false);
+const InsidePageInset = createContext(false);
 
 const styles = stylex.create({
   content: {
@@ -17,14 +17,14 @@ const styles = stylex.create({
   nested: { padding: 0 },
 });
 
-export type PageContentProps = { readonly children: ReactNode };
+export type PageInsetProps = { readonly children: ReactNode };
 
-export function PageContent({ children }: PageContentProps): ReactNode {
-  const isNested = useContext(InsidePageContent);
+export function PageInset({ children }: PageInsetProps): ReactNode {
+  const isNested = useContext(InsidePageInset);
 
   return (
-    <InsidePageContent value={true}>
+    <InsidePageInset value={true}>
       <div {...stylex.props(styles.content, isNested && styles.nested)}>{children}</div>
-    </InsidePageContent>
+    </InsidePageInset>
   );
 }

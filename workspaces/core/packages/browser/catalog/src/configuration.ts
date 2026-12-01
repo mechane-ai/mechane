@@ -10,6 +10,8 @@ export function catalogConfiguration({
 }: CatalogConfigurationInput): Readonly<StorybookConfig> {
   return {
     framework: { name: '@storybook/react-vite', options: { builder: { viteConfigPath: viteConfigurationPath } } },
+    // A recipe's links and browser history belong to its canvas. Explicit external link targets still work.
+    previewHead: (head = '') => head.replace(/<base target="_parent"\s*\/?>/iu, '<base target="_self" />'),
     addons: ['@storybook/addon-docs', '@storybook/addon-a11y', '@storybook/addon-themes'],
     stories: [...stories],
     viteFinal: (configuration) => ({ ...configuration, plugins: [...(configuration.plugins ?? []), stylexPlugin] }),

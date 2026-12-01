@@ -1,5 +1,5 @@
 import { Text, TextLink } from '@mechane-ai/elements';
-import { PageContent, PageLayout } from '@mechane-ai/elements/layout';
+import { PageInset, PageLayout } from '@mechane-ai/elements/layout';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect, useState } from 'react';
 import { SearchableCollection } from '../../../recipes/searchable-collection.tsx';
@@ -54,7 +54,7 @@ function workerHref(worker: Worker) {
 
 function WorkersExample() {
   const [query, setQuery] = useState<WorkerQuery>({ text: '', status: '', page: 1, sort: undefined });
-  const [result, setResult] = useState<WorkerRead>(() => ({ status: 'ready', page: loadPage(query) }));
+  const [result, setResult] = useState<WorkerRead>({ status: 'pending' });
   const [attempt, setAttempt] = useState(0);
   const route = useStoryLocation();
   const worker = workers.find((record) => workerHref(record) === route);
@@ -72,11 +72,11 @@ function WorkersExample() {
 
   if (worker !== undefined) {
     return (
-      <PageLayout title={worker.name} showNavigation={false}>
-        <PageContent>
+      <PageLayout title={worker.name}>
+        <PageInset>
           <Text>{worker.status}</Text>
           <TextLink href="#workers">Back to workers</TextLink>
-        </PageContent>
+        </PageInset>
       </PageLayout>
     );
   }

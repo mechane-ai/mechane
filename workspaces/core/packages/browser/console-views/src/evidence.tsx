@@ -1,19 +1,17 @@
 import { Row, Stack, Subheading } from '@mechane-ai/elements';
 import { MediaViewerPlaceholder } from '@mechane-ai/elements/content';
 import { ButtonPlaceholder, SkeletonText } from '@mechane-ai/elements/feedback';
-import { PageLayout, Workbench, WorkbenchScroll } from '@mechane-ai/elements/layout';
+import { PageInset, PageLayout, Workbench, WorkbenchScroll } from '@mechane-ai/elements/layout';
 import type { ReactNode } from 'react';
 
 export function EvidencePagePlaceholder(): ReactNode {
   return (
-    <PageLayout
-      showNavigation={false}
-      title={<SkeletonText width="20ch" />}
-      leading={<ButtonPlaceholder width="6ch" />}
-    >
+    <PageLayout title={<SkeletonText width="20ch" />} leading={<ButtonPlaceholder width="6ch" />}>
       <Workbench>
         <WorkbenchScroll label="Evidence">
-          <EvidenceDetailsPlaceholder />
+          <PageInset>
+            <EvidenceDetailsPlaceholder />
+          </PageInset>
         </WorkbenchScroll>
       </Workbench>
     </PageLayout>

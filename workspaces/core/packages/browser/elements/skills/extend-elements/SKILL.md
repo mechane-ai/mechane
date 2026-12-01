@@ -16,6 +16,26 @@ is the guide for the pinned SDK. Use an existing UI SDK behavior where one fits.
 and agent actions. Use the family's StyleX tokens and density choices and export the supported API from its public
 entry.
 
+## Correct the default at its owner
+
+For a recurrent consumer bug, start with the ordinary composition in the affected family story. Reproduce it with the
+public props a new user would choose. Include the package recipe or shipped skill that recommended those props.
+
+Aim for the global maximum. If we were implementing the current features and the requested change from scratch, which
+component would own this decision? Choose the design with the clearest public API across callers. Replace the old API
+when the better design calls for it. Backwards compatibility is a requirement only on explicit request. Update
+maintained callers and remove the workaround together. Keep product-specific routing, data and permissions in their
+owning application.
+
+Use a named slot for a recurring role such as a workspace selector. Put the unusual appearance behind a call that reads
+differently, such as `PageInset` or `ReadingColumn`. If modes require mutually exclusive inputs, express that constraint
+in the type. A family of styling booleans or a warning in the README leaves the decision in every caller.
+
+For a geometry regression, compare the bounds of the simplest shared composition with the consumer at desktop and phone
+widths. For a navigation regression, hold the destination read and observe the first frame after activation. Identify
+the boundary where the behavior first diverges. Exercise that boundary in the existing story or consumer check. Update
+the contract and whichever recipe, application skill or review instruction taught the old pattern.
+
 ## A UI SDK component first
 
 Wrap the SDK component when one names the interaction, and add only the Elements styling and the supported props.

@@ -95,11 +95,11 @@ Choose the containing task before its inset, scrolling behavior, or visual bound
 | ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
 | Related sections in ordinary page flow                             | `Stack` with section headings and shared gaps.                                                                  |
 | Independent section title, metadata and scoped actions             | `PageSection` groups the heading and its scrolling content. `Subheading` names prose or form content within it. |
-| Inset content inside a page                                        | `PageContent` owns one inset and the gaps between its children.                                                 |
-| An inset report followed by a finite breakdown                     | `PageSection` keeps its heading over the scrolling summary and leaves its breakdown full width.                 |
+| Inset content inside a page                                        | `PageInset` owns one inset and the gaps between its children.                                                   |
+| An inset report followed by a finite breakdown                     | `PageSection` keeps its heading over the scrolling summary and leaves its children full width.                  |
 | One primary searchable or virtualized collection                   | `CollectionLayout` keeps its header above a viewport filling the available height.                              |
 | One record's identity, content and properties                      | `RecordPage` supplies the toolbar, header, content and optional aside.                                          |
-| A centered form or reading column                                  | `DetailPage` supplies the content measure.                                                                      |
+| A centered form or reading column                                  | `ReadingColumn` supplies the content measure.                                                                   |
 | A standalone sign-in or focused step outside the application shell | `FocusPage` centers one bounded task.                                                                           |
 | Tool panes and an independently scrolling inspector                | `Workbench` and its scroll regions own those boundaries.                                                        |
 | A self-contained analytical report                                 | The chart's `report` input groups its compact caption, summary and plot in one subtle frame.                    |
@@ -140,10 +140,17 @@ Page chrome names the destination and exposes its actions. A subtitle that resta
 belongs beside the decision it informs. Record-supplied descriptions, empty-state explanations, and access errors remain
 meaningful content.
 
+A `PageLayout`, its `PageSection` children, `RecordPage.Body` and `WorkbenchScroll` give the working surface the whole
+pane. Place a table directly inside the page or section. To inset a form or a reading block, wrap that block in
+`PageInset`. `PageSection.summary` supplies its own inset. The header background, its separator and the table all meet
+both pane edges, while heading text and cell text line up inside them.
+
 The page toolbar and any navigation passed to `PageLayout.navigation` sit above the body scroll region. Use sibling
 `PageSection` components for section headings that replace each other as the reader scrolls. Their headers retain their
 own actions. A body shorter than 260px lets those headings scroll normally to preserve reading space. Supply lower rail
-links and account controls through the shell's `railFooter` prop so the shell owns their spacing.
+links and account controls through the shell's `railFooter` prop so the shell owns their spacing. Place a workspace
+selector in `AppShell.sidebarControls`. Its outer bounds align with the navigation row backgrounds on desktop and in the
+phone drawer. The icon-only sidebar hides it.
 
 Each shared edge has one separator. Each scrolling region has one owner. A pinned footer has an opaque surface and a
 visible divider, with enough height for its actual content. Adjacent navigation targets meet without dead gaps. Parent
@@ -190,6 +197,10 @@ viewport and composer; a table uses its actual column definitions. This avoids a
 page shape when it disappears. Collections and AI compose feedback's skeleton primitives inside their table and composer
 geometry; feedback remains independent of both families. Decorative placeholders are inert and hidden from assistive
 technology; the pending region exposes its busy state and announces once after the delay.
+
+Opening a different destination replaces the old content immediately. Keep the shell mounted while the new pane shows
+its cached content or reserves space for its first read. Apply this boundary to history traversal and a record selected
+by URL as well as to a sidebar link.
 
 Same-view refresh keeps mounted content, focus, scroll, and drafts. An explicit refresh marks its control pending;
 routine polling stays visually quiet. Refresh failures and retry belong beside the retained content. Loading identity

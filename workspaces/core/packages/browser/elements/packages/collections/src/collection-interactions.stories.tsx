@@ -67,7 +67,6 @@ function CollectionExample({ state = 'ready', hasNavigation = false }: Collectio
       <PageLayout
         title="Projects"
         actions={!hasNavigation && controls.actions}
-        showNavigation={false}
         navigation={
           hasNavigation
             ? {

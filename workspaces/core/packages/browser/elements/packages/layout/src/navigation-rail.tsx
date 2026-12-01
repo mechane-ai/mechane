@@ -6,7 +6,7 @@ import { Button, IconButton, IconLink } from '../../core/src/index.ts';
 import { conditions } from '../../foundations/src/constants.stylex.ts';
 import { controlStyles } from '../../foundations/src/control-styles.ts';
 import { colors, controls, pageGeometry, radii, spacing, typography } from '../../foundations/src/tokens.stylex.ts';
-import { RouteLink } from '../../navigation/src/index.ts';
+import { isCurrentPageClick, RouteLink } from '../../navigation/src/index.ts';
 import { Tooltip } from '../../overlays/src/index.ts';
 import { SidebarContext } from './sidebar.tsx';
 
@@ -111,10 +111,7 @@ export function RailGroup({
   function activateLink(onClick: NavigationRailLink['onClick'], event: MouseEvent<HTMLAnchorElement>): void {
     onClick?.(event);
 
-    const hasCommandModifier = event.metaKey || event.ctrlKey;
-    const hasAlternateModifier = event.shiftKey || event.altKey;
-
-    if (event.button !== 0 || hasCommandModifier || hasAlternateModifier) {
+    if (!isCurrentPageClick(event)) {
       return;
     }
 

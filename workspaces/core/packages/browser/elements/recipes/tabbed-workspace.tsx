@@ -1,7 +1,7 @@
 import { Text } from '@mechane-ai/elements';
 import { useCollectionControls } from '@mechane-ai/elements/collections';
 import { EmptyState } from '@mechane-ai/elements/feedback';
-import { PageContent, PageLayout } from '@mechane-ai/elements/layout';
+import { PageInset, PageLayout } from '@mechane-ai/elements/layout';
 import { ContentTabs } from '@mechane-ai/elements/navigation';
 import type { PageNavigationItem } from '@mechane-ai/elements/navigation';
 import { useState } from 'react';
@@ -37,7 +37,6 @@ export function TabbedWorkspace({ project, summary, owner, events, views, curren
   return (
     <PageLayout
       title={project}
-      showNavigation={false}
       navigation={{
         label: 'Project views',
         selectedId: currentView,
@@ -54,30 +53,30 @@ export function TabbedWorkspace({ project, summary, owner, events, views, curren
               id: 'summary',
               label: 'Summary',
               content: (
-                <PageContent>
+                <PageInset>
                   <Text>{summary}</Text>
-                </PageContent>
+                </PageInset>
               ),
             },
             {
               id: 'ownership',
               label: 'Ownership',
               content: (
-                <PageContent>
+                <PageInset>
                   <Text>{owner}</Text>
-                </PageContent>
+                </PageInset>
               ),
             },
           ]}
         />
       )}
       {currentView === 'activity' && (
-        <PageContent>
+        <PageInset>
           {matching.map((event) => (
             <Text key={event.id}>{event.description}</Text>
           ))}
           {matching.length === 0 && <EmptyState title="No matching activity" />}
-        </PageContent>
+        </PageInset>
       )}
     </PageLayout>
   );

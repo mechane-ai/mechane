@@ -8,8 +8,8 @@ import { pageGeometry } from '../../foundations/src/tokens.stylex.ts';
 import { useScrollTabIndex } from '../../foundations/src/use-scroll-tab-index.ts';
 import { PageNavigation, PageNavigationPlaceholder } from '../../navigation/src/index.ts';
 import type { PageNavigationPlaceholderProps, PageNavigationProps } from '../../navigation/src/index.ts';
-import { PageContent } from './page-content.tsx';
 import { ReadingSection } from './page-context.tsx';
+import { PageInset } from './page-inset.tsx';
 import { PageToolbar } from './page-toolbar.tsx';
 import type { PageToolbarProps } from './page-toolbar.tsx';
 
@@ -88,14 +88,13 @@ export function PageLayout<Item extends string>({
 
 type PageSectionProps = SectionHeadingProps &
   (
-    | { readonly children: ReactNode; readonly summary?: never; readonly breakdown?: never }
-    | { readonly summary: ReactNode; readonly breakdown?: ReactNode; readonly children?: never }
-    | { readonly breakdown: ReactNode; readonly summary?: ReactNode; readonly children?: never }
+    | { readonly children: ReactNode; readonly summary?: ReactNode }
+    | { readonly summary: ReactNode; readonly children?: ReactNode }
   );
 
-export function PageSection({ children, summary, breakdown, ...heading }: PageSectionProps): ReactNode {
-  const hasSummary = summary !== null && summary !== undefined && summary !== false;
-  const hasChildren = children !== null && children !== undefined && children !== false;
+/** The heading and children span the pane. Only a supplied summary receives a content inset. */
+export function PageSection({ children, summary, ...heading }: PageSectionProps): ReactNode {
+  const hasSummary = summary !== null && summary !== undefined && typeof summary !== 'boolean';
   const generatedId = useId();
   const id = heading.id ?? generatedId;
 
@@ -105,9 +104,8 @@ export function PageSection({ children, summary, breakdown, ...heading }: PageSe
         <SectionHeading {...heading} id={id} />
       </div>
       <div {...stylex.props(styles.sectionContent)}>
-        {hasSummary && <PageContent>{summary}</PageContent>}
-        {breakdown}
-        {hasChildren && <PageContent>{children}</PageContent>}
+        {hasSummary && <PageInset>{summary}</PageInset>}
+        {children}
       </div>
     </ReadingSection>
   );

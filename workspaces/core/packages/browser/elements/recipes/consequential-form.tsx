@@ -1,6 +1,6 @@
 import { Button, ConfirmButton, Stack } from '@mechane-ai/elements';
 import { Field, FormActions, FormStatus, Input } from '@mechane-ai/elements/forms';
-import { DetailPage, PageLayout } from '@mechane-ai/elements/layout';
+import { PageLayout, ReadingColumn } from '@mechane-ai/elements/layout';
 import { AlertDialog } from '@mechane-ai/elements/overlays';
 import { useRef, useState } from 'react';
 import type { SubmitEvent } from 'react';
@@ -66,8 +66,8 @@ function ArchiveProject({ projectId, project, onArchive }: ArchiveProps) {
   }
 
   return (
-    <PageLayout title="Archive project" showNavigation={false}>
-      <DetailPage>
+    <PageLayout title="Archive project">
+      <ReadingColumn>
         {status === 'success' ? (
           <div ref={receipt} tabIndex={-1}>
             <FormStatus status="success" message={`${project} archived.`} />
@@ -126,7 +126,7 @@ function ArchiveProject({ projectId, project, onArchive }: ArchiveProps) {
             </FormActions>
           </AlertDialog.Popup>
         </AlertDialog.Root>
-      </DetailPage>
+      </ReadingColumn>
     </PageLayout>
   );
 }

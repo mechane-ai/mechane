@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import * as stylex from '@stylexjs/stylex';
 import { ExternalLink, Plus, RefreshCw } from 'lucide-react';
+import { expect } from 'storybook/test';
 import { SkipLink } from '../../navigation/src/index.ts';
 import { Button, ConfirmButton, IconButton, IconLink, TextButton, TextLink } from './actions.tsx';
 import { CopyValue } from './copy-value.tsx';
@@ -201,10 +202,23 @@ export const LongLabels: Story = {
 };
 
 export const StableCopyFeedback: Story = {
+  tags: ['interaction'],
   render: () => (
     <Row>
       <CopyValue label="record reference" value="record-2026-11-05-0123456789abcdef" />
+      <CopyValue label="invite code" value="synthetic-invite-code">
+        ••••
+      </CopyValue>
       <TextLink href="#record">Open record</TextLink>
     </Row>
   ),
+  play: async ({ canvas }) => {
+    const masked = canvas.getByRole('button', { name: 'Copy invite code ••••' });
+
+    await expect(
+      canvas.getByRole('button', { name: 'Copy record reference record-2026-11-05-0123456789abcdef' }),
+    ).toBeVisible();
+    await expect(masked).toHaveTextContent('••••');
+    await expect(masked.outerHTML).not.toContain('synthetic-invite-code');
+  },
 };

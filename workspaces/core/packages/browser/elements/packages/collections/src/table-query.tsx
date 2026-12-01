@@ -4,6 +4,7 @@ import type { CollectionFilter } from './collection-filters.tsx';
 import type { CollectionSearch } from './query-controls.tsx';
 
 export type TableQueryException = { readonly reason: string };
+type TableFilterDimensions<Dimension> = readonly [Dimension, ...Array<Dimension>] | TableQueryException;
 
 export type TableFilterDimension<Row> = {
   readonly id: string;
@@ -15,13 +16,13 @@ export type TableFilterDimension<Row> = {
 export type LocalTableQuery<Row> = {
   readonly mode: 'local';
   readonly search: ((row: Row) => string) | TableQueryException;
-  readonly filters: ReadonlyArray<TableFilterDimension<Row>> | TableQueryException;
+  readonly filters: TableFilterDimensions<TableFilterDimension<Row>>;
 };
 
 type ControlledTableQuery = {
   readonly mode: 'controlled';
   readonly search: CollectionSearch | TableQueryException;
-  readonly filters: ReadonlyArray<CollectionFilter> | TableQueryException;
+  readonly filters: TableFilterDimensions<CollectionFilter>;
 };
 
 export type TableQuery<Row> =

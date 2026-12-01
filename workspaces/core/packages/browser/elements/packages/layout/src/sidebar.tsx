@@ -9,11 +9,12 @@ import { conditions } from '../../foundations/src/constants.stylex.ts';
 import { headerStyles } from '../../foundations/src/header-styles.ts';
 import { mergeStyles } from '../../foundations/src/style-composition.ts';
 import { colors, controls, pageGeometry, radii, spacing, typography } from '../../foundations/src/tokens.stylex.ts';
-import { RouteLink } from '../../navigation/src/index.ts';
+import { isCurrentPageClick, RouteLink } from '../../navigation/src/index.ts';
 import { Drawer } from '../../overlays/src/index.ts';
 import { frame, frameConditions } from './frame.stylex.ts';
 
 type SidebarState = {
+  readonly isFocusMode: boolean;
   readonly isExpanded: boolean;
   readonly sidebarId: string;
   readonly drawerController: ReturnType<typeof Drawer.createController<unknown, string>>;
@@ -48,6 +49,7 @@ const styles = stylex.create({
     'overscrollBehavior': 'contain',
     'outlineStyle': 'none',
     'paddingBlock': frame.navigationInset,
+    'paddingInline': frame.navigationPadding,
     ':focus-visible': {
       outlineWidth: controls.focusWidth,
       outlineStyle: 'solid',
@@ -56,7 +58,9 @@ const styles = stylex.create({
     },
   },
   footerRegion: { flexShrink: 0, minWidth: 0, marginTop: 'auto', backgroundColor: colors.surface, color: colors.muted },
-  navigation: { display: 'flex', flexDirection: 'column', paddingInline: frame.navigationPadding },
+  navigation: { display: 'flex', flexDirection: 'column' },
+  navigationControls: { display: 'grid', gap: spacing.sm, minWidth: 0, marginBlockEnd: frame.navigationInset },
+  collapsedControls: { display: { default: 'none', [frameConditions.sidebarMobile]: 'grid' } },
   section: { minWidth: 0 },
   sectionTitle: {
     minWidth: 0,
@@ -163,7 +167,7 @@ const styles = stylex.create({
     paddingInline: { default: 0, [frameConditions.sidebarMobile]: pageGeometry.inset },
   },
   inlineFooter: {},
-  navigationFooter: { display: 'block', paddingInline: 0, paddingBlock: spacing.sm },
+  navigationFooter: { display: 'block', paddingInline: frame.navigationPadding, paddingBlock: spacing.sm },
   toggleCell: {
     boxSizing: 'border-box',
     position: 'relative',
@@ -187,6 +191,7 @@ const styles = stylex.create({
 type SidebarProps = {
   readonly header?: ReactNode;
   readonly navigationHeader?: ReactNode;
+  readonly controls?: ReactNode;
   readonly footer?: ReactNode;
   readonly close?: ReactNode;
   readonly children: ReactNode;
@@ -208,15 +213,25 @@ type SidebarLabelProps = { readonly children: ReactNode; readonly shouldGrow?: b
 type SidebarFooterLayout = 'inline' | 'navigation';
 type SidebarFooterProps = { readonly children: ReactNode; readonly layout?: SidebarFooterLayout };
 
-const footerLayouts = { inline: styles.inlineFooter, navigation: styles.navigationFooter } satisfies Record<
-  SidebarFooterLayout,
-  stylex.StyleXStyles
->;
+const footerLayouts = {
+  inline: { base: styles.inlineFooter, collapsed: undefined },
+  navigation: { base: styles.navigationFooter, collapsed: styles.collapsedNavigation },
+} satisfies Record<SidebarFooterLayout, { base: stylex.StyleXStyles; collapsed: stylex.StyleXStyles | undefined }>;
 
-export function Sidebar({ header, navigationHeader, footer, close, children }: SidebarProps): ReactNode {
+export function Sidebar({
+  header,
+  navigationHeader,
+  controls: workspaceControls,
+  footer,
+  close,
+  children,
+}: SidebarProps): ReactNode {
   const sidebar = useContext(SidebarContext);
   const isCollapsed = sidebar !== null && !sidebar.isExpanded;
   const hasHeader = header !== undefined && header !== null;
+
+  const hasControls =
+    workspaceControls !== undefined && workspaceControls !== null && typeof workspaceControls !== 'boolean';
 
   return (
     <>
@@ -225,7 +240,16 @@ export function Sidebar({ header, navigationHeader, footer, close, children }: S
         {close}
       </div>
       {navigationHeader}
-      <div role="region" aria-label="Navigation links" {...stylex.props(styles.navigationRegion)}>
+      <div
+        role="region"
+        aria-label="Navigation links"
+        {...stylex.props(styles.navigationRegion, isCollapsed && styles.collapsedNavigation)}
+      >
+        {hasControls && (
+          <div {...stylex.props(styles.navigationControls, isCollapsed && styles.collapsedControls)}>
+            {workspaceControls}
+          </div>
+        )}
         {children}
       </div>
       {footer !== undefined && footer !== null && <div {...stylex.props(styles.footerRegion)}>{footer}</div>}
@@ -244,11 +268,8 @@ export function SidebarClose(): ReactNode {
 }
 
 export function Navigation({ children, label = 'Main' }: NavigationProps): ReactNode {
-  const sidebar = useContext(SidebarContext);
-  const isCollapsed = sidebar !== null && !sidebar.isExpanded;
-
   return (
-    <nav aria-label={label} {...stylex.props(styles.navigation, isCollapsed && styles.collapsedNavigation)}>
+    <nav aria-label={label} {...stylex.props(styles.navigation)}>
       {children}
     </nav>
   );
@@ -360,18 +381,10 @@ export function NavigationLink({
           onClick(event);
         }
 
-        if (sidebar === null || event.button !== 0) {
+        if (sidebar === null || !isCurrentPageClick(event)) {
           return;
         }
 
-        const hasCommandModifier = event.metaKey || event.ctrlKey;
-        const hasAlternateModifier = event.shiftKey || event.altKey;
-
-        if (hasCommandModifier || hasAlternateModifier) {
-          return;
-        }
-
-        // Routers handle this activation while preventing the anchor's browser navigation.
         sidebar.onNavigate();
       }}
       className={[linkStyles.className, className].filter(Boolean).join(' ')}
@@ -436,7 +449,8 @@ export function SidebarFooter({ children, layout = 'inline' }: SidebarFooterProp
         styles.footer,
         headerStyles.blockStart,
         isCollapsed && styles.collapsedFooter,
-        footerLayouts[layout],
+        footerLayouts[layout].base,
+        isCollapsed && footerLayouts[layout].collapsed,
       )}
     >
       {children}
@@ -447,7 +461,7 @@ export function SidebarFooter({ children, layout = 'inline' }: SidebarFooterProp
 export function SidebarToggle(): ReactNode {
   const sidebar = useContext(SidebarContext);
 
-  if (sidebar === null) {
+  if (sidebar === null || sidebar.isFocusMode) {
     return null;
   }
 

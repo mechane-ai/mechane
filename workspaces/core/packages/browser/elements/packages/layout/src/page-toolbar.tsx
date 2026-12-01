@@ -69,19 +69,12 @@ export type PageToolbarProps = {
   readonly title: ReactNode;
   readonly actions?: ReactNode;
   readonly showBreadcrumb?: boolean;
-  readonly showNavigation?: boolean;
   readonly leading?: ReactNode;
 };
 
 type ToolbarActionProps = Omit<ComponentProps<typeof Button>, 'variant' | 'xstyle'> & { readonly icon?: ReactNode };
 
-export function PageToolbar({
-  title,
-  actions,
-  showBreadcrumb = false,
-  showNavigation = true,
-  leading,
-}: PageToolbarProps): ReactNode {
+export function PageToolbar({ title, actions, showBreadcrumb = false, leading }: PageToolbarProps): ReactNode {
   const hasTitle = Children.toArray(title).length > 0;
   const hasActions = Children.toArray(actions).length > 0;
   const hasLeading = Children.toArray(leading).length > 0;
@@ -95,7 +88,8 @@ export function PageToolbar({
 
   return (
     <div {...stylex.props(styles.toolbar, headerStyles.blockEnd)}>
-      {hasLeading ? <div {...stylex.props(styles.leading)}>{leading}</div> : showNavigation && <SidebarToggle />}
+      <SidebarToggle />
+      {hasLeading && <div {...stylex.props(styles.leading)}>{leading}</div>}
       {hasTitle && (
         <Title
           tabIndex={showBreadcrumb ? undefined : -1}

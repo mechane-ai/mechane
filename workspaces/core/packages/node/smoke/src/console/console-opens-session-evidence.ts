@@ -35,6 +35,9 @@ async function inspectReceipts(context: ManagedContext): Promise<void> {
       await page.waitForURL((url) => url.pathname.endsWith('/evidence'), ready);
 
       const gallery = new URL(page.url());
+
+      await page.context().grantPermissions(['clipboard-read', 'clipboard-write'], { origin: gallery.origin });
+
       const scope = { workspaceId: capture.workspaceId, agentId: agent.id, sessionId: session.id };
 
       const evidence = [
@@ -51,10 +54,11 @@ async function inspectReceipts(context: ManagedContext): Promise<void> {
         await page.waitForURL((url) => url.pathname === detail.pathname, ready);
         await page.reload();
 
-        const copy = page.getByRole('button', { name: 'Copy evidence link', exact: true });
+        const copy = page.getByRole('button', { name: /^Copy evidence link\b/ });
 
-        await copy.waitFor(ready);
-        assert.equal(await copy.getAttribute('title'), artifact.viewerUrl);
+        await copy.click(ready);
+        await page.getByText('evidence link copied', { exact: true }).waitFor(ready);
+        assert.equal(await page.evaluate<string>('navigator.clipboard.readText()'), artifact.viewerUrl);
 
         const contentPath = consoleSessionEvidencePath({ ...identity, includeContent: true });
         const media = page.locator(`${artifact.tag}[src="${contentPath}"]`);

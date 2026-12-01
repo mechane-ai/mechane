@@ -92,6 +92,8 @@ type AppShellProps = {
   readonly rail?: ReactNode;
   readonly railFooter?: RailFooter;
   readonly sidebarHeader?: ReactNode;
+  /** Workspace controls above the page links, visible in the expanded sidebar and phone drawer. */
+  readonly sidebarControls?: ReactNode;
   readonly sidebar: ReactNode;
   readonly footer?: ReactNode;
   readonly bottomBar?: ReactNode;
@@ -104,6 +106,7 @@ export function AppShell({
   rail,
   railFooter,
   sidebarHeader,
+  sidebarControls,
   sidebar,
   footer,
   bottomBar,
@@ -140,6 +143,7 @@ export function AppShell({
   return (
     <SidebarContext.Provider
       value={{
+        isFocusMode: shouldFocus,
         isExpanded,
         sidebarId,
         drawerController,
@@ -176,7 +180,7 @@ export function AppShell({
               shouldHideSidebar && styles.hidden,
             )}
           >
-            <Sidebar header={sidebarHeader} footer={footer}>
+            <Sidebar header={sidebarHeader} controls={sidebarControls} footer={footer}>
               {sidebar}
             </Sidebar>
           </aside>
@@ -224,6 +228,7 @@ export function AppShell({
           <Drawer.Title isVisuallyHidden>Navigation</Drawer.Title>
           <Sidebar
             header={sidebarHeader}
+            controls={sidebarControls}
             navigationHeader={
               hasRail && <NavigationRailContext.Provider value="drawer">{rail}</NavigationRailContext.Provider>
             }

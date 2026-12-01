@@ -2,22 +2,18 @@
 
 Elements apps are calm, hairline-divided analytical workspaces—not card grids or prose-heavy dashboards.
 
-## One page, one question
+## Dashboard composition
 
-- Give every route a single job.
-- **Overview** answers _"Where do things stand?"_ with one flat `MetricGrid` and one primary visual (fitting cleanly on
-  a single desktop viewport). Move deep attribution charts, comparison tables, and logs onto dedicated routes or
-  `PageLayout.navigation` tabs.
-- Prefer smaller, click-through pages and right-hand `Workbench` / `Drawer` inspectors over vertical stacks of four or
-  more charts.
+Group the views a reader needs for one decision. For a usage dashboard, headline metrics and time series help the reader
+locate a spike. Keep the per-day breakdown directly below when the user needs to inspect that spike. Link to a record or
+open an inspector for its details. The `workspace-report` catalog recipe shows this composition. Give an independent
+investigation its own route.
 
-## Zero-card default
+## Section geometry
 
-- Place `MetricGrid`, charts, and Markdown directly inside `PageSection` (which supplies the standard gutter
-  automatically).
-- Place tabular lists edge-to-edge using `CollectionPage` or `PageSection.breakdown`.
-- Do **not** wrap metric strips, tables, list items, or documentation in bordered `Panel` cards. Hairline dividers and
-  consistent gutters already separate sections cleanly.
+Place a full-width table directly inside `PageSection`. Keep an inset summary in `PageSection.summary`, and reading
+content in `PageInset`. Headers, tables and plots supply their own visual structure. Use a `Panel` for a unit that needs
+its own boundary, such as a separate decision.
 
 ## Zero-slop copy budget
 
@@ -33,8 +29,7 @@ Elements apps are calm, hairline-divided analytical workspaces—not card grids 
 
 - **Area-forking rail:** Put top-level areas in `AppShell.rail` and Settings/account controls in `AppShell.railFooter`.
   Swap `AppShell.sidebar` to show only the active area's pages—never duplicate every page on both the rail and sidebar.
-- **No sync/status clutter:** Use silent background polling for live telemetry; omit manual `Sync` / `Refresh` buttons
-  and footer timestamp pills from primary pages. Keep theme and environment controls under Settings.
-- **Use `CollectionPage` for tables:** One component gives you `PageLayout`, top-bar `Find in view` & `Filters` (`/` and
-  `⌘F`), `CollectionToolbar` filter chips, full-width `DataTable`, and an optional resizable `Workbench` inspector.
-  Never hand-wire search inputs or filter dropdowns in the page body.
+- Keep successful background reads quiet. A pending explicit refresh belongs on the action the user pressed. Show
+  stale-data or failure feedback beside affected records with a useful recovery action.
+- Use `CollectionPage` for a finite, locally searchable collection. Use a controlled `DataTable` when a server owns
+  paging, filtering or sorting. Searching only the loaded page gives incomplete results.

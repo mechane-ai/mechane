@@ -1,0 +1,87 @@
+id: ui-page-surface-nesting
+language: Tsx
+severity: error
+message: 'Place the inset around prose or a form inside the page surface, such as `<PageSection title="Profile"><PageInset>{form}</PageInset></PageSection>` (074)'
+files: ['packages/browser/**/*.tsx']
+utils:
+  inset-export:
+    regex: ^(PageInset|ReadingColumn)$
+  surface-export:
+    regex: ^(PageLayout|PageSection|CollectionLayout|CollectionPage|CollectionSection|Workbench|AppShell)$
+  elements-entry:
+    regex: ^['"]@mechane-ai/elements/(layout|kits/research)['"]$
+  elements-import:
+    kind: import_statement
+    has: { field: source, matches: elements-entry }
+  named-import:
+    kind: import_specifier
+    inside: { matches: elements-import, stopBy: end }
+  namespace-import:
+    kind: namespace_import
+    inside: { matches: elements-import, stopBy: end }
+  inset-tag:
+    any:
+      - has: { field: name, kind: identifier, pattern: $INSET }
+        inside:
+          kind: program
+          stopBy: end
+          has:
+            matches: named-import
+            stopBy: end
+            any:
+              - has: { field: name, matches: inset-export, pattern: $INSET }
+                not: { has: { field: alias, kind: identifier } }
+              - all:
+                  - has: { field: name, matches: inset-export }
+                  - has: { field: alias, pattern: $INSET }
+      - has:
+          field: name
+          kind: member_expression
+          all:
+            - has: { field: object, pattern: $INSET_NS }
+            - has: { field: property, matches: inset-export }
+        inside:
+          kind: program
+          stopBy: end
+          has:
+            matches: namespace-import
+            has: { pattern: $INSET_NS }
+            stopBy: end
+  surface-tag:
+    any:
+      - has: { field: name, kind: identifier, pattern: $SURFACE }
+        inside:
+          kind: program
+          stopBy: end
+          has:
+            matches: named-import
+            stopBy: end
+            any:
+              - has: { field: name, matches: surface-export, pattern: $SURFACE }
+                not: { has: { field: alias, kind: identifier } }
+              - all:
+                  - has: { field: name, matches: surface-export }
+                  - has: { field: alias, pattern: $SURFACE }
+      - has:
+          field: name
+          kind: member_expression
+          all:
+            - has: { field: object, pattern: $SURFACE_NS }
+            - has: { field: property, matches: surface-export }
+        inside:
+          kind: program
+          stopBy: end
+          has:
+            matches: namespace-import
+            has: { pattern: $SURFACE_NS }
+            stopBy: end
+rule:
+  kind: jsx_element
+  all:
+    - has: { field: open_tag, matches: inset-tag }
+    - has:
+        any:
+          - kind: jsx_self_closing_element
+            matches: surface-tag
+          - kind: jsx_element
+            has: { field: open_tag, matches: surface-tag }

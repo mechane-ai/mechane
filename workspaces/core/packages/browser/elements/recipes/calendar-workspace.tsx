@@ -1,11 +1,11 @@
 import { Text } from '@mechane-ai/elements';
 import { EventMonth, serializeCalendarDate } from '@mechane-ai/elements/forms/dates';
 import type { EventMonthProps } from '@mechane-ai/elements/forms/dates';
-import { PageLayout, PageSection } from '@mechane-ai/elements/layout';
+import { PageInset, PageLayout, PageSection } from '@mechane-ai/elements/layout';
 
 /**
- * Keep a month grid flush with the workspace edges using PageSection's breakdown slot, then show the selected day's
- * full event names in an inset sibling section. The caller supplies the events and controls the selected civil date.
+ * Keep a month grid flush with the workspace edges as a PageSection child, then show the selected day's full event
+ * names in an inset sibling section. The caller supplies the events and controls the selected civil date.
  */
 export function CalendarWorkspace(calendar: EventMonthProps) {
   const date = serializeCalendarDate(calendar.selected);
@@ -25,14 +25,18 @@ export function CalendarWorkspace(calendar: EventMonthProps) {
   const events = calendar.itemsByDate.get(date) ?? [];
 
   return (
-    <PageLayout title="Calendar" showNavigation={false}>
-      <PageSection title={month} breakdown={<EventMonth {...calendar} />} />
+    <PageLayout title="Calendar">
+      <PageSection title={month}>
+        <EventMonth {...calendar} />
+      </PageSection>
       <PageSection title={day}>
-        {events.length === 0 ? (
-          <Text tone="muted">No events on this day.</Text>
-        ) : (
-          events.map((event) => <Text key={event.id}>{event.label}</Text>)
-        )}
+        <PageInset>
+          {events.length === 0 ? (
+            <Text tone="muted">No events on this day.</Text>
+          ) : (
+            events.map((event) => <Text key={event.id}>{event.label}</Text>)
+          )}
+        </PageInset>
       </PageSection>
     </PageLayout>
   );

@@ -2,7 +2,8 @@
 
 Read the [repository contracts](.contracts/index.md) and [product contracts](workspaces/core/.contracts/index.md) before
 changing code. The product lives in `workspaces/core`. Its rule registry generates tool configuration and each
-contract's enforcement block; change the registry instead of generated files.
+contract's enforcement block; change the registry instead of generated files. For recurring mistakes,
+[fix the shared default](workspaces/core/skills/fix-shared-defaults/SKILL.md).
 
 ## Commands
 

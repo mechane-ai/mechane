@@ -41,6 +41,12 @@ Review changed custom table layouts: do unusual grouped or spanning cells use se
 
 ## Local adaptations
 
+A collection page keeps one visible Find and Filters control for each supplied capability, including when the page
+has route navigation. A collection opts into scoped Find shortcuts by spreading `useCollectionControls().findRegion`
+on its enclosing region. That region owns eligibility through the UI SDK shortcut registry. Leave native Find and
+text entry alone in other editors, menus and dialogs. In the tabbed collection story, open its filter menu, invoke
+Find, close the menu, then search by the visible Find button and check the rows.
+
 Allow native vertical scroll chaining through every table viewport, including tables with no vertical overflow.
 Use content sizing for a finite report breakdown. A primary virtualized collection fills its containing pane.
 Give each browsing task one primary collection. Use a separate tab or destination when searching, paging or operating
@@ -52,7 +58,7 @@ Use `PageSection` for an optional inset summary followed by a finite full-width 
 Use `CollectionLayout` for a header above a primary collection viewport filling the available height.
 Table cells own their inset within the containing task region. Page tables extend to their section edges, while
 dialogs, inspectors and structured message Cards supply their own containing width and scroll boundary.
-Keep primary browsing tables outside centered reading columns and padded `PageContent`.
+Keep primary browsing tables outside centered reading columns and padded `PageInset`.
 Read-only reference tables that explain nearby prose, such as argument definitions, can remain in the reading column.
 Keep page context above the collection. Use `ContentTabs` when choosing one task view at a time is useful.
 Supply real destinations and controlled selection for shareable tasks. An isolated dialog, navigation pane, or

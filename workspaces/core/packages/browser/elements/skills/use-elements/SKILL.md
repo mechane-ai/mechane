@@ -73,11 +73,15 @@ persistence and every asynchronous operation.
 
 ## Start from a recipe
 
-- **Searchable collection.** Use local query mode for a complete finite collection. For a paged source, send search and
+- **Workspace dashboard.** Look up `workspace-report` for linked charts, metrics and a drill-down table inside a
+  persistent shell. Look up `workspace-files` for loading, empty and detail views, or `session-timeline` for agent
+  activity. Each recipe's catalog entry names a runnable Storybook example.
+- **Searchable collection.** Use `CollectionPage` for a complete finite collection. For a paged source, send search and
   filters to the data owner before it takes a page. Keep the query and current page together in route state when users
   need to return to the same results.
 - **Sectioned report.** Mount the shell around the router outlet. Put each heading and its body in a sibling
-  `PageSection`. The shell and sections own the sticky geometry.
+  `PageSection`. Headers and tables span the pane by default. Use `PageInset` around local prose or forms and
+  `AppShell.sidebarControls` for a workspace picker.
 - **Linked figures.** Give each model, run or series one id. Wrap the figures in `ToneScope` and `ChartLink` so a thing
   keeps one hue and inspecting it in one figure marks it in the others.
 - **A chart you cannot name.** Read `chartGuide` from `/charts/figure`, or the chooser in

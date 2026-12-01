@@ -1,7 +1,7 @@
-import { Button, Row, Stack } from '@mechane-ai/elements';
+import { Button, Stack } from '@mechane-ai/elements';
 import { Notice, Skeleton } from '@mechane-ai/elements/feedback';
-import { Field, SelectControl, SettingsSection } from '@mechane-ai/elements/forms';
-import { Workbench, WorkbenchScroll } from '@mechane-ai/elements/layout';
+import { Field, SelectControl } from '@mechane-ai/elements/forms';
+import { PageInset, PageSection, Workbench, WorkbenchScroll } from '@mechane-ai/elements/layout';
 import type { ConsoleData } from '@mechane/console-data';
 import { RoutineForm, RoutineList, SessionPagination } from '@mechane/console-views';
 import type { Routine } from '@mechane/protocol';
@@ -67,12 +67,14 @@ export function AgentRoutines({ data, agentId, sessionHref }: AgentRoutinesProps
     <Workbench>
       <WorkbenchScroll label="Routines">
         {routineId === undefined ? (
-          <SettingsSection title="Routines">
-            <Row>
+          <PageSection
+            title="Routines"
+            actions={
               <Button variant="solid" onClick={create}>
                 New routine
               </Button>
-            </Row>
+            }
+          >
             {command.error !== undefined && <Notice hasError>{command.error}</Notice>}
             {result !== undefined && <Notice>{result}</Notice>}
             <ResourceView state={routines} label="Loading routines" placeholder={<Skeleton width={176} />}>
@@ -98,20 +100,22 @@ export function AgentRoutines({ data, agentId, sessionHref }: AgentRoutinesProps
                 );
               }}
             </ResourceView>
-          </SettingsSection>
+          </PageSection>
         ) : (
-          <SettingsSection title="New routine">
-            <CreateAgentRoutine
-              data={data}
-              agentId={agentId}
-              routineId={routineId}
-              onCancel={() => setRoutineId(undefined)}
-              onCreated={() => {
-                setPages([]);
-                setRoutineId(undefined);
-              }}
-            />
-          </SettingsSection>
+          <PageSection title="New routine">
+            <PageInset>
+              <CreateAgentRoutine
+                data={data}
+                agentId={agentId}
+                routineId={routineId}
+                onCancel={() => setRoutineId(undefined)}
+                onCreated={() => {
+                  setPages([]);
+                  setRoutineId(undefined);
+                }}
+              />
+            </PageInset>
+          </PageSection>
         )}
       </WorkbenchScroll>
     </Workbench>

@@ -49,7 +49,8 @@ An explicit type annotation widens the columns and then requires the controlled 
 - Rows are 48px and text truncates. Set `rowSizing="content"` for records that need several lines.
 - Use `DataTableText` for a primary string with an optional second line.
 - Mark a column `isSecondary` to hide it at the compact breakpoint.
-- The table owns its cell insets. Keep a full-width table outside `PageContent`, or use `PageSection`'s `breakdown`.
+- The table owns its cell insets. Place it directly inside the page or section. Wrap an adjacent form or prose block in
+  `PageInset` when it needs an inset.
 
 ## Opening, selecting and paging
 
@@ -61,13 +62,18 @@ An explicit type annotation widens the columns and then requires the controlled 
   from the row count.
 - `window` limits the mounted rows of a long page. It does not fetch. Use `CollectionEnd` for loading more, with its
   ready, loading, retry and complete states.
-- Pass `resultStatus` while a read is pending or failed, and keep the previous rows on screen.
+- Pass `resultStatus` while a read is pending or failed. Keep rows during a refresh of the same collection. Clear them
+  when switching destination, workspace or viewer.
 
 ## The control row
 
 A local or controlled query renders its own search and filters. For a custom header, call `useCollectionControls` with
 the current values and callbacks. It returns `actions`, `chips`, `onKeyDown` and `openSearch`. Put the actions in the
 page or section header and the chips below them in a `CollectionToolbar`.
+
+A `CollectionPage` exposes its search and filters even beside route navigation. In a custom collection using
+`useCollectionControls`, spread `controls.findRegion` on the element enclosing the results and controls to enable its
+scoped Find shortcuts. A menu or editor keeps its own keys.
 
 The control row is one toolbar. Tab enters it once, and the arrow keys move between chips, find, filters and display
 options. The search field releases the arrows only from the end of its text. Do not add a second Tab stop or a custom

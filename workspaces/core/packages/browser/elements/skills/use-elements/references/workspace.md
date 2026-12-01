@@ -3,7 +3,9 @@
 Mount one `AppShell` around the router outlet. `AppShell` locks the viewport at `100dvh` with an independent scrolling
 `<main>` column so the rail and sidebar stay pinned without custom CSS. Put top-level areas in `rail`, swap `sidebar` to
 show only the active area's pages, and put Settings/account controls in `railFooter`. On a phone use the shell's drawer
-and its navigation callback.
+and its navigation callback. Put the workspace selector in `sidebarControls`. The shell aligns it with navigation rows
+and hides it in icon-only navigation. For a custom internal route adapter, use `isCurrentPageClick` from `/navigation`
+before intercepting an anchor activation. Leave modified clicks, downloads and other browsing contexts to the browser.
 
 Place workspace-wide bottom controls in `AppShell.bottomBar`. The row takes its content's actual height, including the
 bottom safe area. Nested pages fill the remaining space. Bottom toasts clear the row even when its height changes. For
@@ -11,19 +13,21 @@ DevTools, call `useDevToolsBar` once in the signed-in shell with an app-specific
 `isVisible ? <DevToolsBar /> : null` to the slot. The shortcut is Command–Option–Shift–Backslash. The bar uses the
 toolbar height by default. Set `--mechane-devtools-bar-height` on the shell's ancestor to change its minimum height.
 
-Compose `PageSection` directly inside `PageLayout`. Its `summary` and `children` slots supply the standard inset gutter,
-and `breakdown` spans the pane for a `DataTable` or `EventMonth`. The `calendar-workspace` recipe uses the grid as a
-breakdown and shows the selected day's full event names in the inset body of a sibling section. `PageContent` inside an
-already inset slot adds no second gutter.
+Compose `PageSection` directly inside `PageLayout`. The section heading and ordinary children span the pane. Place a
+`DataTable` or `EventMonth` directly in the children. The table owns the space inside its cells. Use
+`PageSection.summary` for an inset summary or wrap a form or prose block in `PageInset` where it belongs. The
+`calendar-workspace` recipe shows the full-width month and a separate inset agenda.
 
-Use `DetailPage isWide` for a wide standalone working surface with the standard inset. Use `isBleed` when the entire
-detail fills the pane. Constrain prose and individual forms locally. Keep a wide plot's horizontal scroll inside its
-figure. At a wide desktop viewport, compare the right edge of a report header with its table and the edge of the pane.
+Place a working surface directly in `PageLayout`, `RecordPage.Body` or `WorkbenchScroll`. Use `ReadingColumn` for
+centered prose or a form with a bounded line length. Keep a wide plot's horizontal scroll inside its figure. Compare
+both outer edges of each section header and table to the working pane at each viewport width. An inspector or drawer can
+be its own working pane.
 
-Use `CollectionPage` from `/kits/research` for full-width searchable/filterable table pages. It wires `PageLayout`,
-top-bar search & filter controls (`/` and `⌘F`), `CollectionToolbar` filter chips, full-width `DataTable`, and an
-optional resizable `Workbench` inspector in one component. Never put inline search inputs or filter dropdowns in the
-page body.
+Use `CollectionPage` from `/kits/research` when the full collection is in memory. It wires `PageLayout`, top-bar search
+& filter controls (`/` and `⌘F`), `CollectionToolbar` filter chips, full-width `DataTable`, and an optional resizable
+`Workbench` inspector in one component. With route navigation, the navigation row holds the collection controls. For
+server paging, follow the `searchable-collection` recipe. Its controlled `DataTable` sends query and sort changes to the
+data owner before paging.
 
 Use `SegmentedControl` from `/forms` to switch between a few views; one item is always checked. Use `ToggleGroup` for
 independent pressed choices. Both size to their content. Put either beside an Elements field and select, compare their

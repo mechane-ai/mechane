@@ -1,6 +1,4 @@
 import * as stylex from '@stylexjs/stylex';
-import { useShortcut } from '@ui-sdk/react/shortcuts';
-import { useRef } from 'react';
 import type { ReactNode } from 'react';
 import { SkeletonText } from '../../feedback/src/index.ts';
 import { CollectionToolbar } from './collection-controls.tsx';
@@ -134,46 +132,10 @@ function QueriedTable<Row extends object>({
     label: table.caption,
   });
 
-  const region = useRef<HTMLDivElement>(null);
-
-  const shortcutOptions = {
-    description: `Find in ${table.caption}`,
-    layer: region,
-    when: () => {
-      const root = region.current;
-
-      if (root === null) {
-        return false;
-      }
-
-      const active = root.ownerDocument.activeElement;
-
-      if (
-        active === null ||
-        active.closest(
-          '[data-native-find], textarea, select, input:not([data-view-find]), [contenteditable="true"], [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]',
-        ) !== null
-      ) {
-        return false;
-      }
-
-      return (
-        active.closest('[data-table-query]') === root ||
-        (active === root.ownerDocument.body &&
-          root.ownerDocument.querySelectorAll('[data-view-find-trigger]').length === 1)
-      );
-    },
-  };
-
-  useShortcut(search === undefined ? null : '/', queryControls.openSearch, shortcutOptions);
-  useShortcut(search === undefined ? null : 'mod+f', queryControls.openSearch, shortcutOptions);
-
   return (
     <TableQueryFrame>
       <div
-        ref={region}
-        data-table-query
-        onKeyDown={queryControls.onKeyDown}
+        {...queryControls.findRegion}
         {...stylex.props(frameStyles[typeof table.window?.height === 'string' ? table.window.height : 'content'])}
       >
         {(search !== undefined || filters.length > 0) && (

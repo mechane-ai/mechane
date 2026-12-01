@@ -1,10 +1,11 @@
 import { AgentAvatar } from '@mechane-ai/elements';
-import { SettingsSection } from '@mechane-ai/elements/forms';
 import {
   Navigation,
   NavigationLink,
   NavigationSection,
+  PageInset,
   PageLayout,
+  PageSection,
   Workbench,
   WorkbenchFooter,
   WorkbenchScroll,
@@ -131,7 +132,7 @@ function DirectoryStory({ isEmpty = false }: { readonly isEmpty?: boolean }): Re
     <StoryShell>
       <PageLayout title="Agents">
         <Workbench>
-          <WorkbenchScroll isFlush label="Agents">
+          <WorkbenchScroll label="Agents">
             <ManagedAgentList
               query={{
                 mode: 'local',
@@ -260,7 +261,7 @@ export const Sessions: Story = {
     <StoryShell>
       <PageLayout title={scout.name}>
         <Workbench>
-          <WorkbenchScroll isFlush label="Sessions">
+          <WorkbenchScroll label="Sessions">
             <ManagedSessionList
               query={{
                 mode: 'local',
@@ -315,19 +316,21 @@ function RoutineStory({ isCreating = false }: { readonly isCreating?: boolean })
         <Workbench>
           <WorkbenchScroll label="Routines">
             {isCreating ? (
-              <SettingsSection title="New routine">
-                <RoutineForm
-                  sessionId={previewRoutine.sessionId}
-                  sessionPicker={null}
-                  isPending={false}
-                  error={undefined}
-                  onCreate={(draft) => setPrepared(draft.instructions)}
-                  onCancel={() => undefined}
-                />
-                {prepared === undefined ? null : <output>{prepared}</output>}
-              </SettingsSection>
+              <PageSection title="New routine">
+                <PageInset>
+                  <RoutineForm
+                    sessionId={previewRoutine.sessionId}
+                    sessionPicker={null}
+                    isPending={false}
+                    error={undefined}
+                    onCreate={(draft) => setPrepared(draft.instructions)}
+                    onCancel={() => undefined}
+                  />
+                  {prepared === undefined ? null : <output>{prepared}</output>}
+                </PageInset>
+              </PageSection>
             ) : (
-              <SettingsSection title="Routines">
+              <PageSection title="Routines">
                 <RoutineList
                   routines={[routine]}
                   pending={undefined}
@@ -335,7 +338,7 @@ function RoutineStory({ isCreating = false }: { readonly isCreating?: boolean })
                   onRun={() => undefined}
                   onPause={() => setRoutine({ ...routine, isPaused: !routine.isPaused })}
                 />
-              </SettingsSection>
+              </PageSection>
             )}
           </WorkbenchScroll>
         </Workbench>

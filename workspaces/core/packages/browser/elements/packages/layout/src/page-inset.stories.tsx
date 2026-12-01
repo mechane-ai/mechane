@@ -2,14 +2,15 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import * as stylex from '@stylexjs/stylex';
 import { Download } from 'lucide-react';
 import { useState } from 'react';
+import { expect } from 'storybook/test';
 import { BarChart, BarChartPlaceholder } from '../../charts/src/cartesian/index.ts';
 import { CollectionToolbar, DataTable, Metric, MetricGrid } from '../../collections/src/index.ts';
 import { Button, SectionHeading } from '../../core/src/index.ts';
 import { ButtonPlaceholder, FieldPlaceholder } from '../../feedback/src/index.ts';
 import { Input } from '../../forms/src/index.ts';
 import { colors, pageGeometry } from '../../foundations/src/tokens.stylex.ts';
-import { PageContent } from './page-content.tsx';
-import { PageLayout } from './page-layout.tsx';
+import { PageInset } from './page-inset.tsx';
+import { PageLayout, PageSection } from './page-layout.tsx';
 import { ToolbarAction } from './page-toolbar.tsx';
 
 const styles = stylex.create({
@@ -31,60 +32,83 @@ const styles = stylex.create({
 });
 
 const meta = {
-  title: 'Layout/PageContent',
-  component: PageContent,
+  title: 'Layout/PageInset',
+  component: PageInset,
 
   parameters: {
     layout: 'fullscreen',
     docs: {
       description: {
         component:
-          'PageContent owns one inset and the rhythm between content sections inside an existing page. Related sections can stack without additional panels. Use the chart report prop for a self-contained report with one heading, summary and plot. Embedded charts use their ordinary frame within the containing region. Supply the same composition while loading. PageSection insets its optional summary and keeps its breakdown full width. Pass summary content directly and omit it for a table-only section. Table cells own their inset within the containing task region. Use CollectionLayout for a primary collection filling available height, and DetailPage for a centered reading column. The application owns measures, populations, periods, formatting and read state.',
+          'PageInset owns one inset and the rhythm between content sections inside an existing page. Related sections can stack without additional panels. Use the chart report prop for a self-contained report with one heading, summary and plot. Embedded charts use their ordinary frame within the containing region. Supply the same composition while loading. PageSection insets its optional summary and keeps its children full width. Pass summary content directly and omit it for a table-only section. Table cells own their inset within the containing task region. Use CollectionLayout for a primary collection filling available height, and ReadingColumn for a centered reading column. The application owns measures, populations, periods, formatting and read state.',
       },
     },
   },
-} satisfies Meta<typeof PageContent>;
+} satisfies Meta<typeof PageInset>;
 
 export default meta;
 type Story = StoryObj;
 
 export const ReportWithRecords: Story = {
+  tags: ['interaction'],
   render: () => (
     <PageLayout
-      showNavigation={false}
       title="Review activity"
       actions={<ToolbarAction icon={<Download size={16} aria-hidden />}>Export</ToolbarAction>}
     >
-      <PageContent>
-        <MetricGrid layout="columns">
-          <Metric label="reviewed records" value="42" />
-          <Metric label="open requests" value="6" />
-          <Metric label="median review time" value="8 min" />
-        </MetricGrid>
-      </PageContent>
-      <SectionHeading title="Review queue" />
-      <DataTable
-        query={{
-          mode: 'local',
-          search: (row) => [row.title, row.owner].join(' '),
-          filters: [{ id: 'owner', label: 'Owner', value: (row) => row.owner }],
-        }}
-        caption="Pending reviews"
-        hideCaption
-        rows={[
-          { id: 'review-a', title: 'Release checklist', owner: 'Avery', waiting: '12 min' },
-          { id: 'review-b', title: 'Documentation updates', owner: 'Morgan', waiting: '4 min' },
-        ]}
-        columns={[
-          { id: 'title', label: 'Record', role: 'primary', cell: (record) => record.title },
-          { id: 'owner', label: 'Owner', role: 'text', cell: (record) => record.owner },
-          { id: 'waiting', label: 'Waiting', role: 'number', cell: (record) => record.waiting },
-        ]}
-        getRowId={(record) => record.id}
-        empty="No pending reviews."
-      />
+      <PageSection
+        title="Review queue"
+        summary={
+          <MetricGrid layout="columns">
+            <Metric label="reviewed records" value="42" />
+            <Metric label="open requests" value="6" />
+            <Metric label="median review time" value="8 min" />
+          </MetricGrid>
+        }
+      >
+        <DataTable
+          query={{
+            mode: 'local',
+            search: (row) => [row.title, row.owner].join(' '),
+            filters: [{ id: 'owner', label: 'Owner', value: (row) => row.owner }],
+          }}
+          caption="Pending reviews"
+          hideCaption
+          rows={[
+            { id: 'review-a', title: 'Release checklist', owner: 'Avery', waiting: '12 min' },
+            { id: 'review-b', title: 'Documentation updates', owner: 'Morgan', waiting: '4 min' },
+          ]}
+          columns={[
+            { id: 'title', label: 'Record', role: 'primary', cell: (record) => record.title },
+            { id: 'owner', label: 'Owner', role: 'text', cell: (record) => record.owner },
+            { id: 'waiting', label: 'Waiting', role: 'number', cell: (record) => record.waiting },
+          ]}
+          getRowId={(record) => record.id}
+          empty="No pending reviews."
+        />
+      </PageSection>
     </PageLayout>
   ),
+  play: async ({ canvas, canvasElement }) => {
+    const viewport = canvasElement.querySelector('[data-page-viewport]');
+    const band = canvas.getByRole('heading', { name: 'Review queue' }).parentElement;
+
+    if (viewport === null || band === null) {
+      throw new Error('The report needs a page viewport and section header.');
+    }
+
+    const { left, right } = viewport.getBoundingClientRect();
+    const rows = canvas.getByRole('region', { name: 'Pending reviews' });
+
+    for (const surface of [band, rows]) {
+      const bounds = surface.getBoundingClientRect();
+
+      await expect(bounds.left).toBeCloseTo(left, 0);
+      await expect(bounds.right).toBeCloseTo(right, 0);
+    }
+
+    await expect(canvas.getByText('reviewed records').getBoundingClientRect().left).toBeGreaterThan(left);
+  },
 };
 
 export const NarrowReport: Story = {
@@ -107,7 +131,7 @@ function ActivityReport({ isLoading = false }: { readonly isLoading?: boolean })
 
   return (
     <>
-      <PageContent>
+      <PageInset>
         <>
           {isLoading ? (
             <BarChartPlaceholder
@@ -141,7 +165,7 @@ function ActivityReport({ isLoading = false }: { readonly isLoading?: boolean })
             />
           )}
         </>
-      </PageContent>
+      </PageInset>
       <DataTable
         query={{
           mode: 'local',
@@ -178,7 +202,6 @@ function AlignmentReport({ isLoading = false }: { readonly isLoading?: boolean }
   return (
     <div {...stylex.props(styles.comparison, hasGuides && styles.guides)}>
       <PageLayout
-        showNavigation={false}
         title="Account activity"
         actions={
           <ToolbarAction aria-pressed={hasGuides} onClick={() => setHasGuides(!hasGuides)}>

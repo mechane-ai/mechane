@@ -1,5 +1,6 @@
 import * as stylex from '@stylexjs/stylex';
 import { dispatch } from '@ui-sdk/core';
+import { useShortcut } from '@ui-sdk/react/shortcuts';
 import { ToolbarButton, ToolbarInput } from '@ui-sdk/react/toolbar';
 import { ListFilter, Search, X } from 'lucide-react';
 import { Children, useLayoutEffect, useMemo, useRef, useState } from 'react';
@@ -63,6 +64,7 @@ export function useCollectionControls({
   isPlaceholder = false,
   isReady,
 }: CollectionControlsProps & { isPlaceholder?: boolean; isReady: boolean }) {
+  const [region, setRegion] = useState<HTMLElement | null>(null);
   const [isFinding, setFinding] = useState(false);
   const [isFilterOpen, setFilterOpen] = useState(false);
   const trigger = useRef<HTMLButtonElement>(null);
@@ -121,6 +123,38 @@ export function useCollectionControls({
     event.stopPropagation();
     close('escape-key', event.nativeEvent);
   }
+
+  const shortcutOptions = {
+    description: `Find in ${label}`,
+    ...(region !== null && { layer: region }),
+    when: () => {
+      if (region === null) {
+        return false;
+      }
+
+      const active = region.ownerDocument.activeElement;
+
+      if (
+        active === null ||
+        active.closest(
+          '[data-native-find], textarea, select, input:not([data-view-find]), [contenteditable="true"], [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]',
+        ) !== null
+      ) {
+        return false;
+      }
+
+      return (
+        active.closest('[data-table-query]') === region ||
+        (active === region.ownerDocument.body &&
+          region.ownerDocument.querySelectorAll('[data-view-find-trigger]').length === 1)
+      );
+    },
+  };
+
+  const canFind = region !== null && search !== undefined && !isUnavailable;
+
+  useShortcut(canFind ? '/' : null, openSearch, shortcutOptions);
+  useShortcut(canFind ? 'mod+f' : null, openSearch, shortcutOptions);
 
   const activeChips = filters
     .filter((group) => group.value !== group.defaultValue)
@@ -246,6 +280,8 @@ export function useCollectionControls({
   ) : undefined;
 
   return {
+    /** Spread on the collection's enclosing region to own Find shortcuts while focus is inside. */
+    findRegion: { 'ref': setRegion, 'data-table-query': '', onKeyDown },
     openSearch,
     onKeyDown,
     actions,

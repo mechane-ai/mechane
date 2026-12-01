@@ -1,4 +1,5 @@
 import * as stylex from '@stylexjs/stylex';
+import { useId } from 'react';
 import type { ReactNode } from 'react';
 import { colors, controls, spacing, typography } from '../../foundations/src/tokens.stylex.ts';
 import { useScrollTabIndex } from '../../foundations/src/use-scroll-tab-index.ts';
@@ -33,14 +34,12 @@ const styles = stylex.create({
     borderBottomColor: colors.line,
   },
   body: { display: 'flex', flex: 1, minWidth: 0, minHeight: 0, overflow: 'clip' },
-  main: { position: 'relative', display: 'flex', flex: 1, flexDirection: 'column', minWidth: 0, minHeight: 0 },
   scroll: {
     'overflowY': 'auto',
     'overscrollBehaviorY': 'contain',
     'flex': 1,
     'minWidth': 0,
     'minHeight': 0,
-    'padding': spacing.xl,
     'outlineStyle': 'none',
     ':focus-visible': {
       outlineWidth: controls.focusWidth,
@@ -49,7 +48,6 @@ const styles = stylex.create({
       outlineOffset: -2,
     },
   },
-  flush: { padding: 0 },
   footer: {
     flexShrink: 0,
     padding: spacing.lg,
@@ -58,99 +56,56 @@ const styles = stylex.create({
     borderTopColor: colors.line,
     backgroundColor: colors.surface,
   },
-  aside: {
-    boxSizing: 'border-box',
-    width: { default: '440px', [frameConditions.workbenchCompact]: '100%' },
-    minWidth: 0,
-    flexShrink: 0,
-    overflowY: 'auto',
-    padding: spacing.lg,
-    backgroundColor: colors.surface,
-    borderLeftWidth: { default: 1, [frameConditions.workbenchCompact]: 0 },
-    borderLeftStyle: 'solid',
-    borderLeftColor: colors.line,
-  },
-  asideResizable: {
-    boxSizing: 'border-box',
-    width: '100%',
-    height: '100%',
-    minWidth: 0,
-    overflowY: 'auto',
-    padding: spacing.lg,
-    backgroundColor: colors.surface,
-  },
-  desktopSplit: {
-    display: { default: 'flex', [frameConditions.workbenchCompact]: 'none' },
-    flex: 1,
-    minWidth: 0,
-    minHeight: 0,
-  },
-  compactSplit: {
-    display: { default: 'none', [frameConditions.workbenchCompact]: 'flex' },
-    flex: 1,
-    minWidth: 0,
-    minHeight: 0,
-  },
-  obscured: { display: { default: 'flex', [frameConditions.workbenchCompact]: 'none' } },
+  split: { position: 'relative' },
+  pane: { display: 'flex', flexDirection: 'column' },
+  fullPane: { position: 'absolute', inset: 0 },
+  compactInspector: { position: { default: 'relative', [frameConditions.workbenchCompact]: 'absolute' }, inset: 0 },
+  desktopOnly: { display: { default: 'flex', [frameConditions.workbenchCompact]: 'none' } },
+  inspector: { minHeight: 0, minWidth: 0, flex: 1, overflow: 'auto', backgroundColor: colors.surface },
 });
 
 export function Workbench({
   header,
   children,
   inspector,
-  isResizable = false,
-  inspectorInitialPercent = 36,
 }: {
   readonly header?: ReactNode;
   readonly children: ReactNode;
   readonly inspector?: { readonly label: string; readonly content: ReactNode } | undefined;
-  /** Lets desktop readers drag the divider between the main column and the inspector pane. */
-  readonly isResizable?: boolean;
-  readonly inspectorInitialPercent?: number;
 }): ReactNode {
-  const showResizable = isResizable && inspector !== undefined;
-  const mainPercent = Math.max(30, Math.min(80, 100 - inspectorInitialPercent));
+  const id = useId();
+  const hasInspector = inspector !== undefined;
 
   return (
     <div {...stylex.props(styles.root)}>
       {header !== undefined && header !== null && <div {...stylex.props(styles.header)}>{header}</div>}
       <div {...stylex.props(styles.body)}>
-        {showResizable ? (
-          <>
-            <div {...stylex.props(styles.desktopSplit)}>
-              <Resizable.Root orientation="horizontal" initialSizes={[mainPercent, 100 - mainPercent]}>
-                <Resizable.Pane id="workbench-main" initialSizePercent={mainPercent} minimumSizePercent={30}>
-                  <div {...stylex.props(styles.main)}>{children}</div>
-                </Resizable.Pane>
-                <Resizable.Handle aria-label={`Resize ${inspector.label}`} />
-                <Resizable.Pane
-                  id="workbench-inspector"
-                  initialSizePercent={100 - mainPercent}
-                  minimumSizePercent={20}
-                  maximumSizePercent={70}
-                >
-                  <aside aria-label={inspector.label} {...stylex.props(styles.asideResizable)}>
-                    {inspector.content}
-                  </aside>
-                </Resizable.Pane>
-              </Resizable.Root>
-            </div>
-            <div {...stylex.props(styles.compactSplit)}>
-              <aside aria-label={inspector.label} {...stylex.props(styles.aside)}>
-                {inspector.content}
-              </aside>
-            </div>
-          </>
-        ) : (
-          <>
-            <div {...stylex.props(styles.main, inspector !== undefined && styles.obscured)}>{children}</div>
-            {inspector !== undefined && (
-              <aside aria-label={inspector.label} {...stylex.props(styles.aside)}>
-                {inspector.content}
-              </aside>
-            )}
-          </>
-        )}
+        <Resizable.Root disabled={!hasInspector} {...stylex.props(styles.split)}>
+          <Resizable.Pane
+            id={`${id}-main`}
+            initialSizePercent={64}
+            minimumSizePercent={30}
+            {...stylex.props(styles.pane, hasInspector ? styles.desktopOnly : styles.fullPane)}
+          >
+            {children}
+          </Resizable.Pane>
+          {inspector !== undefined && (
+            <>
+              <Resizable.Handle aria-label={`Resize ${inspector.label}`} {...stylex.props(styles.desktopOnly)} />
+              <Resizable.Pane
+                id={`${id}-inspector`}
+                initialSizePercent={36}
+                minimumSizePercent={20}
+                maximumSizePercent={70}
+                {...stylex.props(styles.pane, styles.compactInspector)}
+              >
+                <aside aria-label={inspector.label} {...stylex.props(styles.inspector)}>
+                  {inspector.content}
+                </aside>
+              </Resizable.Pane>
+            </>
+          )}
+        </Resizable.Root>
       </div>
     </div>
   );
@@ -159,12 +114,10 @@ export function Workbench({
 export function WorkbenchScroll({
   label,
   children,
-  isFlush = false,
   scrollRestorationId,
 }: {
   readonly label: string;
   readonly children: ReactNode;
-  readonly isFlush?: boolean;
   readonly scrollRestorationId?: string;
 }): ReactNode {
   const scroll = useScrollTabIndex<HTMLDivElement>();
@@ -176,7 +129,7 @@ export function WorkbenchScroll({
       aria-label={label}
       tabIndex={scroll.tabIndex}
       data-scroll-restoration-id={scrollRestorationId}
-      {...stylex.props(styles.scroll, isFlush && styles.flush)}
+      {...stylex.props(styles.scroll)}
     >
       {children}
     </div>

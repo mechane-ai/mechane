@@ -86,6 +86,15 @@ Only `resource.tsx` and `entrance.tsx` import `AsyncRegion` or `ContentReveal` i
 imports `LoadingScope`. Screens and console-views compose static placeholders and consume the resource boundary;
 they do not add their own loading clock, delay, or reveal. Use named feedback imports so these owners remain explicit.
 
+On a change of destination, remove the outgoing content and its actions from the changing region on the first
+rendered frame. Count a different record or view selected through the URL as a new destination. Keep shared shell
+controls mounted. Hold the destination module or first read pending, navigate by link and history, and inspect the
+region before resolving it. Placeholder timing cannot prolong the previous destination.
+
+The Console shell renders each workspace destination. Its route declarations describe paths, search and metadata.
+Omit empty route components. TanStack Start splits even a component returning null into a module that blocks
+navigation while it loads.
+
 Changing loading identity resets pending presentation without keying or remounting ready children. Skeleton text
 reserves inherited line boxes; tables and their placeholders share column layout definitions. Generic components do
 not inspect document startup markers or router state. Keep the same view's content, viewport, and controls mounted

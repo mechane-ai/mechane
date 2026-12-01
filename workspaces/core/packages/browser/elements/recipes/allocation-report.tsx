@@ -5,7 +5,7 @@ import { BreakdownBar, BridgeChart } from '@mechane-ai/elements/charts/cartesian
 import type { BridgeStep, ChartReferenceLine } from '@mechane-ai/elements/charts/cartesian';
 import { FlowDiagram } from '@mechane-ai/elements/charts/graph';
 import type { FlowLink, FlowNode } from '@mechane-ai/elements/charts/graph';
-import { PageContent, PageLayout } from '@mechane-ai/elements/layout';
+import { PageInset, PageLayout } from '@mechane-ai/elements/layout';
 
 type AllocationPart = { readonly id: string; readonly label: string; readonly amount: number };
 
@@ -84,8 +84,8 @@ export function AllocationReport({
   ];
 
   return (
-    <PageLayout title={title} showNavigation={false}>
-      <PageContent>
+    <PageLayout title={title}>
+      <PageInset>
         <Stack>
           <BreakdownBar
             title={`${totalLabel}: ${formatValue({ value: total, locale, format: valueFormat })}`}
@@ -117,7 +117,7 @@ export function AllocationReport({
             />
           )}
         </Stack>
-      </PageContent>
+      </PageInset>
     </PageLayout>
   );
 }

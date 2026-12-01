@@ -1,6 +1,6 @@
 import { CopyValue } from '@mechane-ai/elements';
 import { EmptyState } from '@mechane-ai/elements/feedback';
-import { Workbench, WorkbenchScroll } from '@mechane-ai/elements/layout';
+import { PageInset, Workbench, WorkbenchScroll } from '@mechane-ai/elements/layout';
 import type { ConsoleData, ManagedSession, ReadRequest } from '@mechane/console-data';
 import {
   EvidenceDetailsPlaceholder,
@@ -51,7 +51,6 @@ export function ManagedSessionEvidence({ data, read, agentId, sessionId, locatio
       kind="sessionEvidence"
       location={location}
       showQuery={!isDetail}
-      showNavigation={!isDetail}
       title={read.kind === 'ready' ? `Evidence · ${read.value.title ?? read.value.agentName}` : 'Evidence'}
       leading={
         <RouteLink
@@ -98,7 +97,9 @@ export function ManagedSessionEvidence({ data, read, agentId, sessionId, locatio
               ) : request.kind === 'sessionEvidence' ? (
                 <SessionCaptures data={data} location={location} scope={scope} request={request} />
               ) : (
-                <SessionCapture key={request.id} data={data} scope={scope} request={request} />
+                <PageInset>
+                  <SessionCapture key={request.id} data={data} scope={scope} request={request} />
+                </PageInset>
               )}
             </WorkbenchScroll>
           </Workbench>

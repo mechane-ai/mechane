@@ -179,9 +179,9 @@ input limits, and readable fallbacks.
 
 Choose the
 [containing task and layout](https://github.com/mechane-ai/mechane/blob/main/workspaces/core/docs/visual-system.md#composition-decisions)
-before adding a surface. Stack related page sections. `PageContent` insets content, `PageSection` combines inset content
-with full-width finite rows, and `CollectionLayout` gives a primary collection its available height. Dialogs, inspectors
-and structured message Cards retain their own containing width. `Panel` bounds an independent unit.
+before adding a surface. Stack related page sections. `PageInset` insets a form or prose. `PageSection` gives its
+heading and children the full pane width, and `CollectionLayout` gives a primary collection its available height.
+Dialogs, inspectors and structured message Cards retain their own containing width. `Panel` bounds an independent unit.
 
 Use Elements' `render` composition and named variants for appearance. Native attributes, events, and refs remain
 available. Typed `xstyle` inputs permit placement styles compiled by the application's StyleX setup. Applications own
@@ -199,7 +199,8 @@ supplies the same gap between these targets as between the primary links. Supply
 `Avatar` supports `shape="circle"` for an initials or photo trigger. Applications supply selection, URLs, native link
 handlers, and action callbacks. Omit the rail for a sidebar that collapses to page icons.
 `SidebarFooter layout="navigation"` holds persistent controls in the contextual sidebar and reserves their intrinsic
-height while its pages scroll independently.
+height while its pages scroll independently. Put the workspace selector in `AppShell.sidebarControls`. The shell aligns
+controls with navigation rows, hides them when collapsed to icons and shows them in the phone drawer.
 
 Use `PageLayout` for a screen. Give it the page title, actions, and optional `navigation` with the destination links,
 selected ID, and view actions. The toolbar and navigation keep their natural height above the scrolling body. Wrap each
@@ -219,11 +220,11 @@ Navigation closes the mobile drawer and preserves focus set by the destination. 
 `AppShell shouldFocus` temporarily hides navigation while retaining its expansion state. `ViewStack.Panel` keeps
 inactive content mounted and measurable but removes it from keyboard and assistive-technology navigation. The
 application owns which view is active and when to unmount it; use this for a draft or reading position that must survive
-inspection. `WorkbenchScroll` requires an accessible `label`; its `isFlush` mode leaves list insets to the table. Its
-`scrollRestorationId` identifies the actual scroll region for application-owned restoration. Layout wrappers leave
-sequential keyboard navigation to their controls. Tables and viewers add a named scroll stop when overflow needs one.
-Interactive charts have one Tab stop, a local datum cursor, and arrow-key inspection. Enter or Space activates supplied
-selection; Escape dismisses the readout while retaining the cursor.
+inspection. `WorkbenchScroll` requires an accessible `label`; its contents fill the pane, and table cells own their
+insets. Its `scrollRestorationId` identifies the actual scroll region for application-owned restoration. Layout wrappers
+leave sequential keyboard navigation to their controls. Tables and viewers add a named scroll stop when overflow needs
+one. Interactive charts have one Tab stop, a local datum cursor, and arrow-key inspection. Enter or Space activates
+supplied selection; Escape dismisses the readout while retaining the cursor.
 
 Change callbacks receive the UI SDK's change details after the value. `details.reason` names what happened, such as
 `input-change`, `clear-press` or `item-press`, and `details.source` says whether a pointer, the keyboard, an agent or
@@ -293,14 +294,14 @@ Use a chart's `report` input for a self-contained analytical report with a compa
 summary choices, scoped actions and matching placeholders, with links to the maintained examples. Embedded charts use
 their ordinary frame within the containing region. The application owns periods, aggregates, coverage and read state.
 
-Keep full-width tables outside `PageContent` so their cell insets remain the only gutter. `PageSection` owns the inset
-for its optional `summary` and leaves its `breakdown` full width. Pass summary content directly; omit it when a section
-contains only rows. Absent, `null` and `false` summaries reserve no empty space. `ContentTabs` uses `defaultSelectedId`
-for an initial local choice. Give shareable views real links in the navigation slot on `PageLayout` or
-`RecordPage.Layout`. `SettingsSection` keeps wide tables inside their scroll region, and `SettingsRow` aligns labels and
-controls. Use `isPlaceholder` on a decorative row without a control ID; ready rows require a real `controlId` for their
-label. `FormActions` owns submission rows and their internal spacing. The enclosing section owns the gap before and
-after the actions.
+Keep full-width tables outside `PageInset` so their cell insets remain the only gutter. `PageSection` owns the inset for
+its optional `summary`. Pass the table as ordinary children. Its scroll viewport and the heading extend to both section
+edges. Wrap a standalone form or prose in `ReadingColumn` to set a centered reading measure. Absent, `null` and `false`
+summaries reserve no empty space. `ContentTabs` uses `defaultSelectedId` for an initial local choice. Give shareable
+views real links in the navigation slot on `PageLayout` or `RecordPage.Layout`. `SettingsSection` keeps wide tables
+inside their scroll region, and `SettingsRow` aligns labels and controls. Use `isPlaceholder` on a decorative row
+without a control ID; ready rows require a real `controlId` for their label. `FormActions` owns submission rows and
+their internal spacing. The enclosing section owns the gap before and after the actions.
 
 Elements 0.29 removes `ReportSection`. Move its metric summary into the explanatory chart's `report.summary` or
 `report.seriesValues`. Use ordinary `Stack` composition when content already belongs to an existing region.

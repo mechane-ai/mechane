@@ -38,7 +38,10 @@ Use the public `docs/visual-system.md#composition-decisions` as the shared compo
 Colocated guidance names the containing task, its inset and scroll owner, and the nearby alternative that changes behavior.
 Use ordinary stacked sections as the default for related page content. A Panel or report frame needs a bounded unit.
 Show full-width tables within their containing task region and inset chart content in the existing layout examples.
-Review the actual composition before adding another surface or layout API.
+Review the actual composition before adding another surface or layout API. Express a recurring role through a named
+slot when the library owns its behavior. Give exceptional geometry an explicit call such as `ReadingColumn`.
+Review the default call beside the exception. If callers must coordinate unrelated styling flags or remember a
+prose-only prohibition to get the documented result, revise the API and its types before adding instructions.
 
 Make the complete report, primary collection and record examples the starting points for new pages. Their stories
 show the containing task, scoped controls, pending and unavailable states, and the component owning width and scrolling.
@@ -61,9 +64,11 @@ contents. Show wrapping and coarse-pointer targets beside the default compositio
 shared recipe; it does not propagate through the page or report. Keep the caption quiet inside its one subtle frame,
 while preserving page insets and full-width table breakdowns. Charts expose exact values through inspection and accessible values without adding default dialog controls.
 
-The chart report examples in `layout/src/page-content.stories.tsx` place summaries inside their explanatory charts.
-The PageSection examples in `layout/src/collection-layout.stories.tsx` document one inset summary followed by full-width rows,
-including a section without a summary. Pass content directly to the summary slot; do not nest PageContent inside it.
+The chart report examples in `layout/src/page-inset.stories.tsx` place summaries inside their explanatory charts.
+The PageSection examples in `layout/src/collection-layout.stories.tsx` document one inset summary followed by rows.
+Show full-width rows through ordinary children, including in a section without a summary. Pass inset summary content
+directly to the summary slot. Recipes, use and review skills must demonstrate the same ownership as the default
+public composition. Verify it in the report and persistent navigation stories at desktop and phone widths.
 The Metric examples in `collections/src/record-details.stories.tsx` document formatted values, qualifications,
 pending geometry and passive trends. Review the populations and time windows in the consuming application.
 
@@ -102,6 +107,7 @@ Keep component guidance beside its owner; the Console guide explains application
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 
+- ast-grep `ui-page-surface-nesting` (074): enforced
 - ast-grep `ui-chart-caption-role` (074): enforced
 
 <!-- End of the generated block. -->

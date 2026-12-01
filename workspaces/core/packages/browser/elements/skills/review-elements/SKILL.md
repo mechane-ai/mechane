@@ -32,7 +32,9 @@ Hold a slow read, fail one, and return an empty result.
 - A refresh keeps the last result, its focus and any draft on screen, with progress or the failure beside it.
 - A failed first read shows a `Notice` with Retry in place. A successful empty result shows an `EmptyState`.
 - Each failure has one presentation. Not a banner and a toast for the same error.
-- Navigate away mid-read. A late response must not replace the new selection's content.
+- Hold a destination read or route module open. Activate its link, then try Back and Forward. On the first rendered
+  frame the old heading, rows and record actions have left the changing region, and the shell stays usable. Release
+  responses out of order and confirm only the current destination can appear. Repeat for a record selected by URL.
 - A pending save disables a second submit. A failed save keeps the draft.
 
 ## 3. Width and pointer
@@ -42,7 +44,10 @@ Check 360 pixels wide, a tablet width and a wide desktop.
 - The page never scrolls sideways. A wide table or plot scrolls inside its own region.
 - Toolbar actions wrap below their title. Long labels wrap or truncate with the full value available elsewhere.
 - With a coarse pointer, standalone controls give 44px targets and text fields use 16px text.
-- At a wide viewport, the right edges of a report header, its table and the pane line up.
+- Compare the left and right bounds of a section heading, its table and the containing pane. All three span the same
+  width, including at phone width. Compare text positions inside cells separately.
+- In the expanded sidebar and phone drawer, compare the workspace selector's outer edges with the surrounding navigation
+  row backgrounds. Collapse the sidebar and check the selector and its Tab stop disappear.
 
 ## 4. Theme and motion
 
@@ -121,15 +126,13 @@ and its readout.
 
 - **Zero floating clutter on hover.** Hovering table rows must not pop tooltips over adjacent rows, and hovering charts
   must use inline readouts that never obscure curves or clip at container edges.
-- **Aligned gutters.** Every section heading aligns vertically with its body content (`PageSection` insets `summary` and
-  `children` automatically; `breakdown` and `CollectionPage` tables span full width edge-to-edge).
 - **Zero card bloat.** Metrics use flat `MetricGrid`, lists use full-width `CollectionPage` / `DataTable`, and
   documentation renders flat—not inside stacked bordered `Panel` cards.
 - **Zero instructional slop.** Remove chart `description` text that explains how to hover/click or repeats the
-  title/legend/axes. Keep Overview focused on one glanceable metric strip and one primary visual.
+  title/legend/axes. Keep a dashboard’s charts and tables together when readers need them for the same comparison.
 - **Pinned shell & area-forking rail.** Scrolling `<main>` keeps the rail and sidebar fixed; rail icons fork top-level
-  areas rather than duplicating sidebar links; theme/environment controls live behind `railFooter` Settings with zero
-  `Sync` / `Refresh` clutter.
+  areas rather than duplicating sidebar links; theme/environment controls live behind `railFooter` Settings while
+  explicit refresh actions belong to the data they update.
 
 Not covered by this review: a real screen reader, a physical touch device and right-to-left text. Say so in the report
 unless you ran them.

@@ -7,6 +7,7 @@ import { Input, SettingsRow, SettingsSection, Switch } from '../../forms/src/ind
 import { PageNavigation } from '../../navigation/src/index.ts';
 import { AppShell } from './app-shell.tsx';
 import { ToolbarAction } from './page-toolbar.tsx';
+import { ReadingColumn } from './reading-column.tsx';
 import { RecordPage } from './record-page.tsx';
 import { Navigation, NavigationLink, SidebarLabel } from './sidebar.tsx';
 
@@ -27,7 +28,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Supported. RecordPage composes a record toolbar, focusable heading, content, and optional properties. Put Header and the main content inside Content, with Aside as its sibling inside Body. Body shares DetailPage sizing and wraps the aside when the columns no longer fit. Layout owns the back link and sidebar toggle across record read states. Applications supply routing, record data, actions, and titleRef when a completed route change should focus the heading. Use DetailPage alone when only a centered content container is needed. SettingsSection groups existing SettingsRow controls without a second card or row style; applications own drafts, labels, validation, and saving. Use Field for compact forms. PageNavigation links to independent pages using href and aria-current; optional onNavigate intercepts only unmodified activation. Use Tabs for panels within one page. The application supplies stable item IDs, selectedId, destinations, and navigation.',
+          'Supported. RecordPage composes a record toolbar, focusable heading, content, and optional properties. Put Header and the main content inside Content, with Aside as its sibling inside Body. Body shares ReadingColumn sizing and wraps the aside when the columns no longer fit. Layout owns the back link and sidebar toggle across record read states. Applications supply routing, record data, actions, and titleRef when a completed route change should focus the heading. Use ReadingColumn alone when only a centered content container is needed. SettingsSection groups existing SettingsRow controls without a second card or row style; applications own drafts, labels, validation, and saving. Use Field for compact forms. PageNavigation links to independent pages using href and aria-current; optional onNavigate intercepts only unmodified activation. Use Tabs for panels within one page. The application supplies stable item IDs, selectedId, destinations, and navigation.',
       },
     },
   },
@@ -63,55 +64,57 @@ function RecordExample(): ReactNode {
         backHref="#example-records"
         actions={<ToolbarAction icon={<Save size={16} aria-hidden />}>Save changes</ToolbarAction>}
       >
-        <RecordPage.Body>
-          <RecordPage.Content>
-            <RecordPage.Header
-              title="Release checklist"
-              description="A shared document for preparing the next release."
-              icon={<FileText size={24} />}
-              titleRef={titleRef}
-            />
-            {selectedId === 'overview' && (
-              <SettingsSection title="Document">
-                <SettingsRow label="Name" controlId="record-example-name">
-                  <Input id="record-example-name" defaultValue="Release checklist" />
-                </SettingsRow>
-                <SettingsRow label="Notify reviewers" controlId="record-example-notifications">
-                  <Switch.Root id="record-example-notifications" defaultChecked>
-                    <Switch.Thumb />
-                  </Switch.Root>
-                </SettingsRow>
-              </SettingsSection>
-            )}
-            {selectedId === 'history' && (
-              <Stack>
-                <Subheading>History</Subheading>
-                <Text>Version 3 · Release review completed</Text>
-                <Muted>Version 2 · Added publication steps</Muted>
+        <ReadingColumn>
+          <RecordPage.Body>
+            <RecordPage.Content>
+              <RecordPage.Header
+                title="Release checklist"
+                description="A shared document for preparing the next release."
+                icon={<FileText size={24} />}
+                titleRef={titleRef}
+              />
+              {selectedId === 'overview' && (
+                <SettingsSection title="Document">
+                  <SettingsRow label="Name" controlId="record-example-name">
+                    <Input id="record-example-name" defaultValue="Release checklist" />
+                  </SettingsRow>
+                  <SettingsRow label="Notify reviewers" controlId="record-example-notifications">
+                    <Switch.Root id="record-example-notifications" defaultChecked>
+                      <Switch.Thumb />
+                    </Switch.Root>
+                  </SettingsRow>
+                </SettingsSection>
+              )}
+              {selectedId === 'history' && (
+                <Stack>
+                  <Subheading>History</Subheading>
+                  <Text>Version 3 · Release review completed</Text>
+                  <Muted>Version 2 · Added publication steps</Muted>
+                </Stack>
+              )}
+              {selectedId === 'sharing' && (
+                <Stack>
+                  <Subheading>Sharing</Subheading>
+                  <Text>Example team can edit</Text>
+                  <Muted>Workspace members can view</Muted>
+                </Stack>
+              )}
+              <div>
+                <Button onClick={() => titleRef.current?.focus()}>Focus record title</Button>
+              </div>
+            </RecordPage.Content>
+            <RecordPage.Aside>
+              <Stack isCompact>
+                <Subheading>Owner</Subheading>
+                <Text>Example team</Text>
               </Stack>
-            )}
-            {selectedId === 'sharing' && (
-              <Stack>
-                <Subheading>Sharing</Subheading>
-                <Text>Example team can edit</Text>
-                <Muted>Workspace members can view</Muted>
+              <Stack isCompact>
+                <Subheading>Review</Subheading>
+                <Muted>Two reviewers can edit this document.</Muted>
               </Stack>
-            )}
-            <div>
-              <Button onClick={() => titleRef.current?.focus()}>Focus record title</Button>
-            </div>
-          </RecordPage.Content>
-          <RecordPage.Aside>
-            <Stack isCompact>
-              <Subheading>Owner</Subheading>
-              <Text>Example team</Text>
-            </Stack>
-            <Stack isCompact>
-              <Subheading>Review</Subheading>
-              <Muted>Two reviewers can edit this document.</Muted>
-            </Stack>
-          </RecordPage.Aside>
-        </RecordPage.Body>
+            </RecordPage.Aside>
+          </RecordPage.Body>
+        </ReadingColumn>
       </RecordPage.Layout>
     </AppShell>
   );
@@ -127,19 +130,21 @@ export const StackedProperties: Story = {
 export const WithoutProperties: Story = {
   render: () => (
     <RecordPage.Layout backLabel="Shared documents and review checklists" backHref="#example-documents">
-      <RecordPage.Body>
-        <RecordPage.Content>
-          <RecordPage.Header
-            title="An unusually long document title that remains readable when the window becomes narrow"
-            description="Without an aside, the document uses the full centered content width."
-          />
-          <SettingsSection title="Display name">
-            <SettingsRow label="Document name" controlId="single-column-name">
-              <Input id="single-column-name" defaultValue="Planning document" />
-            </SettingsRow>
-          </SettingsSection>
-        </RecordPage.Content>
-      </RecordPage.Body>
+      <ReadingColumn>
+        <RecordPage.Body>
+          <RecordPage.Content>
+            <RecordPage.Header
+              title="An unusually long document title that remains readable when the window becomes narrow"
+              description="Without an aside, the document uses the full centered content width."
+            />
+            <SettingsSection title="Display name">
+              <SettingsRow label="Document name" controlId="single-column-name">
+                <Input id="single-column-name" defaultValue="Planning document" />
+              </SettingsRow>
+            </SettingsSection>
+          </RecordPage.Content>
+        </RecordPage.Body>
+      </ReadingColumn>
     </RecordPage.Layout>
   ),
 };

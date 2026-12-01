@@ -133,6 +133,7 @@
 /lint/ast-grep/tests/ui-control-style-overrides.yml linguist-generated merge=ours
 /lint/ast-grep/tests/ui-hover-capability.yml linguist-generated merge=ours
 /lint/ast-grep/tests/ui-motion-properties.yml linguist-generated merge=ours
+/lint/ast-grep/tests/ui-page-surface-nesting.yml linguist-generated merge=ours
 /lint/ast-grep/tests/ui-visual-token-values-typescript.yml linguist-generated merge=ours
 /lint/ast-grep/tests/ui-visual-token-values.yml linguist-generated merge=ours
 /lint/ast-grep/tests/unit-number.yml linguist-generated merge=ours

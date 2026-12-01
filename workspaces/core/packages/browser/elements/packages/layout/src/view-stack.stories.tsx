@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { PromptInput } from '../../ai/src/index.ts';
 import { Button, Prose, Stack } from '../../core/src/index.ts';
 import { AppShell } from './app-shell.tsx';
+import { PageInset } from './page-inset.tsx';
 import { PageLayout } from './page-layout.tsx';
 import { ToolbarAction } from './page-toolbar.tsx';
 import { Navigation, NavigationItem, NavigationSection } from './sidebar.tsx';
@@ -48,12 +49,14 @@ function Example(): ReactNode {
           <PageLayout title="Project assistant">
             <Workbench>
               <WorkbenchScroll label="Conversation" scrollRestorationId="example-conversation">
-                <Stack>
-                  <Prose>The recorded result is ready to inspect.</Prose>
-                  <div>
-                    <Button onClick={() => setFocused(true)}>Open run</Button>
-                  </div>
-                </Stack>
+                <PageInset>
+                  <Stack>
+                    <Prose>The recorded result is ready to inspect.</Prose>
+                    <div>
+                      <Button onClick={() => setFocused(true)}>Open run</Button>
+                    </div>
+                  </Stack>
+                </PageInset>
               </WorkbenchScroll>
               <WorkbenchFooter>
                 <PromptInput
@@ -71,12 +74,13 @@ function Example(): ReactNode {
           <>
             <PageLayout
               title="Run details"
-              showNavigation={false}
               leading={<ToolbarAction onClick={() => setFocused(false)}>Back</ToolbarAction>}
             >
               <Workbench>
                 <WorkbenchScroll label="Run details">
-                  <Prose>This detail uses the full application width. The conversation remains mounted.</Prose>
+                  <PageInset>
+                    <Prose>This detail uses the full application width. The conversation remains mounted.</Prose>
+                  </PageInset>
                 </WorkbenchScroll>
               </Workbench>
             </PageLayout>

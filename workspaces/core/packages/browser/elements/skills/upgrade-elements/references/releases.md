@@ -2,6 +2,22 @@
 
 Newest first. Each section lists what an application must change, then what it may adopt.
 
+## 0.65.0
+
+- Remove `showNavigation` from page toolbars. In a workspace, the shell supplies navigation alongside a leading back
+  action. Standalone pages and the shell's focus mode automatically omit the toggle.
+- Provide a table, calendar grid or other full-width surface as `PageSection` children. Move a former `breakdown` value
+  into children. Use `summary` for inset metrics. Wrap a form or reading block that relied on the old child inset in
+  `PageInset`. Replace an existing `PageContent` wrapper with `PageInset` only where a local inset is intended.
+- Remove wide or full-bleed `DetailPage` wrappers. Put sections directly in the layout. Replace centered `DetailPage`
+  uses with `ReadingColumn` when the content needs a bounded line length.
+- Remove `isFlush` from `WorkbenchScroll`. Its children and `RecordPage.Body` now span their pane. Wrap only the leaf
+  form or explanation in `PageInset` when it needs space.
+- Supply an inspector to `Workbench` when it is needed. Its desktop split is resizable by default. Remove `isResizable`
+  and `inspectorInitialPercent`. Use `PageInset` for inset text inside the inspector.
+- Move workspace selectors into `AppShell.sidebarControls`. The shell aligns controls with the navigation rows and
+  handles the collapsed sidebar and the phone drawer.
+
 ## 0.49.1
 
 Fixes from the first essay ported onto the teaching layers. No import changes. An essay written for 0.48 type checks

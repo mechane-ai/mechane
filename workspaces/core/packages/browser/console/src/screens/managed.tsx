@@ -1,6 +1,6 @@
 import { Status } from '@mechane-ai/elements';
 import { Skeleton } from '@mechane-ai/elements/feedback';
-import { ToolbarAction, Workbench, WorkbenchScroll } from '@mechane-ai/elements/layout';
+import { PageInset, ToolbarAction, Workbench, WorkbenchScroll } from '@mechane-ai/elements/layout';
 import type { ConsoleData, ManagedAgent } from '@mechane/console-data';
 import {
   CreateEnvironmentForm,
@@ -71,20 +71,22 @@ function AgentDirectory({ data, location, navigate }: ManagedProps): ReactNode {
       }
     >
       <Workbench>
-        <WorkbenchScroll label="Agents" isFlush={!isCreating}>
+        <WorkbenchScroll label="Agents">
           {isCreating ? (
-            <StartAgentForm
-              isPending={command.pending !== undefined}
-              error={command.error}
-              onCancel={() => setCreating(false)}
-              onStart={(input) =>
-                command.run(
-                  'create',
-                  () => data.managed.createAgent(input),
-                  (agent) => open(agent.id),
-                )
-              }
-            />
+            <PageInset>
+              <StartAgentForm
+                isPending={command.pending !== undefined}
+                error={command.error}
+                onCancel={() => setCreating(false)}
+                onStart={(input) =>
+                  command.run(
+                    'create',
+                    () => data.managed.createAgent(input),
+                    (agent) => open(agent.id),
+                  )
+                }
+              />
+            </PageInset>
           ) : (
             <ResourceView state={agents} label="Loading agents" placeholder={<ManagedListPlaceholder kind="agents" />}>
               {(page, notice) => (
@@ -243,9 +245,11 @@ function AgentSessions({
 
   return (
     <Workbench>
-      <WorkbenchScroll isFlush={!isCreating} label={isCreating ? 'New session' : 'Sessions'}>
+      <WorkbenchScroll label={isCreating ? 'New session' : 'Sessions'}>
         {isCreating ? (
-          <SessionCreation data={data} agentId={agent.id} onCancel={onCancel} onCreated={open} />
+          <PageInset>
+            <SessionCreation data={data} agentId={agent.id} onCancel={onCancel} onCreated={open} />
+          </PageInset>
         ) : (
           <ResourceView
             state={sessions}

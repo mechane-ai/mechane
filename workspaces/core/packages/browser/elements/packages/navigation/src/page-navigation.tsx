@@ -4,6 +4,7 @@ import type { ReactNode } from 'react';
 import { RouteLink } from '../../core/src/index.ts';
 import { headerStyles } from '../../foundations/src/header-styles.ts';
 import { colors, spacing } from '../../foundations/src/tokens.stylex.ts';
+import { isCurrentPageClick } from './current-page-click.ts';
 import { tabStyles } from './tab-styles.ts';
 
 const styles = stylex.create({
@@ -81,14 +82,7 @@ export function PageNavigation<ItemId extends string>({
             aria-current={item.id === selectedId ? 'page' : undefined}
             {...stylex.props(tabStyles.item)}
             onClick={(event) => {
-              if (onNavigate === undefined || event.defaultPrevented || event.button !== 0) {
-                return;
-              }
-
-              const hasCommandModifier = event.metaKey || event.ctrlKey;
-              const hasAlternateModifier = event.shiftKey || event.altKey;
-
-              if (hasCommandModifier || hasAlternateModifier) {
+              if (onNavigate === undefined || event.defaultPrevented || !isCurrentPageClick(event)) {
                 return;
               }
 

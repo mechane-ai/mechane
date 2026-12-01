@@ -1,3 +1,4 @@
+export { isCurrentPageClick } from './current-page-click.ts';
 export { Kbd, Breadcrumb } from './navigation.tsx';
 export type { PageNavigationItem, PageNavigationProps, PageNavigationPlaceholderProps } from './page-navigation.tsx';
 export { PageNavigation, PageNavigationPlaceholder } from './page-navigation.tsx';

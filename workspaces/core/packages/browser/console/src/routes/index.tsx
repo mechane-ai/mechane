@@ -23,5 +23,4 @@ export const Route = createFileRoute('/')({
     ...(typeof search['page'] === 'string' ? { page: search['page'] } : {}),
     ...viewSearch(search['view']),
   }),
-  component: () => null,
 });

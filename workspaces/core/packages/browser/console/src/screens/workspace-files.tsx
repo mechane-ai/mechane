@@ -1,5 +1,5 @@
 import { Notice } from '@mechane-ai/elements/feedback';
-import { PageLayout, ToolbarAction, Workbench, WorkbenchScroll } from '@mechane-ai/elements/layout';
+import { PageInset, PageLayout, ToolbarAction, Workbench, WorkbenchScroll } from '@mechane-ai/elements/layout';
 import { problemMessage } from '@mechane/console-data';
 import type { ConsoleData, ManagedFile } from '@mechane/console-data';
 import { ManagedFileList, ManagedFileListPlaceholder, SessionPagination, UploadFileForm } from '@mechane/console-views';
@@ -87,20 +87,22 @@ export function WorkspaceFiles({
       }
     >
       <Workbench>
-        <WorkbenchScroll label="Files" isFlush={!isUploading}>
+        <WorkbenchScroll label="Files">
           {isUploading ? (
-            <UploadFileForm
-              isPending={uploadCommand.pending !== undefined}
-              error={uploadCommand.error}
-              onCancel={() => setUploading(false)}
-              onUpload={(file) =>
-                uploadCommand.run(
-                  'upload-file',
-                  () => data.managed.uploadFile({ file }),
-                  () => setUploading(false),
-                )
-              }
-            />
+            <PageInset>
+              <UploadFileForm
+                isPending={uploadCommand.pending !== undefined}
+                error={uploadCommand.error}
+                onCancel={() => setUploading(false)}
+                onUpload={(file) =>
+                  uploadCommand.run(
+                    'upload-file',
+                    () => data.managed.uploadFile({ file }),
+                    () => setUploading(false),
+                  )
+                }
+              />
+            </PageInset>
           ) : (
             <ResourceView state={files} label="Loading files" placeholder={<ManagedFileListPlaceholder />}>
               {(page, notice) => (

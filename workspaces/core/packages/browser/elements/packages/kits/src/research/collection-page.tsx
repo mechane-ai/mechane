@@ -1,5 +1,5 @@
 import * as stylex from '@stylexjs/stylex';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
 import {
   CollectionToolbar,
@@ -14,29 +14,19 @@ import type {
   DataTableRowAction,
   DataTableSort,
   DataTableSortDetails,
-  TableFilterDimension,
-  TableQueryException,
+  LocalTableQuery,
 } from '../../../collections/src/index.ts';
 import { SectionHeading } from '../../../core/src/index.ts';
 import { AsyncRegion, Notice } from '../../../feedback/src/index.ts';
 import { SegmentedControl } from '../../../forms/src/index.ts';
-import { CollectionLayout, PageContent, PageLayout, Workbench } from '../../../layout/src/index.ts';
+import { CollectionLayout, PageInset, PageLayout, Workbench } from '../../../layout/src/index.ts';
 
 const styles = stylex.create({
   frame: { flex: '1 1 auto', minWidth: 0, minHeight: 0, display: 'flex', flexDirection: 'column' },
   section: { minWidth: 0, display: 'flex', flexDirection: 'column' },
 });
 
-const editableTags = new Set(['INPUT', 'TEXTAREA', 'SELECT']);
 const DEFAULT_PLACEHOLDER_ROWS = 8;
-
-function isEditableElement(target: EventTarget | null): boolean {
-  if (!(target instanceof HTMLElement)) {
-    return false;
-  }
-
-  return target.isContentEditable || editableTags.has(target.tagName);
-}
 
 export type CollectionStatus = 'loading' | 'ready' | 'failed';
 
@@ -65,9 +55,9 @@ type SharedCollectionProps<Row extends object> = SortableColumns<Row> & {
   readonly rows: ReadonlyArray<Row>;
   readonly getRowId: (row: Row) => string;
   /** Local full-text search accessor, or an explicit exception reason when search is omitted. */
-  readonly search: ((row: Row) => string) | TableQueryException;
+  readonly search: LocalTableQuery<Row>['search'];
   /** Local filter dimensions rendered in the top toolbar filter menu, or an explicit exception reason. */
-  readonly filters: ReadonlyArray<TableFilterDimension<Row>> | TableQueryException;
+  readonly filters: LocalTableQuery<Row>['filters'];
   /** Optional custom row transformer (e.g. sorting) applied after local search and filtering. */
   readonly transformRows?: (rows: ReadonlyArray<Row>) => ReadonlyArray<Row>;
   /** Optional segmented scopes (e.g. Active / All) that partition rows before local search and filtering. */
@@ -90,7 +80,6 @@ export type CollectionPageProps<Row extends object> = SharedCollectionProps<Row>
   readonly navigation?: ComponentProps<typeof PageLayout>['navigation'];
   /** Optional right-hand inspector pane rendered inside a resizable Workbench split when open. */
   readonly inspector?: { readonly label: string; readonly content: ReactNode } | undefined;
-  readonly inspectorInitialPercent?: number | undefined;
 };
 
 export type CollectionSectionProps<Row extends object> = SharedCollectionProps<Row> & {
@@ -119,8 +108,7 @@ function useCollectionFrame<Row extends object>({
   status = 'ready',
   failure,
   placeholderRows = DEFAULT_PLACEHOLDER_ROWS,
-  hasGlobalShortcuts,
-}: SharedCollectionProps<Row> & { readonly hasGlobalShortcuts: boolean }) {
+}: SharedCollectionProps<Row>) {
   const isLoading = status === 'loading';
   const isFailed = status === 'failed';
   const isReady = status === 'ready';
@@ -154,8 +142,7 @@ function useCollectionFrame<Row extends object>({
   const {
     actions: controlActions,
     chips,
-    onKeyDown,
-    openSearch,
+    findRegion,
   } = useCollectionControls({
     label: `${title} controls`,
     ...(query.search !== undefined && { search: query.search }),
@@ -163,28 +150,6 @@ function useCollectionFrame<Row extends object>({
     isPlaceholder: isLoading,
     isReady,
   });
-
-  const shouldBindShortcuts = hasGlobalShortcuts && isReady && query.search !== undefined;
-
-  useEffect(() => {
-    if (!shouldBindShortcuts) {
-      return;
-    }
-
-    function handleKeyDown(event: KeyboardEvent): void {
-      const isSlash = event.key === '/' && !isEditableElement(event.target);
-      const isModF = event.key.toLowerCase() === 'f' && (event.metaKey || event.ctrlKey);
-
-      if (isSlash || isModF) {
-        event.preventDefault();
-        openSearch();
-      }
-    }
-
-    globalThis.addEventListener('keydown', handleKeyDown);
-
-    return () => globalThis.removeEventListener('keydown', handleKeyDown);
-  }, [shouldBindShortcuts, openSearch]);
 
   const visibleRows = transformRows === undefined ? query.rows : transformRows(query.rows);
   const tableCaption = caption ?? title;
@@ -222,9 +187,9 @@ function useCollectionFrame<Row extends object>({
   );
 
   const failureContent = failure ?? (
-    <PageContent>
+    <PageInset>
       <Notice hasError>Could not load {title.toLowerCase()}.</Notice>
-    </PageContent>
+    </PageInset>
   );
 
   const content = isLoading ? (
@@ -239,7 +204,7 @@ function useCollectionFrame<Row extends object>({
     scopeControl,
     controlActions,
     chips,
-    onKeyDown,
+    findRegion,
     content,
     frameProps: {
       search: hasSearchCapability ? (true as const) : search,
@@ -255,12 +220,9 @@ function useCollectionFrame<Row extends object>({
  * resizable `Workbench` inspector.
  */
 export function CollectionPage<Row extends object>(props: CollectionPageProps<Row>): ReactNode {
-  const { title, navigation, actions, notice, inspector, inspectorInitialPercent = 40 } = props;
+  const { title, navigation, actions, notice, inspector } = props;
 
-  const { scopeControl, controlActions, chips, onKeyDown, content, frameProps } = useCollectionFrame({
-    ...props,
-    hasGlobalShortcuts: true,
-  });
+  const { scopeControl, controlActions, chips, findRegion, content, frameProps } = useCollectionFrame(props);
 
   const hasNotice = notice !== undefined && notice !== null;
 
@@ -276,7 +238,7 @@ export function CollectionPage<Row extends object>(props: CollectionPageProps<Ro
     <CollectionLayout
       header={
         <>
-          {hasNotice && <PageContent>{notice}</PageContent>}
+          {hasNotice && <PageInset>{notice}</PageInset>}
           {chips !== false && <CollectionToolbar label="Applied filters">{chips}</CollectionToolbar>}
         </>
       }
@@ -287,15 +249,25 @@ export function CollectionPage<Row extends object>(props: CollectionPageProps<Ro
 
   return (
     <TableQueryFrame {...frameProps}>
-      <section {...stylex.props(styles.frame)} onKeyDown={onKeyDown}>
-        <PageLayout title={title} actions={headerActions} navigation={navigation}>
-          {inspector === undefined ? (
-            body
-          ) : (
-            <Workbench isResizable inspectorInitialPercent={inspectorInitialPercent} inspector={inspector}>
-              {body}
-            </Workbench>
-          )}
+      <section {...findRegion} {...stylex.props(styles.frame)}>
+        <PageLayout
+          title={title}
+          actions={headerActions}
+          navigation={
+            navigation === undefined
+              ? undefined
+              : {
+                  ...navigation,
+                  actions: (
+                    <>
+                      {controlActions}
+                      {navigation.actions}
+                    </>
+                  ),
+                }
+          }
+        >
+          <Workbench inspector={inspector}>{body}</Workbench>
         </PageLayout>
       </section>
     </TableQueryFrame>
@@ -309,16 +281,13 @@ export function CollectionPage<Row extends object>(props: CollectionPageProps<Ro
 export function CollectionSection<Row extends object>(props: CollectionSectionProps<Row>): ReactNode {
   const { id, title, meta, actions, notice } = props;
 
-  const { scopeControl, controlActions, chips, onKeyDown, content, frameProps } = useCollectionFrame({
-    ...props,
-    hasGlobalShortcuts: false,
-  });
+  const { scopeControl, controlActions, chips, findRegion, content, frameProps } = useCollectionFrame(props);
 
   const hasNotice = notice !== undefined && notice !== null;
 
   return (
     <TableQueryFrame {...frameProps}>
-      <section aria-label={title} {...stylex.props(styles.section)} onKeyDown={onKeyDown}>
+      <section {...findRegion} aria-label={title} {...stylex.props(styles.section)}>
         <SectionHeading
           {...(id !== undefined && { id })}
           title={title}
@@ -331,7 +300,7 @@ export function CollectionSection<Row extends object>(props: CollectionSectionPr
             </>
           }
         />
-        {hasNotice && <PageContent>{notice}</PageContent>}
+        {hasNotice && <PageInset>{notice}</PageInset>}
         {chips !== false && <CollectionToolbar label="Applied filters">{chips}</CollectionToolbar>}
         {content}
       </section>

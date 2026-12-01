@@ -75,7 +75,29 @@ export async function consoleRetainsRecordsThroughRefreshFailure({ stack }: Scen
 
       assert.equal(refreshed.status(), HttpStatusCode.Ok);
       await retry.waitFor({ ...ready, state: 'hidden' });
-      await row.click();
+
+      const destination = Promise.withResolvers<void>();
+
+      function isDestinationRequest(url: URL): boolean {
+        return url.pathname.endsWith('.js') || url.pathname === `/console-api/v1/sessions/${session.id}`;
+      }
+
+      await page.route(isDestinationRequest, async (route) => {
+        await destination.promise;
+        await route.continue();
+      });
+
+      try {
+        await row.click();
+        await page.waitForURL((url) => url.pathname.endsWith(`/${session.id}`), ready);
+        await page.evaluate('new Promise(resolve => requestAnimationFrame(resolve))');
+        assert.equal(await row.isVisible(), false, 'The previous list stayed visible at the session URL');
+        assert.equal(await page.getByRole('link', { name: 'Files', exact: true }).isVisible(), true);
+      } finally {
+        destination.resolve();
+        await page.unrouteAll({ behavior: 'wait' });
+      }
+
       await page.getByRole('textbox', { name: 'Message this session', exact: true }).waitFor(ready);
     },
   });

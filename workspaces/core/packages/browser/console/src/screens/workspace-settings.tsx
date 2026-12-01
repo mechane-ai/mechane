@@ -2,7 +2,7 @@ import { Button, Muted, Stack, TextLink } from '@mechane-ai/elements';
 import { Details } from '@mechane-ai/elements/collections';
 import { Notice } from '@mechane-ai/elements/feedback';
 import { SettingsSection } from '@mechane-ai/elements/forms';
-import { DetailPage, PageLayout } from '@mechane-ai/elements/layout';
+import { PageLayout, ReadingColumn } from '@mechane-ai/elements/layout';
 import { browserAuthenticationMessage, completeBrowserAuthentication } from '@mechane/console-data';
 import type { ConsoleData, ViewerSession } from '@mechane/console-data';
 import { BrowserAuthenticationPath } from '@mechane/protocol';
@@ -66,7 +66,7 @@ export function WorkspaceSettings({
 
   return (
     <PageLayout title="Settings">
-      <DetailPage>
+      <ReadingColumn>
         <Stack>
           <SettingsSection title="Workspace">
             <Details items={[{ label: 'Name', value: workspace.name }]} />
@@ -101,7 +101,7 @@ export function WorkspaceSettings({
           </SettingsSection>
           <DataStatus data={data} />
         </Stack>
-      </DetailPage>
+      </ReadingColumn>
     </PageLayout>
   );
 }
