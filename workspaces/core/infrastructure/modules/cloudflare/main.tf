@@ -4,8 +4,13 @@ locals {
   use_cloudflare_sandboxes = var.sandboxes.provider == "cloudflare"
 
   sandbox_variables = local.use_cloudflare_sandboxes ? {
-    MECHANE_SANDBOX_PROVIDER         = "container"
-    MECHANE_CONTAINER_IMAGE          = mechane_cloudflare_container_image.guest[0].image
+    MECHANE_SANDBOX_PROVIDER = "container"
+    MECHANE_CONTAINER_IMAGE = format(
+      "registry.cloudflare.com/%s/%s@%s",
+      mechane_cloudflare_container_image.guest[0].account_id,
+      mechane_cloudflare_container_image.guest[0].repository,
+      mechane_cloudflare_container_image.guest[0].digest,
+    )
     MECHANE_CONTAINER_INSTANCE_TYPE  = var.sandboxes.instance_type
     MECHANE_SANDBOX_HOSTS            = jsonencode(var.sandboxes.additional_hosts)
     MECHANE_SANDBOX_TOOLS            = jsonencode(var.sandboxes.additional_tools)
@@ -137,6 +142,10 @@ resource "mechane_cloudflare_container_image" "guest" {
   source_sha256 = local.installation.guest.sha256
   digest        = local.installation.guest.digest
   depends_on    = [cloudflare_worker.service]
+
+  lifecycle {
+    create_before_destroy = true
+  }
 }
 
 resource "cloudflare_workers_cron_trigger" "control_delivery" {

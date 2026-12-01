@@ -45,6 +45,20 @@ or unclassified step requires the operator record below, even if an earlier depl
 left the old Worker serving. A rolling database change can still share a deployment with a guest change that needs its
 own protection.
 
+## Guest image updates
+
+On Cloudflare's Durable Object scheduling policy, a same-owner update selects the target digest at the next machine
+start. Running guests keep the image they started with. An installation can enable this rollout after observing a
+physical guest loss and successful recovery on the hosted provider, with that proof bound to the qualified release and
+guest digest. Each changed target must also pass the artifact recovery scenarios on its own release bytes.
+
+Let a busy legacy guest finish on its original image or request its normal checkpoint and stop. Use the installed work
+[replacement request](../packages/shared/sandbox-wire/src/managed-work.ts) when an installation operator needs to
+replace an eligible guest immediately. Specify the current session, allocation, physical machine, confirmed image
+digest, and committed workspace generation. Refresh the current identity after a stale request. Keep the ordinary stop
+path for a legacy guest or an active file-recovery operation. Recovery retains the session and starts its next
+allocation from the committed files.
+
 ## Cutover
 
 Use a forward-only cutover when an authorized change replaces an execution owner or narrows stored data. Preserve actual
@@ -70,8 +84,8 @@ code-only rollback, and an old committed head is not evidence that newer live wr
 
 ## Stopping
 
-Fence new execution before replacing a guest image or stopping a retained installation. Enumerate held capacity owners
-through authenticated `GET /internal/sandbox-owners`. Request each environment's stop through
+Fence new execution before stopping a retained installation or performing a fenced cutover. Enumerate held capacity
+owners through authenticated `GET /internal/sandbox-owners`. Request each environment's stop through
 `POST /internal/sandboxes/WORKSPACE_ID/MECH_ID/stop` at its sandbox origin using the service credential.
 
 Retain the returned `operation_id`. Passively inspect `GET /internal/sandboxes/WORKSPACE_ID/MECH_ID/stop/OPERATION_ID`

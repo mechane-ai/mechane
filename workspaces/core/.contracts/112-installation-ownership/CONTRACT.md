@@ -88,10 +88,15 @@ reconciled effects, positive retirement of the previous owner, and preserved fil
 Run only the migration or import that the actual stored data requires; completed cutover procedures are not recurring
 release prerequisites. Migration and import do not grant authority or clear saved maintenance holds.
 
-Before replacing a guest image, require a fresh committed file checkpoint, actual provider retirement, and capacity
-release. An accepted Stop, elapsed grace period, or successful infrastructure rollout is not a checkpoint receipt.
-Keep required capacity callbacks serving until retirement completes. An uncertain stop permits passive observation;
-do not blindly issue another stop or discard live files. Verify restored files after rollout.
+For a same-owner hosted image update, select the exact qualified digest for new allocations and preserve live guests.
+Require canonical candidate recovery evidence and a hosted physical-loss proof bound to a qualified release before
+enabling this rollout. An immediate replacement requires the current owner, allocation, physical machine, qualified
+image, and committed file generation. Refuse replacement when any identity or recovery capability is unknown.
+
+Let legacy guests finish on their original images. Before forcing retirement of any guest without qualified recovery,
+require a fresh committed file checkpoint, actual provider retirement, and capacity release. Keep required callbacks
+serving until retirement completes. Verify restored files after rollout. An uncertain Stop permits passive observation
+while live files and capacity remain held.
 
 Resolve secrets through the deployment secret store and settings boundary. Bind only runtime database credentials
 to the Worker; migration credentials belong only to controlled operator commands. Manifests, public assets, logs, and
@@ -133,8 +138,9 @@ Does every application and environment composition inherit the public-fetch flag
 For changed routing or maintenance composition, exercise a hosted public sandbox request through the canonical origin
 and observe its internal handler and result. Standalone workerd cannot qualify Cloudflare's own-zone routing behavior.
 Record artifact identities, live resource readbacks, remaining uncertainties, and end-to-end receipts in the delivery
-issue or pull request. For an image change, retain checkpoint, stopped-provider, capacity-release, and restored-file
-receipts before calling the rollout complete.
+issue or pull request. For a protected retirement, retain checkpoint, stopped-provider, capacity-release, and
+restored-file receipts. Before the first qualified hosted image rollout, verify actual physical loss in a disposable
+session, restored acknowledged bytes, the original tool identity, a rejected stale request, and one active owner.
 Reload an application-only edit and explicitly apply an environment-handler edit. Verify current served behavior,
 file and command receipts, and the declared guest lifetime. Successful compilation alone does not establish applied code.
 
