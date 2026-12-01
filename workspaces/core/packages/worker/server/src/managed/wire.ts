@@ -84,7 +84,7 @@ export async function managedBody(route: ManagedHttpRoute, request: Request) {
     throw new ManagedHttpError(HttpStatusCode.BadRequest, 'Expected application/json');
   }
 
-  if (/^\/v1\/(?:sessions|agents|environments)(?:\/|$)/u.test(route.path)) {
+  if (/^\/v1\/(?:sessions|agents|environments|deployments)(?:\/|$)/u.test(route.path)) {
     return decodeManagedBody({ route, raw: await readJsonBody(request, MANAGED_EXECUTION_REQUEST_MAX_BYTES) });
   }
 

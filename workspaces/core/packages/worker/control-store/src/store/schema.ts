@@ -1,5 +1,6 @@
 import { managedUsageMigration } from '@mechane/authority-store';
 import {
+  deploymentMigrationSql,
   installedAllocationMigrationSql,
   installedEnvironmentMigrationSql,
   managedOidcMigrationSql,
@@ -514,4 +515,5 @@ $policy$;
   { version: 19, sql: retireFinalMechTablesMigrationSql },
   { version: 20, sql: routineMigrationSql },
   { version: 21, sql: personalEnvironmentMigrationSql },
+  { version: 22, rollout: 'rolling', sql: deploymentMigrationSql },
 ] as const;

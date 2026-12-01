@@ -488,6 +488,104 @@
     },
     {
       "method": "POST",
+      "path": "/v1/deployments",
+      "operation": "BetaCreateDeployment",
+      "query": {},
+      "body": { "$ref": "#/$defs/BetaManagedAgentsCreateDeploymentParams" },
+      "multipart": false
+    },
+    {
+      "method": "GET",
+      "path": "/v1/deployments",
+      "operation": "BetaListDeployments",
+      "query": {
+        "limit": { "type": "integer", "format": "int32" },
+        "page": { "type": "string" },
+        "agent_id": { "type": "string" },
+        "status": { "$ref": "#/$defs/BetaManagedAgentsDeploymentStatus" },
+        "created_at[gte]": { "$ref": "#/$defs/BetaTimestamp" },
+        "created_at[lte]": { "$ref": "#/$defs/BetaTimestamp" },
+        "include_archived": { "type": "boolean" }
+      },
+      "body": null,
+      "multipart": false
+    },
+    {
+      "method": "GET",
+      "path": "/v1/deployments/{deployment_id}",
+      "operation": "BetaGetDeployment",
+      "query": {},
+      "body": null,
+      "multipart": false
+    },
+    {
+      "method": "POST",
+      "path": "/v1/deployments/{deployment_id}",
+      "operation": "BetaUpdateDeployment",
+      "query": {},
+      "body": { "$ref": "#/$defs/BetaManagedAgentsUpdateDeploymentParams" },
+      "multipart": false
+    },
+    {
+      "method": "POST",
+      "path": "/v1/deployments/{deployment_id}/archive",
+      "operation": "BetaArchiveDeployment",
+      "query": {},
+      "body": null,
+      "multipart": false
+    },
+    {
+      "method": "POST",
+      "path": "/v1/deployments/{deployment_id}/pause",
+      "operation": "BetaPauseDeployment",
+      "query": {},
+      "body": null,
+      "multipart": false
+    },
+    {
+      "method": "POST",
+      "path": "/v1/deployments/{deployment_id}/unpause",
+      "operation": "BetaUnpauseDeployment",
+      "query": {},
+      "body": null,
+      "multipart": false
+    },
+    {
+      "method": "POST",
+      "path": "/v1/deployments/{deployment_id}/run",
+      "operation": "BetaRunDeploymentNow",
+      "query": {},
+      "body": null,
+      "multipart": false
+    },
+    {
+      "method": "GET",
+      "path": "/v1/deployment_runs",
+      "operation": "BetaListDeploymentRuns",
+      "query": {
+        "limit": { "type": "integer", "format": "int32" },
+        "page": { "type": "string" },
+        "deployment_id": { "type": "string" },
+        "trigger_type": { "$ref": "#/$defs/BetaManagedAgentsTriggerType" },
+        "has_error": { "type": "boolean" },
+        "created_at[gte]": { "$ref": "#/$defs/BetaTimestamp" },
+        "created_at[lte]": { "$ref": "#/$defs/BetaTimestamp" },
+        "created_at[gt]": { "$ref": "#/$defs/BetaTimestamp" },
+        "created_at[lt]": { "$ref": "#/$defs/BetaTimestamp" }
+      },
+      "body": null,
+      "multipart": false
+    },
+    {
+      "method": "GET",
+      "path": "/v1/deployment_runs/{deployment_run_id}",
+      "operation": "BetaGetDeploymentRun",
+      "query": {},
+      "body": null,
+      "multipart": false
+    },
+    {
+      "method": "POST",
       "path": "/v1/vaults",
       "operation": "BetaCreateVault",
       "query": {},
@@ -828,6 +926,9 @@
         "permission_policy": { "anyOf": [{ "$ref": "#/$defs/BetaManagedAgentsPermissionPolicy" }, { "type": "null" }] }
       }
     },
+    "BetaManagedAgentsAgentUnionParams": {
+      "oneOf": [{ "type": "string" }, { "oneOf": [{ "$ref": "#/$defs/BetaManagedAgentsAgentParams" }] }]
+    },
     "BetaManagedAgentsAgentWithOverridesParams": {
       "type": "object",
       "additionalProperties": false,
@@ -996,6 +1097,26 @@
         "metadata": { "type": "object", "additionalProperties": { "type": "string" } }
       }
     },
+    "BetaManagedAgentsCreateDeploymentParams": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["name", "agent", "environment_id", "initial_events"],
+      "properties": {
+        "name": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "description": { "anyOf": [{ "type": "string", "maxLength": 2048 }, { "type": "null" }] },
+        "agent": { "allOf": [{ "$ref": "#/$defs/BetaManagedAgentsAgentUnionParams" }] },
+        "environment_id": { "type": "string", "minLength": 1, "maxLength": 128 },
+        "vault_ids": { "type": "array", "items": { "type": "string" } },
+        "initial_events": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/BetaManagedAgentsDeploymentInitialEventParams" }
+        },
+        "resources": { "type": "array", "items": { "$ref": "#/$defs/BetaManagedAgentsSessionResourceParams" } },
+        "metadata": { "type": "object", "additionalProperties": { "type": "string" } },
+        "schedule": { "anyOf": [{ "$ref": "#/$defs/BetaManagedAgentsScheduleParams" }, { "type": "null" }] },
+        "budget": { "anyOf": [{ "$ref": "#/$defs/BetaManagedAgentsBudget" }, { "type": "null" }] }
+      }
+    },
     "BetaManagedAgentsCreateMemoryParams": {
       "type": "object",
       "additionalProperties": false,
@@ -1076,6 +1197,16 @@
         { "$ref": "#/$defs/BetaManagedAgentsEnvironmentVariableUpdateParams" }
       ]
     },
+    "BetaManagedAgentsCronScheduleParams": {
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["type", "expression", "timezone"],
+      "properties": {
+        "type": { "type": "string", "const": "cron" },
+        "expression": { "type": "string", "minLength": 1, "maxLength": 256 },
+        "timezone": { "type": "string", "minLength": 1 }
+      }
+    },
     "BetaManagedAgentsCustomSkillParams": {
       "type": "object",
       "additionalProperties": false,
@@ -1107,6 +1238,15 @@
         "input_schema": { "allOf": [{ "$ref": "#/$defs/BetaManagedAgentsCustomToolInputSchema" }] }
       }
     },
+    "BetaManagedAgentsDeploymentInitialEventParams": {
+      "type": "object",
+      "oneOf": [
+        { "$ref": "#/$defs/BetaManagedAgentsUserMessageEventParams" },
+        { "$ref": "#/$defs/BetaManagedAgentsUserDefineOutcomeEventParams" },
+        { "$ref": "#/$defs/BetaManagedAgentsSystemMessageEventParams" }
+      ]
+    },
+    "BetaManagedAgentsDeploymentStatus": { "type": "string", "enum": ["active", "paused"] },
     "BetaManagedAgentsDocumentBlock": {
       "type": "object",
       "additionalProperties": false,
@@ -1689,6 +1829,10 @@
         { "$ref": "#/$defs/BetaManagedAgentsTextRubricParams" }
       ]
     },
+    "BetaManagedAgentsScheduleParams": {
+      "type": "object",
+      "oneOf": [{ "$ref": "#/$defs/BetaManagedAgentsCronScheduleParams" }]
+    },
     "BetaManagedAgentsSearchResultBlock": {
       "type": "object",
       "additionalProperties": false,
@@ -1909,6 +2053,7 @@
         { "$ref": "#/$defs/BetaManagedAgentsSearchResultBlock" }
       ]
     },
+    "BetaManagedAgentsTriggerType": { "type": "string", "enum": ["schedule", "manual"] },
     "BetaManagedAgentsURLDocumentSource": {
       "type": "object",
       "additionalProperties": false,
@@ -2000,6 +2145,35 @@
           ]
         },
         "auth": { "allOf": [{ "$ref": "#/$defs/BetaManagedAgentsCredentialUpdateAuth" }] }
+      }
+    },
+    "BetaManagedAgentsUpdateDeploymentParams": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "name": { "type": "string", "maxLength": 256 },
+        "description": { "anyOf": [{ "type": "string", "maxLength": 2048 }, { "type": "null" }] },
+        "agent": { "allOf": [{ "$ref": "#/$defs/BetaManagedAgentsAgentUnionParams" }] },
+        "environment_id": { "type": "string", "maxLength": 128 },
+        "vault_ids": { "anyOf": [{ "type": "array", "items": { "type": "string" } }, { "type": "null" }] },
+        "initial_events": {
+          "type": "array",
+          "items": { "$ref": "#/$defs/BetaManagedAgentsDeploymentInitialEventParams" }
+        },
+        "resources": {
+          "anyOf": [
+            { "type": "array", "items": { "$ref": "#/$defs/BetaManagedAgentsSessionResourceParams" } },
+            { "type": "null" }
+          ]
+        },
+        "metadata": {
+          "anyOf": [
+            { "type": "object", "additionalProperties": { "anyOf": [{ "type": "string" }, { "type": "null" }] } },
+            { "type": "null" }
+          ]
+        },
+        "schedule": { "anyOf": [{ "$ref": "#/$defs/BetaManagedAgentsScheduleParams" }, { "type": "null" }] },
+        "budget": { "anyOf": [{ "$ref": "#/$defs/BetaManagedAgentsBudget" }, { "type": "null" }] }
       }
     },
     "BetaManagedAgentsUpdateMemoryParams": {

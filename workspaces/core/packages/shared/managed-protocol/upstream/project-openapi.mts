@@ -17,7 +17,7 @@ const decodeOperation = Schema.decodeUnknownSync(Operation);
 const hasOperationId = Schema.is(Schema.Struct({ operationId: Schema.String }));
 const annotation = new Set(['description', 'title', 'example', 'examples', 'discriminator', 'default']);
 const managedPath =
-  /^(\/v1\/(?:agents|environments|files|sessions|skills|vaults|memory_stores)(?:\/[^?]*)?)\?beta=true$/u;
+  /^(\/v1\/(?:agents|environments|files|sessions|skills|vaults|memory_stores|deployments|deployment_runs)(?:\/[^?]*)?)\?beta=true$/u;
 const classifiedPath =
   /^(\/v1\/(?:agents|environments|sessions|skills|vaults|memory_stores|deployments|deployment_runs|dreams|files|tunnels|user_profiles)(?:\/[^?]*)?)(\?beta=true)?$/u;
 const propertyTables: ReadonlySet<string> = new Set(['properties', 'patternProperties']);
@@ -141,10 +141,6 @@ type ManagedSchemas = {
 };
 
 function exclusionReason(path: string, isBeta: boolean): string {
-  if (path.startsWith('/v1/deployments') || path.startsWith('/v1/deployment_runs')) {
-    return 'Scheduled deployments are excluded from Anthropic self-hosted Managed Agents; installations own recurring triggers.';
-  }
-
   if (path.startsWith('/v1/dreams')) {
     return 'Dreams are excluded from Anthropic self-hosted Managed Agents.';
   }

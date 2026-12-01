@@ -1,5 +1,9 @@
 export { routineMigrationSql } from './store/managed/routine-schema.ts';
 export { createManagedCatalog } from './store/managed/catalog.ts';
+export { deploymentRunErrors, DeploymentRunFailureError } from './store/managed/deployment-errors.ts';
+export type { DeploymentRunError, DeploymentRunErrorType } from './store/managed/deployment-errors.ts';
+export { deploymentSchedule } from './store/managed/deployment-schedule.ts';
+export { deploymentMigrationSql } from './store/managed/deployment-schema.ts';
 export { pluggableSandboxMigrationSql } from './store/managed/evidence-schema.ts';
 export { managedFilesMigrationSql } from './store/managed/file-schema.ts';
 export { openGitTransfer } from './store/managed/git-transfer.ts';

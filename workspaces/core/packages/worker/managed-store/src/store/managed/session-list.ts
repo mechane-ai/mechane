@@ -138,7 +138,7 @@ export async function listSessions(context: StoreContext, { scope, query = {} }:
            AND (archived_at IS NULL OR $4::boolean)
            AND ($17::text IS NULL OR strpos(lower(concat_ws(' ',id,configuration->>'title')),lower($17))>0)
            AND ($5::text IS NULL OR agent_id=$5 AND ($6::int IS NULL OR agent_version=$6))
-           AND ($7::text[] IS NULL OR status=ANY($7)) AND $8::text IS NULL
+           AND ($7::text[] IS NULL OR status=ANY($7)) AND ($8::text IS NULL OR deployment_id=$8)
            AND ($9::text IS NULL OR configuration->'resources' @> jsonb_build_array(
              jsonb_build_object('type','memory_store','memory_store_id',$9::text)))
            AND ($10::timestamptz IS NULL OR created_at>=$10) AND ($11::timestamptz IS NULL OR created_at<=$11)
@@ -155,7 +155,7 @@ export async function listSessions(context: StoreContext, { scope, query = {} }:
          AND (archived_at IS NULL OR $4::boolean)
          AND ($17::text IS NULL OR strpos(lower(concat_ws(' ',id,configuration->>'title')),lower($17))>0)
          AND ($5::text IS NULL OR agent_id=$5 AND ($6::int IS NULL OR agent_version=$6))
-         AND ($7::text[] IS NULL OR status=ANY($7)) AND $8::text IS NULL
+         AND ($7::text[] IS NULL OR status=ANY($7)) AND ($8::text IS NULL OR deployment_id=$8)
          AND ($9::text IS NULL OR configuration->'resources' @> jsonb_build_array(
            jsonb_build_object('type','memory_store','memory_store_id',$9::text)))
          AND ($10::timestamptz IS NULL OR created_at>=$10) AND ($11::timestamptz IS NULL OR created_at<=$11)

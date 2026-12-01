@@ -7,7 +7,7 @@ const RUBRIC_CHARS = 262_144;
 const DENIAL_CHARS = 10_000;
 const INITIAL_EVENT_MAX_ENTRIES = 50;
 const INITIAL_DOCUMENT_MAX_FILES = 100;
-const initialEventTypes: ReadonlySet<string> = new Set(['user.message', 'user.define_outcome']);
+const initialEventTypes: ReadonlySet<string> = new Set(['user.message', 'user.define_outcome', 'system.message']);
 
 const ToolUseId = Schema.NonEmptyString.check(Schema.isMaxLength(TOOL_ID_CHARS));
 const Text = Schema.Struct({ type: Schema.Literal('text'), text: Schema.NonEmptyString });
@@ -108,7 +108,7 @@ export function validateManagedInputs(raw: unknown, isInitial = false): Readonly
   if (events.length > INITIAL_EVENT_MAX_ENTRIES || events.some((event) => !initialEventTypes.has(event.type))) {
     failManagedRequest(
       HttpStatusCode.BadRequest,
-      'initial_events accepts up to 50 user.message or user.define_outcome events',
+      'initial_events accepts up to 50 user.message, user.define_outcome, or system.message events',
     );
   }
 

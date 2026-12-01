@@ -31,8 +31,8 @@
       "path": "/v1/deployments/{deployment_id}/archive",
       "beta": true,
       "operation": "BetaArchiveDeployment",
-      "status": "excluded_self_hosted",
-      "reason": "Scheduled deployments are excluded from Anthropic self-hosted Managed Agents; installations own recurring triggers."
+      "status": "implemented",
+      "reason": "Implemented in the published self-hosted Managed Agents profile."
     },
     {
       "method": "POST",
@@ -119,8 +119,8 @@
       "path": "/v1/deployments",
       "beta": true,
       "operation": "BetaCreateDeployment",
-      "status": "excluded_self_hosted",
-      "reason": "Scheduled deployments are excluded from Anthropic self-hosted Managed Agents; installations own recurring triggers."
+      "status": "implemented",
+      "reason": "Implemented in the published self-hosted Managed Agents profile."
     },
     {
       "method": "POST",
@@ -279,16 +279,16 @@
       "path": "/v1/deployments/{deployment_id}",
       "beta": true,
       "operation": "BetaGetDeployment",
-      "status": "excluded_self_hosted",
-      "reason": "Scheduled deployments are excluded from Anthropic self-hosted Managed Agents; installations own recurring triggers."
+      "status": "implemented",
+      "reason": "Implemented in the published self-hosted Managed Agents profile."
     },
     {
       "method": "GET",
       "path": "/v1/deployment_runs/{deployment_run_id}",
       "beta": true,
       "operation": "BetaGetDeploymentRun",
-      "status": "excluded_self_hosted",
-      "reason": "Scheduled deployments are excluded from Anthropic self-hosted Managed Agents; installations own recurring triggers."
+      "status": "implemented",
+      "reason": "Implemented in the published self-hosted Managed Agents profile."
     },
     {
       "method": "GET",
@@ -407,16 +407,16 @@
       "path": "/v1/deployment_runs",
       "beta": true,
       "operation": "BetaListDeploymentRuns",
-      "status": "excluded_self_hosted",
-      "reason": "Scheduled deployments are excluded from Anthropic self-hosted Managed Agents; installations own recurring triggers."
+      "status": "implemented",
+      "reason": "Implemented in the published self-hosted Managed Agents profile."
     },
     {
       "method": "GET",
       "path": "/v1/deployments",
       "beta": true,
       "operation": "BetaListDeployments",
-      "status": "excluded_self_hosted",
-      "reason": "Scheduled deployments are excluded from Anthropic self-hosted Managed Agents; installations own recurring triggers."
+      "status": "implemented",
+      "reason": "Implemented in the published self-hosted Managed Agents profile."
     },
     {
       "method": "GET",
@@ -527,8 +527,8 @@
       "path": "/v1/deployments/{deployment_id}/pause",
       "beta": true,
       "operation": "BetaPauseDeployment",
-      "status": "excluded_self_hosted",
-      "reason": "Scheduled deployments are excluded from Anthropic self-hosted Managed Agents; installations own recurring triggers."
+      "status": "implemented",
+      "reason": "Implemented in the published self-hosted Managed Agents profile."
     },
     {
       "method": "POST",
@@ -559,8 +559,8 @@
       "path": "/v1/deployments/{deployment_id}/run",
       "beta": true,
       "operation": "BetaRunDeploymentNow",
-      "status": "excluded_self_hosted",
-      "reason": "Scheduled deployments are excluded from Anthropic self-hosted Managed Agents; installations own recurring triggers."
+      "status": "implemented",
+      "reason": "Implemented in the published self-hosted Managed Agents profile."
     },
     {
       "method": "POST",
@@ -591,8 +591,8 @@
       "path": "/v1/deployments/{deployment_id}/unpause",
       "beta": true,
       "operation": "BetaUnpauseDeployment",
-      "status": "excluded_self_hosted",
-      "reason": "Scheduled deployments are excluded from Anthropic self-hosted Managed Agents; installations own recurring triggers."
+      "status": "implemented",
+      "reason": "Implemented in the published self-hosted Managed Agents profile."
     },
     {
       "method": "POST",
@@ -615,8 +615,8 @@
       "path": "/v1/deployments/{deployment_id}",
       "beta": true,
       "operation": "BetaUpdateDeployment",
-      "status": "excluded_self_hosted",
-      "reason": "Scheduled deployments are excluded from Anthropic self-hosted Managed Agents; installations own recurring triggers."
+      "status": "implemented",
+      "reason": "Implemented in the published self-hosted Managed Agents profile."
     },
     {
       "method": "POST",

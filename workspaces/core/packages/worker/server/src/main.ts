@@ -12,6 +12,7 @@ import { SANDBOX_SERVICE_PREFIX } from '@mechane/sandbox-wire';
 import { DurableObject } from 'cloudflare:workers';
 import { expireSignOutCookies } from './auth/sign-out.ts';
 import { createConsoleHandler } from './console/handler.ts';
+import { deliverDeployments } from './control/deployment-delivery.ts';
 import { finishRecovery } from './control/finish-recovery.ts';
 import {
   installedCapacityWake,
@@ -23,6 +24,7 @@ import {
 import { deliverRoutines } from './control/routine-delivery.ts';
 import { respondFailure } from './http/failure.ts';
 import { READ_METHODS } from './http/methods.ts';
+import { deploymentExecutionServices } from './managed/deployments.ts';
 import { managedFailure } from './managed/failure.ts';
 import { resumePendingSessions } from './managed/session-runtime.ts';
 import { createServer } from './serve.ts';
@@ -185,6 +187,17 @@ const worker: Readonly<ExportedHandler<WorkerEnvironment>> = {
               sessions: bindings.sessions,
               wakeInstalledSession: installedSessionWake({ configuration, sessions: bindings.sessions, execution }),
             },
+            SCHEDULED_DELIVERY_MAX_ROWS,
+          ),
+        },
+        {
+          step: 'deployments',
+          work: deliverDeployments(
+            deploymentExecutionServices({
+              store,
+              configuration,
+              scheduleSessionOpen: sessionOpenScheduler({ configuration, sessions: bindings.sessions, execution }),
+            }),
             SCHEDULED_DELIVERY_MAX_ROWS,
           ),
         },

@@ -17,6 +17,7 @@ type SessionCreate = {
   readonly agentId: string;
   readonly version?: number;
   readonly environmentId: string;
+  readonly deploymentId?: string;
   readonly overrides?: ManagedDocument;
   readonly configuration: ManagedDocument;
   readonly initialEvents?: ReadonlyArray<ManagedDocument>;
@@ -25,7 +26,7 @@ type SessionCreate = {
   readonly validateBudgetModels?: BudgetModelValidator;
 };
 
-const INITIAL_EVENT_TYPES: ReadonlySet<unknown> = new Set(['user.message', 'user.define_outcome']);
+const INITIAL_EVENT_TYPES: ReadonlySet<unknown> = new Set(['user.message', 'user.define_outcome', 'system.message']);
 const INITIAL_EVENT_MAX_ITEMS = 50;
 
 function checkedInitialEvents(value: unknown): ReadonlyArray<ManagedDocument> {
@@ -112,8 +113,8 @@ export async function createSession(transaction: StoreContext, keyring: Credenti
   await transaction.client.query(
     `INSERT INTO mechane.managed_sessions
      (workspace_id,creator_id,id,agent_id,agent_version,environment_id,runtime_mech_id,thread_id,
-       configuration,initial_events,status,budget_cents,child_runtime_mech_ids,oidc_issuer,oidc_subject)
-     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15)`,
+       configuration,initial_events,status,budget_cents,child_runtime_mech_ids,oidc_issuer,oidc_subject,deployment_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14,$15,$16)`,
     [
       scope.workspaceId,
       scope.principalId,
@@ -130,6 +131,7 @@ export async function createSession(transaction: StoreContext, keyring: Credenti
       JSON.stringify(pinned.childRuntimeMechIds),
       scope.actorIdentity?.issuer ?? null,
       scope.actorIdentity?.subject ?? null,
+      input.deploymentId ?? null,
     ],
   );
 

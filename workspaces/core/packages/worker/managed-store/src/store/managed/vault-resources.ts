@@ -19,8 +19,8 @@ const ASCII_DELETE = 127;
 const RESERVED_BRANCH_NAMES: ReadonlySet<string> = new Set(['@', 'HEAD']);
 const INVALID_MOUNT_SEGMENTS: ReadonlySet<string> = new Set(['', '.', '..', '.git']);
 export const GIT_PURPOSE = 'mechane.managed-session.git.v1';
-const GIT_URL_PATH = /^\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
-const COMMIT_SHA = /^[a-f0-9]{7,64}$/i;
+export const GIT_URL_PATH = /^\/[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
+export const COMMIT_SHA = /^[a-f0-9]{7,64}$/i;
 
 export async function validateSessionVaults(
   context: StoreContext,

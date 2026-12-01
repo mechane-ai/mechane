@@ -1,6 +1,6 @@
 import { getSessionRuntime } from '../managed/session-runtime.ts';
 import type { ManagedRequest } from '../managed/types.ts';
-import { finishRecovery } from './finish-recovery.ts';
+import { finishRecoveryBatches } from './finish-recovery.ts';
 
 type Services = Pick<ManagedRequest, 'store' | 'configuration' | 'sessions' | 'wakeInstalledSession'>;
 
@@ -45,22 +45,11 @@ export async function deliverRoutines(services: Services, maxRows: number): Prom
 
   await schedule.reserve(maxRows);
 
-  const keys = await schedule.pending(maxRows);
-  let hasFailure = false;
-
-  for (let offset = 0; offset < keys.length; offset += DELIVERY_CONCURRENCY) {
-    try {
-      await finishRecovery(
-        keys
-          .slice(offset, offset + DELIVERY_CONCURRENCY)
-          .map((key) => ({ step: `routine-${key.routineId}`, work: deliverRoutine(services, key) })),
-      );
-    } catch {
-      hasFailure = true;
-    }
-  }
-
-  if (hasFailure) {
-    throw new Error('Some routine deliveries need a retry');
-  }
+  await finishRecoveryBatches({
+    targets: await schedule.pending(maxRows),
+    concurrency: DELIVERY_CONCURRENCY,
+    step: (key) => `routine-${key.routineId}`,
+    work: (key) => deliverRoutine(services, key),
+    failureMessage: 'Some routine deliveries need a retry',
+  });
 }

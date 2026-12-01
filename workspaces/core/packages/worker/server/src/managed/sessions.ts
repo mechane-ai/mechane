@@ -13,7 +13,7 @@ import type { ManagedRequest } from './types.ts';
 const Document = Schema.Record(Schema.String, Schema.Unknown);
 const Documents = Schema.Array(Document);
 
-function validatePinnedAgent(agent: ManagedRequest['body'], configuration: RuntimeConfiguration): void {
+export function validatePinnedAgent(agent: ManagedRequest['body'], configuration: RuntimeConfiguration): void {
   normalizeManagedAgentFields(agent, configuration);
 
   const multiagent = agent['multiagent'];

@@ -7,6 +7,7 @@ import { handleAgents } from './agents.ts';
 import { agentAttention } from './attention.ts';
 import { managedAuthentication } from './auth.ts';
 import { matchConsoleEvidence, readConsoleEvidence } from './console-evidence.ts';
+import { handleDeployments } from './deployments.ts';
 import { handleEnvironmentOperation, handleManagedEnvironmentKeys } from './environment-routes.ts';
 import { handleEvents } from './events.ts';
 import { handleDirectEvidenceUpload, matchDirectEvidenceUpload } from './evidence-upload.ts';
@@ -61,6 +62,10 @@ async function execute(path: string, input: ManagedRequest): Promise<unknown> {
 
   if (path.startsWith('/v1/files')) {
     return await handleFiles(input);
+  }
+
+  if (path.startsWith('/v1/deployments') || path.startsWith('/v1/deployment_runs')) {
+    return await handleDeployments(input);
   }
 
   if (path.includes('/events') || path.includes('/threads')) {

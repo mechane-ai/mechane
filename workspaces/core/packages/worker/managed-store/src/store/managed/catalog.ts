@@ -1,5 +1,6 @@
 import type { CredentialKeyring, StoreContext } from '@mechane/authority-store';
 import { createManagedAgentStore } from './agents.ts';
+import { createManagedDeploymentStore } from './deployments.ts';
 import { createManagedEvidenceStore } from './evidence-store.ts';
 import { createManagedFileStore } from './files.ts';
 import { createInstalledCommandAccess } from './installed-command-access.ts';
@@ -18,6 +19,7 @@ export function createManagedCatalog(context: StoreContext, keyring: CredentialK
       commandAccess: createInstalledCommandAccess(context, keyring),
     },
     agents: createManagedAgentStore(context),
+    deployments: createManagedDeploymentStore(context, keyring),
     evidence: createManagedEvidenceStore(context),
     files: createManagedFileStore(context),
     routines: createRoutineStore(context),

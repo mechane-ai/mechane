@@ -32,6 +32,7 @@ import { coordinatorRevisitsSelf } from './managed-agents/coordinator-revisits-s
 import { gitResourceCredentialsStayPrivate } from './managed-agents/git-resource-credentials-stay-private.ts';
 import { largeEventReplays } from './managed-agents/large-event-replays.ts';
 import { managedAgentLifecycle } from './managed-agents/managed-agent-lifecycle.ts';
+import { managedDeploymentsScheduleAndRun } from './managed-agents/managed-deployments.ts';
 import { managedFilesAndSdkDropIn } from './managed-agents/managed-files-and-sdk-drop-in.ts';
 import { managedOidcRolesScopeResources } from './managed-agents/managed-oidc-roles-scope-resources.ts';
 import { messagePreviewsReconcile } from './managed-agents/message-previews-reconcile.ts';
@@ -118,6 +119,15 @@ export const CATALOG = [
     guarantee: 'SDK clients attach and rotate private repository access without exposing either credential',
     regression: 'a session returns an upstream Git token or attaches a repository outside the configured hosts',
     run: gitResourceCredentialsStayPrivate,
+  },
+  {
+    family: 'managed',
+    guarantee:
+      'deployments preserve private credentials, run on schedule, auto-pause on archived agents, and archive cleanly',
+    regression:
+      'a deployment leaks repository credentials, skips or duplicates scheduled runs, ignores archived agents, or drops run history',
+    timeoutMs: 300_000,
+    run: managedDeploymentsScheduleAndRun,
   },
   {
     family: 'managed',
