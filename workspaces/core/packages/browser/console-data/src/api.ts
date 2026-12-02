@@ -16,6 +16,7 @@ import {
   ManagedResourceMismatch,
   ManagedSessionUnavailable,
   managedStatus,
+  managedValidationMessage,
 } from './managed-errors.ts';
 import { isTransientReadFailure, ReadResponseFailed, ReadTimedOut, recoverRead } from './read-recovery.ts';
 
@@ -113,6 +114,12 @@ export function problemMessage(error: unknown): string {
 
   if (managedStatus(error) === HttpStatusCode.Conflict) {
     return 'The session changed. Refresh its latest state before trying again.';
+  }
+
+  const validationMessage = managedValidationMessage(error);
+
+  if (validationMessage !== undefined) {
+    return validationMessage;
   }
 
   if (error instanceof OriginUnreachable) {
