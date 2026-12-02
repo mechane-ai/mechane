@@ -15,6 +15,15 @@ export { DataTableText, DataTableTextPlaceholder } from './data-table-text.tsx';
 export type { DataTableRowAction } from './data-table-trigger.tsx';
 export type { DataTablePlaceholderProps, DataTableProps } from './data-table.tsx';
 export { DataTable, DataTablePlaceholder } from './data-table.tsx';
+export type {
+  CardColumn,
+  CardColumnsLabels,
+  CardColumnsStatus,
+  CardMoveDetails,
+  CardSummary,
+} from './card-columns-model.ts';
+export type { CardColumnsProps } from './card-columns.tsx';
+export { CardColumns } from './card-columns.tsx';
 export type { CollectionEndProps, CollectionScrollProps } from './collection-scroll.tsx';
 export { CollectionEnd, CollectionScroll } from './collection-scroll.tsx';
 export type { InspectorProps } from './inspector.tsx';

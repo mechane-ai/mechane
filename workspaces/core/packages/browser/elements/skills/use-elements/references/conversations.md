@@ -19,6 +19,38 @@ Compose `Conversation.Root`, `Viewport`, `Content` and one `Item` per message, w
 end-aligned user messages. Render text with `Markdown` from `/content/markdown`. `MessageAction` is a named icon button
 that shows on hover and focus. `ReplyIndicator` shows a supplied waiting label; remove it when real output arrives.
 
+## Reactions
+
+Pass `MessageReactions` to a `Message`'s `reactions` slot. Unlike `actions`, which appear on hover, reactions stay
+visible.
+
+```tsx
+<Message
+  author="Ada Example"
+  reactions={
+    <MessageReactions
+      locale="en-US"
+      reactions={[{ emoji: '👍', name: 'Thumbs up', count: 3, isReacted: true }]}
+      choices={[
+        { emoji: '👍', name: 'Thumbs up' },
+        { emoji: '🎉', name: 'Party popper' },
+      ]}
+      onReactionToggle={({ emoji, isReacted }) => requestReaction(messageId, emoji, isReacted)}
+    />
+  }
+>
+  Done.
+</Message>
+```
+
+- `reactions` holds only emoji with at least one person, in display order. Give each a `name` in words. A button is
+  named from it and the count, such as "Thumbs up, 3", and reports whether it is pressed.
+- `choices` is the app's list of emoji for the add control. Elements ships no emoji data or picker. With no choices the
+  add control is left out.
+- Both a chip and a menu choice call `onReactionToggle` with the emoji and the state the viewer asks for. Nothing
+  changes until the app supplies new `reactions`, so it owns counts, permission and failed writes. `isDisabled` keeps
+  counts visible and stops reacting.
+
 ## The prompt
 
 `PromptInput` takes `value`, `onValueChange` and `onSubmit`. The app owns the draft, the request identity, the result

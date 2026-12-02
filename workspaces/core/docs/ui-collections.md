@@ -122,6 +122,15 @@ stay on the same row when space allows and wrap below on a phone.
 The [table stories](../packages/browser/elements/packages/collections/src/data-table.stories.tsx) demonstrate controlled
 selection, application-side sorting, an empty page and a windowed collection.
 
+## Cards in columns
+
+[`CardColumns`](../packages/browser/elements/packages/collections/src/card-columns.tsx) shows records as cards in named
+columns, such as tasks by state. The application supplies the columns, the records in display order and a mapping onto a
+card's title, owner mark, status, metadata and actions. A card moves through a menu that reports `onMoveCard`; the
+application decides which moves its rules allow with `moveTargets`, performs the move and supplies new columns. Pass
+`status` for a pending or failed read so an unloaded column never reads as empty. There is no drag and drop. Use
+`DataTable` to compare records across shared columns.
+
 ## Dates
 
 Import date controls from `@mechane-ai/elements/forms/dates`.

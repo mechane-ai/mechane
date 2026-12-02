@@ -128,14 +128,14 @@ Every path below belongs to `@mechane-ai/elements`. There is one package, versio
 | `/navigation`            | Tabs, page navigation, breadcrumbs, skip links, and shortcut labels.                                           |
 | `/navigation/commands`   | Command palette and scoped application-owned shortcuts.                                                        |
 | `/layout`                | Application shell, sidebar, toolbars, compound record pages, and resizable panes.                              |
-| `/collections`           | Tables, inspectors, collection controls, timelines, metrics, and timestamps.                                   |
+| `/collections`           | Tables, inspectors, collection controls, timelines, card columns, metrics, and timestamps.                     |
 | `/content`               | Trace, JSON, recorded logs, stack traces, media, and playback controls.                                        |
 | `/content/link`          | Safe content links without a renderer dependency.                                                              |
 | `/content/markdown`      | Completed and streaming Markdown, embedded headings, and inert previews.                                       |
 | `/content/code`          | Source-preserving code highlighting.                                                                           |
 | `/content/diff`          | File changes and patches.                                                                                      |
 | `/content/tree`          | File paths, statuses, and controlled selection.                                                                |
-| `/ai`                    | Conversations, messages, prompts, approvals, sources, and citations.                                           |
+| `/ai`                    | Conversations, messages, message reactions, prompts, approvals, sources, and citations.                        |
 | `/charts`                | Figure props, formats, tone scope, linked inspection, frames, legends, and grids.                              |
 | `/charts/cartesian`      | Lines, ranges, areas, sparklines, small multiples, bars, bridges, and scatter plots.                           |
 | `/charts/distribution`   | Histograms, cumulative distributions, intervals, ranked values, box, violin, strip, and ridgeline plots.       |
@@ -269,6 +269,14 @@ arrow keys move between them. `CollectionEnd` renders nothing when complete unle
 body content, without interpreting domain events. The events share one Tab stop on the UI SDK timeline, and arrow keys
 move between them.
 
+`CardColumns` shows records as cards in named columns, such as tasks by state. Supply `columns` with each column's
+records in display order, `getCard` to map a record onto a `CardSummary` (title, owner mark, status, metadata and
+actions), a stable `getCardId` and a `locale` for the counts. With `onMoveCard`, each card has a move menu that reports
+the card, its column and the destination; a card's `moveTargets` limits the destinations. There is no drag and drop.
+Columns scroll sideways when they do not fit, and each scrolls its cards inside a bounded height. Pass `status` while a
+read is pending or failed so an unloaded column never looks empty. Each card's move button is its own Tab stop. The
+application owns the records, who may move a card and the result of a move.
+
 `CommandActivity` from `/ai` presents a collapsed Bash command with supplied execution state. Its `CommandDetails` body
 is also available for an existing trace disclosure. Supply command and output text separately, with explicit omission
 notices when a preview is shortened. Commands use Bash highlighting; output stays plain unless the application supplies
@@ -276,10 +284,12 @@ a known `outputLanguage`. The embedded code and log variants share compact frame
 overall `ReplyIndicator` progress below command activity.
 
 `Message` reserves space for secondary actions and reveals them on hover and keyboard focus; touch devices keep them
-visible. `MessageAction` supplies a named icon button and tooltip. Keep errors, decisions, and current activity outside
-that action region. `MessageBoundary` groups expandable context between messages. `PromptInput` keeps its label
-accessible while integrating the submit control into the input frame. The application owns submission identity,
-acknowledgement, and draft retention.
+visible. `MessageAction` supplies a named icon button and tooltip. `MessageReactions`, passed to the `reactions` slot,
+shows reaction chips with counts that stay visible, and an add control that opens a menu of the emoji the application
+supplies. Both report one `onReactionToggle` request and change nothing until the application supplies new reactions.
+Keep errors, decisions, and current activity outside that action region. `MessageBoundary` groups expandable context
+between messages. `PromptInput` keeps its label accessible while integrating the submit control into the input frame.
+The application owns submission identity, acknowledgement, and draft retention.
 
 `AgentAvatar` derives a repeatable shape and palette from a supplied seed, or renders an explicit appearance.
 `AgentAvatarPicker` accepts that appearance and reports changes; applications own storage. Keep the same seed for a

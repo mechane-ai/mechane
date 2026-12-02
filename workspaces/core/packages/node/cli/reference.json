@@ -1,7 +1,7 @@
 {
   "schema_version": 4,
   "program": "mechane",
-  "release": "0.33.86",
+  "release": "0.33.87",
   "flags": [
     {
       "name": "origin",

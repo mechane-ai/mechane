@@ -126,6 +126,8 @@ export type MessageProps = {
   readonly avatar?: ReactNode;
   readonly actions?: ReactNode;
   readonly attachments?: ReactNode;
+  /** A `MessageReactions` row. It stays visible, unlike `actions`, which appear on hover where a pointer hovers. */
+  readonly reactions?: ReactNode;
   readonly variant?: 'default' | 'chat';
   /** Optional compact inline pill badge naming the speaker role in a multi-agent thread, e.g. `"Coordinator"`. */
   readonly speaker?: string | undefined;
@@ -184,6 +186,7 @@ export function Message({
   avatar,
   actions,
   attachments,
+  reactions,
   variant = 'default',
   speaker,
   speakerTone = 'neutral',
@@ -224,6 +227,7 @@ export function Message({
         {isChat && kind === 'assistant' && typeof children === 'string' ? <Markdown>{children}</Markdown> : children}
       </MessageText>
       {attachments !== undefined && <div {...stylex.props(styles.attachments)}>{attachments}</div>}
+      {reactions}
       {(actions !== undefined || shouldReserveActions) && (
         <footer
           {...stylex.props(styles.actions, styles.messageActions, shouldReserveActions && styles.reservedActions)}

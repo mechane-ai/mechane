@@ -16,6 +16,15 @@ export type {
 export { Conversation } from './conversation.tsx';
 export type { MessageKind, MessageSpeakerTone, MessageProps, MessageAttachmentProps } from './message.tsx';
 export { Message, MessageAttachment } from './message.tsx';
+export type {
+  MessageReaction,
+  MessageReactionsLabels,
+  MessageReactionsProps,
+  ReactionChoice,
+  ReactionNameDetails,
+  ReactionToggleDetails,
+} from './message-reactions.tsx';
+export { MessageReactions } from './message-reactions.tsx';
 export type { MessageActionProps } from './message-action.tsx';
 export { MessageAction } from './message-action.tsx';
 export type { MessageBoundaryProps } from './message-boundary.tsx';

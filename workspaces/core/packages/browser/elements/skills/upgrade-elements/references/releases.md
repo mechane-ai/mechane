@@ -2,6 +2,17 @@
 
 Newest first. Each section lists what an application must change, then what it may adopt.
 
+## 0.66.0
+
+No change is required. Two parts are new.
+
+- **`CardColumns` from `/collections`** shows records as cards in named columns, such as tasks by state. It takes
+  `columns`, `getCardId`, `getCard` and a `locale`. Pass `onMoveCard` for a move menu on each card, and a card's
+  `moveTargets` to limit its destinations. It has no drag and drop. `status` marks a pending or failed read.
+- **`MessageReactions` from `/ai`** and a new `Message` `reactions` slot. The row shows reaction chips with counts and
+  an add control over the emoji your app supplies as `choices`. It reports every change through `onReactionToggle`.
+  Existing `Message` uses are unchanged.
+
 ## 0.65.0
 
 - Remove `showNavigation` from page toolbars. In a workspace, the shell supplies navigation alongside a leading back

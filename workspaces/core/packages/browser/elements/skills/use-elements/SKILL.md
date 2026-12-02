@@ -58,6 +58,7 @@ persistence and every asynchronous operation.
 | A searchable, filterable full-width table page         | `CollectionPage` (wires top-bar search, filters, chips, shortcuts & optional inspector)                         | [workspace](references/workspace.md)                     |
 | Records compared across columns, search, filters       | `DataTable` with a `query`                                                                                      | [collections](references/collections.md)                 |
 | A selected record's fields beside its list             | `Inspector`, `Details`                                                                                          | [collections](references/collections.md)                 |
+| Records as cards in columns by state (a kanban board)  | `CardColumns` with `onMoveCard`                                                                                 | [collections](references/collections.md)                 |
 | Fields, choices, dates, files, a save                  | `Field`, the `/forms` controls, `FormActions`, `ConfirmButton`                                                  | [forms](references/forms.md)                             |
 | A trend, comparison, distribution or relationship      | One chart from a `/charts/*` entry                                                                              | [charts](references/charts.md)                           |
 | A figure an agent or a server writes as JSON           | `Figure`, `validateFigureSpec`, `describeFigure` and `chartGuide` from `/charts/figure`                         | [figures](references/figures.md)                         |
@@ -68,6 +69,7 @@ persistence and every asynchronous operation.
 | A command menu, a decision, an anchored panel          | `Menu`, `AlertDialog`, `Dialog`, `Drawer`, `Popover`, `Tooltip`                                                 | the catalog                                              |
 | Route destinations or panels inside one view           | `PageNavigation` for links, `Tabs` or `ContentTabs` for panels                                                  | [workspace](references/workspace.md)                     |
 | A transcript, a prompt, tool activity, approvals       | `Conversation`, `Message`, `PromptInput`, `Approval`                                                            | [conversations](references/conversations.md)             |
+| Emoji reactions on a message                           | `MessageReactions` in `Message`'s `reactions` slot                                                              | [conversations](references/conversations.md)             |
 | Markdown, source, a diff, a file tree, a log, playback | `/content/markdown`, `/content/code`, `/content/diff`, `/content/tree`, `/content`                              | the catalog                                              |
 | A model or browser agent that reads and acts           | `createAgent` and `registerTools` from `/agent`                                                                 | [agent access](references/agent.md)                      |
 

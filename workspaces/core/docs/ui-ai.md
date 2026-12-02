@@ -26,6 +26,10 @@ region to settle. It does not announce each text mutation. `Message` presents an
 and actions. Render message text with `Markdown` from `/content/markdown`; use `MessageAttachment` for supplied file
 records. Both attachments and sources use the content module's safe destination policy.
 
+`Message` takes a `reactions` slot for a `MessageReactions` row: toggle chips with an emoji name, a formatted count and
+the viewer's pressed state, and an add control that opens a menu of the emoji the application supplies. Reactions stay
+visible where `actions` appear on hover. The application owns counts, who reacted, permission and failed writes.
+
 Use `Message variant="chat"` for a compact conversation with end-aligned user messages and accessible authorship. The
 assistant message reserves one control row while its waiting indicator gives way to a tool or text. Keeping that space
 on the message itself preserves the viewport even when a browser measures between child replacements. `ReplyIndicator`

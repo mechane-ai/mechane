@@ -87,6 +87,44 @@ key handler around it.
 - Register a shortcut with `useCommandShortcuts` from `/navigation/commands`, beside the action's owner, with an
   explicit `isEnabled`. `CommandPalette` lists the same action records and registers nothing by mounting.
 
+## Cards in columns
+
+Use `CardColumns` for records grouped by a state the reader moves them between, such as tasks. Use `DataTable` when
+records are compared across shared columns, and `Timeline` for events in time order.
+
+```tsx
+<CardColumns
+  label="Tasks by state"
+  locale="en-US"
+  columns={states.map((state) => ({
+    id: state.id,
+    title: state.title,
+    items: tasks.filter((t) => t.state === state.id),
+  }))}
+  getCardId={(task) => task.id}
+  getCard={(task) => ({
+    title: task.title,
+    href: `/tasks/${task.id}`,
+    status: <Badge tone={task.tone}>{task.stateTitle}</Badge>,
+    meta: <Timestamp dateTime={task.updated} label={task.updatedLabel} />,
+    moveTargets: task.allowedStates,
+  })}
+  onMoveCard={({ item, toColumnId }) => requestMove(item.id, toColumnId)}
+/>
+```
+
+- The app filters and orders the records into columns, in display order. `CardColumns` neither sorts nor counts for you.
+- `onMoveCard` reports a request. Nothing moves until the app supplies new `columns`, so show a pending or failed move
+  in the card's `status` or `actions`. Leave `onMoveCard` out for a read-only board.
+- `moveTargets` lists the column ids a card may move to. The app computes it from its rules. An empty list removes the
+  card's move control.
+- Pass `status="pending"` or `"failed"` while the read is not ready. A column with no cards then shows a placeholder or
+  an error and a dash for its count, never an empty message. Cards already supplied stay visible during a refresh.
+- `columnHeight="bounded"` (the default) caps each column and scrolls its cards. `"fill"` takes the height of the
+  parent.
+- There is no drag and drop. Each card's move button is its own Tab stop, so a board with many cards has many stops.
+- Take every word through `labels`, and pass `empty` on a column that needs its own empty text.
+
 ## A selected record
 
 `Inspector` puts a list in `master` and the selected record in `detail`, side by side when there is room and stacked in
