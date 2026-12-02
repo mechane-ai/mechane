@@ -98,6 +98,14 @@ export {
  * @public
  */
 export { ReleaseSourceUnavailable } from './errors/release-source.errors.ts';
+/**
+ * The emitted client declaration names the remaining concrete failures through the public protocol module.
+ *
+ * @public
+ */
+export type { EvidenceNotFound, EvidenceUnavailable } from './errors/evidence.errors.ts';
+export type { NotificationConflict } from './errors/errors.ts';
+export type { ModelInvalid, TurnEnded } from './errors/mech.errors.ts';
 
 export type { FailureCodec } from './errors/types.ts';
 
