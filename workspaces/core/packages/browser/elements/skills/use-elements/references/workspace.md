@@ -23,11 +23,11 @@ centered prose or a form with a bounded line length. Keep a wide plot's horizont
 both outer edges of each section header and table to the working pane at each viewport width. An inspector or drawer can
 be its own working pane.
 
-Use `CollectionPage` from `/kits/research` when the full collection is in memory. It wires `PageLayout`, top-bar search
-& filter controls (`/` and `⌘F`), `CollectionToolbar` filter chips, full-width `DataTable`, and an optional resizable
-`Workbench` inspector in one component. With route navigation, the navigation row holds the collection controls. For
-server paging, follow the `searchable-collection` recipe. Its controlled `DataTable` sends query and sort changes to the
-data owner before paging.
+Use `CollectionPage` from `/collections` for the primary list, or `CollectionSection` under a page heading. Search and
+filters belong to the collection title row. The collection handles pending geometry, focus and query controls. The app
+supplies the local or controlled query and the row's destination. For distinct reading or editing tasks use linked
+routes. Use a `Workbench` when the reader needs simultaneous context, such as inspecting a trace while scrubbing its
+timeline.
 
 Use `SegmentedControl` from `/forms` to switch between a few views; one item is always checked. Use `ToggleGroup` for
 independent pressed choices. Both size to their content. Put either beside an Elements field and select, compare their

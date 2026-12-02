@@ -2,6 +2,15 @@
 
 Newest first. Each section lists what an application must change, then what it may adopt.
 
+## 0.67.0
+
+- Import `CollectionPage` and `CollectionSection` from `@mechane-ai/elements/collections`. Give the collection its read
+  state and choose a local query for complete authorized rows or a controlled query for paged records. Its title owns
+  the search and filter controls even when the page has navigation.
+- Move record detail to a link. For simultaneous inspection, compose a dedicated `Workbench`. Move scope selection into
+  the application's route and actions. Replace a collection notice with the specific failure or mutation feedback the
+  user needs.
+
 ## 0.66.0
 
 No change is required. Two parts are new.

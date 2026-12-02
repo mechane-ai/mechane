@@ -9,7 +9,7 @@ utils:
   surface-export:
     regex: ^(PageLayout|PageSection|CollectionLayout|CollectionPage|CollectionSection|Workbench|AppShell)$
   elements-entry:
-    regex: ^['"]@mechane-ai/elements/(layout|kits/research)['"]$
+    regex: ^['"]@mechane-ai/elements/(layout|collections)['"]$
   elements-import:
     kind: import_statement
     has: { field: source, matches: elements-entry }

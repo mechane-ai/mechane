@@ -6,10 +6,28 @@ requests, URL state, permissions and persisted preferences.
 
 ## Tables
 
-Choose the [containing task region](visual-system.md#composition-decisions) before the table's viewport. Use
-`PageSection` for an optional inset summary followed by full-width finite report rows. Pass content directly to its
-summary slot. A table-only section omits that slot. Use `CollectionLayout` for one primary collection whose header stays
-above a viewport filling the available height.
+Use `CollectionPage` for a primary list and `CollectionSection` for a titled collection inside a page. Both belong to
+`/collections`. Supply a local query for a complete authorized dataset, or controlled query values and callbacks for a
+paged source. The composition supplies its own title-row controls, accessible table, and read boundary. Link a record to
+its detail page. The catalog's `searchable-collection` recipe runs the ordinary composition.
+
+For example, a local project collection declares its query alongside the columns.
+
+```tsx
+<CollectionPage
+  title="Projects"
+  columns={columns}
+  read={{ state: 'ready', rows: projects }}
+  getRowId={(project) => project.id}
+  empty="No projects."
+  rowAction={{ href: (project) => projectHref(project.id) }}
+  query={{
+    mode: 'local',
+    search: (project) => project.name,
+    filters: [{ id: 'status', label: 'Status', value: (project) => project.status }],
+  }}
+/>
+```
 
 Table cells own their inset within that region. A report chart can be inset while the breakdown reaches the section
 edges. Dialogs, inspectors and structured message Cards have their own containing width. Keep collection controls and
@@ -28,23 +46,6 @@ controlled queries render the shared controls. Choose ownership according to whe
 | `controlled` | Supply current search and filter controls with change callbacks. The application queries the entire result and resets paging when criteria change.                       |
 | `frame`      | A surrounding `TableQueryFrame` declares the search and filters provided by a shared page header. Pass its filtered state so the table can show a filtered empty result. |
 | `static`     | Give a concrete `reason` for a fixed display, such as a short argument reference embedded in prose.                                                                      |
-
-For example, a local project collection can declare its query alongside the columns:
-
-```tsx
-<DataTable
-  caption="Projects"
-  columns={columns}
-  rows={projects}
-  getRowId={(project) => project.id}
-  empty="No projects."
-  query={{
-    mode: 'local',
-    search: (project) => project.name,
-    filters: [{ id: 'status', label: 'Status', value: (project) => project.status }],
-  }}
-/>
-```
 
 To omit only search or only filtering, replace that capability with `{ reason: '…' }` and explain the specific reason.
 If several views share controls, mount them in their existing header and use `TableQueryFrame` to declare their scope.

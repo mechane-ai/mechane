@@ -45,7 +45,7 @@ const MODULES: ReadonlyArray<ModuleBoundary> = [
   { name: 'feedback', dependencies: ['foundations', 'core'] },
   { name: 'navigation', dependencies: ['foundations', 'core', 'forms', 'overlays'] },
   { name: 'layout', dependencies: ['foundations', 'core', 'overlays', 'navigation'] },
-  { name: 'collections', dependencies: ['foundations', 'core', 'forms', 'overlays', 'feedback'] },
+  { name: 'collections', dependencies: ['foundations', 'core', 'forms', 'overlays', 'feedback', 'layout'] },
   { name: 'content', dependencies: ['foundations', 'core', 'forms'] },
   { name: 'ai', dependencies: ['foundations', 'core', 'forms', 'overlays', 'content', 'feedback'] },
   { name: 'charts', dependencies: ['foundations', 'core', 'forms', 'overlays', 'feedback'] },

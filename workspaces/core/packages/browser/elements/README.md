@@ -236,8 +236,9 @@ filter's `onChange`, `FilterChips` `onRemove`, a chart's `onSelectedChange` and 
 supplies the accessible name with the panel content and owns opening, closing, and focus restoration. The inspector
 replaces the main column at compact widths while keeping that column mounted.
 
-Every `DataTable` requires a `query`. For a finite list, supply the complete authorized rows and declare how users can
-search and filter them.
+Use `CollectionPage` for a list and `CollectionSection` beneath an existing page title, both from `/collections`. Give
+the collection a read state and a query. It places search and filter controls beside the title and renders the matching
+placeholder and full-width rows. For a finite list, supply all authorized records and declare its searchable fields.
 
 ```tsx
 query={{
@@ -248,8 +249,8 @@ query={{
 ```
 
 For paged records use `mode: 'controlled'` with query values and callbacks. Apply search and filters before server
-pagination. When an enclosing collection already supplies the controls, declare its capabilities with `TableQueryFrame`
-and use `mode: 'frame'` on its table. A static table, or an individual capability that does not apply, requires a
+pagination. Use the lower-level `TableQueryFrame` with a frame-owned `DataTable` only when building a custom report
+whose controls govern several representations of the same result. A static table or unavailable capability requires a
 reason.
 
 Each `DataTable` column declares a role: `primary`, `text`, `status`, `number`, `timestamp`, or `actions`. Roles own

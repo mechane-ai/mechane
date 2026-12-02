@@ -27,12 +27,13 @@ Put the pointer away and complete the page's main task.
 
 Hold a slow read, fail one, and return an empty result.
 
-- A slow first read shows a shape-matched skeleton. Check that its loading announcement is available to a screen reader
-  and visually hidden. Dates, filters and other usable controls keep their positions when data arrives.
+- Try an immediate result, then hold a slow first read and release it while the placeholder fades in. Only the slow read
+  needs a visible placeholder. Check for one delayed loading announcement, stable focus and a smooth reveal. The heading
+  and dividers retain their positions. Repeat a background reconnect with a row under the pointer.
 - A refresh keeps the last result, its focus and any draft on screen, with progress or the failure beside it.
 - A failed first read shows an `EmptyState` with Retry in place. A successful empty result shows an `EmptyState`.
-- A failed refresh retains usable content and reports once through `toast` with Retry. Each failure has one
-  presentation.
+- A failed refresh keeps usable content in place. For a collection, open the header's failure control and reach the
+  recovery action. Check that the same failure is reported once.
 - Hold a destination read or route module open. Activate its link, then try Back and Forward. On the first rendered
   frame the old heading, rows and record actions have left the changing region, and the shell stays usable. Release
   responses out of order and confirm only the current destination can appear. Repeat for a record selected by URL.
@@ -43,7 +44,8 @@ Hold a slow read, fail one, and return an empty result.
 Check 360 pixels wide, a tablet width and a wide desktop.
 
 - The page never scrolls sideways. A wide table or plot scrolls inside its own region.
-- Toolbar actions wrap below their title. Long labels wrap or truncate with the full value available elsewhere.
+- Check the collection title and its collapsed search and filter controls together at each width. Long titles can wrap
+  while controls remain reachable. Explicitly opening a filter may reveal additional content.
 - With a coarse pointer, standalone controls give 44px targets and text fields use 16px text.
 - Compare the left and right bounds of a section heading, its table and the containing pane. All three span the same
   width, including at phone width. Compare text positions inside cells separately.
@@ -129,8 +131,9 @@ and its readout.
   must use inline readouts that never obscure curves or clip at container edges.
 - **Zero card bloat.** Metrics use flat `MetricGrid`, lists use full-width `CollectionPage` / `DataTable`, and
   documentation renders flat—not inside stacked bordered `Panel` cards.
-- **Zero instructional slop.** Remove chart `description` text that explains how to hover/click or repeats the
-  title/legend/axes. Keep a dashboard’s charts and tables together when readers need them for the same comparison.
+- **Read the first screen.** Remove explanatory rows that repeat labels or narrate ordinary interaction. Check whether a
+  user can open a record, copy its address and return to their place. Identify the action that requires seeing two panes
+  at once before keeping a permanent inspector.
 - **Pinned shell & area-forking rail.** Scrolling `<main>` keeps the rail and sidebar fixed; rail icons fork top-level
   areas rather than duplicating sidebar links; theme/environment controls live behind `railFooter` Settings while
   explicit refresh actions belong to the data they update.

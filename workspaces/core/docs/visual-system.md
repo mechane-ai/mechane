@@ -97,7 +97,7 @@ Choose the containing task before its inset, scrolling behavior, or visual bound
 | Independent section title, metadata and scoped actions             | `PageSection` groups the heading and its scrolling content. `Subheading` names prose or form content within it. |
 | Inset content inside a page                                        | `PageInset` owns one inset and the gaps between its children.                                                   |
 | An inset report followed by a finite breakdown                     | `PageSection` keeps its heading over the scrolling summary and leaves its children full width.                  |
-| One primary searchable or virtualized collection                   | `CollectionLayout` keeps its header above a viewport filling the available height.                              |
+| One primary searchable or virtualized collection                   | `CollectionPage` owns the title, query controls, read boundary and full-width table.                            |
 | One record's identity, content and properties                      | `RecordPage` supplies the toolbar, header, content and optional aside.                                          |
 | A centered form or reading column                                  | `ReadingColumn` supplies the content measure.                                                                   |
 | A standalone sign-in or focused step outside the application shell | `FocusPage` centers one bounded task.                                                                           |
@@ -106,10 +106,11 @@ Choose the containing task before its inset, scrolling behavior, or visual bound
 | A plot embedded in an existing content region                      | The chart supplies its own title, legend and inspection. The containing region owns separation.                 |
 | A bounded decision, linked item or structured message Card         | `Panel` provides the unit's boundary.                                                                           |
 
-Prefer vertically stacked sections for related page content. Use columns when the views need simultaneous comparison and
-remain readable at their actual widths. A self-contained report owns one frame. Its surrounding page can stay flat.
-Charts, tables and settings already supply their internal structure, so choose a Panel only for an additional
-independent unit. Component examples show valid local contexts rather than prescribing a grid of cards for every page.
+Give a collection one primary task. Link each record to its own route. Keep a permanent second pane only when the reader
+must operate on both views together, such as scrubbing a trace while inspecting its selected event. A self-contained
+report owns one frame. Its surrounding page can stay flat. Charts, tables and settings already supply their internal
+structure, so choose a Panel only for an additional independent unit. Component examples show valid local contexts
+rather than prescribing a grid of cards for every page.
 
 Start from the complete
 [collection and report examples](../packages/browser/elements/packages/layout/src/collection-layout.stories.tsx) or

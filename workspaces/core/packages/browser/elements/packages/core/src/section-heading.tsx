@@ -12,6 +12,7 @@ export type SectionHeadingProps = {
 };
 
 const styles = stylex.create({
+  title: { flex: '1 1 0', minWidth: 'min(6ch, 25%)' },
   root: {
     gap: spacing.md,
     backgroundColor: colors.canvas,
@@ -31,7 +32,7 @@ export function SectionHeading({ title, id, meta, actions }: SectionHeadingProps
 
   return (
     <div {...stylex.props(headerStyles.row, headerStyles.blockEnd, styles.root)}>
-      <h2 id={id} {...stylex.props(headerStyles.title)}>
+      <h2 id={id} {...stylex.props(headerStyles.title, styles.title)}>
         {title}
       </h2>
       {hasTrailing && (

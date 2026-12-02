@@ -18,15 +18,15 @@ import {
 } from './table-query.tsx';
 import type { LocalTableQuery, TableQuery } from './table-query.tsx';
 import { useCollectionControls } from './use-collection-controls.tsx';
+import type { CollectionControlsProps } from './use-collection-controls.tsx';
 
 export type DataTablePlaceholderProps = Pick<
   DataTableProps<object>,
-  'caption' | 'hideCaption' | 'hideHeaders' | 'rowSizing' | 'window' | 'footer'
+  'caption' | 'hideCaption' | 'hideHeaders' | 'rowSizing' | 'window' | 'footer' | 'pagination'
 > & {
-  readonly columns: ReadonlyArray<
-    DataTableColumnLayout & { readonly shouldTruncate?: boolean; readonly placeholder?: ReactNode }
-  >;
+  readonly columns: ReadonlyArray<DataTableColumnLayout & { readonly shouldTruncate?: boolean }>;
   readonly rows?: number;
+  readonly hasSelectionColumn?: boolean;
 };
 
 export function DataTablePlaceholder({
@@ -118,19 +118,24 @@ function QueriedTable<Row extends object>({
   table,
   search,
   filters,
+  chips,
   isFiltered,
 }: {
   table: TableRowsProps<Row>;
   search: CollectionSearch | undefined;
   filters: ReadonlyArray<CollectionFilter>;
+  chips?: CollectionControlsProps['chips'];
   isFiltered: boolean;
 }): ReactNode {
   const queryControls = useCollectionControls({
     ...(search !== undefined && { search }),
     filters,
+    ...(chips !== undefined && { chips }),
     isReady: true,
     label: table.caption,
   });
+
+  const hasControls = search !== undefined || filters.length > 0 || queryControls.chips !== false;
 
   return (
     <TableQueryFrame>
@@ -138,7 +143,7 @@ function QueriedTable<Row extends object>({
         {...queryControls.findRegion}
         {...stylex.props(frameStyles[typeof table.window?.height === 'string' ? table.window.height : 'content'])}
       >
-        {(search !== undefined || filters.length > 0) && (
+        {hasControls && (
           <CollectionToolbar label={`${table.caption} controls`} actions={queryControls.actions}>
             {queryControls.chips}
           </CollectionToolbar>

@@ -52,6 +52,8 @@ export type DataTableColumnLayout = {
   readonly role: DataTableColumnRole;
   readonly width?: number;
   readonly isSecondary?: boolean;
+  /** Match rich cell geometry on the first read, such as a label with a second line. */
+  readonly placeholder?: ReactNode;
 };
 
 export type DataTableColumn<Row> = DataTableColumnLayout & {

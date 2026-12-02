@@ -3,7 +3,7 @@ import { expect } from 'storybook/test';
 import { CollectionPage } from './collection-page.tsx';
 
 const meta = {
-  title: 'Kits/Research/Collection Page',
+  title: 'Collections/Collection Page',
   component: CollectionPage,
   parameters: { layout: 'fullscreen' },
 } satisfies Meta;
@@ -27,14 +27,17 @@ export const WithRouteNavigation: StoryObj = {
           { id: 'activity', href: '#activity', label: 'Activity' },
         ],
       }}
-      rows={records}
+      read={{ state: 'ready', rows: records }}
       getRowId={(record) => record.id}
       columns={[
         { id: 'name', label: 'Study', role: 'primary', cell: (record) => record.name },
         { id: 'status', label: 'Status', role: 'status', cell: (record) => record.status },
       ]}
-      search={(record) => record.name}
-      filters={[{ id: 'status', label: 'Status', value: (record) => record.status }]}
+      query={{
+        mode: 'local',
+        search: (record) => record.name,
+        filters: [{ id: 'status', label: 'Status', value: (record) => record.status }],
+      }}
       empty="No studies."
     />
   ),

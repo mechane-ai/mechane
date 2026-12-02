@@ -23,6 +23,9 @@ description:
 5. Find the example, recipe or skill another agent would follow to reintroduce the defect. Correct it with the code. Put
    the observable invariant in the owning contract. Use a focused check that would fail on the old behavior, or record
    the concrete review action when a human must judge the result.
+6. Follow the correction into the original consumer. Record which package version it resolved and which example a
+   developer would find for the original task. Exercise that example through the consumer's normal entry point. If the
+   failure recurs, locate the first divergence between published API, installed guidance and actual composition.
 
 For example, when several apps add or cancel the same spacing, render a section with a table and a form using the
 library defaults. Compare the outer edges and the text positions separately. Move the shared geometry to its owner and

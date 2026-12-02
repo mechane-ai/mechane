@@ -91,28 +91,12 @@ export function ListPage<Item extends string>({
       <PageLayout
         {...layout}
         actions={
-          navigation === undefined ? (
-            <>
-              {controls.actions}
-              {actions}
-            </>
-          ) : (
-            actions
-          )
+          <>
+            {controls.actions}
+            {actions}
+          </>
         }
-        navigation={
-          navigation === undefined
-            ? undefined
-            : {
-                ...navigation,
-                actions: (
-                  <>
-                    {navigation.actions}
-                    {controls.actions}
-                  </>
-                ),
-              }
-        }
+        navigation={navigation}
       >
         {controls.chips}
         {children}

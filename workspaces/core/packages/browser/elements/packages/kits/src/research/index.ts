@@ -1,11 +1,4 @@
 export type {
-  CollectionPageProps,
-  CollectionScope,
-  CollectionSectionProps,
-  CollectionStatus,
-} from './collection-page.tsx';
-export { CollectionPage, CollectionSection } from './collection-page.tsx';
-export type {
   FindingCardLabels,
   FindingCardProps,
   FindingMetric,

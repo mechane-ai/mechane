@@ -5,29 +5,37 @@ application owns requests, URL state, permissions and saved preferences.
 
 ## Declare the query
 
-Every `DataTable` takes a stable `getRowId`, a `caption`, an `empty` state and a `query`.
+Use `CollectionPage` or `CollectionSection` for a titled collection. Supply its read state and a local or controlled
+query. The composition places the search and filter controls in its title row and renders the table and its matching
+placeholder. Start with the installed catalog's `searchable-collection` recipe.
 
-| Query mode   | Use it when                                                                                             |
-| ------------ | ------------------------------------------------------------------------------------------------------- |
-| `local`      | The app holds every row. Supply a search accessor and filter dimensions; the table filters and windows. |
-| `controlled` | A server pages the rows. Supply search and filter values with callbacks, and reset the page on change.  |
-| `frame`      | A shared header already holds the controls. Declare them once with `TableQueryFrame`.                   |
-| `static`     | The table is a fixed reference. Give a concrete `reason`.                                               |
+For example, a finite project list supplies its rows and search fields together.
 
 ```tsx
-<DataTable
-  caption="Projects"
+<CollectionPage
+  title="Projects"
   columns={columns}
-  rows={projects}
   getRowId={(project) => project.id}
+  read={{ state: 'ready', rows: projects }}
   empty="No projects."
   query={{
     mode: 'local',
     search: (project) => project.name,
     filters: [{ id: 'status', label: 'Status', value: (project) => project.status }],
   }}
+  rowAction={{ href: (project) => projectHref(project.id) }}
 />
 ```
+
+A lower-level `DataTable` can also present rows inside a custom report. It takes a stable `getRowId`, a `caption`, an
+`empty` state and a `query`.
+
+| Query mode   | Use it when                                                                                             |
+| ------------ | ------------------------------------------------------------------------------------------------------- |
+| `local`      | The app holds every row. Supply a search accessor and filter dimensions; the table filters and windows. |
+| `controlled` | A server pages the rows. Supply search and filter values with callbacks, and reset the page on change.  |
+| `frame`      | An explicit custom report owns a shared query frame for several representations of the same result.     |
+| `static`     | The table is a fixed reference. Give a concrete `reason`.                                               |
 
 To leave out only search or only filters, replace that capability with `{ reason: '…' }`. For a paged source, apply
 search, filters and sort to the whole result before the server takes a page, with a unique key as the last sort field.
@@ -127,7 +135,8 @@ records are compared across shared columns, and `Timeline` for events in time or
 
 ## A selected record
 
-`Inspector` puts a list in `master` and the selected record in `detail`, side by side when there is room and stacked in
-a narrow container. Change `revealKey` when the selection changes so a stacked detail scrolls into view. `Details`
+Use a detail link for reading one record. If the task requires inspecting a record while operating on the list,
+`Inspector` puts the list in `master` and the selected record in `detail`, side by side when there is room and stacked
+in a narrow container. Change `revealKey` when the selection changes so a stacked detail scrolls into view. `Details`
 renders labeled fields. `Metric` and `MetricGrid` summarize a record or a period; pass `isLoading` to reserve their
 space. `Timestamp` takes an ISO datetime and a label the app formatted with an explicit locale and time zone.

@@ -133,11 +133,13 @@ export function useCollectionControls({
       }
 
       const active = region.ownerDocument.activeElement;
+      const selection = region.ownerDocument.getSelection();
 
       if (
         active === null ||
+        selection?.isCollapsed === false ||
         active.closest(
-          '[data-native-find], textarea, select, input:not([data-view-find]), [contenteditable="true"], [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]',
+          '[data-native-find], article, pre, code, textarea, select, input:not([data-view-find]), [contenteditable="true"], [role="dialog"], [role="alertdialog"], [role="menu"], [role="listbox"]',
         ) !== null
       ) {
         return false;

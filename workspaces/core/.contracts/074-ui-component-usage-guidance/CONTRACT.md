@@ -54,7 +54,7 @@ fields and their placeholders. Guidance names which slot owns an inset and when 
 Use `NavigationSection` to demonstrate navigation groups; supplied sidebar-header content adds no second gutter.
 
 Distinguish page sections, compact chart captions and prose or form subheadings in the shared selection guide.
-Use standard `SectionHeading` or `CollectionToolbar` for independently scoped page and collection sections.
+Use the collection composition for a titled collection and `SectionHeading` for independent page sections.
 A chart's `report` owns its private compact caption; callers supply scoped actions through `report.actions`.
 Use `Subheading` within prose or forms. Do not reuse a page heading inside a chart caption or add a public heading-size
 choice to erase those roles. An independently scoped collection keeps its standard heading and controls even when nested.
@@ -91,12 +91,9 @@ status marking without duplicating a status sentence in every part. Any differen
 that family's metadata and guidance.
 Plans and research do not create callable APIs. Keep an unfinished family private rather than exporting a placeholder.
 
-The upstream clauses "Generate the catalog and all agent-facing component metadata from component source, examples,
-and guidance pages, and never maintain a parallel registry." and "Give coding agents the catalog through its supported
-query interface, and never read its generated metadata files from product code." use ordinary Storybook documentation
-and story metadata in this adoption. No custom registry, metadata service, or agent query interface is required.
-Add a supported upstream query integration only with an actual consumer. Review catalog guidance and public types
-directly instead of running the upstream agent-query check.
+The installed `mechane-elements-catalog` exposes public entry points and runnable recipes. For a recurring
+composition failure, query it with the consumer's original task. Exercise its recommended call inside the consumer's
+normal shell. Check that the public API and the example agree about which component owns query controls and spacing.
 The pinned Storybook extractor does not infer every compound object's props. Document those parts through family
 metadata, representative compositions, and the linked source or exported types. Verify whatever inputs the catalog
 extracts, but do not claim exhaustive prop tables or add a custom extractor to duplicate the TypeScript interface.

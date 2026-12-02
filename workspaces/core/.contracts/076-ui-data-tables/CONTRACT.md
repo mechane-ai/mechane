@@ -1,6 +1,6 @@
 ---
 name: ui-data-tables
-paths: ["packages/browser/elements/packages/collections/src/data-table*", "packages/browser/console-views/src/**/*.tsx"]
+paths: ["packages/browser/elements/packages/collections/src/collection-page*", "packages/browser/elements/packages/collections/src/data-table*", "packages/browser/console-views/src/**/*.tsx"]
 message: Render application-prepared rows as given, and report sorting and paging through controlled values and callbacks.
 ---
 
@@ -40,6 +40,11 @@ Render an empty result and inspect the caption, empty-state message, and header 
 Review changed custom table layouts: do unusual grouped or spanning cells use semantic HTML without adding data-table options?
 
 ## Local adaptations
+
+Give a titled collection one owner for the heading, collapsed query controls, pending geometry and full-width rows.
+Local and server-controlled queries use the same composition. Exercise both through the public `/collections`
+entry. Compare the heading and divider edges with the containing pane at phone and desktop widths. Compare their
+inner text positions separately. Reserve custom frames for reports whose controls govern several views.
 
 A collection page keeps one visible Find and Filters control for each supplied capability, including when the page
 has route navigation. A collection opts into scoped Find shortcuts by spreading `useCollectionControls().findRegion`

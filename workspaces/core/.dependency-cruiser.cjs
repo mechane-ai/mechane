@@ -202,7 +202,7 @@ module.exports = {
       severity: 'error',
       from: { path: '^(?:packages/browser/elements/packages)/(?:collections)/', pathNot: '[.]stories[.]tsx$' },
       to: {
-        path: '^(?:packages/browser/elements/packages)/(?!(?:collections|foundations|core|forms|overlays|feedback)/)',
+        path: '^(?:packages/browser/elements/packages)/(?!(?:collections|foundations|core|forms|overlays|feedback|layout)/)',
       },
     },
     {

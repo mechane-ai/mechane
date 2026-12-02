@@ -2,6 +2,7 @@ import { createContext, useContext, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import type { CollectionFilter } from './collection-filters.tsx';
 import type { CollectionSearch } from './query-controls.tsx';
+import type { CollectionControlsProps } from './use-collection-controls.tsx';
 
 export type TableQueryException = { readonly reason: string };
 type TableFilterDimensions<Dimension> = readonly [Dimension, ...Array<Dimension>] | TableQueryException;
@@ -19,8 +20,10 @@ export type LocalTableQuery<Row> = {
   readonly filters: TableFilterDimensions<TableFilterDimension<Row>>;
 };
 
-type ControlledTableQuery = {
+export type ControlledTableQuery = {
   readonly mode: 'controlled';
+  /** Other active routing constraints the reader can remove from this collection. */
+  readonly chips?: CollectionControlsProps['chips'];
   readonly search: CollectionSearch | TableQueryException;
   readonly filters: TableFilterDimensions<CollectionFilter>;
 };
@@ -193,10 +196,15 @@ export function controlledTableControls(query: ControlledTableQuery) {
 
   const search = 'reason' in query.search ? undefined : query.search;
   const filters = 'reason' in query.filters ? [] : query.filters;
+  const hasExternalFilters = (query.chips?.length ?? 0) > 0;
 
   return {
     search,
     filters,
-    isFiltered: Boolean(search?.value.trim()) || filters.some((filter) => filter.value !== filter.defaultValue),
+    ...(query.chips !== undefined && { chips: query.chips }),
+    isFiltered:
+      Boolean(search?.value.trim()) ||
+      filters.some((filter) => filter.value !== filter.defaultValue) ||
+      hasExternalFilters,
   };
 }

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { BarChart, BarChartPlaceholder } from '../../charts/src/cartesian/index.ts';
 import { ChartSeriesMarker } from '../../charts/src/index.ts';
 import {
+  CollectionPage,
   DataTable,
   DataTablePlaceholder,
   DataTableText,
@@ -15,7 +16,7 @@ import type { DataTableColumn } from '../../collections/src/index.ts';
 import { Button } from '../../core/src/index.ts';
 import { AsyncRegion, EmptyState, Meter } from '../../feedback/src/index.ts';
 import { CollectionLayout } from './collection-layout.tsx';
-import { PageLayout, PageSection } from './page-layout.tsx';
+import { PageSection } from './page-layout.tsx';
 
 const records = Array.from({ length: 80 }, (_, index) => ({
   id: String(index),
@@ -58,58 +59,37 @@ type Story = StoryObj;
 
 type ReadState = 'ready' | 'pending' | 'failed' | 'empty';
 
-const readyStates: ReadonlySet<ReadState> = new Set(['ready', 'empty']);
-
 function CollectionExample({ initialState = 'ready' }: { readonly initialState?: ReadState }) {
   const [state, setState] = useState(initialState);
 
-  const query = useLocalTableQuery(state === 'empty' ? [] : records, {
-    mode: 'local',
-    search: (row) => row.name,
-    filters: [{ id: 'status', label: 'Status', value: (row) => row.status }],
-  });
-
-  const controls = useCollectionControls({
-    search: query.search,
-    filters: query.filters,
-    isReady: readyStates.has(state),
-  });
-
-  const placeholder = <DataTablePlaceholder caption="Records" columns={columns} window={{ height: 'fill' }} />;
+  const read =
+    state === 'failed'
+      ? {
+          state,
+          failure: (
+            <EmptyState
+              title="Records unavailable"
+              action={<Button onClick={() => setState('ready')}>Retry records</Button>}
+            />
+          ),
+        }
+      : state === 'pending'
+        ? { state }
+        : { state: 'ready' as const, rows: state === 'empty' ? [] : records };
 
   return (
-    <PageLayout title="Records" actions={controls.actions}>
-      <TableQueryFrame search filters isFiltered={query.isFiltered}>
-        <CollectionLayout>
-          {state === 'pending' ? (
-            <AsyncRegion state="pending" label="Loading records" placeholder={placeholder} />
-          ) : (
-            <AsyncRegion
-              state={state === 'failed' ? 'failed' : 'ready'}
-              label="Loading records"
-              placeholder={placeholder}
-            >
-              {state === 'failed' ? (
-                <EmptyState
-                  title="Records unavailable"
-                  action={<Button onClick={() => setState('ready')}>Retry records</Button>}
-                />
-              ) : (
-                <DataTable
-                  query={{ mode: 'frame' }}
-                  rows={query.rows}
-                  columns={columns}
-                  getRowId={(row) => row.id}
-                  caption="Records"
-                  window={{ height: 'fill' }}
-                  empty="No matching records."
-                />
-              )}
-            </AsyncRegion>
-          )}
-        </CollectionLayout>
-      </TableQueryFrame>
-    </PageLayout>
+    <CollectionPage
+      title="Records"
+      read={read}
+      getRowId={(row) => row.id}
+      columns={columns}
+      query={{
+        mode: 'local',
+        search: (row) => row.name,
+        filters: [{ id: 'status', label: 'Status', value: (row) => row.status }],
+      }}
+      empty="No records."
+    />
   );
 }
 

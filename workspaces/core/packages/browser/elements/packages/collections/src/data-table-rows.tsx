@@ -44,7 +44,7 @@ const sortIcons = { ascending: ArrowUp, descending: ArrowDown, none: ArrowUpDown
 
 export type DataTableWindow = { readonly height: number | 'fill'; readonly estimatedRowHeight?: number };
 
-type SortProperties<Row> =
+export type SortProperties<Row> =
   | {
       readonly columns: ReadonlyArray<DataTableColumn<Row>>;
       readonly sort: DataTableSort | undefined;
@@ -62,7 +62,7 @@ type SelectionProperties<Row> = {
   readonly selectionLabel: (row: Row) => string;
 };
 
-type OptionalSelection<Row> =
+export type OptionalSelection<Row> =
   | SelectionProperties<Row>
   | { readonly selectedIds?: never; readonly onSelectionChange?: never; readonly selectionLabel?: never };
 
@@ -154,7 +154,8 @@ export function TableRows<Row extends object>({
   pagination,
   resultStatus = 'ready',
   isPlaceholder = false,
-}: TableRowsProps<Row> & { isPlaceholder?: boolean }): ReactNode {
+  hasSelectionColumn = selectedIds !== undefined,
+}: TableRowsProps<Row> & { isPlaceholder?: boolean; hasSelectionColumn?: boolean }): ReactNode {
   const columns = useMemo(() => prepareColumns(suppliedColumns), [suppliedColumns]);
   const isCompact = useSyncExternalStore(subscribeToCompactTable, isCompactTable, () => false);
 
@@ -318,8 +319,8 @@ export function TableRows<Row extends object>({
   useRowHighlight(validHoveredId ?? validFocusedId, onRowHighlightChange);
 
   const visibleColumnCount = columns.filter((column) => !isCompact || column.isSecondary !== true).length;
-  const columnCount = visibleColumnCount + (selectedIds === undefined ? 0 : 1);
-  const selectionWidth = selectedIds === undefined ? 0 : selectionColumnWidth;
+  const columnCount = visibleColumnCount + (hasSelectionColumn ? 1 : 0);
+  const selectionWidth = hasSelectionColumn ? selectionColumnWidth : 0;
   const showFooter = footer !== undefined && footer !== null && typeof footer !== 'boolean';
   const hasFooter = showFooter || pagination !== undefined;
   const { minimumWidth, compactWidth } = tableWidths(columns, selectionWidth);
@@ -339,20 +340,22 @@ export function TableRows<Row extends object>({
         >
           {caption}
         </caption>
-        <ColumnGroup columns={columns} canSelect={selectedIds !== undefined} />
+        <ColumnGroup columns={columns} canSelect={hasSelectionColumn} />
         <thead ref={headerElement} {...stylex.props(hideHeaders && accessibility.hidden)}>
           <tr>
-            {selectedIds !== undefined && (
+            {hasSelectionColumn && (
               <th scope="col" aria-label="Select" {...stylex.props(styles.header, styles.selection, styles.rowControl)}>
-                <Checkbox.Root
-                  aria-label={`Select every row of ${caption}`}
-                  checked={isEverySelected}
-                  indeterminate={isPartlySelected}
-                  disabled={rowIds.length === 0}
-                  onCheckedChange={(_, details) => results.toggleAll(details.event)}
-                >
-                  <Checkbox.Indicator />
-                </Checkbox.Root>
+                {!isPlaceholder && (
+                  <Checkbox.Root
+                    aria-label={`Select every row of ${caption}`}
+                    checked={isEverySelected}
+                    indeterminate={isPartlySelected}
+                    disabled={rowIds.length === 0}
+                    onCheckedChange={(_, details) => results.toggleAll(details.event)}
+                  >
+                    <Checkbox.Indicator />
+                  </Checkbox.Root>
+                )}
               </th>
             )}
             {columns.map((column) => {
@@ -439,15 +442,17 @@ export function TableRows<Row extends object>({
                   (selectedIds?.has(row.id) === true || activeRowId === row.id) && styles.selected,
                 )}
               >
-                {selectedIds !== undefined && (
+                {hasSelectionColumn && (
                   <td {...stylex.props(styles.cell, styles.selection, styles.rowControl)}>
-                    <Checkbox.Root
-                      aria-label={selectionLabel(row.original)}
-                      checked={selectedIds.has(row.id)}
-                      onCheckedChange={(_, details) => results.toggleRow(row.id, details.event)}
-                    >
-                      <Checkbox.Indicator />
-                    </Checkbox.Root>
+                    {selectedIds !== undefined && (
+                      <Checkbox.Root
+                        aria-label={selectionLabel(row.original)}
+                        checked={selectedIds.has(row.id)}
+                        onCheckedChange={(_, details) => results.toggleRow(row.id, details.event)}
+                      >
+                        <Checkbox.Indicator />
+                      </Checkbox.Root>
+                    )}
                   </td>
                 )}
                 {columns.map((column, columnIndex) => {

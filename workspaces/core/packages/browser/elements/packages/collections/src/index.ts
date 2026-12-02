@@ -1,3 +1,5 @@
+export type { CollectionPageProps, CollectionRead, CollectionSectionProps } from './collection-page.tsx';
+export { CollectionPage, CollectionSection } from './collection-page.tsx';
 export type {
   CollectionToolbarProps,
   FilterChip,

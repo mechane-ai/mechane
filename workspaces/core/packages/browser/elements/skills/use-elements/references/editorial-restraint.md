@@ -1,35 +1,23 @@
-# Editorial restraint & Lego-block defaults
+# One task per page
 
-Elements apps are calm, hairline-divided analytical workspaces—not card grids or prose-heavy dashboards.
+Lead with the action the reader came to take. A collection opens with its titled list. Link each record to its detail
+route so people can copy the address, open another tab and return to their place. Give an independent investigation its
+own destination. Keep a chart and its breakdown together when both answer the same question. A persistent inspector is
+appropriate when the task requires simultaneous context, such as inspecting a trace while scrubbing it.
 
-## Dashboard composition
+## Surfaces and copy
 
-Group the views a reader needs for one decision. For a usage dashboard, headline metrics and time series help the reader
-locate a spike. Keep the per-day breakdown directly below when the user needs to inspect that spike. Link to a record or
-open an inspector for its details. The `workspace-report` catalog recipe shows this composition. Give an independent
-investigation its own route.
+Use the collection directly in its working pane. Its heading and row dividers span both edges. The heading and cells own
+their inner padding. Use a reading column for an article or form. Compare both outer edges and the first text position
+independently before adding a wrapper.
 
-## Section geometry
+Give each sentence a job. A label identifies a choice. A qualification identifies a material limit on the data. A
+validation or access error explains what the user can do. Put optional methods and long identifiers in the detail view
+or a named disclosure. Remove copy that narrates ordinary controls, repeats the heading or describes internal matching
+rules. Chart descriptions can identify a non-obvious sample, split or source.
 
-Place a full-width table directly inside `PageSection`. Keep an inset summary in `PageSection.summary`, and reading
-content in `PageInset`. Headers, tables and plots supply their own visual structure. Use a `Panel` for a unit that needs
-its own boundary, such as a separate decision.
+## Background updates
 
-## Zero-slop copy budget
-
-- Omit chart `description` unless it communicates non-obvious data provenance (sample window, split, or filter). Never
-  write UI instructions (`"Hover to inspect..."`, `"Click any cell..."`, `"Check rows to filter"`) or restate what the
-  title, axes, and legend already show (`"Dashed curve marks..."`, `"Higher is better..."`).
-- Keep table rows scannable: concise single-line primary labels, short badge tokens, and tabular numbers. Put long prose
-  and raw metadata in the click-through inspector pane or drawer.
-- Never show raw backend slugs (`w5_v3_d1536_t115...`) in primary labels; map them to short human labels and keep the
-  raw identifier in the inspector with `CopyValue`.
-
-## Shell & collection Lego blocks
-
-- **Area-forking rail:** Put top-level areas in `AppShell.rail` and Settings/account controls in `AppShell.railFooter`.
-  Swap `AppShell.sidebar` to show only the active area's pages—never duplicate every page on both the rail and sidebar.
-- Keep successful background reads quiet. A pending explicit refresh belongs on the action the user pressed. Show
-  stale-data or failure feedback beside affected records with a useful recovery action.
-- Use `CollectionPage` for a finite, locally searchable collection. Use a controlled `DataTable` when a server owns
-  paging, filtering or sorting. Searching only the loaded page gives incomplete results.
+Keep a usable authorized collection in place during a refresh. An explicit refresh reports progress on its trigger. When
+stale data matters to the task, expose its status and recovery on an existing stable control. Preserve a visible
+recovery path for a failed initial read. A reconnect or status change must leave the row under the pointer in place.

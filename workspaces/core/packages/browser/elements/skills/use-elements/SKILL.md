@@ -55,9 +55,9 @@ persistence and every asynchronous operation.
 | The page needs                                         | Use                                                                                                             | Read                                                     |
 | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
 | An app frame, a page, sections, a record page          | `AppShell`, `PageLayout`, `PageSection`, `RecordPage`                                                           | [workspace](references/workspace.md)                     |
-| A searchable, filterable full-width table page         | `CollectionPage` (wires top-bar search, filters, chips, shortcuts & optional inspector)                         | [workspace](references/workspace.md)                     |
+| A full-width collection page or titled section         | `CollectionPage` or `CollectionSection` from `/collections`                                                     | [workspace](references/workspace.md)                     |
 | Records compared across columns, search, filters       | `DataTable` with a `query`                                                                                      | [collections](references/collections.md)                 |
-| A selected record's fields beside its list             | `Inspector`, `Details`                                                                                          | [collections](references/collections.md)                 |
+| Compare a detail while operating on its list           | `Inspector`, `Details`                                                                                          | [collections](references/collections.md)                 |
 | Records as cards in columns by state (a kanban board)  | `CardColumns` with `onMoveCard`                                                                                 | [collections](references/collections.md)                 |
 | Fields, choices, dates, files, a save                  | `Field`, the `/forms` controls, `FormActions`, `ConfirmButton`                                                  | [forms](references/forms.md)                             |
 | A trend, comparison, distribution or relationship      | One chart from a `/charts/*` entry                                                                              | [charts](references/charts.md)                           |
@@ -78,9 +78,9 @@ persistence and every asynchronous operation.
 - **Workspace dashboard.** Look up `workspace-report` for linked charts, metrics and a drill-down table inside a
   persistent shell. Look up `workspace-files` for loading, empty and detail views, or `session-timeline` for agent
   activity. Each recipe's catalog entry names a runnable Storybook example.
-- **Searchable collection.** Use `CollectionPage` for a complete finite collection. For a paged source, send search and
-  filters to the data owner before it takes a page. Keep the query and current page together in route state when users
-  need to return to the same results.
+- **Searchable collection.** Start with the `searchable-collection` recipe. The collection owns its heading, query
+  controls and read boundary. Supply all authorized rows for local search, or a controlled query for paged data. Link
+  each record to its detail route and restore the query and position on Back.
 - **Sectioned report.** Mount the shell around the router outlet. Put each heading and its body in a sibling
   `PageSection`. Headers and tables span the pane by default. Use `PageInset` around local prose or forms and
   `AppShell.sidebarControls` for a workspace picker.

@@ -34,7 +34,8 @@ in the type. A family of styling booleans or a warning in the README leaves the 
 For a geometry regression, compare the bounds of the simplest shared composition with the consumer at desktop and phone
 widths. For a navigation regression, hold the destination read and observe the first frame after activation. Identify
 the boundary where the behavior first diverges. Exercise that boundary in the existing story or consumer check. Update
-the contract and whichever recipe, application skill or review instruction taught the old pattern.
+the contract and whichever recipe, application skill or review instruction taught the old pattern. Query the packaged
+catalog with the original task and try its recommended call through the consumer's normal import boundary.
 
 ## A UI SDK component first
 

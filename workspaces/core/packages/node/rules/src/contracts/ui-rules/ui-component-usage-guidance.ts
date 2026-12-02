@@ -12,7 +12,7 @@ export const uiComponentUsageGuidance = {
       standard: '074',
       violation: [
         "import { PageInset, PageSection } from '@mechane-ai/elements/layout'; const page = <PageInset><PageSection title='Rows'>{rows}</PageSection></PageInset>;",
-        "import { ReadingColumn as Column } from '@mechane-ai/elements/layout'; import { CollectionPage as Records } from '@mechane-ai/elements/kits/research'; const page = <Column><Records {...query} /></Column>;",
+        "import { ReadingColumn as Column } from '@mechane-ai/elements/layout'; import { CollectionPage as Records } from '@mechane-ai/elements/collections'; const page = <Column><Records {...query} /></Column>;",
         "import * as Layout from '@mechane-ai/elements/layout'; const page = <Layout.PageInset><Layout.Workbench>{rows}</Layout.Workbench></Layout.PageInset>;",
       ],
       allowed: [

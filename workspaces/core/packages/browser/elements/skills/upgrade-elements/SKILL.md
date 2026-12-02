@@ -30,7 +30,9 @@ is large.
    assumptions in tests, and CSS that targets Elements internals. After 0.47, also search for `MAX_` limit constants,
    `selection={` and `ChartSelection`, `@visx` imports your app relied on Elements to install, chart `height` numbers,
    and `format` function props or missing `locale` props passed through spread objects.
-6. Review each changed page with the `review-elements` skill. Behavior changes show in the browser, not in types.
+6. Query the installed catalog using the task that prompted the upgrade. Exercise its recommended composition through
+   the app's regular import boundary. Remove local wrappers that duplicate a behavior the new package owns. Review the
+   rendered page using the version-matched `review-elements` skill.
 
 Do not pin an old behavior back with a wrapper or a patch. Move the call site to the new API, and report anything the
 new version cannot do.
