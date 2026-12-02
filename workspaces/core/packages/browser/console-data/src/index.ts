@@ -16,6 +16,8 @@ export { canRetainResult, isSignedOut, isStorageFailure, problemMessage } from '
 
 export type {
   ManagedAgent,
+  ManagedDeployment,
+  ManagedDeploymentRun,
   ManagedEnvironment,
   ManagedFile,
   ManagedSession,

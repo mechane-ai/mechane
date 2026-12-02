@@ -1,5 +1,16 @@
 import type { ConsoleLocation } from './types.ts';
 
+function agentViewSearch(value: unknown): Pick<ConsoleLocation, 'view'> {
+  switch (value) {
+    case 'routines':
+    case 'deployments':
+      return { view: value };
+
+    default:
+      return {};
+  }
+}
+
 export function managedDestination({
   workspace,
   agent,
@@ -27,7 +38,7 @@ export function managedDestination({
     return {
       to: '/workspaces/$workspaceId/agents/$agentId' as const,
       params: { workspaceId: workspace, agentId: agent },
-      search: { ...search, ...(view === 'routines' ? { view } : {}) },
+      search: { ...search, ...agentViewSearch(view) },
     };
   }
 
@@ -58,7 +69,7 @@ export function managedSearch(
       : {}),
     ...(typeof search['eventId'] === 'string' ? { eventId: search['eventId'] } : {}),
     ...(typeof search['page'] === 'string' ? { page: search['page'] } : {}),
-    ...(search['view'] === 'routines' ? { view: 'routines' } : {}),
+    ...agentViewSearch(search['view']),
   };
 }
 

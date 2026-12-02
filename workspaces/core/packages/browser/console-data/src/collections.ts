@@ -9,7 +9,15 @@ import type { Collection, CollectionConfig, DbClient, InferSchemaOutput } from '
 import { persistedCollectionOptions } from '@tanstack/db-sqlite-persistence-core';
 import type { PersistedCollectionPersistence, PersistedCollectionUtils } from '@tanstack/db-sqlite-persistence-core';
 import { MutableRef, Schema } from 'effect';
-import { ManagedAgent, ManagedEnvironment, ManagedFile, ManagedSession, ManagedThread } from './managed-records.ts';
+import {
+  ManagedAgent,
+  ManagedDeployment,
+  ManagedDeploymentRun,
+  ManagedEnvironment,
+  ManagedFile,
+  ManagedSession,
+  ManagedThread,
+} from './managed-records.ts';
 import { restoreRecord, RoutineRow, SessionEvidenceRow } from './records.ts';
 import { ReadReceipt } from './requests.ts';
 
@@ -88,6 +96,18 @@ export function createCanonicalCollections(scope: string, persistence: Persisted
       persistence,
       key: rowKey,
     }),
+    managedDeployments: table({
+      name: collectionId(scope, 'managedDeployments'),
+      row: Schema.Struct({ key: Schema.String, value: ManagedDeployment }),
+      persistence,
+      key: rowKey,
+    }),
+    managedDeploymentRuns: table({
+      name: collectionId(scope, 'managedDeploymentRuns'),
+      row: Schema.Struct({ key: Schema.String, value: ManagedDeploymentRun }),
+      persistence,
+      key: rowKey,
+    }),
     routines: table({ name: collectionId(scope, 'routines'), row: RoutineRow, persistence, key: rowKey }),
     managedEnvironments: table({
       name: collectionId(scope, 'managedEnvironments'),
@@ -129,6 +149,8 @@ type CanonicalCollections = ReturnType<typeof createCanonicalCollections>;
 export function materializeCanonicalCollections(db: DbClient, collections: CanonicalCollections) {
   return {
     managedAgents: db.collection(collections.managedAgents),
+    managedDeployments: db.collection(collections.managedDeployments),
+    managedDeploymentRuns: db.collection(collections.managedDeploymentRuns),
     routines: db.collection(collections.routines),
     managedEnvironments: db.collection(collections.managedEnvironments),
     managedFiles: db.collection(collections.managedFiles),

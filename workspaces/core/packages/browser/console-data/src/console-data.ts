@@ -108,7 +108,7 @@ export function createConsoleDataOwner() {
 export type ConsoleDataOwner = ReturnType<typeof createConsoleDataOwner>;
 
 function readQueryKey(scope: string, request: ReadRequest): QueryKey {
-  const owner = 'agentId' in request ? request.agentId : 'workspace';
+  const owner = 'agentId' in request ? request.agentId : 'deploymentId' in request ? request.deploymentId : 'workspace';
 
   return [scope, 'read', request.kind, owner, request.id];
 }
@@ -119,6 +119,8 @@ function readInterval(request: ReadRequest): number | false {
     case 'managedEnvironments':
       return false;
     case 'agent':
+    case 'deployments':
+    case 'deploymentRuns':
     case 'routines':
     case 'managedFiles':
     case 'sessions':
@@ -551,6 +553,8 @@ async function createData(options: CreateConsoleData, workspaceOwner: WorkspaceO
                 readRequests.sessionArtifact(scoped.agentId, scoped.sessionId, candidateId).id,
               );
             case 'agent':
+            case 'deployments':
+            case 'deploymentRuns':
             case 'managedEnvironments':
             case 'managedFiles':
             case 'session':

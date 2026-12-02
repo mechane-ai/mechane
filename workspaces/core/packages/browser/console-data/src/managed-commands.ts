@@ -5,7 +5,13 @@ import { managedStatus } from './managed-errors.ts';
 import { admitSession } from './managed-reads.ts';
 import type { ManagedAttention, ManagedClient, ManagedHistoryPage } from './managed-reads.ts';
 import type { ManagedId } from './managed-records.ts';
-import { projectAgent, projectFile, projectSession } from './managed-records.ts';
+import {
+  projectAgent,
+  projectDeployment,
+  projectDeploymentRun,
+  projectFile,
+  projectSession,
+} from './managed-records.ts';
 import { waitForRetry } from './read-recovery.ts';
 import { readRequests } from './requests.ts';
 import type { ReadKind, ReadRequest } from './requests.ts';
@@ -118,6 +124,77 @@ export function createManagedCommands({
       void Promise.allSettled([refreshKind('managedEnvironments')]);
 
       return { id: environment.id, name: environment.name, updatedAt: environment.updated_at };
+    },
+    async createDeployment({
+      name,
+      description,
+      agentId,
+      environmentId,
+      prompt,
+      schedule,
+      budgetCents,
+    }: {
+      readonly name: string;
+      readonly description?: string | null;
+      readonly agentId: ManagedId;
+      readonly environmentId: ManagedId;
+      readonly prompt: string;
+      readonly schedule?: { readonly expression: string; readonly timezone: string } | null;
+      readonly budgetCents?: string | null;
+    }) {
+      const created = await client.beta.deployments.create(
+        {
+          name,
+          ...(description === undefined || description === null || description.length === 0 ? {} : { description }),
+          agent: agentId,
+          environment_id: environmentId,
+          initial_events: [message(prompt)],
+          schedule:
+            schedule === undefined || schedule === null
+              ? null
+              : { type: 'cron', expression: schedule.expression, timezone: schedule.timezone },
+          ...(budgetCents === undefined || budgetCents === null || budgetCents.length === 0
+            ? {}
+            : { budget: { type: 'limit', max_list_cost: { amount: budgetCents, currency: 'USD' } } }),
+        },
+        { signal },
+      );
+
+      await Promise.allSettled([refreshKind('deployments')]);
+
+      return projectDeployment(created);
+    },
+    async pauseDeployment(deploymentId: ManagedId) {
+      const paused = await client.beta.deployments.pause(deploymentId, {}, { signal });
+
+      await Promise.allSettled([refreshKind('deployments')]);
+
+      return projectDeployment(paused);
+    },
+    async unpauseDeployment(deploymentId: ManagedId) {
+      const unpaused = await client.beta.deployments.unpause(deploymentId, {}, { signal });
+
+      await Promise.allSettled([refreshKind('deployments')]);
+
+      return projectDeployment(unpaused);
+    },
+    async archiveDeployment(deploymentId: ManagedId) {
+      const archived = await client.beta.deployments.archive(deploymentId, {}, { signal });
+
+      await Promise.allSettled([refreshKind('deployments')]);
+
+      return projectDeployment(archived);
+    },
+    async runDeploymentNow(deploymentId: ManagedId, agentId: ManagedId) {
+      const run = await client.beta.deployments.run(deploymentId, {}, { signal });
+
+      await Promise.allSettled([
+        refreshKind('deployments'),
+        refreshKind('deploymentRuns', deploymentId),
+        refreshKind('sessions', agentId),
+      ]);
+
+      return projectDeploymentRun(run);
     },
     async uploadFile({ file }: { readonly file: File }) {
       const uploaded = await client.beta.files.upload({ file }, { signal });

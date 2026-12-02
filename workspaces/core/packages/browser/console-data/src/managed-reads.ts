@@ -13,6 +13,8 @@ import { isManagedResourceDenied, ManagedResourceMismatch, ManagedSessionUnavail
 import {
   ManagedId,
   projectAgent,
+  projectDeployment,
+  projectDeploymentRun,
   projectEvent,
   projectFile,
   projectSession,
@@ -25,6 +27,8 @@ export type ManagedClient = ReturnType<typeof createConsoleManagedClient>;
 export type ManagedKind =
   | 'agent'
   | 'agents'
+  | 'deployments'
+  | 'deploymentRuns'
   | 'managedEnvironments'
   | 'managedFiles'
   | 'sessions'
@@ -220,6 +224,34 @@ export async function loadManagedRead({
       }
 
       return await save(tables.managedAgents, [projectAgent(agent)]);
+    }
+    case 'deployments': {
+      const page = await client.beta.deployments.list(
+        {
+          ...pagination,
+          ...(request.agentId === undefined ? {} : { agent_id: request.agentId }),
+          ...(request.includeArchived === true ? { include_archived: true } : {}),
+        },
+        options,
+      );
+
+      if (request.agentId !== undefined && page.data.some((deployment) => deployment.agent.id !== request.agentId)) {
+        throw new ManagedResourceMismatch({});
+      }
+
+      return await save(tables.managedDeployments, page.data.map(projectDeployment), page.next_page);
+    }
+    case 'deploymentRuns': {
+      const page = await client.beta.deploymentRuns.list(
+        { ...pagination, deployment_id: request.deploymentId },
+        options,
+      );
+
+      if (page.data.some((run) => run.deployment_id !== request.deploymentId)) {
+        throw new ManagedResourceMismatch({});
+      }
+
+      return await save(tables.managedDeploymentRuns, page.data.map(projectDeploymentRun), page.next_page);
     }
     case 'managedEnvironments': {
       const page = await client.beta.environments.list(pagination, options);

@@ -2,6 +2,8 @@ import { decodeSessionEvidenceArtifact } from '@mechane/console-data';
 import type {
   ConsoleData,
   ManagedAgent,
+  ManagedDeployment,
+  ManagedDeploymentRun,
   ManagedEnvironment,
   ManagedSession,
   ManagedThread,
@@ -61,6 +63,24 @@ export function useManagedEnvironments(data: ConsoleData, request: ReadRequest<'
 
 export function useManagedFiles(data: ConsoleData, request: ReadRequest<'managedFiles'>) {
   return useCollectionRead({ data, request, collection: data.collections.managedFiles, project: page });
+}
+
+export function useManagedDeployments(data: ConsoleData, request: ReadRequest<'deployments'>) {
+  return useCollectionRead({
+    data,
+    request,
+    collection: data.collections.managedDeployments,
+    project: page<ManagedDeployment>,
+  });
+}
+
+export function useManagedDeploymentRuns(data: ConsoleData, request: ReadRequest<'deploymentRuns'>) {
+  return useCollectionRead({
+    data,
+    request,
+    collection: data.collections.managedDeploymentRuns,
+    project: page<ManagedDeploymentRun>,
+  });
 }
 
 export function useManagedThreads(data: ConsoleData, request: ReadRequest<'threads'>) {

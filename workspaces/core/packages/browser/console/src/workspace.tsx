@@ -29,6 +29,7 @@ import { MechAppearanceProvider } from './mech-appearance.tsx';
 import { NavigationPreferenceProvider } from './navigation-preferences.tsx';
 import { readReaderPositions, restoreReaderPositions } from './navigation.tsx';
 import { ResourceView } from './resource.tsx';
+import { WorkspaceDeployments } from './screens/managed-deployments.tsx';
 import { ManagedScreen } from './screens/managed.tsx';
 import { WorkspaceFiles } from './screens/workspace-files.tsx';
 import { WorkspaceSettings } from './screens/workspace-settings.tsx';
@@ -511,6 +512,8 @@ function WorkspaceContent({
         <WorkspaceSettings data={data} session={session} workspace={data.workspace} />
       ) : location.view === 'files' ? (
         <WorkspaceFiles data={data} location={location} />
+      ) : location.agent === undefined && location.view === 'deployments' ? (
+        <WorkspaceDeployments data={data} location={location} />
       ) : (
         <ManagedScreen
           key={JSON.stringify([location.agent, location.session, location.thread])}

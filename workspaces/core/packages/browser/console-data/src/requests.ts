@@ -9,6 +9,8 @@ const READ_KIND = {
   Agents: 'agents',
   Agent: 'agent',
   Attention: 'attention',
+  Deployments: 'deployments',
+  DeploymentRuns: 'deploymentRuns',
   ManagedEnvironments: 'managedEnvironments',
   ManagedFiles: 'managedFiles',
   Sessions: 'sessions',
@@ -30,6 +32,13 @@ const ReadTarget = Schema.Union([
   Schema.Struct({ kind: Schema.Literal(READ_KIND.Agents), ...listQueryFields('agents'), page: PageCursor }),
   Schema.Struct({ kind: Schema.Literal(READ_KIND.Agent), agentId: ManagedId }),
   Schema.Struct({ kind: Schema.Literal(READ_KIND.Attention), agentId: ManagedId }),
+  Schema.Struct({
+    kind: Schema.Literal(READ_KIND.Deployments),
+    agentId: Schema.optionalKey(ManagedId),
+    includeArchived: Schema.optionalKey(Schema.Boolean),
+    page: PageCursor,
+  }),
+  Schema.Struct({ kind: Schema.Literal(READ_KIND.DeploymentRuns), deploymentId: ManagedId, page: PageCursor }),
   Schema.Struct({ kind: Schema.Literal(READ_KIND.Routines), agentId: ManagedId, page: PageCursor }),
   Schema.Struct({ kind: Schema.Literal(READ_KIND.ManagedEnvironments), page: PageCursor }),
   Schema.Struct({
@@ -131,6 +140,19 @@ export const readRequests = {
   agents: (page: string | null = null, query?: ListQuery) =>
     request({ kind: READ_KIND.Agents, page, ...listQuery('agents', query) }),
   agent: (agentId: string) => request({ kind: READ_KIND.Agent, agentId }),
+  deployments: (options?: {
+    readonly agentId?: ManagedId;
+    readonly includeArchived?: boolean;
+    readonly page?: string | null;
+  }) =>
+    request({
+      kind: READ_KIND.Deployments,
+      ...(options?.agentId === undefined ? {} : { agentId: options.agentId }),
+      ...(options?.includeArchived === true ? { includeArchived: true } : {}),
+      page: options?.page ?? null,
+    }),
+  deploymentRuns: (deploymentId: string, page: string | null = null) =>
+    request({ kind: READ_KIND.DeploymentRuns, deploymentId, page }),
   routines: (agentId: string, page: string | null = null) => request({ kind: READ_KIND.Routines, agentId, page }),
   managedEnvironments: (page: string | null = null) => request({ kind: READ_KIND.ManagedEnvironments, page }),
   managedFiles: (page: string | null = null, scopeId?: ManagedId) =>

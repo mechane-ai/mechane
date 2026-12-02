@@ -11,3 +11,6 @@ export { ManagedEvidenceDetails, ManagedEvidenceList, ManagedEvidenceListPlaceho
 export { ManagedFileList, ManagedFileListPlaceholder, UploadFileForm } from './managed/files.tsx';
 export { RoutineForm } from './managed/routine-form.tsx';
 export { RoutineList } from './managed/routines.tsx';
+export { DeploymentForm } from './managed/deployment-form.tsx';
+export { DeploymentList, DeploymentRunList } from './managed/deployments.tsx';
+export type { DeploymentItem } from './managed/deployments.tsx';

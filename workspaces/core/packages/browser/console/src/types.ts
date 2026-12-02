@@ -16,8 +16,8 @@ export type ConsoleLocation = ListQuery & {
   readonly page?: string;
   /** Absent leaves the session gallery visible without opening one capture. */
   readonly artifact?: string;
-  /** Workspace views select settings or files; an agent can open its routines. */
-  readonly view?: 'definition' | 'files' | 'routines';
+  /** Workspace views select settings, files, or deployments; an agent can open its deployments or routines. */
+  readonly view?: 'definition' | 'files' | 'routines' | 'deployments';
 };
 
 /** The current shareable selection and its router transition. */

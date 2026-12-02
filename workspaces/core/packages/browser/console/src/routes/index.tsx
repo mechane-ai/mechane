@@ -4,11 +4,13 @@ import type { ConsoleLocation } from '../types.ts';
 
 const SETTINGS_VIEW = 'definition';
 const FILES_VIEW = 'files';
+const DEPLOYMENTS_VIEW = 'deployments';
 
 function viewSearch(value: unknown): Pick<ConsoleLocation, 'view'> {
   switch (value) {
     case SETTINGS_VIEW:
     case FILES_VIEW:
+    case DEPLOYMENTS_VIEW:
       return { view: value };
 
     default:

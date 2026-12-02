@@ -13,6 +13,9 @@ import {
 import {
   ConsoleShell,
   ConversationPlaceholder,
+  DeploymentForm,
+  DeploymentList,
+  DeploymentRunList,
   ManagedAgentList,
   ManagedListPlaceholder,
   ManagedSessionList,
@@ -22,6 +25,7 @@ import {
   SessionStatus,
   SessionTranscript,
 } from '@mechane/console-views';
+import type { DeploymentItem } from '@mechane/console-views';
 import { Routine, WorkspaceList } from '@mechane/protocol';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Schema } from 'effect';
@@ -350,3 +354,158 @@ function RoutineStory({ isCreating = false }: { readonly isCreating?: boolean })
 export const Routines: Story = { render: () => <RoutineStory /> };
 
 export const RoutineCreation: Story = { render: () => <RoutineStory isCreating /> };
+
+const previewDeployments: ReadonlyArray<DeploymentItem> = [
+  {
+    id: 'dep_weekday_briefing',
+    name: 'Weekday repository briefing',
+    description: 'Summarize open pull requests and failing checks every weekday morning.',
+    agentId: scout.id,
+    agentVersion: scout.version,
+    environmentId: 'env_primary',
+    status: 'active',
+    pausedReason: null,
+    schedule: {
+      expression: '0 9 * * 1-5',
+      timezone: 'America/Los_Angeles',
+      lastRunAt: '2026-11-24T17:00:00Z',
+      upcomingRunsAt: ['2026-11-25T17:00:00Z', '2026-11-26T17:00:00Z', '2026-11-27T17:00:00Z'],
+    },
+    budgetCents: '500',
+    initialPrompt: 'Review open pull requests and summarize release blockers.',
+    createdAt: '2026-11-01T16:00:00Z',
+    updatedAt: '2026-11-24T17:00:00Z',
+    archivedAt: null,
+  },
+  {
+    id: 'dep_release_audit',
+    name: 'Weekly release audit',
+    description: 'Check release artifacts before Friday cut.',
+    agentId: 'agent_release',
+    agentVersion: 2,
+    environmentId: 'env_primary',
+    status: 'paused',
+    pausedReason: { type: 'error', errorType: 'agent_archived_error' },
+    schedule: { expression: '0 16 * * 5', timezone: 'UTC', lastRunAt: '2026-11-20T16:00:00Z', upcomingRunsAt: [] },
+    budgetCents: null,
+    initialPrompt: 'Audit the release candidate checklist.',
+    createdAt: '2026-10-28T10:00:00Z',
+    updatedAt: '2026-11-20T16:00:04Z',
+    archivedAt: null,
+  },
+];
+
+type PreviewDeploymentRuns = ComponentProps<typeof DeploymentRunList>['runs'];
+
+const previewDeploymentRuns: PreviewDeploymentRuns = [
+  {
+    id: 'drun_scheduled_1',
+    deploymentId: 'dep_weekday_briefing',
+    agentId: scout.id,
+    agentVersion: scout.version,
+    triggerType: 'schedule',
+    scheduledAt: '2026-11-24T17:00:00Z',
+    sessionId: 'ses_briefing_tue',
+    errorType: null,
+    errorMessage: null,
+    createdAt: '2026-11-24T17:00:01Z',
+  },
+  {
+    id: 'drun_manual_1',
+    deploymentId: 'dep_weekday_briefing',
+    agentId: scout.id,
+    agentVersion: scout.version,
+    triggerType: 'manual',
+    scheduledAt: null,
+    sessionId: 'ses_briefing_manual',
+    errorType: null,
+    errorMessage: null,
+    createdAt: '2026-11-23T21:14:00Z',
+  },
+];
+
+function DeploymentsStory(): ReactNode {
+  const [items, setItems] = useState(previewDeployments);
+  const [selectedRunsId, setSelectedRunsId] = useState<string | undefined>('dep_weekday_briefing');
+
+  return (
+    <StoryShell>
+      <PageLayout title="Deployments">
+        <Workbench>
+          <WorkbenchScroll label="Deployments">
+            <PageSection title="Deployments">
+              <DeploymentList
+                deployments={items}
+                pending={undefined}
+                selectedRunsDeploymentId={selectedRunsId}
+                agentHref={(id) => `#${id}`}
+                agentName={(id) => agents.find((agent) => agent.id === id)?.name}
+                onRun={() => undefined}
+                onTogglePause={(deployment) => {
+                  setItems((current) =>
+                    current.map((item) =>
+                      item.id === deployment.id
+                        ? {
+                            ...item,
+                            status: item.status === 'paused' ? 'active' : 'paused',
+                            pausedReason: item.status === 'paused' ? null : { type: 'manual' },
+                          }
+                        : item,
+                    ),
+                  );
+                }}
+                onArchive={(deployment) => {
+                  setItems((current) =>
+                    current.map((item) =>
+                      item.id === deployment.id ? { ...item, archivedAt: '2026-11-25T18:00:00Z' } : item,
+                    ),
+                  );
+                }}
+                onToggleRuns={(deployment) => {
+                  setSelectedRunsId((current) => (current === deployment.id ? undefined : deployment.id));
+                }}
+                renderRuns={(deployment) => (
+                  <DeploymentRunList
+                    runs={deployment.id === 'dep_weekday_briefing' ? previewDeploymentRuns : []}
+                    sessionHref={(_agentId, sessionId) => `#${sessionId}`}
+                  />
+                )}
+              />
+            </PageSection>
+          </WorkbenchScroll>
+        </Workbench>
+      </PageLayout>
+    </StoryShell>
+  );
+}
+
+function DeploymentCreationStory(): ReactNode {
+  const [prepared, setPrepared] = useState<string>();
+
+  return (
+    <StoryShell>
+      <PageLayout title="New deployment">
+        <Workbench>
+          <WorkbenchScroll label="New deployment">
+            <PageInset>
+              <DeploymentForm
+                agentId={scout.id}
+                environmentId="env_primary"
+                environmentPicker={null}
+                isPending={false}
+                error={undefined}
+                onCreate={(draft) => setPrepared(draft.name)}
+                onCancel={() => undefined}
+              />
+              {prepared === undefined ? null : <output>{prepared}</output>}
+            </PageInset>
+          </WorkbenchScroll>
+        </Workbench>
+      </PageLayout>
+    </StoryShell>
+  );
+}
+
+export const Deployments: Story = { render: () => <DeploymentsStory /> };
+
+export const DeploymentCreation: Story = { render: () => <DeploymentCreationStory /> };

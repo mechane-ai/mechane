@@ -27,6 +27,7 @@ import { ResourceView } from '../resource.tsx';
 import type { ConsoleNavigation } from '../types.ts';
 import { AgentRoutines } from './agent-routines.tsx';
 import { ArchiveManagedResource } from './archive-managed-resource.tsx';
+import { AgentDeployments } from './managed-deployments.tsx';
 import { ManagedSessionScreen } from './managed-session.tsx';
 
 type ManagedProps = ConsoleNavigation & { readonly data: ConsoleData };
@@ -117,14 +118,19 @@ function AgentScreen({ data, agentId, location, navigate }: ManagedProps & { rea
   const workspace = data.workspace.id;
   const agent = read.kind === 'ready' ? read.value : undefined;
   const isRoutineView = location.view === 'routines';
+  const isDeploymentView = location.view === 'deployments';
+  const isSubView = isRoutineView || isDeploymentView;
   const [isFormOpen, setCreating] = useState(false);
-  const isCreating = !isRoutineView && isFormOpen && agent?.archivedAt === null;
-  const canStartSession = agent?.archivedAt === null && !isCreating && !isRoutineView;
+  const isCreating = !isSubView && isFormOpen && agent?.archivedAt === null;
+  const canStartSession = agent?.archivedAt === null && !isCreating && !isSubView;
   const archivedAt = agent?.archivedAt;
   const sessions = { workspace, agent: agentId };
+  const deployments = { ...sessions, view: 'deployments' } as const;
   const routines = { ...sessions, view: 'routines' } as const;
   const sessionDestination = managedDestination(sessions);
+  const deploymentDestination = managedDestination(deployments);
   const routineDestination = managedDestination(routines);
+  const selectedSection = isDeploymentView ? 'deployments' : isRoutineView ? 'routines' : 'sessions';
 
   useEffect(() => {
     if (archivedAt === null) {
@@ -144,16 +150,25 @@ function AgentScreen({ data, agentId, location, navigate }: ManagedProps & { rea
     <ListPage
       kind="sessions"
       location={location}
-      showQuery={!isCreating && !isRoutineView}
+      showQuery={!isCreating && !isSubView}
       title={isCreating ? 'New session' : (agent?.name ?? 'Agent')}
       navigation={{
         label: 'Agent sections',
-        selectedId: isRoutineView ? 'routines' : 'sessions',
+        selectedId: selectedSection,
         items: [
           { id: 'sessions', label: 'Sessions', href: router.buildLocation(sessionDestination).publicHref },
+          { id: 'deployments', label: 'Deployments', href: router.buildLocation(deploymentDestination).publicHref },
           { id: 'routines', label: 'Routines', href: router.buildLocation(routineDestination).publicHref },
         ],
-        onNavigate: (item) => navigate(item.id === 'routines' ? routines : sessions),
+        onNavigate: (item) => {
+          if (item.id === 'deployments') {
+            navigate(deployments);
+          } else if (item.id === 'routines') {
+            navigate(routines);
+          } else {
+            navigate(sessions);
+          }
+        },
       }}
       leading={
         <ToolbarAction
@@ -189,27 +204,31 @@ function AgentScreen({ data, agentId, location, navigate }: ManagedProps & { rea
       }
     >
       <ResourceView state={read} label="Loading agent" placeholder={<ManagedListPlaceholder kind="sessions" />}>
-        {(value, notice) => (
-          <>
-            {notice}
-            {isRoutineView ? (
-              <AgentRoutines
-                data={data}
-                agentId={value.id}
-                sessionHref={(session) => router.buildLocation(managedDestination({ ...sessions, session })).publicHref}
-              />
-            ) : (
-              <AgentSessions
-                data={data}
-                agent={value}
-                isCreating={isCreating}
-                onCancel={() => setCreating(false)}
-                location={location}
-                navigate={navigate}
-              />
-            )}
-          </>
-        )}
+        {(value, notice) => {
+          function sessionHref(session: string): string {
+            return router.buildLocation(managedDestination({ ...sessions, session })).publicHref;
+          }
+
+          return (
+            <>
+              {notice}
+              {isDeploymentView ? (
+                <AgentDeployments data={data} agentId={value.id} sessionHref={sessionHref} />
+              ) : isRoutineView ? (
+                <AgentRoutines data={data} agentId={value.id} sessionHref={sessionHref} />
+              ) : (
+                <AgentSessions
+                  data={data}
+                  agent={value}
+                  isCreating={isCreating}
+                  onCancel={() => setCreating(false)}
+                  location={location}
+                  navigate={navigate}
+                />
+              )}
+            </>
+          );
+        }}
       </ResourceView>
     </ListPage>
   );

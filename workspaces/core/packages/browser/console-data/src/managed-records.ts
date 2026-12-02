@@ -5,6 +5,8 @@ import { Schema } from 'effect';
 type Client = ReturnType<typeof createConsoleManagedClient>;
 type SessionApi = Client['beta']['sessions'];
 type Agent = Awaited<ReturnType<Client['beta']['agents']['retrieve']>>;
+type DeploymentWire = Awaited<ReturnType<Client['beta']['deployments']['retrieve']>>;
+type DeploymentRunWire = Awaited<ReturnType<Client['beta']['deploymentRuns']['retrieve']>>;
 type ManagedFileWire = Awaited<ReturnType<Client['beta']['files']['retrieveMetadata']>>;
 type Session = Awaited<ReturnType<SessionApi['retrieve']>>;
 type Thread = Awaited<ReturnType<SessionApi['threads']['retrieve']>>;
@@ -26,6 +28,9 @@ const SessionStatus = {
 const MessageType = { User: 'user.message', Agent: 'agent.message', System: 'system.message' } as const;
 const isPublicMessage = Schema.is(Schema.Struct({ type: Schema.Enum(MessageType) }));
 const Permission = { Ask: 'ask', Allow: 'allow', Deny: 'deny' } as const;
+const DeploymentStatus = { Active: 'active', Paused: 'paused' } as const;
+const DeploymentPausedReasonType = { Manual: 'manual', Error: 'error' } as const;
+const DeploymentRunTriggerType = { Schedule: 'schedule', Manual: 'manual' } as const;
 const status = Schema.Enum(SessionStatus);
 const TOOL_DESCRIPTION_MAX_CHARS = 512;
 
@@ -40,6 +45,56 @@ export const ManagedAgent = Schema.Struct({
 });
 
 export type ManagedAgent = typeof ManagedAgent.Type;
+
+const ManagedDeploymentSchedule = Schema.Struct({
+  expression: Schema.String,
+  timezone: Schema.String,
+  lastRunAt: nullableText,
+  upcomingRunsAt: Schema.Array(Schema.String),
+});
+
+type ManagedDeploymentSchedule = typeof ManagedDeploymentSchedule.Type;
+
+const ManagedDeploymentPausedReason = Schema.Union([
+  Schema.Struct({ type: Schema.Literal(DeploymentPausedReasonType.Manual) }),
+  Schema.Struct({ type: Schema.Literal(DeploymentPausedReasonType.Error), errorType: Schema.String }),
+]);
+
+type ManagedDeploymentPausedReason = typeof ManagedDeploymentPausedReason.Type;
+
+export const ManagedDeployment = Schema.Struct({
+  id: ManagedId,
+  name: Schema.String,
+  description: nullableText,
+  agentId: ManagedId,
+  agentVersion: Schema.Int,
+  environmentId: ManagedId,
+  status: Schema.Enum(DeploymentStatus),
+  pausedReason: Schema.NullOr(ManagedDeploymentPausedReason),
+  schedule: Schema.NullOr(ManagedDeploymentSchedule),
+  budgetCents: nullableText,
+  initialPrompt: nullableText,
+  createdAt: Schema.String,
+  updatedAt: Schema.String,
+  archivedAt: nullableText,
+});
+
+export type ManagedDeployment = typeof ManagedDeployment.Type;
+
+export const ManagedDeploymentRun = Schema.Struct({
+  id: ManagedId,
+  deploymentId: ManagedId,
+  agentId: ManagedId,
+  agentVersion: Schema.Int,
+  triggerType: Schema.Enum(DeploymentRunTriggerType),
+  scheduledAt: nullableText,
+  sessionId: Schema.NullOr(ManagedId),
+  errorType: nullableText,
+  errorMessage: nullableText,
+  createdAt: Schema.String,
+});
+
+export type ManagedDeploymentRun = typeof ManagedDeploymentRun.Type;
 
 export const ManagedEnvironment = Schema.Struct({ id: ManagedId, name: Schema.String, updatedAt: Schema.String });
 export type ManagedEnvironment = typeof ManagedEnvironment.Type;
@@ -105,6 +160,69 @@ export function projectAgent(agent: Agent): ManagedAgent {
     model: agent.model.id,
     version: agent.version,
     updatedAt: agent.updated_at,
+  };
+}
+
+function deploymentInitialPrompt(events: DeploymentWire['initial_events']): string | null {
+  const firstUserMessage = events.find((event) => event.type === 'user.message');
+
+  if (firstUserMessage === undefined) {
+    return null;
+  }
+
+  const textBlocks = firstUserMessage.content.flatMap((block) => (block.type === 'text' ? [block.text] : []));
+
+  return textBlocks.length === 0 ? null : textBlocks.join('\n');
+}
+
+export function projectDeployment(deployment: DeploymentWire): ManagedDeployment {
+  const pausedReason: ManagedDeploymentPausedReason | null =
+    deployment.paused_reason === null
+      ? null
+      : deployment.paused_reason.type === 'manual'
+        ? { type: 'manual' }
+        : { type: 'error', errorType: deployment.paused_reason.error.type };
+
+  const schedule: ManagedDeploymentSchedule | null =
+    deployment.schedule === null
+      ? null
+      : {
+          expression: deployment.schedule.expression,
+          timezone: deployment.schedule.timezone,
+          lastRunAt: deployment.schedule.last_run_at ?? null,
+          upcomingRunsAt: deployment.schedule.upcoming_runs_at ?? [],
+        };
+
+  return {
+    id: deployment.id,
+    name: deployment.name,
+    description: deployment.description,
+    agentId: deployment.agent.id,
+    agentVersion: deployment.agent.version,
+    environmentId: deployment.environment_id,
+    status: deployment.status,
+    pausedReason,
+    schedule,
+    budgetCents: deployment.budget?.max_list_cost.amount ?? null,
+    initialPrompt: deploymentInitialPrompt(deployment.initial_events),
+    createdAt: deployment.created_at,
+    updatedAt: deployment.updated_at,
+    archivedAt: deployment.archived_at,
+  };
+}
+
+export function projectDeploymentRun(run: DeploymentRunWire): ManagedDeploymentRun {
+  return {
+    id: run.id,
+    deploymentId: run.deployment_id,
+    agentId: run.agent.id,
+    agentVersion: run.agent.version,
+    triggerType: run.trigger_context.type,
+    scheduledAt: run.trigger_context.type === 'schedule' ? run.trigger_context.scheduled_at : null,
+    sessionId: run.session_id,
+    errorType: run.error?.type ?? null,
+    errorMessage: run.error?.message ?? null,
+    createdAt: run.created_at,
   };
 }
 

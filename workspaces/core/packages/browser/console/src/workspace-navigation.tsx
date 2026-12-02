@@ -4,7 +4,7 @@ import { Navigation, NavigationLink, NavigationSection } from '@mechane-ai/eleme
 import { canRetainResult } from '@mechane/console-data';
 import type { ConsoleData } from '@mechane/console-data';
 import { createLink } from '@tanstack/react-router';
-import { FileText, Grid2X2, Settings } from 'lucide-react';
+import { CalendarClock, FileText, Grid2X2, Settings } from 'lucide-react';
 import { useMemo } from 'react';
 import type { ReactNode } from 'react';
 import { managedDestination } from './managed-navigation.ts';
@@ -35,6 +35,14 @@ export function WorkspaceNavigation({
           icon={<Grid2X2 size={16} aria-hidden />}
         >
           Agents
+        </WorkspaceLink>
+        <WorkspaceLink
+          to="/"
+          search={{ workspace: data.workspace.id, view: 'deployments' }}
+          isSelected={location.agent === undefined && location.view === 'deployments'}
+          icon={<CalendarClock size={16} aria-hidden />}
+        >
+          Deployments
         </WorkspaceLink>
         <WorkspaceLink
           to="/"

@@ -13,6 +13,10 @@ export function initialReads(location: ConsoleLocation): ReadonlyArray<ReadReque
         return [agent, readRequests.routines(location.agent)];
       }
 
+      if (location.view === 'deployments') {
+        return [agent, readRequests.deployments({ agentId: location.agent, page: location.page ?? null })];
+      }
+
       return [agent, readRequests.sessions(location.agent, location.page ?? null, location)];
     }
 
@@ -42,6 +46,10 @@ export function initialReads(location: ConsoleLocation): ReadonlyArray<ReadReque
 
   if (location.view === 'files') {
     return [readRequests.managedFiles(location.page ?? null)];
+  }
+
+  if (location.view === 'deployments') {
+    return [readRequests.deployments({ page: location.page ?? null })];
   }
 
   return [readRequests.agents(location.page ?? null, location)];
