@@ -46,7 +46,9 @@ const UPCOMING_RUNS_MAX_ITEMS = 100;
 const JITTER_HASH_SEED = 5381;
 const JITTER_HASH_MULTIPLIER = 131;
 const JITTER_HASH_MODULUS = 2_147_483_647;
-const JITTER_MODULUS = 31;
+const JITTER_FRACTION = 0.15;
+const JITTER_MIN_SECONDS = 5;
+const JITTER_MAX_SECONDS = 540;
 
 const CRON_CONTROL_CHARACTERS = /[\r\n\0\v\f]/u;
 const EXTENDED_CRON_CHARACTERS = /[LW#?]/iu;
@@ -661,16 +663,30 @@ export function computeUpcomingRuns(
   return upcoming;
 }
 
-export function computeJitterSeconds(deploymentId: string): number {
+type DeploymentOccurrence = {
+  readonly deploymentId: string;
+  readonly scheduledAt: Date;
+  readonly nextOccurrence: Date | null;
+};
+
+export function computeJitterSeconds({ deploymentId, scheduledAt, nextOccurrence }: DeploymentOccurrence): number {
+  // A schedule with no second occurrence in the cron search horizon already exceeds the maximum window.
+  const intervalSeconds = ((nextOccurrence?.getTime() ?? Infinity) - scheduledAt.getTime()) / MS_PER_SECOND;
+
+  const upper = Math.max(
+    JITTER_MIN_SECONDS,
+    Math.min(JITTER_MAX_SECONDS, Math.floor(intervalSeconds * JITTER_FRACTION)),
+  );
+
   let hash = JITTER_HASH_SEED;
 
-  for (const character of deploymentId) {
+  for (const character of `${deploymentId}/${scheduledAt.toISOString()}`) {
     const codePoint = character.codePointAt(0) ?? 0;
 
     hash = (hash * JITTER_HASH_MULTIPLIER + codePoint) % JITTER_HASH_MODULUS;
   }
 
-  return hash % JITTER_MODULUS;
+  return JITTER_MIN_SECONDS + (hash % (upper - JITTER_MIN_SECONDS + 1));
 }
 
 export const deploymentSchedule = {

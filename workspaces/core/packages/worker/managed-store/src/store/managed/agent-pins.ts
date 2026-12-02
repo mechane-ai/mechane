@@ -50,7 +50,11 @@ async function resolveChild({ context, scope, entry, row, primary }: ResolveChil
     return { agent: primary, id, runtimeId: row.runtime_id };
   }
 
-  const child = await loadAgent(context, { scope, id, version });
+  const child = await loadAgent(context, { scope, id, version }, 'share');
+
+  if (child.archived_at !== null) {
+    throw new ManagedStoreError(HttpStatusCode.BadRequest, 'Cannot start a session with an archived subagent');
+  }
 
   const agent = await agentSnapshot({
     context,

@@ -27,7 +27,7 @@ FAMILIES = {
     "agents", "sessions", "environments", "vaults", "memory_stores", "skills",
     "deployments", "deployment_runs", "dreams",
 }
-HOSTED_ONLY = {"deployments", "deployment_runs", "dreams"}
+HOSTED_ONLY = {"dreams"}
 FIXTURE_URI = "urn:mechane:anthropic:2.10.0"
 
 

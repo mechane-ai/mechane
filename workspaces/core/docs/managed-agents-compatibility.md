@@ -1,0 +1,35 @@
+# Hosted Claude Managed Agents compatibility
+
+Mechane targets applications built for **Anthropic-hosted Claude Managed Agents**. For each supported feature the
+application uses the stock SDK or CLI. This page covers behavior, setup, and exclusions that affect migration. The
+[operation matrix](../packages/shared/managed-protocol/upstream/compatibility-matrix.json) lists HTTP operations from
+the [pinned SDK specification](../packages/shared/managed-protocol/upstream/README.md). See the
+[migration guide](migrate-managed-agents.md) to move an application.
+
+| Hosted feature                           | Mechane behavior                                                                                                                                                                                                  | Migration action                                                                                                                                                                                |
+| ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Agents, sessions and events              | Versioned agents, separate session histories, tool results, interrupts and live streams use the Managed Agents API. A named agent has one active execution slot across its sessions.                              | Recreate agents and use their destination IDs. Send tool results to their originating session and thread. Open a fresh stream, list retained history, and deduplicate by event ID on reconnect. |
+| Cloud environments                       | The environment API accepts `self_hosted`. The installation can supply a managed sandbox or accept an external worker.                                                                                            | Select a destination environment. Provision its dependencies and network access and issue destination worker credentials.                                                                       |
+| Models, budgets and web tools            | Model offerings and list prices are installation settings. Built-in web tool declarations require installation support. The model gateway transport omits built-in search and fetch from model calls.             | Select an offered model with the capabilities and pricing your budget requires. Provide an authorized MCP or custom web tool on the gateway transport.                                          |
+| Files and Git resources                  | The beta Files API handles uploads and downloads. Git access uses the installation's host policy and a destination credential. A file attached to a worker is distinct from content passed directly to the model. | Upload source bytes, use the returned file ID, and provision Git credentials. For model-visible images and PDFs, use supported base64 content.                                                  |
+| Memory stores, skills and vaults         | The service stores these resources per installation. Uploaded custom skills and static bearer MCP credentials are supported. Hosted MCP OAuth refresh is excluded.                                                | Copy the current memory contents you need, upload custom skill versions and supply vault secrets anew. For OAuth-based integrations, arrange a supported credential lifecycle before switching. |
+| Multiagent tools                         | Coordinators can delegate to pinned predefined agents and receive their reports. The `multiagent_20261001` configuration excludes workflows, advisor and inline agent definitions.                                | Recreate the roster using destination agent IDs. Check any use of those excluded modes before switching.                                                                                        |
+| Scheduled deployments                    | Cron deployments and manual runs open fresh sessions. The Deployments API exposes pause, unpause, archive and run history.                                                                                        | Keep the deployment API and supply destination resources. Use the run record to find the session or the reason creation failed.                                                                 |
+| Outbound webhooks                        | Anthropic-style webhook subscriptions and delivery are excluded, including deployment and deployment-run notifications.                                                                                           | Poll deployment runs and stream or list session events. Consumers requiring signed HTTP callbacks need a delivery integration.                                                                  |
+| Dreams, hosted tunnels and user profiles | These hosted feature families are explicitly excluded.                                                                                                                                                            | Use reachable, authorized MCP endpoints where applicable. An application that requires dreams or hosted profile operations needs a different implementation for those calls.                    |
+
+Anthropic documents differences between its own hosted and self-hosted products. Some features absent from its
+self-hosted product, including scheduled deployments and beta file uploads, have implementations in Mechane. Use the
+Mechane operation matrix and the installation's capabilities to choose how to migrate.
+
+## Behavior checks
+
+The [SDK lifecycle scenario](../packages/node/smoke/src/managed-agents/managed-agent-lifecycle.ts) exercises normal
+agent and session requests. The
+[files scenario](../packages/node/smoke/src/managed-agents/managed-files-and-sdk-drop-in.ts) and
+[deployment scenario](../packages/node/smoke/src/managed-agents/managed-deployments.ts) exercise resource handling and
+scheduling. Run the [migration example](migrate-managed-agents.md#run-the-same-application) against the specific
+destinations you intend to use.
+
+[Hosted Managed Agents](https://platform.claude.com/docs/en/managed-agents/overview) ·
+[Anthropic self-hosted differences](https://platform.claude.com/docs/en/managed-agents/self-hosted/differences)

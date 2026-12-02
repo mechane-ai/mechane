@@ -8,7 +8,7 @@
       "beta": true,
       "operation": "BetaAddResource",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -16,7 +16,7 @@
       "beta": true,
       "operation": "BetaArchiveAgent",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -24,7 +24,7 @@
       "beta": true,
       "operation": "BetaArchiveCredential",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -32,7 +32,7 @@
       "beta": true,
       "operation": "BetaArchiveDeployment",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -40,7 +40,7 @@
       "beta": true,
       "operation": "BetaArchiveDream",
       "status": "excluded_self_hosted",
-      "reason": "Dreams are excluded from Anthropic self-hosted Managed Agents."
+      "reason": "Hosted memory dreams are excluded. Memory stores and ordinary agent sessions are available."
     },
     {
       "method": "POST",
@@ -48,7 +48,7 @@
       "beta": true,
       "operation": "BetaArchiveMemoryStore",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -56,7 +56,7 @@
       "beta": true,
       "operation": "BetaArchiveSession",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -64,7 +64,7 @@
       "beta": true,
       "operation": "BetaArchiveSessionThread",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -72,7 +72,7 @@
       "beta": true,
       "operation": "BetaArchiveTunnel",
       "status": "excluded_self_hosted",
-      "reason": "Hosted tunnels are excluded from Anthropic self-hosted Managed Agents."
+      "reason": "Hosted MCP tunnels are excluded. Connect to an authorized, reachable MCP server."
     },
     {
       "method": "POST",
@@ -80,7 +80,7 @@
       "beta": true,
       "operation": "BetaArchiveTunnelCertificate",
       "status": "excluded_self_hosted",
-      "reason": "Hosted tunnels are excluded from Anthropic self-hosted Managed Agents."
+      "reason": "Hosted MCP tunnels are excluded. Connect to an authorized, reachable MCP server."
     },
     {
       "method": "POST",
@@ -88,7 +88,7 @@
       "beta": true,
       "operation": "BetaArchiveVault",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -96,7 +96,7 @@
       "beta": true,
       "operation": "BetaCancelDream",
       "status": "excluded_self_hosted",
-      "reason": "Dreams are excluded from Anthropic self-hosted Managed Agents."
+      "reason": "Hosted memory dreams are excluded. Memory stores and ordinary agent sessions are available."
     },
     {
       "method": "POST",
@@ -104,7 +104,7 @@
       "beta": true,
       "operation": "BetaCreateAgent",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -112,7 +112,7 @@
       "beta": true,
       "operation": "BetaCreateCredential",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -120,7 +120,7 @@
       "beta": true,
       "operation": "BetaCreateDeployment",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -128,7 +128,7 @@
       "beta": true,
       "operation": "BetaCreateDream",
       "status": "excluded_self_hosted",
-      "reason": "Dreams are excluded from Anthropic self-hosted Managed Agents."
+      "reason": "Hosted memory dreams are excluded. Memory stores and ordinary agent sessions are available."
     },
     {
       "method": "POST",
@@ -136,7 +136,7 @@
       "beta": true,
       "operation": "BetaCreateEnrollmentUrl",
       "status": "excluded_self_hosted",
-      "reason": "User profiles are hosted-only and excluded from Anthropic self-hosted Managed Agents."
+      "reason": "Hosted user profiles and enrollment are excluded. Use the installation identity configuration."
     },
     {
       "method": "POST",
@@ -144,7 +144,7 @@
       "beta": true,
       "operation": "BetaCreateMemory",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -152,7 +152,7 @@
       "beta": true,
       "operation": "BetaCreateMemoryStore",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -160,7 +160,7 @@
       "beta": true,
       "operation": "BetaCreateSession",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -168,7 +168,7 @@
       "beta": true,
       "operation": "BetaCreateTunnel",
       "status": "excluded_self_hosted",
-      "reason": "Hosted tunnels are excluded from Anthropic self-hosted Managed Agents."
+      "reason": "Hosted MCP tunnels are excluded. Connect to an authorized, reachable MCP server."
     },
     {
       "method": "POST",
@@ -176,7 +176,7 @@
       "beta": true,
       "operation": "BetaCreateTunnelCertificate",
       "status": "excluded_self_hosted",
-      "reason": "Hosted tunnels are excluded from Anthropic self-hosted Managed Agents."
+      "reason": "Hosted MCP tunnels are excluded. Connect to an authorized, reachable MCP server."
     },
     {
       "method": "POST",
@@ -184,7 +184,7 @@
       "beta": true,
       "operation": "BetaCreateUserProfile",
       "status": "excluded_self_hosted",
-      "reason": "User profiles are hosted-only and excluded from Anthropic self-hosted Managed Agents."
+      "reason": "Hosted user profiles and enrollment are excluded. Use the installation identity configuration."
     },
     {
       "method": "POST",
@@ -192,7 +192,7 @@
       "beta": true,
       "operation": "BetaCreateUserProfileActionUrl",
       "status": "excluded_self_hosted",
-      "reason": "User profiles are hosted-only and excluded from Anthropic self-hosted Managed Agents."
+      "reason": "Hosted user profiles and enrollment are excluded. Use the installation identity configuration."
     },
     {
       "method": "POST",
@@ -200,7 +200,7 @@
       "beta": true,
       "operation": "BetaCreateVault",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "DELETE",
@@ -208,7 +208,7 @@
       "beta": true,
       "operation": "BetaDeleteCredential",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "DELETE",
@@ -216,7 +216,7 @@
       "beta": true,
       "operation": "BetaDeleteMemory",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "DELETE",
@@ -224,7 +224,7 @@
       "beta": true,
       "operation": "BetaDeleteMemoryStore",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "DELETE",
@@ -232,7 +232,7 @@
       "beta": true,
       "operation": "BetaDeleteResource",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "DELETE",
@@ -240,7 +240,7 @@
       "beta": true,
       "operation": "BetaDeleteSession",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "DELETE",
@@ -248,7 +248,7 @@
       "beta": true,
       "operation": "BetaDeleteUserProfile",
       "status": "excluded_self_hosted",
-      "reason": "User profiles are hosted-only and excluded from Anthropic self-hosted Managed Agents."
+      "reason": "Hosted user profiles and enrollment are excluded. Use the installation identity configuration."
     },
     {
       "method": "DELETE",
@@ -256,7 +256,7 @@
       "beta": true,
       "operation": "BetaDeleteVault",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -264,7 +264,7 @@
       "beta": true,
       "operation": "BetaGetAgent",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -272,7 +272,7 @@
       "beta": true,
       "operation": "BetaGetCredential",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -280,7 +280,7 @@
       "beta": true,
       "operation": "BetaGetDeployment",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -288,7 +288,7 @@
       "beta": true,
       "operation": "BetaGetDeploymentRun",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -296,7 +296,7 @@
       "beta": true,
       "operation": "BetaGetDream",
       "status": "excluded_self_hosted",
-      "reason": "Dreams are excluded from Anthropic self-hosted Managed Agents."
+      "reason": "Hosted memory dreams are excluded. Memory stores and ordinary agent sessions are available."
     },
     {
       "method": "GET",
@@ -304,7 +304,7 @@
       "beta": true,
       "operation": "BetaGetMemory",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -312,7 +312,7 @@
       "beta": true,
       "operation": "BetaGetMemoryStore",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -320,7 +320,7 @@
       "beta": true,
       "operation": "BetaGetMemoryVersion",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -328,7 +328,7 @@
       "beta": true,
       "operation": "BetaGetResource",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -336,7 +336,7 @@
       "beta": true,
       "operation": "BetaGetSession",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -344,7 +344,7 @@
       "beta": true,
       "operation": "BetaGetSessionThread",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -352,7 +352,7 @@
       "beta": true,
       "operation": "BetaGetTunnel",
       "status": "excluded_self_hosted",
-      "reason": "Hosted tunnels are excluded from Anthropic self-hosted Managed Agents."
+      "reason": "Hosted MCP tunnels are excluded. Connect to an authorized, reachable MCP server."
     },
     {
       "method": "GET",
@@ -360,7 +360,7 @@
       "beta": true,
       "operation": "BetaGetTunnelCertificate",
       "status": "excluded_self_hosted",
-      "reason": "Hosted tunnels are excluded from Anthropic self-hosted Managed Agents."
+      "reason": "Hosted MCP tunnels are excluded. Connect to an authorized, reachable MCP server."
     },
     {
       "method": "GET",
@@ -368,7 +368,7 @@
       "beta": true,
       "operation": "BetaGetUserProfile",
       "status": "excluded_self_hosted",
-      "reason": "User profiles are hosted-only and excluded from Anthropic self-hosted Managed Agents."
+      "reason": "Hosted user profiles and enrollment are excluded. Use the installation identity configuration."
     },
     {
       "method": "GET",
@@ -376,7 +376,7 @@
       "beta": true,
       "operation": "BetaGetVault",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -384,7 +384,7 @@
       "beta": true,
       "operation": "BetaListAgentVersions",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -392,7 +392,7 @@
       "beta": true,
       "operation": "BetaListAgents",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -400,7 +400,7 @@
       "beta": true,
       "operation": "BetaListCredentials",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -408,7 +408,7 @@
       "beta": true,
       "operation": "BetaListDeploymentRuns",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -416,7 +416,7 @@
       "beta": true,
       "operation": "BetaListDeployments",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -424,7 +424,7 @@
       "beta": true,
       "operation": "BetaListDreams",
       "status": "excluded_self_hosted",
-      "reason": "Dreams are excluded from Anthropic self-hosted Managed Agents."
+      "reason": "Hosted memory dreams are excluded. Memory stores and ordinary agent sessions are available."
     },
     {
       "method": "GET",
@@ -432,7 +432,7 @@
       "beta": true,
       "operation": "BetaListEvents",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -440,7 +440,7 @@
       "beta": true,
       "operation": "BetaListMemories",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -448,7 +448,7 @@
       "beta": true,
       "operation": "BetaListMemoryStores",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -456,7 +456,7 @@
       "beta": true,
       "operation": "BetaListMemoryVersions",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -464,7 +464,7 @@
       "beta": true,
       "operation": "BetaListResources",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -472,7 +472,7 @@
       "beta": true,
       "operation": "BetaListSessionThreadEvents",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -480,7 +480,7 @@
       "beta": true,
       "operation": "BetaListSessionThreads",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -488,7 +488,7 @@
       "beta": true,
       "operation": "BetaListSessions",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -496,7 +496,7 @@
       "beta": true,
       "operation": "BetaListTunnelCertificates",
       "status": "excluded_self_hosted",
-      "reason": "Hosted tunnels are excluded from Anthropic self-hosted Managed Agents."
+      "reason": "Hosted MCP tunnels are excluded. Connect to an authorized, reachable MCP server."
     },
     {
       "method": "GET",
@@ -504,7 +504,7 @@
       "beta": true,
       "operation": "BetaListTunnels",
       "status": "excluded_self_hosted",
-      "reason": "Hosted tunnels are excluded from Anthropic self-hosted Managed Agents."
+      "reason": "Hosted MCP tunnels are excluded. Connect to an authorized, reachable MCP server."
     },
     {
       "method": "GET",
@@ -512,7 +512,7 @@
       "beta": true,
       "operation": "BetaListUserProfiles",
       "status": "excluded_self_hosted",
-      "reason": "User profiles are hosted-only and excluded from Anthropic self-hosted Managed Agents."
+      "reason": "Hosted user profiles and enrollment are excluded. Use the installation identity configuration."
     },
     {
       "method": "GET",
@@ -520,7 +520,7 @@
       "beta": true,
       "operation": "BetaListVaults",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -528,7 +528,7 @@
       "beta": true,
       "operation": "BetaPauseDeployment",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -536,7 +536,7 @@
       "beta": true,
       "operation": "BetaRedactMemoryVersion",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -544,7 +544,7 @@
       "beta": true,
       "operation": "BetaRevealTunnelToken",
       "status": "excluded_self_hosted",
-      "reason": "Hosted tunnels are excluded from Anthropic self-hosted Managed Agents."
+      "reason": "Hosted MCP tunnels are excluded. Connect to an authorized, reachable MCP server."
     },
     {
       "method": "POST",
@@ -552,7 +552,7 @@
       "beta": true,
       "operation": "BetaRotateTunnelToken",
       "status": "excluded_self_hosted",
-      "reason": "Hosted tunnels are excluded from Anthropic self-hosted Managed Agents."
+      "reason": "Hosted MCP tunnels are excluded. Connect to an authorized, reachable MCP server."
     },
     {
       "method": "POST",
@@ -560,7 +560,7 @@
       "beta": true,
       "operation": "BetaRunDeploymentNow",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -568,7 +568,7 @@
       "beta": true,
       "operation": "BetaSendEvents",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -576,7 +576,7 @@
       "beta": true,
       "operation": "BetaStreamSessionEvents",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -584,7 +584,7 @@
       "beta": true,
       "operation": "BetaStreamSessionThreadEvents",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -592,7 +592,7 @@
       "beta": true,
       "operation": "BetaUnpauseDeployment",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -600,7 +600,7 @@
       "beta": true,
       "operation": "BetaUpdateAgent",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -608,7 +608,7 @@
       "beta": true,
       "operation": "BetaUpdateCredential",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -616,7 +616,7 @@
       "beta": true,
       "operation": "BetaUpdateDeployment",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -624,7 +624,7 @@
       "beta": true,
       "operation": "BetaUpdateMemory",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -632,7 +632,7 @@
       "beta": true,
       "operation": "BetaUpdateMemoryStore",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -640,7 +640,7 @@
       "beta": true,
       "operation": "BetaUpdateResource",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -648,7 +648,7 @@
       "beta": true,
       "operation": "BetaUpdateSession",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -656,7 +656,7 @@
       "beta": true,
       "operation": "BetaUpdateUserProfile",
       "status": "excluded_self_hosted",
-      "reason": "User profiles are hosted-only and excluded from Anthropic self-hosted Managed Agents."
+      "reason": "Hosted user profiles and enrollment are excluded. Use the installation identity configuration."
     },
     {
       "method": "POST",
@@ -664,15 +664,15 @@
       "beta": true,
       "operation": "BetaUpdateVault",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
       "path": "/v1/vaults/{vault_id}/credentials/{credential_id}/mcp_oauth_validate",
       "beta": true,
       "operation": "BetaValidateCredential",
-      "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "status": "excluded_self_hosted",
+      "reason": "MCP OAuth validation and token refresh are excluded. The validation endpoint rejects the request."
     },
     {
       "method": "POST",
@@ -680,7 +680,7 @@
       "beta": false,
       "operation": "CreateUserProfile",
       "status": "excluded_self_hosted",
-      "reason": "User profiles are hosted-only and excluded from Anthropic self-hosted Managed Agents."
+      "reason": "Hosted user profiles and enrollment are excluded. Use the installation identity configuration."
     },
     {
       "method": "POST",
@@ -688,7 +688,7 @@
       "beta": false,
       "operation": "CreateUserProfileActionUrl",
       "status": "excluded_self_hosted",
-      "reason": "User profiles are hosted-only and excluded from Anthropic self-hosted Managed Agents."
+      "reason": "Hosted user profiles and enrollment are excluded. Use the installation identity configuration."
     },
     {
       "method": "DELETE",
@@ -696,7 +696,7 @@
       "beta": false,
       "operation": "DeleteUserProfile",
       "status": "excluded_self_hosted",
-      "reason": "User profiles are hosted-only and excluded from Anthropic self-hosted Managed Agents."
+      "reason": "Hosted user profiles and enrollment are excluded. Use the installation identity configuration."
     },
     {
       "method": "GET",
@@ -704,7 +704,7 @@
       "beta": false,
       "operation": "GetUserProfile",
       "status": "excluded_self_hosted",
-      "reason": "User profiles are hosted-only and excluded from Anthropic self-hosted Managed Agents."
+      "reason": "Hosted user profiles and enrollment are excluded. Use the installation identity configuration."
     },
     {
       "method": "GET",
@@ -712,7 +712,7 @@
       "beta": false,
       "operation": "ListUserProfiles",
       "status": "excluded_self_hosted",
-      "reason": "User profiles are hosted-only and excluded from Anthropic self-hosted Managed Agents."
+      "reason": "Hosted user profiles and enrollment are excluded. Use the installation identity configuration."
     },
     {
       "method": "POST",
@@ -720,7 +720,7 @@
       "beta": false,
       "operation": "UpdateUserProfile",
       "status": "excluded_self_hosted",
-      "reason": "User profiles are hosted-only and excluded from Anthropic self-hosted Managed Agents."
+      "reason": "Hosted user profiles and enrollment are excluded. Use the installation identity configuration."
     },
     {
       "method": "POST",
@@ -728,7 +728,15 @@
       "beta": true,
       "operation": "beta_acknowledge_work_v1_environments__environment_id__work__work_id__ack_post",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/organizations/tunnels/{tunnel_id}/certificates/{certificate_id}/archive",
+      "beta": true,
+      "operation": "beta_archive_certificate_v1_organizations_tunnels__tunnel_id__certificates__certificate_id__archive_post",
+      "status": "excluded_self_hosted",
+      "reason": "Hosted MCP tunnels are excluded. Connect to an authorized, reachable MCP server."
     },
     {
       "method": "POST",
@@ -736,7 +744,23 @@
       "beta": true,
       "operation": "beta_archive_environment_v1_environments__environment_id__archive_post",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/organizations/tunnels/{tunnel_id}/archive",
+      "beta": true,
+      "operation": "beta_archive_tunnel_v1_organizations_tunnels__tunnel_id__archive_post",
+      "status": "excluded_self_hosted",
+      "reason": "Hosted MCP tunnels are excluded. Connect to an authorized, reachable MCP server."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/organizations/tunnels/{tunnel_id}/certificates",
+      "beta": true,
+      "operation": "beta_create_certificate_v1_organizations_tunnels__tunnel_id__certificates_post",
+      "status": "excluded_self_hosted",
+      "reason": "Hosted MCP tunnels are excluded. Connect to an authorized, reachable MCP server."
     },
     {
       "method": "POST",
@@ -744,7 +768,15 @@
       "beta": true,
       "operation": "beta_create_environment_v1_environments_post",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/organizations/webhooks",
+      "beta": true,
+      "operation": "beta_create_organization_webhook_endpoint_v1_organizations_webhooks_post",
+      "status": "excluded_self_hosted",
+      "reason": "Outbound webhooks and endpoint management are excluded. Stream session events or poll run history."
     },
     {
       "method": "POST",
@@ -752,7 +784,7 @@
       "beta": true,
       "operation": "beta_create_skill_v1_skills_post",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -760,7 +792,7 @@
       "beta": true,
       "operation": "beta_create_skill_version_v1_skills__skill_id__versions_post",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "DELETE",
@@ -768,7 +800,7 @@
       "beta": true,
       "operation": "beta_delete_environment_v1_environments__environment_id__delete",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "DELETE",
@@ -776,7 +808,15 @@
       "beta": true,
       "operation": "beta_delete_file_v1_files__file_id__delete",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+    },
+    {
+      "method": "DELETE",
+      "path": "/v1/organizations/webhooks/{webhook_endpoint_id}",
+      "beta": true,
+      "operation": "beta_delete_organization_webhook_endpoint_v1_organizations_webhooks__webhook_endpoint_id__delete",
+      "status": "excluded_self_hosted",
+      "reason": "Outbound webhooks and endpoint management are excluded. Stream session events or poll run history."
     },
     {
       "method": "DELETE",
@@ -784,7 +824,7 @@
       "beta": true,
       "operation": "beta_delete_skill_v1_skills__skill_id__delete",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "DELETE",
@@ -792,7 +832,7 @@
       "beta": true,
       "operation": "beta_delete_skill_version_v1_skills__skill_id__versions__version__delete",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -800,7 +840,7 @@
       "beta": true,
       "operation": "beta_download_file_v1_files__file_id__content_get",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -808,7 +848,15 @@
       "beta": true,
       "operation": "beta_download_skill_version_content_v1_skills__skill_id__versions__version__content_get",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/organizations/tunnels/{tunnel_id}/certificates/{certificate_id}",
+      "beta": true,
+      "operation": "beta_get_certificate_v1_organizations_tunnels__tunnel_id__certificates__certificate_id__get",
+      "status": "excluded_self_hosted",
+      "reason": "Hosted MCP tunnels are excluded. Connect to an authorized, reachable MCP server."
     },
     {
       "method": "GET",
@@ -816,7 +864,7 @@
       "beta": true,
       "operation": "beta_get_environment_stats_v1_environments__environment_id__work_stats_get",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -824,7 +872,7 @@
       "beta": true,
       "operation": "beta_get_environment_v1_environments__environment_id__get",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -832,7 +880,15 @@
       "beta": true,
       "operation": "beta_get_file_metadata_v1_files__file_id__get",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/organizations/webhooks/{webhook_endpoint_id}",
+      "beta": true,
+      "operation": "beta_get_organization_webhook_endpoint_v1_organizations_webhooks__webhook_endpoint_id__get",
+      "status": "excluded_self_hosted",
+      "reason": "Outbound webhooks and endpoint management are excluded. Stream session events or poll run history."
     },
     {
       "method": "GET",
@@ -840,7 +896,7 @@
       "beta": true,
       "operation": "beta_get_skill_v1_skills__skill_id__get",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -848,7 +904,15 @@
       "beta": true,
       "operation": "beta_get_skill_version_v1_skills__skill_id__versions__version__get",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/organizations/tunnels/{tunnel_id}",
+      "beta": true,
+      "operation": "beta_get_tunnel_v1_organizations_tunnels__tunnel_id__get",
+      "status": "excluded_self_hosted",
+      "reason": "Hosted MCP tunnels are excluded. Connect to an authorized, reachable MCP server."
     },
     {
       "method": "GET",
@@ -856,7 +920,15 @@
       "beta": true,
       "operation": "beta_get_work_v1_environments__environment_id__work__work_id__get",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/organizations/tunnels/{tunnel_id}/certificates",
+      "beta": true,
+      "operation": "beta_list_certificates_v1_organizations_tunnels__tunnel_id__certificates_get",
+      "status": "excluded_self_hosted",
+      "reason": "Hosted MCP tunnels are excluded. Connect to an authorized, reachable MCP server."
     },
     {
       "method": "GET",
@@ -864,7 +936,7 @@
       "beta": true,
       "operation": "beta_list_environments_v1_environments_get",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -872,7 +944,15 @@
       "beta": true,
       "operation": "beta_list_files_v1_files_get",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/organizations/webhooks",
+      "beta": true,
+      "operation": "beta_list_organization_webhook_endpoints_v1_organizations_webhooks_get",
+      "status": "excluded_self_hosted",
+      "reason": "Outbound webhooks and endpoint management are excluded. Stream session events or poll run history."
     },
     {
       "method": "GET",
@@ -880,7 +960,7 @@
       "beta": true,
       "operation": "beta_list_skill_versions_v1_skills__skill_id__versions_get",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -888,7 +968,15 @@
       "beta": true,
       "operation": "beta_list_skills_v1_skills_get",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/organizations/tunnels",
+      "beta": true,
+      "operation": "beta_list_tunnels_v1_organizations_tunnels_get",
+      "status": "excluded_self_hosted",
+      "reason": "Hosted MCP tunnels are excluded. Connect to an authorized, reachable MCP server."
     },
     {
       "method": "GET",
@@ -896,7 +984,7 @@
       "beta": true,
       "operation": "beta_list_work_v1_environments__environment_id__work_get",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -904,7 +992,7 @@
       "beta": true,
       "operation": "beta_poll_work_v1_environments__environment_id__work_poll_get",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -912,7 +1000,31 @@
       "beta": true,
       "operation": "beta_record_heartbeat_v1_environments__environment_id__work__work_id__heartbeat_post",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/organizations/webhooks/{webhook_endpoint_id}/regenerate_signing_secret",
+      "beta": true,
+      "operation": "beta_regenerate_organization_webhook_endpoint_signing_secret_v1_organizations_webhooks__webhook_endpoint_id__regenerate_signing_secret_post",
+      "status": "excluded_self_hosted",
+      "reason": "Outbound webhooks and endpoint management are excluded. Stream session events or poll run history."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/organizations/tunnels/{tunnel_id}/reveal_token",
+      "beta": true,
+      "operation": "beta_reveal_tunnel_token_v1_organizations_tunnels__tunnel_id__reveal_token_post",
+      "status": "excluded_self_hosted",
+      "reason": "Hosted MCP tunnels are excluded. Connect to an authorized, reachable MCP server."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/organizations/tunnels/{tunnel_id}/rotate_token",
+      "beta": true,
+      "operation": "beta_rotate_tunnel_token_v1_organizations_tunnels__tunnel_id__rotate_token_post",
+      "status": "excluded_self_hosted",
+      "reason": "Hosted MCP tunnels are excluded. Connect to an authorized, reachable MCP server."
     },
     {
       "method": "POST",
@@ -920,7 +1032,7 @@
       "beta": true,
       "operation": "beta_stop_work_v1_environments__environment_id__work__work_id__stop_post",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -928,7 +1040,15 @@
       "beta": true,
       "operation": "beta_update_environment_v1_environments__environment_id__post",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+    },
+    {
+      "method": "POST",
+      "path": "/v1/organizations/webhooks/{webhook_endpoint_id}",
+      "beta": true,
+      "operation": "beta_update_organization_webhook_endpoint_v1_organizations_webhooks__webhook_endpoint_id__post",
+      "status": "excluded_self_hosted",
+      "reason": "Outbound webhooks and endpoint management are excluded. Stream session events or poll run history."
     },
     {
       "method": "POST",
@@ -936,7 +1056,7 @@
       "beta": true,
       "operation": "beta_update_work_v1_environments__environment_id__work__work_id__post",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -944,7 +1064,7 @@
       "beta": true,
       "operation": "beta_upload_file_v1_files_post",
       "status": "implemented",
-      "reason": "Implemented in the published self-hosted Managed Agents profile."
+      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -952,7 +1072,7 @@
       "beta": false,
       "operation": "create_skill_v1_skills_post",
       "status": "excluded_self_hosted",
-      "reason": "Managed Agents serves skills through the beta routes with the managed-agents beta header."
+      "reason": "Managed Agents serves skills through the beta routes."
     },
     {
       "method": "POST",
@@ -960,7 +1080,7 @@
       "beta": false,
       "operation": "create_skill_version_v1_skills__skill_id__versions_post",
       "status": "excluded_self_hosted",
-      "reason": "Managed Agents serves skills through the beta routes with the managed-agents beta header."
+      "reason": "Managed Agents serves skills through the beta routes."
     },
     {
       "method": "DELETE",
@@ -968,7 +1088,7 @@
       "beta": false,
       "operation": "delete_file_v1_files__file_id__delete",
       "status": "excluded_self_hosted",
-      "reason": "Managed Agents serves files through the beta routes with the files-api or managed-agents beta header."
+      "reason": "Managed Agents serves files through the beta routes."
     },
     {
       "method": "DELETE",
@@ -976,7 +1096,7 @@
       "beta": false,
       "operation": "delete_skill_v1_skills__skill_id__delete",
       "status": "excluded_self_hosted",
-      "reason": "Managed Agents serves skills through the beta routes with the managed-agents beta header."
+      "reason": "Managed Agents serves skills through the beta routes."
     },
     {
       "method": "DELETE",
@@ -984,7 +1104,7 @@
       "beta": false,
       "operation": "delete_skill_version_v1_skills__skill_id__versions__version__delete",
       "status": "excluded_self_hosted",
-      "reason": "Managed Agents serves skills through the beta routes with the managed-agents beta header."
+      "reason": "Managed Agents serves skills through the beta routes."
     },
     {
       "method": "GET",
@@ -992,7 +1112,7 @@
       "beta": false,
       "operation": "download_file_v1_files__file_id__content_get",
       "status": "excluded_self_hosted",
-      "reason": "Managed Agents serves files through the beta routes with the files-api or managed-agents beta header."
+      "reason": "Managed Agents serves files through the beta routes."
     },
     {
       "method": "GET",
@@ -1000,7 +1120,7 @@
       "beta": false,
       "operation": "get_file_metadata_v1_files__file_id__get",
       "status": "excluded_self_hosted",
-      "reason": "Managed Agents serves files through the beta routes with the files-api or managed-agents beta header."
+      "reason": "Managed Agents serves files through the beta routes."
     },
     {
       "method": "GET",
@@ -1008,7 +1128,7 @@
       "beta": false,
       "operation": "get_skill_v1_skills__skill_id__get",
       "status": "excluded_self_hosted",
-      "reason": "Managed Agents serves skills through the beta routes with the managed-agents beta header."
+      "reason": "Managed Agents serves skills through the beta routes."
     },
     {
       "method": "GET",
@@ -1016,7 +1136,7 @@
       "beta": false,
       "operation": "get_skill_version_v1_skills__skill_id__versions__version__get",
       "status": "excluded_self_hosted",
-      "reason": "Managed Agents serves skills through the beta routes with the managed-agents beta header."
+      "reason": "Managed Agents serves skills through the beta routes."
     },
     {
       "method": "GET",
@@ -1024,7 +1144,7 @@
       "beta": false,
       "operation": "list_files_v1_files_get",
       "status": "excluded_self_hosted",
-      "reason": "Managed Agents serves files through the beta routes with the files-api or managed-agents beta header."
+      "reason": "Managed Agents serves files through the beta routes."
     },
     {
       "method": "GET",
@@ -1032,7 +1152,7 @@
       "beta": false,
       "operation": "list_skill_versions_v1_skills__skill_id__versions_get",
       "status": "excluded_self_hosted",
-      "reason": "Managed Agents serves skills through the beta routes with the managed-agents beta header."
+      "reason": "Managed Agents serves skills through the beta routes."
     },
     {
       "method": "GET",
@@ -1040,7 +1160,7 @@
       "beta": false,
       "operation": "list_skills_v1_skills_get",
       "status": "excluded_self_hosted",
-      "reason": "Managed Agents serves skills through the beta routes with the managed-agents beta header."
+      "reason": "Managed Agents serves skills through the beta routes."
     },
     {
       "method": "POST",
@@ -1048,7 +1168,62 @@
       "beta": false,
       "operation": "upload_file_v1_files_post",
       "status": "excluded_self_hosted",
-      "reason": "Managed Agents serves files through the beta routes with the files-api or managed-agents beta header."
+      "reason": "Managed Agents serves files through the beta routes."
     }
-  ]
+  ],
+  "webhooks": {
+    "status": "excluded_self_hosted",
+    "reason": "Outbound webhook delivery is excluded. Stream session events or poll the deployment run history.",
+    "events": [
+      "agent.archived",
+      "agent.created",
+      "agent.deleted",
+      "agent.updated",
+      "deployment.archived",
+      "deployment.created",
+      "deployment.deleted",
+      "deployment.paused",
+      "deployment.unpaused",
+      "deployment.updated",
+      "deployment_run.failed",
+      "deployment_run.started",
+      "deployment_run.succeeded",
+      "environment.archived",
+      "environment.created",
+      "environment.deleted",
+      "environment.updated",
+      "external_key.failed",
+      "external_key.recovered",
+      "memory_store.archived",
+      "memory_store.created",
+      "memory_store.deleted",
+      "session.archived",
+      "session.budget_reached",
+      "session.created",
+      "session.deleted",
+      "session.idled",
+      "session.outcome_evaluation_ended",
+      "session.pending",
+      "session.requires_action",
+      "session.running",
+      "session.status_idled",
+      "session.status_rescheduled",
+      "session.status_run_started",
+      "session.status_terminated",
+      "session.thread_created",
+      "session.thread_idled",
+      "session.thread_terminated",
+      "session.updated",
+      "user_profile.enforcement_action_opened",
+      "user_profile.enforcement_action_resolved",
+      "user_profile.program_status_updated",
+      "vault.archived",
+      "vault.created",
+      "vault.deleted",
+      "vault_credential.archived",
+      "vault_credential.created",
+      "vault_credential.deleted",
+      "vault_credential.refresh_failed"
+    ]
+  }
 }

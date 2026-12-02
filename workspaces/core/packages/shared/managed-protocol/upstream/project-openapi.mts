@@ -1,6 +1,8 @@
 import { Order, Record, Schema } from 'effect';
+import { classifyUpstreamPath } from './route-coverage.mts';
 
 const OpenApi = Schema.Struct({
+  webhooks: Schema.Record(Schema.String, Schema.Unknown),
   paths: Schema.Record(Schema.String, Schema.Record(Schema.String, Schema.Unknown)),
   components: Schema.Struct({ schemas: Schema.Record(Schema.String, Schema.MutableJson) }),
 });
@@ -16,10 +18,6 @@ const decodeOpenApi = Schema.decodeUnknownSync(Schema.fromJsonString(OpenApi));
 const decodeOperation = Schema.decodeUnknownSync(Operation);
 const hasOperationId = Schema.is(Schema.Struct({ operationId: Schema.String }));
 const annotation = new Set(['description', 'title', 'example', 'examples', 'discriminator', 'default']);
-const managedPath =
-  /^(\/v1\/(?:agents|environments|files|sessions|skills|vaults|memory_stores|deployments|deployment_runs)(?:\/[^?]*)?)\?beta=true$/u;
-const classifiedPath =
-  /^(\/v1\/(?:agents|environments|sessions|skills|vaults|memory_stores|deployments|deployment_runs|dreams|files|tunnels|user_profiles)(?:\/[^?]*)?)(\?beta=true)?$/u;
 const propertyTables: ReadonlySet<string> = new Set(['properties', 'patternProperties']);
 const schemaPrefix = '#/components/schemas/';
 const workerTools = ['Bash', 'Edit', 'Glob', 'Grep', 'Read', 'Write'];
@@ -138,31 +136,8 @@ type ManagedSchemas = {
   readonly requests: { readonly routes: ReadonlyArray<Route>; readonly definitions: Definitions };
   readonly inputs: Definitions;
   readonly matrix: ReadonlyArray<CompatibilityEntry>;
+  readonly webhookEvents: ReadonlyArray<string>;
 };
-
-function exclusionReason(path: string, isBeta: boolean): string {
-  if (path.startsWith('/v1/dreams')) {
-    return 'Dreams are excluded from Anthropic self-hosted Managed Agents.';
-  }
-
-  if (path.startsWith('/v1/files') && !isBeta) {
-    return 'Managed Agents serves files through the beta routes with the files-api or managed-agents beta header.';
-  }
-
-  if (path.startsWith('/v1/tunnels')) {
-    return 'Hosted tunnels are excluded from Anthropic self-hosted Managed Agents.';
-  }
-
-  if (path.startsWith('/v1/user_profiles')) {
-    return 'User profiles are hosted-only and excluded from Anthropic self-hosted Managed Agents.';
-  }
-
-  if (path.startsWith('/v1/skills') && !isBeta) {
-    return 'Managed Agents serves skills through the beta routes with the managed-agents beta header.';
-  }
-
-  throw new Error(`Unclassified upstream operation path: ${path}`);
-}
 
 export function projectManagedSchemas(source: string): ManagedSchemas {
   const spec = decodeOpenApi(source);
@@ -172,28 +147,17 @@ export function projectManagedSchemas(source: string): ManagedSchemas {
   const matrix: Array<CompatibilityEntry> = [];
 
   for (const [key, methods] of Record.toEntries(spec.paths)) {
-    const match = managedPath.exec(key);
-    const classified = classifiedPath.exec(key);
+    const coverage = classifyUpstreamPath(key);
 
-    if (classified !== null && classified[1] !== undefined) {
-      const path = classified[1];
-      const isBeta = classified[2] === '?beta=true';
-      const isImplemented = match !== null;
+    if (coverage !== undefined) {
+      const { path, beta, status, reason, served } = coverage;
 
       for (const [method, input] of Record.toEntries(methods).filter(([, value]) => hasOperationId(value))) {
         const operation = decodeOperation(input);
         const upperMethod = method.toUpperCase();
-        let status: CompatibilityStatus = 'implemented';
-        let reason = 'Implemented in the published self-hosted Managed Agents profile.';
+        matrix.push({ method: upperMethod, path, beta, operation: operation.operationId, status, reason });
 
-        if (!isImplemented) {
-          status = 'excluded_self_hosted';
-          reason = exclusionReason(path, isBeta);
-        }
-
-        matrix.push({ method: upperMethod, path, beta: isBeta, operation: operation.operationId, status, reason });
-
-        if (isImplemented) {
+        if (served) {
           const query: Record<string, Json> = {};
 
           for (const parameter of operation.parameters ?? []) {
@@ -238,5 +202,10 @@ export function projectManagedSchemas(source: string): ManagedSchemas {
     ]),
   );
 
-  return { requests: { routes, definitions: sorted }, inputs, matrix: sortedMatrix };
+  return {
+    requests: { routes, definitions: sorted },
+    inputs,
+    matrix: sortedMatrix,
+    webhookEvents: Record.keys(spec.webhooks).toSorted(Order.String),
+  };
 }

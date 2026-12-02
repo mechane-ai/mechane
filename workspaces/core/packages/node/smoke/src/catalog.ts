@@ -123,7 +123,7 @@ export const CATALOG = [
   {
     family: 'managed',
     guarantee:
-      'deployments preserve private credentials, run on schedule, auto-pause on archived agents, and archive cleanly',
+      'deployments preserve credentials, run on schedule, pause for archived subagents, and follow primary agent archival',
     regression:
       'a deployment leaks repository credentials, skips or duplicates scheduled runs, ignores archived agents, or drops run history',
     timeoutMs: 300_000,

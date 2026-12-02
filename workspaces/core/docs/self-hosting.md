@@ -5,10 +5,10 @@ for the persistent identity and a session for each conversation or task. Two ses
 agent works on one thread. When one thread needs a tool result or a human decision, another can run. Return the result
 to the session, thread and tool call that requested it.
 
-Each session has its own history and computer. Attach a memory store to share knowledge across sessions. Schedule a
-[routine](notifications.md#schedule-a-routine) to wake an existing session at a fixed interval, or create a Managed
-Agents deployment (`/v1/deployments`) to start a fresh pinned session on a 5-field POSIX cron schedule or on demand.
-Install tools and skills in the session to work with external services.
+Each session has its own history and computer. Attach a memory store to share knowledge across sessions. Create a
+Managed Agents deployment (`/v1/deployments`) to start a fresh pinned session on a five-field POSIX cron schedule or on
+demand. A [Mechane routine](notifications.md#schedule-a-routine) wakes an existing session at a fixed interval. Install
+tools and skills in the session to work with external services.
 
 The installation runs a Cloudflare application Worker, Console assets, Durable Objects, a checkpoint bucket and
 containers. Pi runs each thread's execution. Standard Postgres stores identities, resource definitions and grants.
@@ -23,8 +23,9 @@ For portability, use the common model IDs and tools configured at both destinati
 Anthropic Messages and OpenAI-compatible model gateways, encrypted database vaults, and server-key or OIDC client
 authentication. Bedrock and Vertex credentials, external vault secret managers and host-substituted environment
 variables require different operator capabilities. Check those dependencies when moving an existing deployment. The
-[self-hosted feature matrix](https://platform.claude.com/docs/en/managed-agents/self-hosted/differences) and the
-[pinned SDK fixture](../packages/shared/protocol/upstream/README.md) describe the public target.
+[migration guide](migrate-managed-agents.md) walks through a switch from Anthropic's hosted service. The
+[compatibility reference](managed-agents-compatibility.md) covers behavior and exclusions, and the
+[pinned SDK fixture](../packages/shared/managed-protocol/upstream/README.md) supplies the operation schemas.
 
 ## Ownership
 

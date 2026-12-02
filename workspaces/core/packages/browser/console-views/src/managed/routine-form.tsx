@@ -71,7 +71,8 @@ export function RoutineForm({
           <Field.Label>Instructions</Field.Label>
           <Textarea required value={instructions} onValueChange={setInstructions} />
           <Field.Description>
-            Use <code>{'{{occurrence_id}}'}</code> to give each wake a stable retry key.
+            Each wake sends these instructions to the same session. Use <code>{'{{occurrence_id}}'}</code> as the retry
+            key.
           </Field.Description>
         </Field.Root>
         <Field.Root name="intervalMinutes" disabled={isPending}>

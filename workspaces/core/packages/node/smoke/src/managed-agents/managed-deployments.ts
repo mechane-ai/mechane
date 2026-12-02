@@ -5,6 +5,7 @@ import { createAccount, requireFixtures, waitFor } from '@mechane/testing';
 import type { ScenarioInput } from '@mechane/testing';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { runMigration } from './migration-application.ts';
 
 const GIT_HOST = 'scm.example.test';
 const UPCOMING_RUNS_EXPECTED = 5;
@@ -12,6 +13,7 @@ const EXPECTED_AGENT_VERSION_INITIAL = 1;
 const EXPECTED_AGENT_VERSION_UPDATED = 2;
 const EXPECTED_TOTAL_RUNS = 3;
 const SCHEDULE_TICK_TIMEOUT_MS = 135_000;
+const MINIMUM_SCHEDULE_JITTER_MS = 5000;
 const SESSION_EVENTS_TIMEOUT_MS = 30_000;
 const CRON_EXPRESSION = '0 9 * * 1-5';
 const CRON_TIMEZONE = 'America/Los_Angeles';
@@ -28,6 +30,7 @@ type DeploymentFixtures = {
   readonly canaryToken: string;
   readonly agentId: string;
   readonly agentVersion: number;
+  readonly childAgentId: string;
   readonly environmentId: string;
   readonly vaultId: string;
   readonly memoryStoreId: string;
@@ -239,6 +242,10 @@ async function verifyScheduledTickAndAutoPause(
   assert.match(scheduledRun.id, /^drun_/u);
   assert.equal(scheduledRun.deployment_id, deploymentId);
   assert.equal(scheduledRun.trigger_context.type, 'schedule');
+  assert.ok(
+    Date.parse(scheduledRun.created_at) >=
+      Date.parse(scheduledRun.trigger_context.scheduled_at) + MINIMUM_SCHEDULE_JITTER_MS,
+  );
   assert.ok(scheduledRun.session_id !== null && scheduledRun.session_id.startsWith('sesn_'));
   assert.equal(scheduledRun.error, null);
   assert.deepEqual(scheduledRun.agent, {
@@ -271,7 +278,7 @@ async function verifyScheduledTickAndAutoPause(
 
   assert.ok(initialEvents.data.length > 0);
 
-  await fixtures.owner.beta.agents.archive(fixtures.agentId);
+  await fixtures.owner.beta.agents.archive(fixtures.childAgentId);
 
   const failedPage = await waitFor({
     name: 'scheduled deployment run to record agent_archived_error and auto-pause',
@@ -308,7 +315,10 @@ function isArchivedMutationRejected(cause: unknown): boolean {
 
 async function verifyArchiveAndHistory(fixtures: DeploymentFixtures, target: ArchiveVerification): Promise<void> {
   const { deploymentId, expectedRunIds, savedLastRunAt } = target;
-  const archived = await fixtures.owner.beta.deployments.archive(deploymentId);
+
+  await fixtures.owner.beta.agents.archive(fixtures.agentId);
+
+  const archived = await fixtures.owner.beta.deployments.retrieve(deploymentId);
 
   assert.ok(archived.archived_at !== null);
   assert.equal(archived.status, 'active');
@@ -366,7 +376,17 @@ export async function managedDeploymentsScheduleAndRun({ stack }: ScenarioInput)
 
   try {
     const environment = await owner.beta.environments.create({ name: marker, config: { type: 'self_hosted' } });
-    const agent = await owner.beta.agents.create({ name: marker, model: 'claude-haiku-5-5' });
+
+    await runMigration({ client: owner, model: 'claude-haiku-5-5', environmentId: environment.id });
+
+    const child = await owner.beta.agents.create({ name: `child-${marker}`, model: 'claude-haiku-5-5' });
+
+    const agent = await owner.beta.agents.create({
+      name: marker,
+      model: 'claude-haiku-5-5',
+      multiagent: { type: 'coordinator', agents: [{ type: 'agent', id: child.id, version: child.version }] },
+    });
+
     const vault = await owner.beta.vaults.create({ display_name: marker });
 
     const memoryStore = await owner.beta.memoryStores.create({
@@ -388,6 +408,7 @@ export async function managedDeploymentsScheduleAndRun({ stack }: ScenarioInput)
       canaryToken,
       agentId: agent.id,
       agentVersion: agent.version,
+      childAgentId: child.id,
       environmentId: environment.id,
       vaultId: vault.id,
       memoryStoreId: memoryStore.id,

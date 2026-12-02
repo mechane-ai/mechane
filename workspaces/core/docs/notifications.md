@@ -41,6 +41,12 @@ Send an approval or tool result to the session and event ID that requested it. K
 writes and business approvals in their respective tools. A reply in the session is visible to its clients. Publishing
 that reply to an external channel requires a separate tool call.
 
+## Schedule a new session
+
+Use a Managed Agents deployment for work that should start with a fresh conversation each time. Set a cron expression
+and timezone, then list deployment runs to find the session created for each occurrence. See the
+[migration example](migrate-managed-agents.md) and the [Console controls](console.md#deployments).
+
 ## Schedule a routine
 
 A routine wakes an existing managed session at a fixed interval. Pick a session with the agent, environment and tools

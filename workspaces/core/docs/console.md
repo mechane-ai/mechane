@@ -46,6 +46,9 @@ on-demand run, **Edit** to update configuration or schedules, **Pause** / **Unpa
 **Archive** (with confirmation) to retire a deployment, and **Run history** to inspect recorded scheduled and manual
 runs with links to their sessions.
 
+Choose a deployment for recurring work that needs a fresh session each time. To continue one existing conversation at
+fixed intervals, create a [Mechane routine](notifications.md#schedule-a-routine) from the agent instead.
+
 Command outcomes, transient errors, refresh failures on retained data, and local storage recovery report through the
 shared root `Toaster` and `toast` API from `@mechane-ai/elements/feedback` rather than inline warning or error bars.
 

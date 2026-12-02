@@ -196,7 +196,7 @@ export function DeploymentForm({
           <Field.Description>
             {isPromptOptional
               ? 'Leave blank to keep the existing initial events, or enter text to replace them.'
-              : 'Sent as the first user message each time this deployment runs.'}
+              : 'Each run starts a new session with this prompt as its first message.'}
           </Field.Description>
         </Field.Root>
         <Field.Root name="triggerMode" disabled={isPending}>

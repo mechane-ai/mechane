@@ -15,7 +15,11 @@ import type { DeploymentExecutionServices } from '../src/control/deployment-deli
 const TEST_TIMEOUT_SECONDS = 5;
 const TEST_TIMEOUT_DURATION = Duration.seconds(TEST_TIMEOUT_SECONDS);
 const TEST_TIMEOUT_MS = Duration.toMillis(TEST_TIMEOUT_DURATION);
-const JITTER_MAX_SECONDS = 30;
+const JITTER_MIN_SECONDS = 5;
+const JITTER_MINUTE_MAX_SECONDS = 9;
+const JITTER_TEN_MINUTE_MAX_SECONDS = 90;
+const JITTER_LONG_MAX_SECONDS = 540;
+const JITTER_UPPER_HALF = 0.5;
 const JITTER_SAMPLE_COUNT = 64;
 const ERROR_MESSAGE_MAX_CHARS = 1024;
 const OVERSIZED_ERROR_MESSAGE_CHARS = 1200;
@@ -190,6 +194,7 @@ function createFakeDeliveryHarness({ options }: FakeHarnessInput): FakeDeliveryH
           return {
             deploymentId: id,
             creatorId: scope.principalId,
+            revision: TEST_SCHEDULED_AT,
             agentId: TEST_AGENT,
             agentVersion: 1,
             environmentId: TEST_ENVIRONMENT,
@@ -207,7 +212,16 @@ function createFakeDeliveryHarness({ options }: FakeHarnessInput): FakeDeliveryH
           };
         },
         runs: {
-          recordSuccess: async (input) => {
+          createSessionRun: async (input) => {
+            if (options.createSessionOutcome.kind === SessionOutcomeKind.Failure) {
+              sessionCreateCalls.push(input.agentId);
+
+              const failure = Result.fail(options.createSessionOutcome.failure);
+
+              return Result.getOrThrow(failure);
+            }
+
+            const sessionId = options.createSessionOutcome.session;
             const scheduledAt = Option.fromNullishOr(input.scheduledAt);
 
             const isDuplicate = recordedRuns.some((entry) => {
@@ -218,7 +232,9 @@ function createFakeDeliveryHarness({ options }: FakeHarnessInput): FakeDeliveryH
             });
 
             if (!isDuplicate) {
-              const recordedSession = Option.some(input.sessionId);
+              sessionCreateCalls.push(input.agentId);
+
+              const recordedSession = Option.some(sessionId);
               const recordedError = Option.none();
 
               recordedRuns.push({
@@ -236,7 +252,7 @@ function createFakeDeliveryHarness({ options }: FakeHarnessInput): FakeDeliveryH
               deployment_id: input.deploymentId,
               agent: { type: 'agent', id: input.agentId, version: input.agentVersion },
               trigger_context: fakeTriggerContext({ triggerType: input.triggerType, scheduledAt }),
-              session_id: input.sessionId,
+              session_id: sessionId,
               error: null,
               created_at: TEST_SCHEDULED_AT,
             };
@@ -281,7 +297,12 @@ function createFakeDeliveryHarness({ options }: FakeHarnessInput): FakeDeliveryH
             return [{ workspaceId: TEST_WORKSPACE, deploymentId: TEST_DEPLOYMENT, scheduledAt: TEST_SCHEDULED_AT }];
           },
           pending: async () => [
-            { workspaceId: TEST_WORKSPACE, deploymentId: TEST_DEPLOYMENT, scheduledAt: TEST_SCHEDULED_AT },
+            {
+              workspaceId: TEST_WORKSPACE,
+              deploymentId: TEST_DEPLOYMENT,
+              scheduledAt: TEST_SCHEDULED_AT,
+              eligibleAtMs: 0,
+            },
           ],
           claim: async (key) => {
             if (!options.isClaimable) {
@@ -307,19 +328,6 @@ function createFakeDeliveryHarness({ options }: FakeHarnessInput): FakeDeliveryH
           cancel: async (ticket) => {
             cancelled.push(ticket.dispatchId);
           },
-        },
-      },
-      sessions: {
-        create: async (input) => {
-          sessionCreateCalls.push(input.agentId);
-
-          if (options.createSessionOutcome.kind === SessionOutcomeKind.Failure) {
-            const failed = Result.fail(options.createSessionOutcome.failure);
-
-            return Result.getOrThrow(failed);
-          }
-
-          return { id: options.createSessionOutcome.session };
         },
       },
     },
@@ -504,26 +512,41 @@ void test(
 );
 
 void test(
-  'deployment jitter is deterministic per deployment ID and bounded within 0..30 seconds',
+  'deployment jitter is stable for a retried occurrence and scales with the actual interval between runs',
   { timeout: TEST_TIMEOUT_MS },
   () => {
+    const scheduledAt = utcDate({ isoTimestamp: TEST_SCHEDULED_AT });
+
+    const windows = [
+      { nextAt: '2026-06-15T09:01:00.000Z', upper: JITTER_MINUTE_MAX_SECONDS },
+      { nextAt: '2026-06-15T09:10:00.000Z', upper: JITTER_TEN_MINUTE_MAX_SECONDS },
+      { nextAt: '2026-06-15T10:00:00.000Z', upper: JITTER_LONG_MAX_SECONDS },
+      { nextAt: '2026-06-16T09:00:00.000Z', upper: JITTER_LONG_MAX_SECONDS },
+    ];
+
     const sampleIds = Array.from({ length: JITTER_SAMPLE_COUNT }, (_, index) => `depl_jitter_fixture_${index}`);
 
-    const jitterValues = sampleIds.map((deploymentId) => {
-      const first = deploymentSchedule.jitterSeconds(deploymentId);
-      const second = deploymentSchedule.jitterSeconds(deploymentId);
-      const isInteger = Number.isInteger(first);
+    for (const { nextAt, upper } of windows) {
+      const nextOccurrence = utcDate({ isoTimestamp: nextAt });
 
-      assert.equal(first, second);
-      assert.equal(isInteger, true);
-      assert.ok(first >= 0 && first <= JITTER_MAX_SECONDS);
+      const values = sampleIds.map((deploymentId) => {
+        const occurrence = { deploymentId, scheduledAt, nextOccurrence };
+        const seconds = deploymentSchedule.jitterSeconds(occurrence);
+        const repeated = deploymentSchedule.jitterSeconds(occurrence);
+        const isInteger = Number.isInteger(seconds);
 
-      return first;
-    });
+        assert.equal(seconds, repeated);
+        assert.ok(isInteger && seconds >= JITTER_MIN_SECONDS && seconds <= upper);
 
-    const distinctValues = new Set(jitterValues);
+        return seconds;
+      });
 
-    assert.ok(distinctValues.size > 1);
+      const distinctValues = new Set(values);
+      const highest = Math.max(...values);
+
+      assert.ok(distinctValues.size > 1);
+      assert.ok(highest > upper * JITTER_UPPER_HALF);
+    }
   },
 );
 

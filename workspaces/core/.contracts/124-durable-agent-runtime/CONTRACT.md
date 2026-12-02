@@ -167,8 +167,12 @@ credentials outside the routine.
 A scheduled deployment opens a fresh pinned session on each 5-field POSIX cron occurrence in its declared IANA timezone
 or on an explicit manual run. Persist due dispatches under `FOR UPDATE SKIP LOCKED` with expiring leases, enforce at
 most one recorded run per `(workspace_id, deployment_id, scheduled_at)`, and keep write-only Git tokens encrypted via
-the workspace keyring without returning them on any read or update. Auto-pause the deployment atomically on fatal
-scheduled run errors while keeping transient rejections and infrastructure retries active without duplicating sessions.
+the workspace keyring without returning them on any read or update. Archive deployments in the same transaction that
+archives their primary agent. A scheduled trigger whose primary was deleted archives its deployment without a run.
+An archived subagent produces a failed run and pauses the deployment. Retain history and running sessions across archive.
+Check current deployment configuration, lease, creator authority and workspace suspension before admitting each scheduled
+occurrence. Commit session creation and its run receipt together. Auto-pause atomically on fatal session-creation errors
+and preserve the schedule across transient rejections and infrastructure retries.
 
 ## Checks
 

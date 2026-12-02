@@ -29,6 +29,7 @@ ignores:
     'packages/worker/agent-slot/src/settings.ts',
     'packages/node/worker-agent/src/settings.ts',
     'packages/node/stack/src/benchmark/settings.ts',
+    'packages/node/smoke/clients/managed-migration.mjs',
   ]
 rule:
   any:

@@ -128,8 +128,13 @@ export async function handleDeployments(input: ManagedRequest): Promise<unknown>
         scope,
         specification,
         triggerType: 'manual',
+        ticket: null,
         scheduledAt: null,
       });
+
+      if (run === null) {
+        throw new ManagedHttpError(HttpStatusCode.Conflict, 'Archived deployments cannot be run');
+      }
 
       if (run.session_id !== null) {
         input.scheduleSessionOpen({ scope, id: run.session_id });

@@ -39,16 +39,24 @@ async function main() {
   }
 
   const projected = projectManagedSchemas(gunzipSync(bytes).toString('utf8'));
-  const implemented = projected.matrix
-    .filter((entry) => entry.status === 'implemented')
-    .map((entry) => entry.operation);
-
-  await verifyHandlerCoverage(implemented);
+  await verifyHandlerCoverage(projected.requests.routes.map((route) => route.operation));
 
   const outputs = [
     { path: '../src/requests.generated.json', value: projected.requests },
     { path: '../../../worker/runtime/src/managed/tools/worker-inputs.generated.json', value: projected.inputs },
-    { path: './compatibility-matrix.json', value: { spec: filename, sha256: digest, operations: projected.matrix } },
+    {
+      path: './compatibility-matrix.json',
+      value: {
+        spec: filename,
+        sha256: digest,
+        operations: projected.matrix,
+        webhooks: {
+          status: 'excluded_self_hosted',
+          reason: 'Outbound webhook delivery is excluded. Stream session events or poll the deployment run history.',
+          events: projected.webhookEvents,
+        },
+      },
+    },
   ];
 
   for (const { path, value } of outputs) {

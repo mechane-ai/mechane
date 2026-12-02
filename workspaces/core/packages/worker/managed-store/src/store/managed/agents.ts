@@ -8,6 +8,7 @@ import { listAgents, listAgentVersions, loadAgent, publicAgent } from './agent-l
 import type { AgentLookup } from './agent-lookup.ts';
 import { createManagedAgentPolicyStore } from './agent-policy.ts';
 import { pinRoster, rebindSelf } from './agent-roster.ts';
+import { archiveDeployments } from './deployment-archive.ts';
 import { resolveAgentSkills } from './skills.ts';
 
 type CreateAgent = {
@@ -133,6 +134,8 @@ async function archiveAgent(context: StoreContext, input: ResourceReference): Pr
   if (current.archived_at === null) {
     await context.client.query('UPDATE mechane.managed_agents SET archived_at=now() WHERE id=$1', [input.id]);
   }
+
+  await archiveDeployments(context, input.scope.workspaceId, { agentId: input.id });
 
   return publicAgent(await loadAgent(context, input));
 }

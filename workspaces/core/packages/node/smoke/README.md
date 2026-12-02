@@ -59,3 +59,19 @@ request. `inventory` lists upstream operations. Verify the official CLI against 
 `sh workspaces/core/packages/node/smoke/clients/managed_cli.sh MODEL_ID`, using an offered model and `ant` 2.11.0. The
 published guide documents the differences between hosted and self-hosted deployments.
 [Feature differences](https://platform.claude.com/docs/en/managed-agents/self-hosted/differences)
+
+### Compare hosted Claude Managed Agents with Mechane
+
+For a release candidate or SDK upgrade, run the migration example against two isolated workspaces. Use a hosted
+Anthropic environment and a Mechane environment prepared for the same workload. Set `HOSTED_API_KEY`,
+`HOSTED_ENVIRONMENT_ID`, `HOSTED_MODEL`, `MECHANE_ORIGIN`, `MECHANE_API_KEY`, `MECHANE_ENVIRONMENT_ID`, and
+`MECHANE_MODEL`. Supply `HOSTED_WORKSPACE_ID` or `MECHANE_WORKSPACE_ID` when the installation requires a workspace
+header. From the repository root run:
+
+```sh
+mise -C workspaces/core run migration:compare
+```
+
+This opt-in command starts real sessions and schedules, uses model credits, and compares the SDK application's
+observations. The ordinary smoke suite runs against local fixtures. See the
+[migration guide](../../../docs/migrate-managed-agents.md) for resource provisioning and the scope of the comparison.

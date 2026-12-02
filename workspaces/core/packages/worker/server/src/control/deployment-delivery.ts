@@ -2,7 +2,8 @@ import { deploymentRunErrors, DeploymentRunFailureError, ManagedStoreError } fro
 import type { ControlStore, DeploymentRunError, DeploymentRunErrorType, ManagedScope } from '@mechane/control-store';
 import { ManagedRuntimeError } from '@mechane/model-gateway';
 import { HttpStatusCode } from '@mechane/records';
-import { Schema } from 'effect';
+import { waitFor } from '@mechane/utilities';
+import { Duration } from 'effect';
 import { ManagedHttpError } from '../managed/http-error.ts';
 import { finishRecoveryBatches } from './finish-recovery.ts';
 
@@ -13,15 +14,10 @@ type DeploymentExecutionSpecification = Awaited<
 >;
 
 type DeploymentStoreSurface = Pick<ControlStore['managed']['deployments'], 'getExecutionSpecification' | 'dispatch'> & {
-  readonly runs: Pick<ControlStore['managed']['deployments']['runs'], 'recordSuccess' | 'recordFailure'>;
+  readonly runs: Pick<ControlStore['managed']['deployments']['runs'], 'createSessionRun' | 'recordFailure'>;
 };
 
-type DeploymentExecutionStore = {
-  readonly managed: {
-    readonly deployments: DeploymentStoreSurface;
-    readonly sessions: Pick<ControlStore['managed']['sessions'], 'create'>;
-  };
-};
+type DeploymentExecutionStore = { readonly managed: { readonly deployments: DeploymentStoreSurface } };
 
 type DeploymentSessionValidators = {
   readonly allowedGitHostnames: ReadonlyArray<string>;
@@ -42,6 +38,7 @@ type ExecuteDeploymentRunInput = {
   readonly specification: DeploymentExecutionSpecification;
   readonly triggerType: 'manual' | 'schedule';
   readonly scheduledAt: string | null;
+  readonly ticket: NonNullable<Awaited<ReturnType<DeploymentStoreSurface['dispatch']['claim']>>> | null;
 };
 
 const DELIVERY_CONCURRENCY = 4;
@@ -65,45 +62,13 @@ function environmentStateFailure(state: 'archived' | 'missing'): DeploymentRunFa
   return deploymentRunErrors.create('environment_not_found_error', 'Environment not found');
 }
 
-async function createDeploymentSession(
-  services: DeploymentExecutionServices,
-  specification: DeploymentExecutionSpecification,
-): Promise<string> {
-  if (specification.environmentState !== 'active') {
-    throw environmentStateFailure(specification.environmentState);
-  }
-
-  services.preflightEvents(specification.sessionInput.initialEvents);
-
-  const session = await services.store.managed.sessions.create({
-    ...specification.sessionInput,
-    ...services.sessionValidators,
-  });
-
-  return Schema.decodeUnknownSync(Schema.NonEmptyString)(session['id']);
-}
-
-async function tryCreateDeploymentSession(
-  services: DeploymentExecutionServices,
-  specification: DeploymentExecutionSpecification,
-): Promise<{ readonly sessionId: string } | { readonly error: DeploymentRunError }> {
-  try {
-    return { sessionId: await createDeploymentSession(services, specification) };
-  } catch (cause) {
-    if (!isClassifiedRunError(cause)) {
-      throw cause;
-    }
-
-    return { error: deploymentRunErrors.classify(cause) };
-  }
-}
-
 export async function executeDeploymentRun({
   services,
   scope,
   specification,
   triggerType,
   scheduledAt,
+  ticket,
 }: ExecuteDeploymentRunInput) {
   const runs = services.store.managed.deployments.runs;
 
@@ -111,19 +76,32 @@ export async function executeDeploymentRun({
     workspaceId: scope.workspaceId,
     deploymentId: specification.deploymentId,
     creatorId: specification.creatorId,
+    revision: specification.revision,
+    ticket,
     agentId: specification.agentId,
     agentVersion: specification.agentVersion,
     triggerType,
     scheduledAt,
   };
 
-  const created = await tryCreateDeploymentSession(services, specification);
+  try {
+    if (specification.environmentState !== 'active') {
+      throw environmentStateFailure(specification.environmentState);
+    }
 
-  if ('error' in created) {
-    return await runs.recordFailure({ ...runBase, error: created.error });
+    services.preflightEvents(specification.sessionInput.initialEvents);
+
+    return await runs.createSessionRun({
+      ...runBase,
+      session: { ...specification.sessionInput, ...services.sessionValidators },
+    });
+  } catch (cause) {
+    if (!isClassifiedRunError(cause)) {
+      throw cause;
+    }
+
+    return await runs.recordFailure({ ...runBase, error: deploymentRunErrors.classify(cause) });
   }
-
-  return await runs.recordSuccess({ ...runBase, sessionId: created.sessionId });
 }
 
 async function loadActiveExecutionSpecification(
@@ -161,7 +139,7 @@ async function deliverDeployment(services: DeploymentExecutionServices, target: 
         deploymentRunErrors.create('workspace_archived_error', 'Workspace is archived or suspended'),
       );
 
-      await deployments.runs.recordFailure({
+      const run = await deployments.runs.recordFailure({
         workspaceId: ticket.scope.workspaceId,
         deploymentId: ticket.deploymentId,
         creatorId: ticket.scope.principalId,
@@ -169,10 +147,15 @@ async function deliverDeployment(services: DeploymentExecutionServices, target: 
         agentVersion: ticket.agentVersion,
         triggerType: 'schedule',
         scheduledAt: ticket.scheduledAt,
+        ticket,
         error,
       });
 
-      await deployments.dispatch.complete(ticket);
+      if (run === null) {
+        await deployments.dispatch.releaseForRetry(ticket);
+      } else {
+        await deployments.dispatch.complete(ticket);
+      }
 
       return;
     }
@@ -194,7 +177,14 @@ async function deliverDeployment(services: DeploymentExecutionServices, target: 
       specification,
       triggerType: 'schedule',
       scheduledAt: ticket.scheduledAt,
+      ticket,
     });
+
+    if (run === null) {
+      await deployments.dispatch.releaseForRetry(ticket);
+
+      return;
+    }
 
     await deployments.dispatch.complete(ticket);
 
@@ -217,7 +207,16 @@ export async function deliverDeployments(services: DeploymentExecutionServices, 
     targets: await dispatch.pending(maxRows),
     concurrency: DELIVERY_CONCURRENCY,
     step: (key) => `deployment-${key.deploymentId}`,
-    work: (key) => deliverDeployment(services, key),
+    work: async (target) => {
+      // The cron sweep runs once per minute. Wait outside the transaction, then claim against the durable due time.
+      const remainingMs = target.eligibleAtMs - Date.now();
+
+      if (remainingMs > 0) {
+        await waitFor({ span: Duration.millis(remainingMs) });
+      }
+
+      await deliverDeployment(services, target);
+    },
     failureMessage: 'Some deployment deliveries need a retry',
   });
 }

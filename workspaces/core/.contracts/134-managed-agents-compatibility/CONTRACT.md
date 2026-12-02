@@ -1,13 +1,20 @@
 ---
 name: managed-agents-compatibility
-message: Serve the self-hosted Managed Agents wire contract and verify the public application and worker interfaces independently.
-paths: ["packages/shared/protocol/**", "packages/shared/client/**", "packages/worker/server/**", "packages/worker/runtime/**", "packages/worker/control-store/**", "packages/worker/sandbox/**", "packages/node/smoke/**"]
+message: Support migration from hosted Claude Managed Agents, publish feature differences, and verify stock application and worker clients.
+paths: ["docs/migrate-managed-agents.md", "docs/managed-agents-compatibility.md", "packages/shared/managed-protocol/**", "packages/worker/managed-store/**", "packages/shared/protocol/**", "packages/shared/client/**", "packages/worker/server/**", "packages/worker/runtime/**", "packages/worker/control-store/**", "packages/worker/sandbox/**", "packages/node/smoke/**"]
 ---
 
 ## Rules
 
-Use the pinned public upstream operation inventory and the documented self-hosted feature profile. Declare implemented
-operations, headers, status codes, errors, visibility rules and excluded features for that profile. Keep the external
+Use Anthropic's hosted Claude Managed Agents service as the migration reference. For supported behavior, keep
+application calls portable across destinations using the stock Anthropic SDKs and CLI. Document changes to credentials,
+environment setup, resources and IDs in the migration guide. Publish field restrictions, observable behavior differences,
+installation requirements and explicit exclusions in the feature reference. Cover session events and outbound delivery
+as well as request paths. Use the self-hosted profile to explain individual differences.
+
+For scheduled deployments, match the hosted session lifecycle or document the specific exception. Mechane interval
+routines are an extension that wakes an existing session. Each deployment run creates a fresh session on successful
+dispatch. Keep the external
 schema and stable resource IDs independent of private database keys, operator authentication and native trace IDs.
 Browser and public clients dispatch the same domain operation after authenticating through their respective boundaries.
 
@@ -25,12 +32,15 @@ other sessions and independent resources.
 
 ## Checks
 
-Verify that `packages/shared/protocol/upstream/compatibility-matrix.json` explicitly classifies every Managed Agents and
+Review new upstream path families and hosted behavior changes when updating the SDK pin. Verify that
+`packages/shared/managed-protocol/upstream/compatibility-matrix.json` explicitly classifies every Managed Agents and
 adjacent beta operation from the pinned OpenAPI fixture as `implemented` or `excluded_self_hosted`, that every
 `implemented` operation is projected into `requests.generated.json`, and that every `implemented` operation is
 dispatched in `packages/worker/server/src/managed/` via `generate-requests.mjs --check`.
 
 Run unmodified Anthropic SDK clients against the compiled service and inspect their actual request and response shapes.
+Exercise the same migration example on both services with destination-specific configuration. Run local fixture checks
+without external credentials. Record a hosted comparison separately when operators run one.
 Cover create with initial events, ordered histories, session-local tool results, error envelopes, filtering and
 pagination, revocation and stream reconnection. Qualify an unmodified external worker through an actual claim, tool
 execution, heartbeat and terminal response. Check a real clone, an allowed push, a rejected push and rotation of

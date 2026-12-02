@@ -312,9 +312,7 @@ export function DeploymentList({
   onToggleRuns,
 }: DeploymentListProps): ReactNode {
   if (deployments.length === 0) {
-    return (
-      <EmptyState title="No deployments">Create a deployment to run an agent on a schedule or on demand.</EmptyState>
-    );
+    return <EmptyState title="No deployments">Start a new agent session on a cron schedule or on demand.</EmptyState>;
   }
 
   return (

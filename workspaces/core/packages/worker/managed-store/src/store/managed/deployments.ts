@@ -19,6 +19,7 @@ import type {
 import { HttpStatusCode, isWellFormedText } from '@mechane/records';
 import { Schema } from 'effect';
 import { pinManagedAgent } from './agent-pins.ts';
+import { archiveDeployments } from './deployment-archive.ts';
 import { createManagedDeploymentDispatchStore } from './deployment-dispatch.ts';
 import {
   hydrateDeploymentResources,
@@ -27,12 +28,7 @@ import {
   validateDeploymentVaults,
 } from './deployment-resources.ts';
 import { createManagedDeploymentRunStore } from './deployment-runs.ts';
-import {
-  computeJitterSeconds,
-  computeUpcomingRuns,
-  nextCronOccurrence,
-  validateDeploymentSchedule,
-} from './deployment-schedule.ts';
+import { computeUpcomingRuns, nextCronOccurrence, validateDeploymentSchedule } from './deployment-schedule.ts';
 import { sessionAgent } from './session-configuration.ts';
 import { requireBudgetable } from './session-create.ts';
 import type { BudgetModelValidator } from './session-create.ts';
@@ -80,7 +76,6 @@ const DeploymentRow = Schema.Struct({
   budget_cents: Schema.NullOr(StoredText),
   schedule_expression: Schema.NullOr(StoredText),
   schedule_timezone: Schema.NullOr(StoredText),
-  jitter_seconds: Schema.Number,
   next_scheduled_at: Schema.NullOr(StoredTimestamp),
   last_run_at: Schema.NullOr(StoredTimestamp),
   status: Schema.Literals(['active', 'paused']),
@@ -146,6 +141,7 @@ export type DeploymentExecutionSpecification = {
   readonly agentId: string;
   readonly agentVersion: number;
   readonly environmentId: string;
+  readonly revision: string;
   readonly environmentState: 'active' | 'archived' | 'missing';
   readonly status: 'active' | 'paused';
   readonly sessionInput: {
@@ -321,7 +317,7 @@ async function loadDeployment(
   context: StoreContext,
   target: DeploymentTarget,
   shouldLockForUpdate = false,
-): Promise<DeploymentRow> {
+): Promise<DeploymentRow & { readonly revision: string }> {
   const values = [target.scope.workspaceId, target.scope.principalId, target.scope.isAdmin, target.id];
 
   async function queryRow() {
@@ -329,8 +325,8 @@ async function loadDeployment(
       return await context.client.query(
         `SELECT id,creator_id,name,description,agent_id,agent_version,environment_id,
                 vault_ids,initial_events,resources,metadata,budget_cents::text AS budget_cents,
-                schedule_expression,schedule_timezone,jitter_seconds,next_scheduled_at,last_run_at,
-                status,paused_reason,created_at,updated_at,archived_at
+                schedule_expression,schedule_timezone,next_scheduled_at,last_run_at,
+                status,paused_reason,created_at,updated_at,archived_at,updated_at::text AS revision
            FROM mechane.managed_deployments
           WHERE workspace_id=$1 AND (creator_id=$2 OR $3::boolean) AND id=$4
           FOR UPDATE`,
@@ -341,8 +337,8 @@ async function loadDeployment(
     return await context.client.query(
       `SELECT id,creator_id,name,description,agent_id,agent_version,environment_id,
               vault_ids,initial_events,resources,metadata,budget_cents::text AS budget_cents,
-              schedule_expression,schedule_timezone,jitter_seconds,next_scheduled_at,last_run_at,
-              status,paused_reason,created_at,updated_at,archived_at
+              schedule_expression,schedule_timezone,next_scheduled_at,last_run_at,
+              status,paused_reason,created_at,updated_at,archived_at,updated_at::text AS revision
          FROM mechane.managed_deployments
         WHERE workspace_id=$1 AND (creator_id=$2 OR $3::boolean) AND id=$4`,
       values,
@@ -355,7 +351,7 @@ async function loadDeployment(
     throw new ManagedStoreError(HttpStatusCode.NotFound, 'Deployment not found');
   }
 
-  return Schema.decodeUnknownSync(DeploymentRow)(result.rows[0]);
+  return Schema.decodeUnknownSync(Schema.Struct({ ...DeploymentRow.fields, revision: StoredText }))(result.rows[0]);
 }
 
 function renderSchedule(row: DeploymentRow): DeploymentRecord['schedule'] {
@@ -518,18 +514,17 @@ async function createDeployment(
   const vaultIds = await validateDeploymentVaults(transaction, scope, body['vault_ids']);
   const preparedResources = await validateResourcesInput(transaction, input);
   const id = managedId('depl');
-  const jitterSeconds = computeJitterSeconds(id);
   const nextScheduledAt = nextScheduleIso(schedule?.expression ?? null, schedule?.timezone ?? null);
 
   const inserted = await transaction.client.query(
     `INSERT INTO mechane.managed_deployments
       (workspace_id,id,creator_id,name,description,agent_id,agent_version,environment_id,
        vault_ids,initial_events,resources,metadata,budget_cents,
-       schedule_expression,schedule_timezone,jitter_seconds,next_scheduled_at)
-     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9::text[],$10::jsonb,$11::jsonb,$12::jsonb,$13,$14,$15,$16,$17)
+       schedule_expression,schedule_timezone,next_scheduled_at)
+     VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9::text[],$10::jsonb,$11::jsonb,$12::jsonb,$13,$14,$15,$16)
      RETURNING id,creator_id,name,description,agent_id,agent_version,environment_id,
                vault_ids,initial_events,resources,metadata,budget_cents::text AS budget_cents,
-               schedule_expression,schedule_timezone,jitter_seconds,next_scheduled_at,last_run_at,
+               schedule_expression,schedule_timezone,next_scheduled_at,last_run_at,
                status,paused_reason,created_at,updated_at,archived_at`,
     [
       scope.workspaceId,
@@ -547,7 +542,6 @@ async function createDeployment(
       budgetCents,
       schedule?.expression ?? null,
       schedule?.timezone ?? null,
-      jitterSeconds,
       nextScheduledAt,
     ],
   );
@@ -724,7 +718,7 @@ async function updateDeployment(
       WHERE workspace_id=$1 AND id=$2
       RETURNING id,creator_id,name,description,agent_id,agent_version,environment_id,
                 vault_ids,initial_events,resources,metadata,budget_cents::text AS budget_cents,
-                schedule_expression,schedule_timezone,jitter_seconds,next_scheduled_at,last_run_at,
+                schedule_expression,schedule_timezone,next_scheduled_at,last_run_at,
                 status,paused_reason,created_at,updated_at,archived_at`,
     [
       scope.workspaceId,
@@ -774,7 +768,7 @@ export function createManagedDeploymentStore(context: StoreContext, keyring: Cre
       const result = await context.client.query(
         `SELECT id,creator_id,name,description,agent_id,agent_version,environment_id,
                 vault_ids,initial_events,resources,metadata,budget_cents::text AS budget_cents,
-                schedule_expression,schedule_timezone,jitter_seconds,next_scheduled_at,last_run_at,
+                schedule_expression,schedule_timezone,next_scheduled_at,last_run_at,
                 status,paused_reason,created_at,updated_at,archived_at
            FROM mechane.managed_deployments
           WHERE workspace_id=$1 AND (creator_id=$2 OR $3::boolean)
@@ -826,7 +820,7 @@ export function createManagedDeploymentStore(context: StoreContext, keyring: Cre
             WHERE workspace_id=$1 AND id=$2
             RETURNING id,creator_id,name,description,agent_id,agent_version,environment_id,
                       vault_ids,initial_events,resources,metadata,budget_cents::text AS budget_cents,
-                      schedule_expression,schedule_timezone,jitter_seconds,next_scheduled_at,last_run_at,
+                      schedule_expression,schedule_timezone,next_scheduled_at,last_run_at,
                       status,paused_reason,created_at,updated_at,archived_at`,
           [target.scope.workspaceId, target.id, JSON.stringify({ type: 'manual' })],
         );
@@ -850,7 +844,7 @@ export function createManagedDeploymentStore(context: StoreContext, keyring: Cre
             WHERE workspace_id=$1 AND id=$2
             RETURNING id,creator_id,name,description,agent_id,agent_version,environment_id,
                       vault_ids,initial_events,resources,metadata,budget_cents::text AS budget_cents,
-                      schedule_expression,schedule_timezone,jitter_seconds,next_scheduled_at,last_run_at,
+                      schedule_expression,schedule_timezone,next_scheduled_at,last_run_at,
                       status,paused_reason,created_at,updated_at,archived_at`,
           [target.scope.workspaceId, target.id, nextScheduledAt],
         );
@@ -866,25 +860,9 @@ export function createManagedDeploymentStore(context: StoreContext, keyring: Cre
           return renderDeployment(current);
         }
 
-        await cancelPendingDispatches(transaction, target.scope.workspaceId, target.id);
-        await replaceDeploymentGitTokens(transaction, keyring, {
-          workspaceId: target.scope.workspaceId,
-          deploymentId: target.id,
-          tokens: [],
-        });
+        await archiveDeployments(transaction, target.scope.workspaceId, { deploymentId: target.id });
 
-        const updated = await transaction.client.query(
-          `UPDATE mechane.managed_deployments
-              SET archived_at=now(),status='active',paused_reason=NULL,next_scheduled_at=NULL,updated_at=now()
-            WHERE workspace_id=$1 AND id=$2
-            RETURNING id,creator_id,name,description,agent_id,agent_version,environment_id,
-                      vault_ids,initial_events,resources,metadata,budget_cents::text AS budget_cents,
-                      schedule_expression,schedule_timezone,jitter_seconds,next_scheduled_at,last_run_at,
-                      status,paused_reason,created_at,updated_at,archived_at`,
-          [target.scope.workspaceId, target.id],
-        );
-
-        return renderDeployment(Schema.decodeUnknownSync(DeploymentRow)(updated.rows[0]));
+        return renderDeployment(await loadDeployment(transaction, target));
       }),
 
     async getExecutionSpecification(target: DeploymentTarget): Promise<DeploymentExecutionSpecification> {
@@ -905,6 +883,7 @@ export function createManagedDeploymentStore(context: StoreContext, keyring: Cre
       return {
         deploymentId: row.id,
         creatorId: row.creator_id,
+        revision: row.revision,
         agentId: row.agent_id,
         agentVersion: row.agent_version,
         environmentId: row.environment_id,
@@ -914,7 +893,7 @@ export function createManagedDeploymentStore(context: StoreContext, keyring: Cre
       };
     },
 
-    runs: createManagedDeploymentRunStore(context),
+    runs: createManagedDeploymentRunStore(context, keyring),
     dispatch: createManagedDeploymentDispatchStore(context),
   };
 }
