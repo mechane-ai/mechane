@@ -213,7 +213,13 @@ function AgentScreen({ data, agentId, location, navigate }: ManagedProps & { rea
             <>
               {notice}
               {isDeploymentView ? (
-                <AgentDeployments data={data} agentId={value.id} sessionHref={sessionHref} />
+                <AgentDeployments
+                  data={data}
+                  agentId={value.id}
+                  agentName={value.name}
+                  initialPage={location.page ?? null}
+                  sessionHref={sessionHref}
+                />
               ) : isRoutineView ? (
                 <AgentRoutines data={data} agentId={value.id} sessionHref={sessionHref} />
               ) : (

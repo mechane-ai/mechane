@@ -21,7 +21,7 @@ import {
 import type { DeploymentItem } from '@mechane/console-views';
 import { useRouter } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useId, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useManagedCommand } from '../managed-command.ts';
 import { managedDestination } from '../managed-navigation.ts';
@@ -53,7 +53,7 @@ type DeploymentsContentProps = {
   readonly onEdit: (deployment: DeploymentItem) => void;
   readonly onCloseEditor: () => void;
   readonly agentHref?: (agentId: string) => string;
-  readonly agentName?: (agentId: string) => string | undefined;
+  readonly agentName?: ((agentId: string) => string | undefined) | undefined;
   readonly sessionHref: (agentId: string, sessionId: string) => string;
   readonly openSession: (agentId: string, sessionId: string) => void;
 };
@@ -152,17 +152,22 @@ export function WorkspaceDeployments({
 export function AgentDeployments({
   data,
   agentId,
+  agentName,
+  initialPage = null,
   sessionHref,
 }: {
   readonly data: ConsoleData;
   readonly agentId: string;
+  readonly agentName?: string | undefined;
+  readonly initialPage?: string | null;
   readonly sessionHref: (sessionId: string) => string;
 }): ReactNode {
   const router = useRouter();
   const [editor, setEditor] = useState<DeploymentEditor>({ kind: 'closed' });
   const [isIncludingArchived, setIncludingArchived] = useState(false);
-  const [pages, setPages] = useState<ReadonlyArray<string>>([]);
+  const [pages, setPages] = useState<ReadonlyArray<string>>(() => (initialPage === null ? [] : [initialPage]));
   const workspace = data.workspace.id;
+  const resolvedAgentName = agentName !== undefined && agentName.length > 0 ? agentName : undefined;
 
   function toggleArchived(): void {
     setIncludingArchived((current) => !current);
@@ -195,6 +200,7 @@ export function AgentDeployments({
               editor={editor}
               onEdit={(deployment) => setEditor({ kind: 'edit', deployment })}
               onCloseEditor={() => setEditor({ kind: 'closed' })}
+              agentName={resolvedAgentName === undefined ? undefined : () => resolvedAgentName}
               sessionHref={(_runAgentId, sessionId) => sessionHref(sessionId)}
               openSession={(runAgentId, sessionId) => {
                 void router.navigate(managedDestination({ workspace, agent: runAgentId, session: sessionId }));
@@ -221,7 +227,15 @@ function DeploymentsContent({
   sessionHref,
   openSession,
 }: DeploymentsContentProps): ReactNode {
+  const runToastId = useId();
   const [selectedRunsId, setSelectedRunsId] = useState<string>();
+
+  useEffect(
+    () => () => {
+      toast.dismiss({ id: runToastId });
+    },
+    [runToastId],
+  );
 
   const command = useManagedCommand({
     onError: (message) => toast.error({ title: 'Deployment action failed', description: message }),
@@ -252,6 +266,7 @@ function DeploymentsContent({
           const runSessionId = run.sessionId;
 
           toast.success({
+            id: runToastId,
             title: `Started run for ${deployment.name}`,
             description: `Session ${runSessionId}`,
             action: { label: 'Open session', onClick: () => openSession(run.agentId, runSessionId) },
@@ -530,10 +545,7 @@ function AgentPickerField({
       pages={pages}
       isPending={isPending}
       onSelect={onSelect}
-      onPagesChange={(nextPages) => {
-        setPages(nextPages);
-        onSelect(null);
-      }}
+      onPagesChange={setPages}
     />
   );
 }
@@ -581,10 +593,7 @@ function EnvironmentPickerField({
       pages={pages}
       isPending={isPending}
       onSelect={onSelect}
-      onPagesChange={(nextPages) => {
-        setPages(nextPages);
-        onSelect(null);
-      }}
+      onPagesChange={setPages}
     />
   );
 }

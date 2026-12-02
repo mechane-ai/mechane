@@ -867,6 +867,11 @@ export function createManagedDeploymentStore(context: StoreContext, keyring: Cre
         }
 
         await cancelPendingDispatches(transaction, target.scope.workspaceId, target.id);
+        await replaceDeploymentGitTokens(transaction, keyring, {
+          workspaceId: target.scope.workspaceId,
+          deploymentId: target.id,
+          tokens: [],
+        });
 
         const updated = await transaction.client.query(
           `UPDATE mechane.managed_deployments
