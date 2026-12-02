@@ -4,6 +4,7 @@
   "type": "module",
   "dependencies": {
     "@anthropic-ai/sdk": "1.10.0",
+    "@mechane/client": "workspace:*",
     "@mechane/eval": "workspace:*",
     "@mechane/managed-protocol": "workspace:*",
     "@mechane/protocol": "workspace:*",

@@ -5,8 +5,8 @@ import { WireTime } from '../../schemas.ts';
 const maxRoutineNameChars = 120;
 const maxRoutineInstructionChars = 32_000;
 const RecordedIntervalMinutes = Schema.Int;
-const RoutineRecordId = RecordId.pipe(Schema.brand('RoutineId'));
-const OccurrenceRecordId = RecordId.pipe(Schema.brand('RoutineOccurrenceId'));
+export const RoutineRecordId = RecordId.pipe(Schema.brand('RoutineId'));
+export const OccurrenceRecordId = RecordId.pipe(Schema.brand('RoutineOccurrenceId'));
 
 /** Display name for a new routine. */
 export const RoutineName = Schema.String.check(Schema.isBetweenLength(1, maxRoutineNameChars));

@@ -8,6 +8,7 @@ import {
   personalEnvironmentMigrationSql,
   pluggableSandboxMigrationSql,
   routineMigrationSql,
+  sharingMigrationSql,
   skillMigrationSql,
   vaultMigrationSql,
   workerMigrationSql,
@@ -516,4 +517,5 @@ $policy$;
   { version: 20, sql: routineMigrationSql },
   { version: 21, sql: personalEnvironmentMigrationSql },
   { version: 22, rollout: 'rolling', sql: deploymentMigrationSql },
+  { version: 23, rollout: 'rolling', sql: sharingMigrationSql },
 ] as const;

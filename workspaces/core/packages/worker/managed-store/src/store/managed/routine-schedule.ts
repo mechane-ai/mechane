@@ -35,7 +35,7 @@ export function createRoutineSchedule(context: StoreContext) {
     async reserve(maxRows: number) {
       await context.client.query(
         `WITH due AS (
-        SELECT r.workspace_id,r.routine_id FROM mechane.managed_routines r
+        SELECT r.workspace_id,r.routine_id,r.next_due_at FROM mechane.managed_routines r
         JOIN mechane.managed_sessions s ON (s.workspace_id,s.id)=(r.workspace_id,r.session_id)
         JOIN mechane.workspaces w ON w.id=r.workspace_id
         JOIN mechane.memberships m ON (m.workspace_id,m.principal_id)=(r.workspace_id,r.creator_id)
@@ -44,8 +44,8 @@ export function createRoutineSchedule(context: StoreContext) {
           AND NOT EXISTS (SELECT 1 FROM mechane.managed_routine_occurrences o WHERE (o.workspace_id,o.routine_id)=(r.workspace_id,r.routine_id) AND o.state='pending')
         ORDER BY r.next_due_at,r.routine_id LIMIT $1 FOR UPDATE OF r SKIP LOCKED
       ), occurrence AS (
-        INSERT INTO mechane.managed_routine_occurrences(workspace_id,routine_id,occurrence_id,manual,state)
-        SELECT workspace_id,routine_id,gen_random_uuid(),false,'pending' FROM due ON CONFLICT DO NOTHING
+        INSERT INTO mechane.managed_routine_occurrences(workspace_id,routine_id,occurrence_id,manual,state,scheduled_at)
+        SELECT workspace_id,routine_id,gen_random_uuid(),false,'pending',next_due_at FROM due ON CONFLICT DO NOTHING
         RETURNING workspace_id,routine_id,occurrence_id
       ) UPDATE mechane.managed_routines r SET last_occurrence_id=o.occurrence_id FROM occurrence o
         WHERE (r.workspace_id,r.routine_id)=(o.workspace_id,o.routine_id)`,

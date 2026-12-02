@@ -1,3 +1,4 @@
+export { sharingMigrationSql } from './store/managed/sharing-schema.ts';
 export { routineMigrationSql } from './store/managed/routine-schema.ts';
 export { createManagedCatalog } from './store/managed/catalog.ts';
 export { deploymentRunErrors, DeploymentRunFailureError } from './store/managed/deployment-errors.ts';

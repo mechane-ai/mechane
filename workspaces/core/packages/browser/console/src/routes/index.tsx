@@ -21,6 +21,9 @@ function viewSearch(value: unknown): Pick<ConsoleLocation, 'view'> {
 export const Route = createFileRoute('/')({
   validateSearch: (search: Record<string, unknown>): ConsoleLocation => ({
     ...tableSearch(search),
+    ...(typeof search['shareRequest'] === 'string' && search['shareRequest'].length > 0
+      ? { shareRequest: search['shareRequest'] }
+      : {}),
     ...(typeof search['workspace'] === 'string' ? { workspace: search['workspace'] } : {}),
     ...(typeof search['page'] === 'string' ? { page: search['page'] } : {}),
     ...viewSearch(search['view']),

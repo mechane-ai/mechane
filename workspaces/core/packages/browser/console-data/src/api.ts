@@ -23,6 +23,10 @@ import { isTransientReadFailure, ReadResponseFailed, ReadTimedOut, recoverRead }
 type ConsoleOperation =
   | 'showPrincipal'
   | 'listWorkspaces'
+  | 'previewSharingRequest'
+  | 'approveSharingRequest'
+  | 'listSharingGrants'
+  | 'revokeSharingGrant'
   | 'listRoutines'
   | 'createRoutine'
   | 'pauseRoutine'

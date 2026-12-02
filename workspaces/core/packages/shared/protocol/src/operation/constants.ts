@@ -12,7 +12,14 @@ import {
  * The router checks access before decoding the operation. Principal operations need a key, and member operations
  * additionally check workspace membership.
  */
-export const Access = { Public: 'public', Principal: 'principal', Member: 'member', Owner: 'owner' } as const;
+export const Access = {
+  Public: 'public',
+  Principal: 'principal',
+  Member: 'member',
+  Owner: 'owner',
+  SharingClient: 'sharing_client',
+  SharingGrant: 'sharing_grant',
+} as const;
 
 export type Access = (typeof Access)[keyof typeof Access];
 
@@ -28,6 +35,8 @@ const WORKSPACE_FAILURES = [
 /** Admission checks live identity and membership before an operation can read or change workspace data. */
 export const ACCESS_FAILURES = {
   [Access.Public]: [],
+  [Access.SharingClient]: [...AUTHENTICATION_FAILURES, RateLimited],
+  [Access.SharingGrant]: [...AUTHENTICATION_FAILURES, RateLimited],
   [Access.Principal]: [...AUTHENTICATION_FAILURES, ServiceUnavailable, RateLimited],
   [Access.Member]: WORKSPACE_FAILURES,
   [Access.Owner]: [...WORKSPACE_FAILURES, WorkspaceOwnerRequired],

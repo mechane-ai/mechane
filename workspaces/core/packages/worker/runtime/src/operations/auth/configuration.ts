@@ -10,6 +10,7 @@ export type AuthRateLimits = {
 
 export type AuthenticationConfiguration = {
   readonly origin: string;
+  readonly sharingClient: { readonly redirectUri: string; readonly secretHash: string } | null;
   readonly githubOAuth: { readonly clientId: string; readonly clientSecret: string } | null;
   readonly githubWebOrigin: string;
   readonly githubApiOrigin: string;

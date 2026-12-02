@@ -5,6 +5,10 @@ import type { ConsoleLocation } from './types.ts';
 
 /** Starts the route's heading and primary content demand while local storage opens. */
 export function initialReads(location: ConsoleLocation): ReadonlyArray<ReadRequest> {
+  if (location.shareRequest !== undefined) {
+    return [readRequests.sharingPreview(location.shareRequest)];
+  }
+
   if (location.agent !== undefined) {
     const agent = readRequests.agent(location.agent);
 

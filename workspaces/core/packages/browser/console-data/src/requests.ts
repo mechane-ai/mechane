@@ -20,6 +20,8 @@ const READ_KIND = {
   SessionEvidence: 'sessionEvidence',
   SessionArtifact: 'sessionArtifact',
   Routines: 'routines',
+  SharingPreview: 'sharingPreview',
+  SharingGrants: 'sharingGrants',
 } as const;
 
 /** Stable identity for one declared endpoint and cursor. */
@@ -29,6 +31,8 @@ type ReadId = typeof ReadId.Type;
 const PageCursor = Schema.NullOr(Schema.String);
 
 const ReadTarget = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal(READ_KIND.SharingPreview), requestId: Schema.NonEmptyString }),
+  Schema.Struct({ kind: Schema.Literal(READ_KIND.SharingGrants) }),
   Schema.Struct({ kind: Schema.Literal(READ_KIND.Agents), ...listQueryFields('agents'), page: PageCursor }),
   Schema.Struct({ kind: Schema.Literal(READ_KIND.Agent), agentId: ManagedId }),
   Schema.Struct({ kind: Schema.Literal(READ_KIND.Attention), agentId: ManagedId }),
@@ -95,10 +99,17 @@ export type ReadRequest<Kind extends ReadKind = ReadKind> = Extract<ReadTarget, 
   readonly id: ReadId;
 };
 
-export type TabReadKind = 'sessionEvents' | 'attention';
+export type TabReadKind = 'sessionEvents' | 'attention' | 'sharingPreview' | 'sharingGrants';
 
 export const isTabRead = Schema.is(
-  Schema.Struct({ kind: Schema.Literals([READ_KIND.Attention, READ_KIND.SessionEvents]) }),
+  Schema.Struct({
+    kind: Schema.Literals([
+      READ_KIND.Attention,
+      READ_KIND.SessionEvents,
+      READ_KIND.SharingPreview,
+      READ_KIND.SharingGrants,
+    ]),
+  }),
 );
 
 export const isManagedDetail = Schema.is(
@@ -136,6 +147,8 @@ function request<Target extends ReadTarget>(target: Target): Target & { readonly
 
 /** Builds stable read identities before runtime creation or during route navigation. */
 export const readRequests = {
+  sharingPreview: (requestId: string) => request({ kind: READ_KIND.SharingPreview, requestId }),
+  sharingGrants: () => request({ kind: READ_KIND.SharingGrants }),
   attention: (agentId: string) => request({ kind: READ_KIND.Attention, agentId }),
   agents: (page: string | null = null, query?: ListQuery) =>
     request({ kind: READ_KIND.Agents, page, ...listQuery('agents', query) }),

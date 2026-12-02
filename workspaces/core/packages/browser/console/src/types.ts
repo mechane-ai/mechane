@@ -4,6 +4,8 @@ import type { ListQuery, ManagedEvent } from '@mechane/console-data';
 export type ConsoleLocation = ListQuery & {
   /** Absent selects the remembered workspace or opens the workspace chooser. */
   readonly workspace?: string;
+  /** An expiring sharing request, resolved and authorized by this installation. */
+  readonly shareRequest?: string;
   /** Managed resource selections resolve under the selected installation and workspace. */
   readonly agent?: string;
   readonly session?: string;

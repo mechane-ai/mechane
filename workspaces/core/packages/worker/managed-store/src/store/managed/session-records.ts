@@ -43,11 +43,11 @@ export type SessionIdentity = { readonly scope: ManagedScope; readonly id: strin
 export type SessionStatus = SessionRow['status'];
 const MILLISECONDS_PER_SECOND = 1000;
 
-export async function readSession(
+export async function findSession(
   context: StoreContext,
   { scope, id }: SessionIdentity,
   isUpdate = false,
-): Promise<SessionRow> {
+): Promise<SessionRow | undefined> {
   const values = [scope.workspaceId, scope.principalId, scope.isAdmin, id];
 
   async function query() {
@@ -67,10 +67,24 @@ export async function readSession(
   const result = await query();
 
   if (result.rows.length === 0) {
-    throw new ManagedStoreError(HttpStatusCode.NotFound, 'Session not found');
+    return;
   }
 
   return Schema.decodeUnknownSync(SessionRow)(result.rows[0]);
+}
+
+export async function readSession(
+  context: StoreContext,
+  identity: SessionIdentity,
+  isUpdate = false,
+): Promise<SessionRow> {
+  const session = await findSession(context, identity, isUpdate);
+
+  if (session === undefined) {
+    throw new ManagedStoreError(HttpStatusCode.NotFound, 'Session not found');
+  }
+
+  return session;
 }
 
 type Meter = Awaited<ReturnType<typeof readManagedSessionUsage>>;

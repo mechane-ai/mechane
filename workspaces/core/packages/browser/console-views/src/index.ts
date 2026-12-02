@@ -19,3 +19,4 @@ export {
   DeploymentRunsPlaceholder,
 } from './managed/deployments.tsx';
 export type { DeploymentItem } from './managed/deployments.tsx';
+export { ConsoleTimestamp } from './record-time.tsx';

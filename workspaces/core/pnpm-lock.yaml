@@ -968,6 +968,9 @@ importers:
       '@anthropic-ai/sdk':
         specifier: 1.10.0
         version: 1.10.0(zod@4.6.7)
+      '@mechane/client':
+        specifier: workspace:*
+        version: link:../../shared/client
       '@mechane/eval':
         specifier: workspace:*
         version: link:../eval

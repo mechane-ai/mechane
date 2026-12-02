@@ -2,7 +2,7 @@ import { lockWorkspaceAuthority } from '@mechane/authority-store';
 import type { StoreContext, WorkspaceActor } from '@mechane/authority-store';
 import { RequestConflict, RequestInvalid } from '@mechane/protocol';
 import { createRoutineSchedule } from './routine-schedule.ts';
-import { readSession } from './session-records.ts';
+import { findSession } from './session-records.ts';
 
 type Target = WorkspaceActor & { readonly routineId: string };
 
@@ -85,9 +85,9 @@ export function createRoutineStore(context: StoreContext) {
     create: (input: Creation) =>
       context.atomic(async (transaction) => {
         const actor = await scope(transaction, input);
-        const session = await readSession(transaction, { id: input.sessionId, scope: actor }, true);
+        const session = await findSession(transaction, { id: input.sessionId, scope: actor }, true);
 
-        if (session.archived_at !== null || session.status === 'terminated') {
+        if (session === undefined || session.archived_at !== null || session.status === 'terminated') {
           throw new RequestInvalid({ reason: 'Choose a live managed session' });
         }
 

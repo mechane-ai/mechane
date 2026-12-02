@@ -59,6 +59,7 @@ export {
   RequestInvalid,
   RouteNotFound,
   ServiceUnavailable,
+  SharingResourceNotFound,
   WorkspaceNotFound,
   WorkspaceOwnerRequired,
 } from './errors/errors.ts';

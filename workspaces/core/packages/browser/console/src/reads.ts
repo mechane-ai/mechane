@@ -228,3 +228,18 @@ export function useAgentAttention(data: ConsoleData, agentId: string) {
 
   return state.kind === 'ready' ? state.value : undefined;
 }
+
+/** Consent requests and active grants stay within the freshly admitted tab. */
+export function useSharingPreview(data: ConsoleData, requestId: string) {
+  const request = useMemo(() => data.reads.sharingPreview(requestId), [data, requestId]);
+  const observation = useReadReceipt(data, request);
+
+  return useReadState({ data, request, observation, value: data.sharing.preview(request), records: [] });
+}
+
+export function useSharingGrants(data: ConsoleData) {
+  const request = useMemo(() => data.reads.sharingGrants(), [data]);
+  const observation = useReadReceipt(data, request);
+
+  return useReadState({ data, request, observation, value: data.sharing.grants(request), records: [] });
+}

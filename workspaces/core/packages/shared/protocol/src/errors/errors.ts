@@ -70,6 +70,12 @@ export class WorkspaceNotFound extends Schema.TaggedError<WorkspaceNotFound>()('
   workspaceId: WorkspaceId,
 }) {}
 
+/** A consent request, grant or selected automation is unavailable to this caller. */
+export class SharingResourceNotFound extends Schema.TaggedError<SharingResourceNotFound>()(
+  'SharingResourceNotFound',
+  {},
+) {}
+
 /** The deployment's operator suspended the workspace, so no member's call reaches it until a deploy lifts that. */
 export class WorkspaceSuspended extends Schema.TaggedError<WorkspaceSuspended>()('WorkspaceSuspended', {
   workspaceId: WorkspaceId,

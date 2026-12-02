@@ -5,6 +5,7 @@ import { createAccount, requireFixtures, runCli, runCliFailure } from '@mechane/
 import { Schema } from 'effect';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { verifySharingConsent } from './verify-sharing-consent.ts';
 
 const Environment = Schema.fromJsonString(Schema.Struct({ id: Schema.String, name: Schema.String }));
 
@@ -88,6 +89,8 @@ export async function membershipChangesApplyImmediately({ stack }: ScenarioInput
     args: ['workspace', 'member', 'set', member.principalId, '--role', 'member', '--workspace', workspace.id],
     schema: WorkspaceMember,
   });
+
+  await verifySharingConsent({ stack, owner, member, workspaceId: workspace.id, environmentId: environment.id });
 
   const credentialsPath = workspaceResourcePath({
     root: '/api/v1',

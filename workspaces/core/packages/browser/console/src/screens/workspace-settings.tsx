@@ -5,13 +5,14 @@ import { SettingsSection } from '@mechane-ai/elements/forms';
 import { PageLayout, ReadingColumn } from '@mechane-ai/elements/layout';
 import { browserAuthenticationMessage, completeBrowserAuthentication } from '@mechane/console-data';
 import type { ConsoleData, ViewerSession } from '@mechane/console-data';
-import { BrowserAuthenticationPath } from '@mechane/protocol';
+import { BrowserAuthenticationPath, MembershipRole } from '@mechane/protocol';
 import type { Workspace } from '@mechane/protocol';
 import { HttpMethod } from '@mechane/records';
 import { useState } from 'react';
 import type { ReactNode, SubmitEvent } from 'react';
 import { useNavigationPreferences } from '../navigation-preferences.tsx';
 import { DataStatus } from './data-status.tsx';
+import { SharingGrants } from './sharing-grants.tsx';
 
 type FinishSignOutInput = { readonly lifetime: AbortController };
 
@@ -90,6 +91,7 @@ export function WorkspaceSettings({
               ]}
             />
           </SettingsSection>
+          {workspace.role === MembershipRole.Owner && <SharingGrants data={data} />}
           <SettingsSection title="About">
             <Stack isCompact>
               <TextLink href="https://github.com/mechane-ai/mechane" target="_blank" rel="noreferrer">

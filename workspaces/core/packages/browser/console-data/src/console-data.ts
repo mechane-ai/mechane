@@ -16,6 +16,7 @@ import { QueryClient, QueryObserver } from '@tanstack/query-core';
 import type { QueryFunctionContext, QueryKey } from '@tanstack/query-core';
 import { Duration, MutableRef, Result, Schema } from 'effect';
 import { createApi, readFailureScope } from './api.ts';
+import type { Output } from './api.ts';
 import {
   createCanonicalCollections,
   createCanonicalWriter,
@@ -50,6 +51,7 @@ import {
 } from './scope-invalidation.ts';
 import type { InvalidationTarget } from './scope-invalidation.ts';
 import type { ViewerSession } from './session.ts';
+import { createSharingCommands } from './sharing-commands.ts';
 
 const REFRESH_MS = Duration.toMillis('15 seconds');
 const CACHE_MS = Duration.toMillis('1 minute');
@@ -118,6 +120,8 @@ function readInterval(request: ReadRequest): number | false {
     case 'agents':
     case 'managedEnvironments':
       return false;
+    case 'sharingPreview':
+    case 'sharingGrants':
     case 'agent':
     case 'deployments':
     case 'deploymentRuns':
@@ -480,6 +484,10 @@ async function createData(options: CreateConsoleData, workspaceOwner: WorkspaceO
 
   async function readTabPage(request: ReadRequest<TabReadKind>, requestSignal: AbortSignal) {
     switch (request.kind) {
+      case 'sharingPreview':
+        return await api('previewSharingRequest', { requestId: request.requestId }, requestSignal);
+      case 'sharingGrants':
+        return await api('listSharingGrants', { workspaceId }, requestSignal);
       case 'attention':
         return await loadManagedAttention(managedClient, request, requestSignal);
       case 'sessionEvents':
@@ -1205,6 +1213,17 @@ async function createData(options: CreateConsoleData, workspaceOwner: WorkspaceO
     workspace: runtime.workspace,
     diagnostics: createReadDiagnostics(queryClient),
     reads: readRequests,
+    sharing: {
+      ...createSharingCommands({ api, workspaceId, refreshKind }),
+      preview: (request: ReadRequest<'sharingPreview'>) =>
+        !signal.aborted && readRevocation(request) === undefined
+          ? queryClient.getQueryData<Output<'previewSharingRequest'>>(readQueryKey(scope, request))
+          : undefined,
+      grants: (request: ReadRequest<'sharingGrants'>) =>
+        !signal.aborted && readRevocation(request) === undefined
+          ? queryClient.getQueryData<Output<'listSharingGrants'>>(readQueryKey(scope, request))
+          : undefined,
+    },
     routines: createRoutineCommands({ api, workspaceId, refreshKind }),
     managed: createManagedCommands({
       client: managedClient,

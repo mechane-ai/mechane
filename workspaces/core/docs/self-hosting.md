@@ -170,6 +170,20 @@ agent with OIDC, use the creator UUID from this readback when enrolling that ser
 can run `mechane workspace member set "$CREATOR_ID" --role member --workspace "$WORKSPACE_ID"` and grant the installed
 command access below. Refreshing a token with the same trusted OIDC identity preserves the creator UUID.
 
+## Register exo for read-only automation sharing
+
+Configure the Mechane application Worker secret `MECHANE_EXO_CLIENT_SECRET` with a high-entropy value and install the
+same value in the exo server's secret store. Setting this secret enables the registered client `exo`. The default
+`MECHANE_EXO_ORIGIN` is `https://exo.systems`. To use a separate trusted exo installation, set this binding to its
+origin. The registered callback is that origin plus `/v1/oauth/mechane/callback`.
+
+Configure exo to use this Mechane installation's public origin. Enable browser sign-in for workspace owners. Start a
+connection in exo and check the destination and resource selection in the [Console](console.md#share-an-agent-with-exo).
+The consent request lasts ten minutes. exo exchanges a single-use, five-minute authorization code from its server using
+the client secret and the PKCE verifier. Its resulting credential grants read access for 30 days. Each connection has
+its own credential. To end access to one connection, revoke its grant in the workspace's Settings or disconnect it from
+exo.
+
 ## Installed command access
 
 A workspace owner can grant an installed agent’s shell access to a workspace credential. Scope the grant to the managed

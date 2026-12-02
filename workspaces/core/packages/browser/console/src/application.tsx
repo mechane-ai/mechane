@@ -132,7 +132,15 @@ function WorkspaceSelection({
           <Heading>Choose a workspace</Heading>
           <Muted>Your choice will be remembered on this browser.</Muted>
           {[...shared, ...personal].map((candidate) => (
-            <Button key={candidate.id} onClick={() => navigate({ workspace: candidate.id })}>
+            <Button
+              key={candidate.id}
+              onClick={() =>
+                navigate({
+                  ...(location.shareRequest === undefined ? {} : { shareRequest: location.shareRequest }),
+                  workspace: candidate.id,
+                })
+              }
+            >
               {candidate.kind === 'personal' ? `Personal · ${candidate.name}` : candidate.name}
             </Button>
           ))}

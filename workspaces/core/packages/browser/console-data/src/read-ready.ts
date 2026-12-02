@@ -22,6 +22,8 @@ type ReadSource = {
 type ReadDefinition = { readonly tables: ReadonlyArray<keyof CanonicalTables>; readonly cardinality: 'one' | 'many' };
 
 const readDefinitions = {
+  sharingPreview: { tables: [], cardinality: 'one' },
+  sharingGrants: { tables: [], cardinality: 'many' },
   agents: { tables: ['managedAgents'], cardinality: 'many' },
   agent: { tables: ['managedAgents'], cardinality: 'one' },
   deployments: { tables: ['managedDeployments'], cardinality: 'many' },

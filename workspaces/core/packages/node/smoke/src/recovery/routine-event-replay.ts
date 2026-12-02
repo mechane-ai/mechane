@@ -42,6 +42,14 @@ export async function checkRoutineReplay({
     '60',
   ];
 
+  const foreignSession = await runCliFailure({
+    stack,
+    account,
+    args: ['routine', ...input, '--workspace', account.workspaceId],
+  });
+
+  assert.equal(foreignSession.code, 'RequestInvalid');
+
   const created = await call(input);
 
   assert.equal(created.routineId, routineId);

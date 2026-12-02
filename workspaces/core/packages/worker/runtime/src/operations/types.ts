@@ -1,11 +1,12 @@
 import type { catalog, Operation, OperationInput, OperationName } from '@mechane/protocol';
 
 export type AuthCaller =
+  | { readonly authKind: 'sharing'; readonly principalId: null; readonly keyId: null; readonly tokenHash: string }
   | { readonly authKind: 'public'; readonly principalId: null; readonly keyId: null }
   | { readonly authKind: 'session'; readonly principalId: string; readonly keyId: null }
   | { readonly authKind: 'key'; readonly principalId: string; readonly keyId: string };
 
-export type AuthenticatedCaller = Exclude<AuthCaller, { readonly authKind: 'public' }>;
+export type AuthenticatedCaller = Extract<AuthCaller, { readonly principalId: string }>;
 
 export type OperationContext = {
   readonly input: object;

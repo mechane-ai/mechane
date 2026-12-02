@@ -8,6 +8,7 @@ import { createInstalledEnvironmentStore } from './installed-environment.ts';
 import { createManagedMemoryStore } from './memory.ts';
 import { createRoutineStore } from './routines.ts';
 import { createManagedSessionStore } from './sessions.ts';
+import { createSharingStore } from './sharing-grants.ts';
 import { createManagedSkillStore } from './skills.ts';
 import { createManagedVaultStore } from './vault-store.ts';
 import { createManagedWorkerStore } from './work-store.ts';
@@ -26,6 +27,7 @@ export function createManagedCatalog(context: StoreContext, keyring: CredentialK
     sessions: createManagedSessionStore(context, keyring),
     worker: createManagedWorkerStore(context),
     memory: createManagedMemoryStore(context),
+    sharing: createSharingStore(context),
     skills: createManagedSkillStore(context),
     vaults: createManagedVaultStore(context, keyring),
   };

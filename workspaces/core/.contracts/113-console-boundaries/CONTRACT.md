@@ -77,6 +77,7 @@ with initial placeholders; access loss and failed required storage keep their ex
 Data diagnostics derive aggregate counts from the native request owner. Show them on explicit inspection in Settings.
 Exclude record values, request keys, credentials, and raw failure payloads from diagnostic presentation.
 
+Keep external sharing consent previews and owner grant listings in the admitted tab query lifecycle.
 Keep token and workspace admission, session/thread event pages, the current status event, and the agent's private
 execution slot outside persistent record collections. Apply the same tab-only boundary to owner-authorized archived
 publications, including historical cards. The data owner holds demanded history and slot responses in

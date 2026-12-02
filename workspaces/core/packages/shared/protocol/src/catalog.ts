@@ -5,6 +5,7 @@ import { CREDENTIAL_OPERATIONS } from './operations/credentials/credential-opera
 import { EXECUTION_ACCESS_OPERATIONS } from './operations/execution-access/execution-access-operations.ts';
 import { ROUTINE_OPERATIONS } from './operations/routines/routine-operations.ts';
 import { SERVICE_PRINCIPAL_OPERATIONS } from './operations/service-principals/service-principal-operations.ts';
+import { SHARING_OPERATIONS } from './operations/sharing/sharing-operations.ts';
 import { STATUS_OPERATIONS } from './operations/status/status-operations.ts';
 import { WORKSPACE_OPERATIONS } from './operations/workspaces/workspace-operations.ts';
 
@@ -18,6 +19,7 @@ export const catalog = {
   ...CREDENTIAL_OPERATIONS,
   ...EXECUTION_ACCESS_OPERATIONS,
   ...SERVICE_PRINCIPAL_OPERATIONS,
+  ...SHARING_OPERATIONS,
   ...STATUS_OPERATIONS,
   ...WORKSPACE_OPERATIONS,
 } as const satisfies Catalog;

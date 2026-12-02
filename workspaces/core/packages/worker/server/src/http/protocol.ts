@@ -3,18 +3,28 @@ import {
   catalog,
   findRoute,
   KeyMissing,
+  KeyUnrecognized,
   RequestInvalid,
   RouteNotFound,
   WorkspaceOwnerRequired,
 } from '@mechane/protocol';
 import type { Operation, RouteMatch } from '@mechane/protocol';
 import { HttpHeader, HttpMethod, WorkspaceId } from '@mechane/records';
+import { hashAuthToken } from '@mechane/runtime';
 import type { AuthCaller } from '@mechane/runtime';
 import { Option, Record, Schema } from 'effect';
+import { bearerToken } from '../auth/bearer.ts';
 import { readJsonBody } from './body.ts';
 import { respondFailure } from './failure.ts';
 import type { ProtocolHandlerOptions } from './types.ts';
 
+const rateLimitedAccess: ReadonlySet<Operation['access']> = new Set([
+  Access.Public,
+  Access.SharingClient,
+  Access.SharingGrant,
+]);
+
+const sharingAccess: ReadonlySet<Operation['access']> = new Set([Access.SharingClient, Access.SharingGrant]);
 const workspaceAccess: ReadonlySet<Operation['access']> = new Set([Access.Member, Access.Owner]);
 
 type DecodeInput = {
@@ -67,6 +77,22 @@ async function operationCaller({
     return { authKind: 'public', principalId: null, keyId: null };
   }
 
+  if (sharingAccess.has(operation.access)) {
+    const authorization = request.headers.get(HttpHeader.Authorization);
+
+    if (authorization === null) {
+      throw new KeyMissing({});
+    }
+
+    const token = bearerToken({ authorization });
+
+    if (token === null) {
+      throw new KeyUnrecognized({});
+    }
+
+    return { authKind: 'sharing', principalId: null, keyId: null, tokenHash: hashAuthToken(token) };
+  }
+
   return await authenticate(request, peerAddress);
 }
 
@@ -100,7 +126,7 @@ export function createProtocolHandler({
 
       const operation = catalog[route.name];
 
-      if (operation.access === Access.Public && route.name !== 'health') {
+      if (rateLimitedAccess.has(operation.access) && route.name !== 'health') {
         await limitPublicRequest(route.name, peerAddress);
       }
 

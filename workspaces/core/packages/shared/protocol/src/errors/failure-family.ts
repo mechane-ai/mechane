@@ -23,6 +23,7 @@ export const FAILURE_FAMILY: Readonly<Record<ServerFailure['_tag'], ErrorFamily>
   RequestConflict: ErrorFamily.Conflict,
   RequestInvalid: ErrorFamily.InvalidRequest,
   ServerMisconfigured: ErrorFamily.Unavailable,
+  SharingResourceNotFound: ErrorFamily.NotFound,
   ServiceUnavailable: ErrorFamily.Unavailable,
   ReleaseFileNotFound: ErrorFamily.NotFound,
   KeyMissing: ErrorFamily.Unauthenticated,

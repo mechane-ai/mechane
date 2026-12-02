@@ -1,6 +1,6 @@
 import { ServiceOrigin } from '@mechane/deployment';
 import { RecordId } from '@mechane/records';
-import { DEFAULT_AUTH_RATE_LIMITS, KEY_LIFETIME_MAX_SECONDS } from '@mechane/runtime';
+import { DEFAULT_AUTH_RATE_LIMITS, hashAuthToken, KEY_LIFETIME_MAX_SECONDS } from '@mechane/runtime';
 import type { AuthenticationConfiguration, RuntimeConfiguration } from '@mechane/runtime';
 import { Schema } from 'effect';
 import { loadManagedServiceCredentials } from '../managed/service-credentials.ts';
@@ -33,6 +33,21 @@ export type ServerSettings = {
 };
 
 type ServerSettingsInput = { readonly runtime: RuntimeConfiguration; readonly environment: SettingsEnvironment };
+
+function loadSharingClient(environment: SettingsEnvironment): AuthenticationConfiguration['sharingClient'] {
+  const secret = environment['MECHANE_EXO_CLIENT_SECRET'];
+
+  if (secret === undefined) {
+    return null;
+  }
+
+  const origin = optionalSetting({ environment, name: 'MECHANE_EXO_ORIGIN', fallback: 'https://exo.systems' });
+  const registeredOrigin = Schema.decodeUnknownSync(ServiceOrigin)(origin);
+  const redirect = new URL('/v1/oauth/mechane/callback', registeredOrigin);
+  const key = Schema.decodeUnknownSync(Schema.NonEmptyString)(secret);
+
+  return { redirectUri: redirect.href, secretHash: hashAuthToken(key) };
+}
 
 function loadGithubOAuth(environment: SettingsEnvironment): AuthenticationConfiguration['githubOAuth'] {
   const clientId = environment['MECHANE_GITHUB_CLIENT_ID'];
@@ -95,6 +110,7 @@ export function loadServerSettings({ runtime, environment }: ServerSettingsInput
       ) === 'true',
     authentication: {
       origin: runtime.publicOrigin,
+      sharingClient: loadSharingClient(environment),
       githubOAuth: loadGithubOAuth(environment),
       githubWebOrigin: githubWebOrigin.success.origin,
       githubApiOrigin: runtime.githubApiOrigin,

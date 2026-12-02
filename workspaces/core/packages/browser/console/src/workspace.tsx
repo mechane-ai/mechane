@@ -31,6 +31,7 @@ import { readReaderPositions, restoreReaderPositions } from './navigation.tsx';
 import { ResourceView } from './resource.tsx';
 import { WorkspaceDeployments } from './screens/managed-deployments.tsx';
 import { ManagedScreen } from './screens/managed.tsx';
+import { SharingConsent } from './screens/sharing-consent.tsx';
 import { WorkspaceFiles } from './screens/workspace-files.tsx';
 import { WorkspaceSettings } from './screens/workspace-settings.tsx';
 import type { ConsoleLocation, ConsoleNavigation, ReaderPosition } from './types.ts';
@@ -341,7 +342,12 @@ function WorkspaceRuntime({
     <ConsoleShell
       workspaces={session.workspaces}
       workspaceId={workspace.id}
-      onWorkspace={(id) => navigate({ workspace: id })}
+      onWorkspace={(id) =>
+        navigate({
+          ...(location.shareRequest === undefined ? {} : { shareRequest: location.shareRequest }),
+          workspace: id,
+        })
+      }
       shouldFocus={selected.artifact !== undefined}
       homeLink={
         runtime.data === undefined ? null : (
@@ -530,6 +536,17 @@ function WorkspaceContent({
     },
     [],
   );
+
+  if (location.shareRequest !== undefined) {
+    return (
+      <SharingConsent
+        key={location.shareRequest}
+        data={data}
+        requestId={location.shareRequest}
+        onCancel={() => navigate({ workspace: data.workspace.id })}
+      />
+    );
+  }
 
   return location.view === 'definition' ? (
     <WorkspaceSettings data={data} session={session} workspace={data.workspace} />
