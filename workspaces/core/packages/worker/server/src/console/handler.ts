@@ -1,4 +1,4 @@
-import { HttpHeader, HttpMethod, HttpStatusCode } from '@mechane/records';
+import { HttpHeader, HttpMethod, HttpStatusCode, MediaType } from '@mechane/records';
 import { Schema } from 'effect';
 import type { RequestHandler } from '../application.ts';
 import { READ_METHODS } from '../http/methods.ts';
@@ -91,6 +91,10 @@ export function createConsoleHandler({ assets }: ConsoleHandlerOptions): Request
 
     if (upstream.ok && HASHED_ASSET.test(key)) {
       responseHeaders.set(HttpHeader.CacheControl, `public, max-age=${IMMUTABLE_ASSET_SECONDS}, immutable`);
+    }
+
+    if (upstream.ok && key.endsWith('.wasm')) {
+      responseHeaders.set(HttpHeader.ContentType, MediaType.WebAssembly);
     }
 
     if (request.method === HttpMethod.Head) {

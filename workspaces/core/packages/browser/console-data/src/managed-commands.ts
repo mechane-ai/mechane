@@ -164,6 +164,58 @@ export function createManagedCommands({
 
       return projectDeployment(created);
     },
+    async updateDeployment(
+      deploymentId: ManagedId,
+      {
+        name,
+        description,
+        agentId,
+        environmentId,
+        prompt,
+        schedule,
+        budgetCents,
+      }: {
+        readonly name?: string;
+        readonly description?: string | null;
+        readonly agentId?: ManagedId;
+        readonly environmentId?: ManagedId;
+        readonly prompt?: string;
+        readonly schedule?: { readonly expression: string; readonly timezone: string } | null;
+        readonly budgetCents?: string | null;
+      },
+    ) {
+      const updated = await client.beta.deployments.update(
+        deploymentId,
+        {
+          ...(name === undefined ? {} : { name }),
+          ...(description === undefined ? {} : { description }),
+          ...(agentId === undefined ? {} : { agent: agentId }),
+          ...(environmentId === undefined ? {} : { environment_id: environmentId }),
+          ...(prompt === undefined ? {} : { initial_events: [message(prompt)] }),
+          ...(schedule === undefined
+            ? {}
+            : {
+                schedule:
+                  schedule === null
+                    ? null
+                    : { type: 'cron', expression: schedule.expression, timezone: schedule.timezone },
+              }),
+          ...(budgetCents === undefined
+            ? {}
+            : {
+                budget:
+                  budgetCents === null || budgetCents.length === 0
+                    ? null
+                    : { type: 'limit', max_list_cost: { amount: budgetCents, currency: 'USD' } },
+              }),
+        },
+        { signal },
+      );
+
+      await Promise.allSettled([refreshKind('deployments')]);
+
+      return projectDeployment(updated);
+    },
     async pauseDeployment(deploymentId: ManagedId) {
       const paused = await client.beta.deployments.pause(deploymentId, {}, { signal });
 

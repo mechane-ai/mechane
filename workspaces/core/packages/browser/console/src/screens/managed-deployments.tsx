@@ -38,19 +38,36 @@ import type { ConsoleLocation } from '../types.ts';
 type PagedItems<Item> = { readonly items: ReadonlyArray<Item>; readonly next: string | null };
 type SelectOption = { readonly value: string; readonly label: string };
 
+type DeploymentEditor =
+  | { readonly kind: 'closed' }
+  | { readonly kind: 'create' }
+  | { readonly kind: 'edit'; readonly deployment: DeploymentItem };
+
 type DeploymentsContentProps = {
   readonly data: ConsoleData;
   readonly agentId?: string;
   readonly isIncludingArchived: boolean;
   readonly pages: ReadonlyArray<string>;
   readonly onPagesChange: (nextPages: ReadonlyArray<string>) => void;
-  readonly isCreating: boolean;
-  readonly onFinishCreate: () => void;
+  readonly editor: DeploymentEditor;
+  readonly onEdit: (deployment: DeploymentItem) => void;
+  readonly onCloseEditor: () => void;
   readonly agentHref?: (agentId: string) => string;
   readonly agentName?: (agentId: string) => string | undefined;
   readonly sessionHref: (agentId: string, sessionId: string) => string;
   readonly openSession: (agentId: string, sessionId: string) => void;
 };
+
+function editorTitle(editor: DeploymentEditor): string {
+  switch (editor.kind) {
+    case 'create':
+      return 'New deployment';
+    case 'edit':
+      return `Edit ${editor.deployment.name}`;
+    case 'closed':
+      return 'Deployments';
+  }
+}
 
 export function WorkspaceDeployments({
   data,
@@ -60,7 +77,7 @@ export function WorkspaceDeployments({
   readonly location: ConsoleLocation;
 }): ReactNode {
   const router = useRouter();
-  const [isCreating, setCreating] = useState(false);
+  const [editor, setEditor] = useState<DeploymentEditor>({ kind: 'closed' });
   const [isIncludingArchived, setIncludingArchived] = useState(false);
   const initialPage = location.page ?? null;
   const [pages, setPages] = useState<ReadonlyArray<string>>(() => (initialPage === null ? [] : [initialPage]));
@@ -89,14 +106,14 @@ export function WorkspaceDeployments({
 
   return (
     <PageLayout
-      title={isCreating ? 'New deployment' : 'Deployments'}
+      title={editorTitle(editor)}
       actions={
-        !isCreating && (
+        editor.kind === 'closed' && (
           <>
             <ToolbarAction onClick={toggleArchived}>
               {isIncludingArchived ? 'Hide archived' : 'Show archived'}
             </ToolbarAction>
-            <ToolbarAction icon={<Plus size={16} aria-hidden />} onClick={() => setCreating(true)}>
+            <ToolbarAction icon={<Plus size={16} aria-hidden />} onClick={() => setEditor({ kind: 'create' })}>
               New deployment
             </ToolbarAction>
           </>
@@ -111,8 +128,9 @@ export function WorkspaceDeployments({
               isIncludingArchived={isIncludingArchived}
               pages={pages}
               onPagesChange={setPages}
-              isCreating={isCreating}
-              onFinishCreate={() => setCreating(false)}
+              editor={editor}
+              onEdit={(deployment) => setEditor({ kind: 'edit', deployment })}
+              onCloseEditor={() => setEditor({ kind: 'closed' })}
               agentHref={(agentId) =>
                 router.buildLocation(managedDestination({ workspace, agent: agentId })).publicHref
               }
@@ -141,7 +159,7 @@ export function AgentDeployments({
   readonly sessionHref: (sessionId: string) => string;
 }): ReactNode {
   const router = useRouter();
-  const [isCreating, setCreating] = useState(false);
+  const [editor, setEditor] = useState<DeploymentEditor>({ kind: 'closed' });
   const [isIncludingArchived, setIncludingArchived] = useState(false);
   const [pages, setPages] = useState<ReadonlyArray<string>>([]);
   const workspace = data.workspace.id;
@@ -155,12 +173,12 @@ export function AgentDeployments({
     <Workbench>
       <WorkbenchScroll label="Deployments">
         <PageSection
-          title={isCreating ? 'New deployment' : 'Deployments'}
+          title={editorTitle(editor)}
           actions={
-            !isCreating && (
+            editor.kind === 'closed' && (
               <Row>
                 <Button onClick={toggleArchived}>{isIncludingArchived ? 'Hide archived' : 'Show archived'}</Button>
-                <Button variant="solid" onClick={() => setCreating(true)}>
+                <Button variant="solid" onClick={() => setEditor({ kind: 'create' })}>
                   New deployment
                 </Button>
               </Row>
@@ -174,8 +192,9 @@ export function AgentDeployments({
               isIncludingArchived={isIncludingArchived}
               pages={pages}
               onPagesChange={setPages}
-              isCreating={isCreating}
-              onFinishCreate={() => setCreating(false)}
+              editor={editor}
+              onEdit={(deployment) => setEditor({ kind: 'edit', deployment })}
+              onCloseEditor={() => setEditor({ kind: 'closed' })}
               sessionHref={(_runAgentId, sessionId) => sessionHref(sessionId)}
               openSession={(runAgentId, sessionId) => {
                 void router.navigate(managedDestination({ workspace, agent: runAgentId, session: sessionId }));
@@ -194,8 +213,9 @@ function DeploymentsContent({
   isIncludingArchived,
   pages,
   onPagesChange,
-  isCreating,
-  onFinishCreate,
+  editor,
+  onEdit,
+  onCloseEditor,
   agentHref,
   agentName,
   sessionHref,
@@ -272,16 +292,24 @@ function DeploymentsContent({
     setSelectedRunsId((current) => (current === deployment.id ? undefined : deployment.id));
   }
 
-  if (isCreating) {
+  if (editor.kind !== 'closed') {
+    const editingDeployment = editor.kind === 'edit' ? editor.deployment : undefined;
+
     return (
-      <CreateDeploymentPanel
+      <DeploymentFormPanel
+        key={editingDeployment?.id ?? 'create'}
         data={data}
         fixedAgentId={agentId}
-        onCancel={onFinishCreate}
-        onCreated={() => {
-          onPagesChange([]);
-          onFinishCreate();
-          toast.success({ title: 'Deployment created' });
+        editingDeployment={editingDeployment}
+        agentName={agentName}
+        onCancel={onCloseEditor}
+        onSaved={(savedName) => {
+          if (editingDeployment === undefined) {
+            onPagesChange([]);
+          }
+
+          onCloseEditor();
+          toast.success({ title: editingDeployment === undefined ? 'Deployment created' : `Updated ${savedName}` });
         }}
       />
     );
@@ -302,6 +330,7 @@ function DeploymentsContent({
               agentHref={agentHref}
               agentName={agentName}
               onRun={handleRun}
+              onEdit={onEdit}
               onTogglePause={handleTogglePause}
               onArchive={handleArchive}
               onToggleRuns={handleToggleRuns}
@@ -354,31 +383,56 @@ function DeploymentRunsPanel({
   );
 }
 
-function CreateDeploymentPanel({
+function DeploymentFormPanel({
   data,
   fixedAgentId,
-  onCreated,
+  editingDeployment,
+  agentName,
+  onSaved,
   onCancel,
 }: {
   readonly data: ConsoleData;
   readonly fixedAgentId?: string | undefined;
-  readonly onCreated: () => void;
+  readonly editingDeployment?: DeploymentItem | undefined;
+  readonly agentName?: ((agentId: string) => string | undefined) | undefined;
+  readonly onSaved: (savedName: string) => void;
   readonly onCancel: () => void;
 }): ReactNode {
-  const [selectedAgentId, setSelectedAgentId] = useState<string | null>(null);
-  const [selectedEnvironmentId, setSelectedEnvironmentId] = useState<string | null>(null);
+  const [selectedAgentId, setSelectedAgentId] = useState<string | null>(editingDeployment?.agentId ?? null);
+
+  const [selectedEnvironmentId, setSelectedEnvironmentId] = useState<string | null>(
+    editingDeployment?.environmentId ?? null,
+  );
+
   const command = useManagedCommand();
   const isPending = command.pending !== undefined;
   const resolvedAgentId = fixedAgentId ?? selectedAgentId;
 
+  const initial =
+    editingDeployment === undefined
+      ? undefined
+      : {
+          name: editingDeployment.name,
+          description: editingDeployment.description,
+          prompt: editingDeployment.initialPrompt,
+          schedule:
+            editingDeployment.schedule === null
+              ? null
+              : { expression: editingDeployment.schedule.expression, timezone: editingDeployment.schedule.timezone },
+          budgetCents: editingDeployment.budgetCents,
+        };
+
   return (
     <DeploymentForm
+      mode={editingDeployment === undefined ? 'create' : 'edit'}
+      initial={initial}
       agentId={resolvedAgentId}
       agentPicker={
         fixedAgentId === undefined ? (
           <AgentPickerField
             data={data}
             selectedId={selectedAgentId}
+            fallbackLabel={selectedAgentId === null ? undefined : agentName?.(selectedAgentId)}
             isPending={isPending}
             onSelect={setSelectedAgentId}
           />
@@ -397,10 +451,33 @@ function CreateDeploymentPanel({
       error={command.error}
       onCancel={onCancel}
       onCreate={(draft) => {
+        if (editingDeployment === undefined) {
+          command.run(
+            'create-deployment',
+            () => data.managed.createDeployment({ ...draft, description: draft.description ?? null }),
+            () => onSaved(draft.name),
+          );
+
+          return;
+        }
+
+        const shouldUpdatePrompt = draft.prompt.length > 0 && draft.prompt !== editingDeployment.initialPrompt;
+
         command.run(
-          'create-deployment',
-          () => data.managed.createDeployment({ ...draft, description: draft.description ?? null }),
-          onCreated,
+          'update-deployment',
+          () =>
+            data.managed.updateDeployment(editingDeployment.id, {
+              name: draft.name,
+              description: draft.description ?? null,
+              ...(draft.agentId === editingDeployment.agentId ? {} : { agentId: draft.agentId }),
+              ...(draft.environmentId === editingDeployment.environmentId
+                ? {}
+                : { environmentId: draft.environmentId }),
+              ...(shouldUpdatePrompt ? { prompt: draft.prompt } : {}),
+              schedule: draft.schedule,
+              budgetCents: draft.budgetCents,
+            }),
+          () => onSaved(draft.name),
         );
       }}
     />
@@ -410,11 +487,13 @@ function CreateDeploymentPanel({
 function AgentPickerField({
   data,
   selectedId,
+  fallbackLabel,
   isPending,
   onSelect,
 }: {
   readonly data: ConsoleData;
   readonly selectedId: string | null;
+  readonly fallbackLabel?: string | undefined;
   readonly isPending: boolean;
   readonly onSelect: (agentId: string | null) => void;
 }): ReactNode {
@@ -426,8 +505,17 @@ function AgentPickerField({
   const available =
     agents.kind === 'ready' ? agents.value.items.filter((agent) => typeof agent.archivedAt !== 'string') : [];
 
-  const resolvedId = available.some((agent) => agent.id === selectedId) ? selectedId : null;
-  const options = available.map((agent) => ({ value: agent.id, label: agent.name.length > 0 ? agent.name : agent.id }));
+  const pageOptions = available.map((agent) => ({
+    value: agent.id,
+    label: agent.name.length > 0 ? agent.name : agent.id,
+  }));
+
+  const hasSelectedOnPage = selectedId !== null && pageOptions.some((option) => option.value === selectedId);
+
+  const options =
+    selectedId !== null && !hasSelectedOnPage
+      ? [{ value: selectedId, label: fallbackLabel ?? selectedId }, ...pageOptions]
+      : pageOptions;
 
   return (
     <PagedSelectField
@@ -438,7 +526,7 @@ function AgentPickerField({
       emptyMessage="No active agents on this page."
       state={agents}
       options={options}
-      selectedId={resolvedId}
+      selectedId={selectedId}
       pages={pages}
       isPending={isPending}
       onSelect={onSelect}
@@ -467,12 +555,18 @@ function EnvironmentPickerField({
   const environments = useManagedEnvironments(data, request);
 
   const available = environments.kind === 'ready' ? environments.value.items : [];
-  const resolvedId = available.some((environment) => environment.id === selectedId) ? selectedId : null;
 
-  const options = available.map((environment) => ({
+  const pageOptions = available.map((environment) => ({
     value: environment.id,
     label: environment.name.length > 0 ? environment.name : environment.id,
   }));
+
+  const hasSelectedOnPage = selectedId !== null && pageOptions.some((option) => option.value === selectedId);
+
+  const options =
+    selectedId !== null && !hasSelectedOnPage
+      ? [{ value: selectedId, label: selectedId }, ...pageOptions]
+      : pageOptions;
 
   return (
     <PagedSelectField
@@ -483,7 +577,7 @@ function EnvironmentPickerField({
       emptyMessage="No environments on this page."
       state={environments}
       options={options}
-      selectedId={resolvedId}
+      selectedId={selectedId}
       pages={pages}
       isPending={isPending}
       onSelect={onSelect}

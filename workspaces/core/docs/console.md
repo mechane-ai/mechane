@@ -42,8 +42,9 @@ evidence** returns to the capture list. **Back to session** restores the convers
 Under **Overview → Deployments** (or an individual agent’s **Deployments** tab), create and manage scheduled or
 manual-only Managed Agents deployments. Each deployment pins an agent version, environment, initial prompt, optional
 5-field POSIX cron schedule and IANA timezone, and optional per-session spend limit. Use **Run now** to start an
-on-demand run, **Pause** / **Unpause** to control scheduled execution, **Archive** (with confirmation) to retire a
-deployment, and **Run history** to inspect recorded scheduled and manual runs with links to their sessions.
+on-demand run, **Edit** to update configuration or schedules, **Pause** / **Unpause** to control scheduled execution,
+**Archive** (with confirmation) to retire a deployment, and **Run history** to inspect recorded scheduled and manual
+runs with links to their sessions.
 
 Command outcomes, transient errors, refresh failures on retained data, and local storage recovery report through the
 shared root `Toaster` and `toast` API from `@mechane-ai/elements/feedback` rather than inline warning or error bars.

@@ -443,6 +443,7 @@ function DeploymentsStory(): ReactNode {
                 agentHref={(id) => `#${id}`}
                 agentName={(id) => agents.find((agent) => agent.id === id)?.name}
                 onRun={() => undefined}
+                onEdit={() => undefined}
                 onTogglePause={(deployment) => {
                   setItems((current) =>
                     current.map((item) =>

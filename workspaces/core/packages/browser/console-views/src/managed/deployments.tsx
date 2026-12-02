@@ -58,6 +58,7 @@ type DeploymentListProps = {
   readonly agentHref?: ((agentId: string) => string) | undefined;
   readonly agentName?: ((agentId: string) => string | undefined) | undefined;
   readonly onRun: (deployment: DeploymentItem) => void;
+  readonly onEdit: (deployment: DeploymentItem) => void;
   readonly onTogglePause: (deployment: DeploymentItem) => void;
   readonly onArchive: (deployment: DeploymentItem, close: () => void) => void;
   readonly onToggleRuns: (deployment: DeploymentItem) => void;
@@ -305,6 +306,7 @@ export function DeploymentList({
   agentHref,
   agentName,
   onRun,
+  onEdit,
   onTogglePause,
   onArchive,
   onToggleRuns,
@@ -340,6 +342,13 @@ export function DeploymentList({
                     onClick={() => onRun(deployment)}
                   >
                     Run now
+                  </Button>
+                  <Button
+                    aria-label={`Edit ${deployment.name}`}
+                    disabled={pending !== undefined}
+                    onClick={() => onEdit(deployment)}
+                  >
+                    Edit
                   </Button>
                   <Button
                     aria-label={`${isPaused ? 'Unpause' : 'Pause'} ${deployment.name}`}

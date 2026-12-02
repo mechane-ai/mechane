@@ -16,17 +16,29 @@ const TRIGGER_MODE_ITEMS = [
   { value: 'manual', label: 'Manual only' },
 ] as const;
 
+type DeploymentScheduleDraft = { readonly expression: string; readonly timezone: string } | null;
+
 type DeploymentDraft = {
   readonly name: string;
   readonly description: string | undefined;
   readonly agentId: string;
   readonly environmentId: string;
   readonly prompt: string;
-  readonly schedule: { readonly expression: string; readonly timezone: string } | null;
+  readonly schedule: DeploymentScheduleDraft;
+  readonly budgetCents: string | null;
+};
+
+type DeploymentFormInitial = {
+  readonly name: string;
+  readonly description: string | null;
+  readonly prompt: string | null;
+  readonly schedule: DeploymentScheduleDraft;
   readonly budgetCents: string | null;
 };
 
 type DeploymentFormProps = {
+  readonly mode?: 'create' | 'edit';
+  readonly initial?: DeploymentFormInitial | undefined;
   readonly agentId: string | null;
   readonly agentPicker?: ReactNode;
   readonly environmentId: string | null;
@@ -78,6 +90,8 @@ function isFiveFieldCron(expression: string): boolean {
 }
 
 export function DeploymentForm({
+  mode = 'create',
+  initial,
   agentId,
   agentPicker,
   environmentId,
@@ -87,13 +101,24 @@ export function DeploymentForm({
   onCreate,
   onCancel,
 }: DeploymentFormProps): ReactNode {
-  const [name, setName] = useState('');
-  const [description, setDescription] = useState('');
-  const [prompt, setPrompt] = useState('');
-  const [triggerMode, setTriggerMode] = useState<TriggerMode>('cron');
-  const [expression, setExpression] = useState(DEFAULT_CRON_EXPRESSION);
-  const [timezone, setTimezone] = useState(resolveBrowserTimezone);
-  const [budgetCentsInput, setBudgetCentsInput] = useState('');
+  const isEditing = mode === 'edit';
+  const isPromptOptional = isEditing && initial?.prompt === null;
+
+  const [name, setName] = useState(initial?.name ?? '');
+  const [description, setDescription] = useState(initial?.description ?? '');
+  const [prompt, setPrompt] = useState(initial?.prompt ?? '');
+
+  const [triggerMode, setTriggerMode] = useState<TriggerMode>(() => {
+    if (initial === undefined) {
+      return 'cron';
+    }
+
+    return initial.schedule === null ? 'manual' : 'cron';
+  });
+
+  const [expression, setExpression] = useState(initial?.schedule?.expression ?? DEFAULT_CRON_EXPRESSION);
+  const [timezone, setTimezone] = useState(() => initial?.schedule?.timezone ?? resolveBrowserTimezone());
+  const [budgetCentsInput, setBudgetCentsInput] = useState(initial?.budgetCents ?? '');
   const [validation, setValidation] = useState<string>();
 
   function submit(event: SubmitEvent<HTMLFormElement>): void {
@@ -106,13 +131,13 @@ export function DeploymentForm({
     const trimmedName = name.trim();
     const trimmedPrompt = prompt.trim();
 
-    if (trimmedName.length === 0 || trimmedPrompt.length === 0) {
-      setValidation('Enter a deployment name and an initial prompt.');
+    if (trimmedName.length === 0 || (!isPromptOptional && trimmedPrompt.length === 0)) {
+      setValidation(isPromptOptional ? 'Enter a deployment name.' : 'Enter a deployment name and an initial prompt.');
 
       return;
     }
 
-    let schedule: DeploymentDraft['schedule'] = null;
+    let schedule: DeploymentScheduleDraft = null;
 
     if (triggerMode === 'cron') {
       const trimmedExpression = expression.trim();
@@ -166,9 +191,13 @@ export function DeploymentForm({
         {agentPicker}
         {environmentPicker}
         <Field.Root name="initialPrompt" disabled={isPending}>
-          <Field.Label>Initial prompt</Field.Label>
-          <Textarea required value={prompt} onValueChange={setPrompt} />
-          <Field.Description>Sent as the first user message each time this deployment runs.</Field.Description>
+          <Field.Label>{isPromptOptional ? 'Initial prompt (optional)' : 'Initial prompt'}</Field.Label>
+          <Textarea required={!isPromptOptional} value={prompt} onValueChange={setPrompt} />
+          <Field.Description>
+            {isPromptOptional
+              ? 'Leave blank to keep the existing initial events, or enter text to replace them.'
+              : 'Sent as the first user message each time this deployment runs.'}
+          </Field.Description>
         </Field.Root>
         <Field.Root name="triggerMode" disabled={isPending}>
           <Field.Label>Trigger mode</Field.Label>
@@ -218,9 +247,9 @@ export function DeploymentForm({
             variant="solid"
             disabled={isSubmitDisabled}
             isPending={isPending}
-            pendingLabel="Creating deployment…"
+            pendingLabel={isEditing ? 'Saving changes…' : 'Creating deployment…'}
           >
-            Create deployment
+            {isEditing ? 'Save changes' : 'Create deployment'}
           </Button>
           <Button type="button" disabled={isPending} onClick={onCancel}>
             Cancel
