@@ -125,6 +125,16 @@ Inspect the installed session’s workspace report for the stop phase, committed
 action. A stop completes after the provider confirms the machine has gone. A failed final archive keeps the original
 guest available for file repair while it is still alive.
 
+The workspace report's `environment.durability.lastSave` shows the committed archive mode, uploaded bytes and parts, and
+the full baseline generation for a differential. A read keeps a sleeping guest asleep. In Worker logs, filter
+`sandbox.checkpoint_committed` by machine or generation. Compare `purpose` (`Drain` or `InstalledTool`) and `elapsedMs`
+with `sandbox.restore_stage` to separate final-save time from replacement startup and transfer.
+
+Installed shutdown can upload a cumulative change against the last full archive while writers stay frozen. A replacement
+can reuse its verified restored change if every path, file content and tracked attribute still matches. It keeps at most
+one compressed part for reuse and gives the optional startup scan two seconds. If either bound is exceeded, or the
+restored workspace changes, the next installed save establishes a full baseline.
+
 For an installed session, read `GET /internal/managed/sessions/{sessionId}/computer/allocation` and the adjacent
 `workspace` resource. A workspace owner can retry a failed final save while the allocation is releasing. POST its
 observed `generation`, `machineId`, `recoveryGeneration`, and `committedGeneration` to

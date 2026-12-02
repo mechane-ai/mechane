@@ -1,6 +1,7 @@
 import { FileCheckpointPurpose, FileCheckpointResult } from '@mechane/sandbox-store';
 import { checkpointArchiveSegment, SandboxStopPhase } from '@mechane/sandbox-wire';
 import { DateTime, Option } from 'effect';
+import { writeCheckpointCommitted } from '../output/write-sandbox-diagnostic.ts';
 import { publishGenerationManifest } from '../workspace/generation-manifest.ts';
 import { assertCheckpointDeadline } from './checkpoint-deadline.ts';
 import { isCurrentCheckpoint } from './current-checkpoint.ts';
@@ -23,12 +24,12 @@ export async function commitCheckpoint({
   const digest = await publishGenerationManifest({ workspace, manifest: { generation, parent, archive } });
   const manifestSha256 = Option.some(digest);
 
-  const commit: () => void = () => {
+  const commit: () => boolean = () => {
     const current = store.workspace().checkpoint;
 
     // Cancellation can retire this generation while its last R2 write is in flight.
     if (Option.isNone(current) || !isCurrentCheckpoint({ store, checkpoint })) {
-      return;
+      return false;
     }
 
     const now = DateTime.nowUnsafe();
@@ -69,7 +70,11 @@ export async function commitCheckpoint({
       capturedSequence: checkpoint.capturedSequence,
       shouldClearRecovery,
     });
+
+    return true;
   };
 
-  store.atomic({ run: commit });
+  if (store.atomic({ run: commit })) {
+    writeCheckpointCommitted({ checkpoint, archive });
+  }
 }

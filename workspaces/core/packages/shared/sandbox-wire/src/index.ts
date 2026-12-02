@@ -124,6 +124,8 @@ export {
   ArchiveMode,
   WorkspaceArchiveRequest,
   checkpointArchiveSegment,
+  checkpointSaveSummary,
+  fullWorkspaceBaseline,
   sameWorkspaceBaseline,
   workspaceRestoreSize,
 } from './workspace-archive.ts';

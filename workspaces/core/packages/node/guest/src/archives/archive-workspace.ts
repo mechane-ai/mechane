@@ -43,11 +43,13 @@ export const archiveWorkspace = Effect.fn('archiveWorkspace')(function* (
   return archive;
 }, Effect.scoped);
 
+const INCREMENTAL_MODES: ReadonlySet<ArchiveMode> = new Set([ArchiveMode.InstalledTool, ArchiveMode.Drain]);
+
 const captureArchive = Effect.fn('captureArchive')(function* (
   input: ArchiveWorkspaceInput,
 ): Effect.fn.Return<SandboxArchive, WorkspaceFailed> {
   if (
-    input.archiveMode === ArchiveMode.InstalledTool &&
+    INCREMENTAL_MODES.has(input.archiveMode) &&
     input.settings.scope === GuestScope.Container &&
     Option.isSome(input.incremental)
   ) {

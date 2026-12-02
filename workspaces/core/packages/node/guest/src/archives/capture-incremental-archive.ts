@@ -15,15 +15,18 @@ import { writeWorkspaceArchive } from './write-workspace-archive.ts';
 const CURSOR_MAX_BYTES = 16 * BYTES_PER_MEBIBYTE;
 const CURSOR_FILE = 'tar.snapshot';
 
-type ArchivedBaseline = {
-  readonly identity: WorkspaceArchiveBaseline;
-  readonly cursor: Buffer;
-  readonly cutoff: bigint;
-  readonly inventory: WorkspaceInventory;
-};
+type ArchivedBaseline = { readonly identity: WorkspaceArchiveBaseline; readonly inventory: WorkspaceInventory } & (
+  | CapturedBaseline
+  | RestoredBaseline
+);
+
+type CapturedBaseline = { readonly cursor: Buffer; readonly cutoff: bigint };
+
+type RestoredBaseline = { readonly differential: Buffer };
 
 export type ArchiveBaselineCache = {
   readonly read: () => Option.Option<ArchivedBaseline>;
+  readonly clear: () => void;
   readonly save: (baseline: ArchivedBaseline) => void;
 };
 
@@ -34,7 +37,11 @@ export function makeArchiveBaselineCache(): ArchiveBaselineCache {
     state.baseline = Option.some(baseline);
   };
 
-  return { read: () => state.baseline, save };
+  const clear: ArchiveBaselineCache['clear'] = () => {
+    state.baseline = Option.none();
+  };
+
+  return { read: () => state.baseline, save, clear };
 }
 
 type IncrementalArchiveInput = WorkspaceFilesInput & {
@@ -42,7 +49,7 @@ type IncrementalArchiveInput = WorkspaceFilesInput & {
   readonly baselineCache: ArchiveBaselineCache;
 };
 
-/** A differential reuses the in-memory cursor from the exact committed full baseline. */
+/** Every differential describes the current frozen home relative to the named immutable full archive. */
 export const captureIncrementalArchive = Effect.fn('captureIncrementalArchive')(function* (
   input: IncrementalArchiveInput,
 ): Effect.fn.Return<SandboxArchive, WorkspaceFailed> {
@@ -54,13 +61,20 @@ export const captureIncrementalArchive = Effect.fn('captureIncrementalArchive')(
   const verified = yield* verifyBaseline({ input, saved });
 
   if (Option.isSome(baseline) && Option.isSome(verified)) {
-    const { cursor } = verified.value;
+    const savedBaseline = verified.value;
 
-    yield* Effect.tryPromise({
-      try: () => writeFile(cursorPath, cursor),
-      catch: (cause) => new WorkspaceFailed({ generation, step: WorkspaceStep.Archive, reason: String(cause) }),
-    });
-    yield* writeWorkspaceArchive({ ...input, snapshotFile });
+    if ('differential' in savedBaseline) {
+      yield* Effect.tryPromise({
+        try: () => writeFile(archiveFile, savedBaseline.differential),
+        catch: (cause) => new WorkspaceFailed({ generation, step: WorkspaceStep.Archive, reason: String(cause) }),
+      });
+    } else {
+      yield* Effect.tryPromise({
+        try: () => writeFile(cursorPath, savedBaseline.cursor),
+        catch: (cause) => new WorkspaceFailed({ generation, step: WorkspaceStep.Archive, reason: String(cause) }),
+      });
+      yield* writeWorkspaceArchive({ ...input, snapshotFile });
+    }
 
     const metadata = yield* Effect.tryPromise({
       try: () => stat(archiveFile),
@@ -126,7 +140,13 @@ const verifyBaseline = Effect.fn('verifyBaseline')(function* ({
     return Option.none();
   }
 
-  const { identity, inventory, cutoff } = saved.value;
+  const { identity, inventory } = saved.value;
+  let cutoff = Option.none<bigint>();
+
+  if ('cursor' in saved.value) {
+    cutoff = Option.some(saved.value.cutoff);
+  }
+
   const expected = baseline.value;
 
   if (!sameWorkspaceBaseline({ expected, observed: identity })) {

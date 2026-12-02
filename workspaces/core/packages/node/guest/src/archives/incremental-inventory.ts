@@ -21,7 +21,7 @@ const ROOT = Buffer.from('.');
 
 export type WorkspaceInventory = ReadonlyMap<string, string>;
 
-type IncrementalCheck = { readonly inventory: WorkspaceInventory; readonly cutoff: bigint };
+type IncrementalCheck = { readonly inventory: WorkspaceInventory; readonly cutoff: Option.Option<bigint> };
 
 type InventoryInput = {
   readonly home: string;
@@ -82,6 +82,10 @@ export async function inventoryWorkspace({
     if (!isVerified) {
       return Option.none();
     }
+  }
+
+  if (Option.exists(check, (value) => Option.isNone(value.cutoff) && value.inventory.size !== state.entries)) {
+    return Option.none();
   }
 
   return Option.some(inventory);
@@ -155,7 +159,8 @@ async function checkEntry({ entry, remember, check, signal }: CheckEntryInput): 
     return Option.isNone(check);
   }
 
-  const newer = Option.exists(check, ({ cutoff }) => isNewer({ metadata, cutoff }));
+  const cutoff = Option.flatMap(check, (value) => value.cutoff);
+  const newer = Option.exists(cutoff, (value) => isNewer({ metadata, cutoff: value }));
 
   if (newer) {
     return true;

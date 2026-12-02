@@ -1,5 +1,8 @@
+import type { RecordId } from '@mechane/records';
 import { wireStruct } from '@mechane/records';
-import { Schema } from 'effect';
+import { Option, Schema } from 'effect';
+import { CheckpointSaveMode } from './environment-state.ts';
+import type { CheckpointSave } from './environment-state.ts';
 import type { SandboxArchive, WorkspaceArchiveSegment } from './internal-maintenance.ts';
 import { WorkspaceArchiveBaseline } from './internal-maintenance.ts';
 
@@ -29,6 +32,33 @@ export function checkpointArchiveSegment({ archive }: ArchiveInput): WorkspaceAr
   }
 
   return archive;
+}
+
+type GenerationArchive = ArchiveInput & { readonly generation: RecordId };
+
+/** Every cumulative change names the immutable full archive it must be applied to. */
+export function fullWorkspaceBaseline({ archive, generation }: GenerationArchive): WorkspaceArchiveBaseline {
+  if ('baseline' in archive) {
+    return archive.baseline;
+  }
+
+  return { generation, ...archive };
+}
+
+/** Reports just the new segment written by this save, independent of the bytes needed for restoration. */
+export function checkpointSaveSummary({ archive }: ArchiveInput): CheckpointSave {
+  const { bytes, parts } = checkpointArchiveSegment({ archive });
+
+  if ('baseline' in archive) {
+    return {
+      mode: CheckpointSaveMode.Differential,
+      bytes,
+      parts,
+      baselineGeneration: Option.some(archive.baseline.generation),
+    };
+  }
+
+  return { mode: CheckpointSaveMode.Full, bytes, parts, baselineGeneration: Option.none() };
 }
 
 /** Transfer progress spans the baseline first and then the checkpoint's segment. */

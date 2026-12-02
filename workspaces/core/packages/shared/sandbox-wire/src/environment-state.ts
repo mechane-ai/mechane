@@ -67,6 +67,19 @@ const CheckpointStatus = wireStruct({
 
 const RecoveryStatus = wireStruct({ fields: { generation: RecordId, machineId: MachineId, reason: RecordText } });
 
+export const CheckpointSaveMode = { Full: 'full', Differential: 'differential' } as const;
+
+const CheckpointSave = wireStruct({
+  fields: {
+    mode: Schema.Enum(CheckpointSaveMode),
+    bytes: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+    parts: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+    baselineGeneration: Schema.OptionFromNullOr(RecordId),
+  },
+});
+
+export type CheckpointSave = typeof CheckpointSave.Type;
+
 /** Inspection distinguishes committed files, an unfinished transfer, and retained recovery files. */
 export const SandboxEnvironmentState = wireStruct({
   fields: {
@@ -79,6 +92,7 @@ export const SandboxEnvironmentState = wireStruct({
     durability: Schema.optionalKey(
       wireStruct({
         fields: {
+          lastSave: Schema.optionalKey(CheckpointSave),
           activitySequence: Sequence,
           capturedSequence: Schema.OptionFromNullOr(Sequence),
           capturedAt: Schema.OptionFromNullOr(Schema.DateTimeUtcFromString),

@@ -2,7 +2,7 @@ import { RemoteSandboxId } from '@mechane/records';
 import { RELEASE } from '@mechane/releases';
 import { FileCheckpointPurpose } from '@mechane/sandbox-store';
 import type { SandboxStore } from '@mechane/sandbox-store';
-import { checkpointArchiveSegment, SandboxPhase } from '@mechane/sandbox-wire';
+import { checkpointArchiveSegment, checkpointSaveSummary, SandboxPhase } from '@mechane/sandbox-wire';
 import type { SandboxReport } from '@mechane/sandbox-wire';
 import { Option, Result } from 'effect';
 import { storedProcessSummaries } from './stored-process-summaries.ts';
@@ -80,6 +80,10 @@ function environmentState({ store }: StoreInput): SandboxReport['environment'] {
     committedGeneration: Option.map(state.head, ({ generation }) => generation),
     checkpoint,
     durability: {
+      ...Option.match(state.head, {
+        onNone: () => ({}),
+        onSome: (head) => ({ lastSave: checkpointSaveSummary(head) }),
+      }),
       activitySequence: state.activitySequence,
       capturedSequence: Option.flatMap(state.head, (head) => head.capturedSequence),
       capturedAt: Option.flatMap(state.head, (head) => head.capturedAt),

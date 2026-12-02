@@ -3,6 +3,7 @@ import { FileCheckpointPurpose } from '@mechane/sandbox-store';
 import {
   ArchiveMode,
   checkpointArchiveSegment,
+  fullWorkspaceBaseline,
   sameWorkspaceBaseline,
   SANDBOX_ARCHIVE_PART_BYTES,
   SandboxAction,
@@ -114,7 +115,15 @@ function incrementalRequest({
   mode,
 }: IncrementalRequestInput): WorkspaceArchiveRequest['incremental'] {
   if (mode !== ArchiveMode.InstalledTool) {
-    return Option.none();
+    if (!FileCheckpointPurpose.guards.Drain(checkpoint.purpose)) {
+      return Option.none();
+    }
+
+    const machine = store.installedMachineRecovery({ machineId: checkpoint.machineId });
+
+    if (Option.isNone(machine) || machine.value.isLost) {
+      return Option.none();
+    }
   }
 
   const { head } = store.workspace();
@@ -125,15 +134,8 @@ function incrementalRequest({
     return Option.some({ baseline });
   }
 
-  const { generation, archive } = head.value;
-
-  if ('baseline' in archive) {
-    const baseline = Option.some(archive.baseline);
-
-    return Option.some({ baseline });
-  }
-
-  const baseline = Option.some({ generation, ...archive });
+  const full = fullWorkspaceBaseline(head.value);
+  const baseline = Option.some(full);
 
   return Option.some({ baseline });
 }

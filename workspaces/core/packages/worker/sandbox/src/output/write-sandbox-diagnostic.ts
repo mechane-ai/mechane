@@ -1,5 +1,7 @@
 import { HttpHeader, MachineId, RecordId } from '@mechane/records';
-import type { ExecutionId, NativeSnapshotCapture, WorkspaceStep } from '@mechane/sandbox-wire';
+import type { WorkspaceCheckpoint } from '@mechane/sandbox-store';
+import { checkpointSaveSummary } from '@mechane/sandbox-wire';
+import type { ExecutionId, NativeSnapshotCapture, SandboxArchive, WorkspaceStep } from '@mechane/sandbox-wire';
 import { safeCloudflareRay, safeFailureLocation } from '@mechane/utilities';
 import { DateTime, Duration, Option, Result, Schema } from 'effect';
 
@@ -77,6 +79,31 @@ export function writeWorkspaceTransferFailure({
 
   // Reporting must preserve the original transfer failure.
   Result.getOrElse(written, () => undefined);
+}
+
+type CheckpointCommittedInput = { readonly checkpoint: WorkspaceCheckpoint; readonly archive: SandboxArchive };
+
+export function writeCheckpointCommitted({ checkpoint, archive }: CheckpointCommittedInput): void {
+  const { machineId, generation, startedAt, purpose } = checkpoint;
+  const { mode, bytes, parts, baselineGeneration } = checkpointSaveSummary({ archive });
+  const now = DateTime.nowUnsafe();
+  const elapsed = DateTime.distance(startedAt, now);
+  const elapsedMs = Duration.toMillis(elapsed);
+  const baseline = Option.getOrNull(baselineGeneration);
+
+  const line = JSON.stringify({
+    event: 'sandbox.checkpoint_committed',
+    machineId,
+    generation,
+    purpose: purpose._tag,
+    mode,
+    bytes,
+    parts,
+    baselineGeneration: baseline,
+    elapsedMs,
+  });
+
+  console.log(line);
 }
 
 export function writeWorkspaceCacheSaved({ machineId, bytes, elapsed }: CacheSavedInput): void {

@@ -43,7 +43,11 @@ export async function checkpointedFilesSurviveMachineLoss({ stack }: ScenarioInp
       assert.match(digest, /^[a-f0-9]{64}$/);
 
       const initial = await readInstalledComputer(context, SandboxReport, { path: '/workspace' });
-      const original = await waitForInstalledRelease(context, { machineId: Option.getOrThrow(initial.sandboxId) });
+      const machineId = Option.getOrThrow(initial.sandboxId);
+
+      await sandbox.writeFile({ machineId, path: posix.join('/workspace', directory, 'late-write'), contents: digest });
+
+      const original = await waitForInstalledRelease(context, { machineId });
 
       assert.equal(
         original.receipt.phase,
@@ -58,6 +62,11 @@ export async function checkpointedFilesSurviveMachineLoss({ stack }: ScenarioInp
 
       assert.equal(Option.getOrThrow(original.report.environment.committedGeneration), head);
 
+      const finalSave = original.report.environment.durability?.lastSave;
+
+      assert.equal(finalSave?.mode, 'differential');
+      assert.equal(finalSave.parts, 1);
+
       await sandbox.restart({ signal: 'SIGKILL' });
 
       const stopPath = stopReceiptPath(original.receipt);
@@ -70,15 +79,23 @@ export async function checkpointedFilesSurviveMachineLoss({ stack }: ScenarioInp
         command: [
           `test ! -e "$MECHANE_CACHE_HOME/${cacheMarker}"`,
           `test -d "$HOME/.cache" && test ! -e "$HOME/.cache/${cacheMarker}"`,
+          `test "$(cat ${directory}/late-write)" = "${digest}"`,
           readFile,
         ].join(' && '),
       });
 
       assert.equal(contents.trim(), digest);
 
-      const previousMachineId = Option.getOrThrow(initial.sandboxId);
+      const restored = await readInstalledComputer(context, SandboxReport, { path: '/workspace' });
 
-      await verifyBusyGuestFileLoss(context, { directory, previousMachineId, readFile, digest });
+      const firstSave = restored.environment.durability?.lastSave;
+
+      assert.equal(firstSave?.mode, 'differential');
+      assert.equal(firstSave.parts, 1);
+      assert.deepEqual(firstSave.baselineGeneration, finalSave.baselineGeneration);
+      assert.notDeepEqual(restored.environment.committedGeneration, original.report.environment.committedGeneration);
+
+      await verifyBusyGuestFileLoss(context, { directory, previousMachineId: machineId, readFile, digest });
 
       const live = await readInstalledComputer(context, SandboxReport, { path: '/workspace' });
       const heldMachineId = Option.getOrThrow(live.sandboxId);
