@@ -1,4 +1,4 @@
-import { Notice } from '@mechane-ai/elements/feedback';
+import { toast } from '@mechane-ai/elements/feedback';
 import { PageInset, PageLayout, ToolbarAction, Workbench, WorkbenchScroll } from '@mechane-ai/elements/layout';
 import { problemMessage } from '@mechane/console-data';
 import type { ConsoleData, ManagedFile } from '@mechane/console-data';
@@ -35,7 +35,6 @@ export function WorkspaceFiles({
 }): ReactNode {
   const [isUploading, setUploading] = useState(false);
   const [downloadingId, setDownloadingId] = useState<string>();
-  const [downloadError, setDownloadError] = useState<string>();
   const [deletingId, setDeletingId] = useState<string>();
   const uploadCommand = useManagedCommand();
   const deleteCommand = useManagedCommand();
@@ -48,7 +47,6 @@ export function WorkspaceFiles({
       return;
     }
 
-    setDownloadError(undefined);
     setDownloadingId(file.id);
 
     void data.managed.downloadFile(file.id).then(
@@ -57,7 +55,7 @@ export function WorkspaceFiles({
         setDownloadingId(undefined);
       },
       (error: unknown) => {
-        setDownloadError(problemMessage(error));
+        toast.error({ title: `Could not download ${file.filename}`, description: problemMessage(error) });
         setDownloadingId(undefined);
       },
     );
@@ -71,6 +69,7 @@ export function WorkspaceFiles({
       () => {
         setDeletingId(undefined);
         close();
+        toast.success({ title: 'Deleted file' });
       },
     );
   }
@@ -98,7 +97,10 @@ export function WorkspaceFiles({
                   uploadCommand.run(
                     'upload-file',
                     () => data.managed.uploadFile({ file }),
-                    () => setUploading(false),
+                    () => {
+                      setUploading(false);
+                      toast.success({ title: `Uploaded ${file.name}` });
+                    },
                   )
                 }
               />
@@ -108,7 +110,6 @@ export function WorkspaceFiles({
               {(page, notice) => (
                 <>
                   {notice}
-                  {downloadError !== undefined && <Notice hasError>{downloadError}</Notice>}
                   <ManagedFileList
                     files={page.items}
                     downloadingId={downloadingId}

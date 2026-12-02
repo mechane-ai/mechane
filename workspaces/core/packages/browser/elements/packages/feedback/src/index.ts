@@ -1,4 +1,4 @@
-export { EmptyState, Notice } from './feedback.tsx';
+export { EmptyState } from './feedback.tsx';
 export type { ButtonPlaceholderProps, FieldPlaceholderProps } from './control-placeholders.tsx';
 export { ButtonPlaceholder, FieldPlaceholder } from './control-placeholders.tsx';
 export type { ProgressProps, MeterProps } from './progress.tsx';

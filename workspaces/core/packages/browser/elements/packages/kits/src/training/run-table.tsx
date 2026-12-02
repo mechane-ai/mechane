@@ -5,8 +5,7 @@ import { formatValue, MISSING_VALUE_TEXT, ToneScope } from '../../../charts/src/
 import type { FigureProps, ValueFormat } from '../../../charts/src/index.ts';
 import { DataTable, DataTablePlaceholder, DataTableText } from '../../../collections/src/index.ts';
 import type { DataTableColumn, DataTableSort } from '../../../collections/src/index.ts';
-import { Text } from '../../../core/src/index.ts';
-import { Notice } from '../../../feedback/src/index.ts';
+import { Status, Text } from '../../../core/src/index.ts';
 import { RunMarker } from './run-marker.tsx';
 import { RunStateText } from './run-state.tsx';
 import { pinnedTones, runsProblem, runStateLabels } from './runs.ts';
@@ -176,7 +175,11 @@ export function RunTable({
   const problem = tableProblem({ runs, columns, metrics });
 
   if (problem !== undefined) {
-    return <Notice hasError>{`${title}: ${problem}`}</Notice>;
+    return (
+      <Status tone="negative" role="alert">
+        {`${title}: ${problem}`}
+      </Status>
+    );
   }
 
   const shared = new Set(

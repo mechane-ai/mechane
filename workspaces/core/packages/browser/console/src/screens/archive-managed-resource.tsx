@@ -1,5 +1,6 @@
 import { Button, Row } from '@mechane-ai/elements';
-import { Notice } from '@mechane-ai/elements/feedback';
+import { toast } from '@mechane-ai/elements/feedback';
+import { FormStatus } from '@mechane-ai/elements/forms';
 import { AlertDialog } from '@mechane-ai/elements/overlays';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
@@ -37,7 +38,7 @@ export function ArchiveManagedResource({
             ? 'This agent will leave the directory. Its existing sessions retain their history.'
             : 'This session will leave the session list and stop accepting messages. Its history stays available.'}
         </AlertDialog.Description>
-        {command.error !== undefined && <Notice hasError>{command.error}</Notice>}
+        {command.error !== undefined && <FormStatus status="error" message={command.error} />}
         <Row>
           <AlertDialog.Close render={<Button disabled={isPending} />}>Cancel</AlertDialog.Close>
           <Button
@@ -45,7 +46,12 @@ export function ArchiveManagedResource({
             data-agent-confirm={`Archive ${kind} ${name}?`}
             variant="solid"
             disabled={isPending}
-            onClick={() => command.run('archive', archive, () => setOpen(false))}
+            onClick={() =>
+              command.run('archive', archive, () => {
+                setOpen(false);
+                toast.success({ title: `Archived ${name}` });
+              })
+            }
           >
             {label}
           </Button>

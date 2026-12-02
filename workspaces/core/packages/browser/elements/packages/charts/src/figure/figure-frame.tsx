@@ -1,8 +1,8 @@
 import * as stylex from '@stylexjs/stylex';
 import { formatNumber } from '@ui-sdk/core/number';
 import type { ComponentProps, ReactNode } from 'react';
-import { Badge } from '../../../core/src/index.ts';
-import { Notice, Skeleton } from '../../../feedback/src/index.ts';
+import { Badge, Status } from '../../../core/src/index.ts';
+import { Skeleton } from '../../../feedback/src/index.ts';
 import { accessibility } from '../../../foundations/src/accessibility.ts';
 import { conditions } from '../../../foundations/src/constants.stylex.ts';
 import { colors, spacing, typography } from '../../../foundations/src/tokens.stylex.ts';
@@ -148,7 +148,9 @@ export function FigureEmpty({ children }: { readonly children: string }): ReactN
 export function FigureInvalid({ message, ...frame }: FigureFrameInput & { readonly message: string }): ReactNode {
   return (
     <FigureFrame {...frame} status="ready">
-      <Notice hasError>{message}</Notice>
+      <Status tone="negative" role="alert">
+        {message}
+      </Status>
     </FigureFrame>
   );
 }

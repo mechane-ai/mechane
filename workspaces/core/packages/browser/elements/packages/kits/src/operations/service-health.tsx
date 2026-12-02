@@ -7,7 +7,6 @@ import { formatValue, ToneScope } from '../../../charts/src/index.ts';
 import type { FigureStatus, NumericDomain, PlotHeight, TimeFormat, ValueFormat } from '../../../charts/src/index.ts';
 import { Metric, MetricGrid } from '../../../collections/src/index.ts';
 import { Muted, Status, Subheading } from '../../../core/src/index.ts';
-import { Notice } from '../../../feedback/src/index.ts';
 import { colors, spacing, typography } from '../../../foundations/src/tokens.stylex.ts';
 
 /** How the service is doing right now, as the application judged it. The kit never infers it from the numbers. */
@@ -115,7 +114,11 @@ export function ServiceHealth({
   const isLoading = status === 'loading';
 
   if (hasDuplicates(indicators.map((item) => item.id)) || hasDuplicates(charts.map((chart) => chart.id))) {
-    return <Notice hasError>{words.duplicateIds}</Notice>;
+    return (
+      <Status tone="negative" role="alert">
+        {words.duplicateIds}
+      </Status>
+    );
   }
 
   const toneIds = [

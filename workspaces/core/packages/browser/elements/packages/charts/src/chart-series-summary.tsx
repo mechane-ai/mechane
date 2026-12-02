@@ -1,6 +1,7 @@
 import * as stylex from '@stylexjs/stylex';
 import type { ReactNode } from 'react';
-import { Notice, SkeletonText } from '../../feedback/src/index.ts';
+import { Status } from '../../core/src/index.ts';
+import { SkeletonText } from '../../feedback/src/index.ts';
 import { colors, spacing, typography } from '../../foundations/src/tokens.stylex.ts';
 import { ChartSeriesMarker } from './chart-series-marker.tsx';
 import type { ChartLegendItem } from './chart-theme.ts';
@@ -44,7 +45,11 @@ export function ChartSeriesSummary({
   const hasExactSeries = keys.length === series.length && series.every((item) => Object.hasOwn(values, item.id));
 
   if (!hasExactSeries) {
-    return <Notice hasError>Period values must match the chart series identifiers.</Notice>;
+    return (
+      <Status tone="negative" role="alert">
+        Period values must match the chart series identifiers.
+      </Status>
+    );
   }
 
   return (

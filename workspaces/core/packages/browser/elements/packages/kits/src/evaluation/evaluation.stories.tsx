@@ -4,7 +4,7 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { ChartLink, ToneScope } from '../../../charts/src/index.ts';
 import type { DataTableSort } from '../../../collections/src/index.ts';
-import { Notice } from '../../../feedback/src/index.ts';
+import { Muted } from '../../../core/src/index.ts';
 import { colors, spacing, typography } from '../../../foundations/src/tokens.stylex.ts';
 import type { EvaluationModel } from './evaluation-data.ts';
 import type { LeaderboardColumn } from './leaderboard-cells.tsx';
@@ -321,7 +321,7 @@ function ReportPage(): ReactNode {
               isHigherBetter
             />
           ) : (
-            <Notice>Check two models in the leaderboard to compare them head to head.</Notice>
+            <Muted>Check two models in the leaderboard to compare them head to head.</Muted>
           )}
         </article>
       </ChartLink>

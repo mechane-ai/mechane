@@ -1,8 +1,8 @@
 import { Button, IconButton, Row, Stack, Status } from '@mechane-ai/elements';
 import { DataTable, DataTablePlaceholder, DataTableText } from '@mechane-ai/elements/collections';
 import type { DataTableColumnLayout } from '@mechane-ai/elements/collections';
-import { EmptyState, Notice } from '@mechane-ai/elements/feedback';
-import { Field, FilePicker } from '@mechane-ai/elements/forms';
+import { EmptyState } from '@mechane-ai/elements/feedback';
+import { Field, FilePicker, FormStatus } from '@mechane-ai/elements/forms';
 import { AlertDialog } from '@mechane-ai/elements/overlays';
 import { Download, Trash2 } from 'lucide-react';
 import { useState } from 'react';
@@ -79,7 +79,7 @@ export function UploadFileForm({
           <FilePicker required maxSize={MAX_UPLOAD_BYTES} onValueChange={(files) => setSelected(files[0])} />
           <Field.Description>Upload a file up to 32 MiB to mount in sessions.</Field.Description>
         </Field.Root>
-        {error !== undefined && <Notice hasError>{error}</Notice>}
+        {error !== undefined && <FormStatus status="error" message={error} />}
         <Row>
           <Button
             type="submit"
@@ -130,7 +130,7 @@ function DeleteFileControl({
         <AlertDialog.Description>
           This file will be permanently removed from this workspace and can no longer be downloaded or mounted.
         </AlertDialog.Description>
-        {error !== undefined && <Notice hasError>{error}</Notice>}
+        {error !== undefined && <FormStatus status="error" message={error} />}
         <Row>
           <AlertDialog.Close render={<Button disabled={isPending} />}>Cancel</AlertDialog.Close>
           <Button

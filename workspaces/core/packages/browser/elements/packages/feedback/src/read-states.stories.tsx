@@ -1,24 +1,23 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { Button, Panel, Row, Stack } from '../../core/src/index.ts';
-import { EmptyState, Notice } from './feedback.tsx';
+import { Button, Panel, Stack, Status } from '../../core/src/index.ts';
+import { EmptyState } from './feedback.tsx';
 
 const meta = {
   title: 'Feedback/Read states',
-  component: Notice,
-  subcomponents: { EmptyState },
+  component: EmptyState,
   parameters: {
     docs: {
       description: {
         component:
-          'EmptyState describes a successful read with no records and an optional permitted next action. Notice names an initial failure and its local recovery. The application owns the read state, permissions, message, and retry operation. Keep field validation beside its field. For a failed refresh with usable content, retain the content and report once through a resource-owned toast with Retry; do not also show an error banner.',
+          'EmptyState describes a successful read with no records or an initial failure with its local recovery action. The application owns the read state, permissions, message, and retry operation. Keep field validation beside its field with Field.Error or FormStatus. For a failed refresh with usable content, retain the content and report once through a resource-owned toast with Retry.',
       },
     },
   },
-} satisfies Meta<typeof Notice>;
+} satisfies Meta;
 
 export default meta;
-type Story = StoryObj<typeof meta>;
+type Story = StoryObj;
 
 export const EmptyCollection: Story = {
   render: () => (
@@ -41,10 +40,13 @@ export const LongContent: Story = {
       >
         Change the current filters to include records from another workspace or a longer date range.
       </EmptyState>
-      <Notice hasError>
-        The initial read for workspace_platform_observability_archive_20261105 failed. Try again when the connection is
-        available.
-      </Notice>
+      <EmptyState
+        role="alert"
+        title="Unable to load workspace_platform_observability_archive_20261105"
+        action={<Button>Try again</Button>}
+      >
+        The initial read failed. Try again when the connection is available.
+      </EmptyState>
     </Stack>
   ),
 };
@@ -55,21 +57,22 @@ function InitialFailureExample() {
   if (!hasFailed) {
     return (
       <Stack>
-        <Notice>The synthetic read completed.</Notice>
+        <Status tone="positive" role="status">
+          The synthetic read completed.
+        </Status>
         <Button onClick={() => setFailed(true)}>Restore initial failure</Button>
       </Stack>
     );
   }
 
   return (
-    <Notice hasError>
-      <Stack isCompact>
-        <span>The records could not be loaded. Try the read again.</span>
-        <Row>
-          <Button onClick={() => setFailed(false)}>Retry</Button>
-        </Row>
-      </Stack>
-    </Notice>
+    <EmptyState
+      role="alert"
+      title="Unable to load records"
+      action={<Button onClick={() => setFailed(false)}>Retry</Button>}
+    >
+      The records could not be loaded. Try the read again.
+    </EmptyState>
   );
 }
 

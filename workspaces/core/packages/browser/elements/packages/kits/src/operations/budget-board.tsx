@@ -4,8 +4,7 @@ import { BulletBar } from '../../../charts/src/comparison/index.ts';
 import type { BulletRange } from '../../../charts/src/comparison/index.ts';
 import { formatValue, ToneScope } from '../../../charts/src/index.ts';
 import type { FigureSelectionProps, FigureStatus, PlotAxis } from '../../../charts/src/index.ts';
-import { Status, Text } from '../../../core/src/index.ts';
-import { Notice } from '../../../feedback/src/index.ts';
+import { Muted, Status, Text } from '../../../core/src/index.ts';
 import { colors, radii, spacing, typography } from '../../../foundations/src/tokens.stylex.ts';
 
 /** How the row's state icon reads. The state itself is always written in words. */
@@ -107,11 +106,15 @@ export function BudgetBoard({
   const ids = groups.flatMap((group) => group.rows.map((row) => row.id));
 
   if (new Set(ids).size !== ids.length) {
-    return <Notice hasError>{words.duplicateIds}</Notice>;
+    return (
+      <Status tone="negative" role="alert">
+        {words.duplicateIds}
+      </Status>
+    );
   }
 
   if (groups.length === 0 && status !== 'loading') {
-    return <Notice>{words.empty}</Notice>;
+    return <Muted>{words.empty}</Muted>;
   }
 
   return (

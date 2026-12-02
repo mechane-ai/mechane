@@ -12,7 +12,7 @@ const LOADING_BOUNDARY = {
   ],
   allowed: [
     "import { ResourceView } from '../resource.tsx';",
-    "import { Notice, SkeletonText } from '@mechane-ai/elements/feedback';",
+    "import { EmptyState, SkeletonText } from '@mechane-ai/elements/feedback';",
     "import type { AsyncRegionState } from '@mechane-ai/elements/feedback';",
   ],
 } as const;
@@ -27,7 +27,7 @@ const LOADING_SCOPE = {
     "import * as feedback from '@mechane-ai/elements/feedback';",
   ],
   allowed: [
-    "import { Notice } from '@mechane-ai/elements/feedback';",
+    "import { EmptyState } from '@mechane-ai/elements/feedback';",
     "import type { LoadingScopeProps } from '@mechane-ai/elements/feedback';",
   ],
 } as const;

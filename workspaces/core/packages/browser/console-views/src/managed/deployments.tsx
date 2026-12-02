@@ -1,6 +1,8 @@
 import { Button, Row, Stack, Status, Subheading, TextLink } from '@mechane-ai/elements';
 import { Details } from '@mechane-ai/elements/collections';
-import { EmptyState, Notice } from '@mechane-ai/elements/feedback';
+import { EmptyState, Skeleton, SkeletonText } from '@mechane-ai/elements/feedback';
+import { AlertDialog } from '@mechane-ai/elements/overlays';
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { ManagedTimestamp } from './timestamp.tsx';
 
@@ -57,7 +59,7 @@ type DeploymentListProps = {
   readonly agentName?: ((agentId: string) => string | undefined) | undefined;
   readonly onRun: (deployment: DeploymentItem) => void;
   readonly onTogglePause: (deployment: DeploymentItem) => void;
-  readonly onArchive: (deployment: DeploymentItem) => void;
+  readonly onArchive: (deployment: DeploymentItem, close: () => void) => void;
   readonly onToggleRuns: (deployment: DeploymentItem) => void;
 };
 
@@ -122,6 +124,17 @@ function buildDeploymentDetails(
 
   if (deployment.description !== null && deployment.description.length > 0) {
     items.push({ label: 'Description', value: deployment.description });
+  }
+
+  if (deployment.pausedReason?.type === 'error') {
+    items.push({
+      label: 'Paused reason',
+      value: (
+        <Status tone="negative">
+          Auto-paused after scheduled run error ({deployment.pausedReason.errorType}). Unpause once resolved.
+        </Status>
+      ),
+    });
   }
 
   items.push({ label: 'Agent', value: renderAgentValue(deployment, agentHref, agentName) });
@@ -201,6 +214,89 @@ function buildRunDetails(
   return items;
 }
 
+function ArchiveDeploymentControl({
+  deployment,
+  isDisabled,
+  isPending,
+  onArchive,
+}: {
+  readonly deployment: DeploymentItem;
+  readonly isDisabled: boolean;
+  readonly isPending: boolean;
+  readonly onArchive: (deployment: DeploymentItem, close: () => void) => void;
+}): ReactNode {
+  const [isOpen, setOpen] = useState(false);
+
+  return (
+    <AlertDialog.Root
+      open={isOpen}
+      onOpenChange={(open) => {
+        if (!isPending) {
+          setOpen(open);
+        }
+      }}
+    >
+      <AlertDialog.Trigger
+        render={
+          <Button
+            aria-label={`Archive ${deployment.name}`}
+            disabled={isDisabled}
+            isPending={isPending}
+            pendingLabel="Archiving…"
+          />
+        }
+      >
+        Archive
+      </AlertDialog.Trigger>
+      <AlertDialog.Backdrop />
+      <AlertDialog.Popup>
+        <AlertDialog.Title>Archive {deployment.name}?</AlertDialog.Title>
+        <AlertDialog.Description>
+          This deployment will be archived and stop running on its schedule. Its run history stays available.
+        </AlertDialog.Description>
+        <Row>
+          <AlertDialog.Close render={<Button disabled={isPending} />}>Cancel</AlertDialog.Close>
+          <Button
+            tone="danger"
+            data-agent-confirm={`Archive deployment ${deployment.name}?`}
+            variant="solid"
+            disabled={isPending}
+            isPending={isPending}
+            pendingLabel="Archiving…"
+            onClick={() => onArchive(deployment, () => setOpen(false))}
+          >
+            Archive deployment
+          </Button>
+        </Row>
+      </AlertDialog.Popup>
+    </AlertDialog.Root>
+  );
+}
+
+export function DeploymentListPlaceholder(): ReactNode {
+  return (
+    <Stack>
+      <Stack isCompact>
+        <Skeleton width={200} height={18} />
+        <SkeletonText lines={3} />
+      </Stack>
+      <Stack isCompact>
+        <Skeleton width={160} height={18} />
+        <SkeletonText lines={3} />
+      </Stack>
+    </Stack>
+  );
+}
+
+export function DeploymentRunsPlaceholder(): ReactNode {
+  return (
+    <Stack isCompact>
+      <Skeleton width={180} height={16} />
+      <SkeletonText lines={2} />
+    </Stack>
+  );
+}
+
 export function DeploymentList({
   deployments,
   pending,
@@ -225,7 +321,6 @@ export function DeploymentList({
         const isArchived = deployment.archivedAt !== null;
         const isPaused = deployment.status === 'paused';
         const isShowingRuns = selectedRunsDeploymentId === deployment.id;
-        const pausedReason = deployment.pausedReason;
 
         return (
           <Stack key={deployment.id} isCompact>
@@ -233,11 +328,6 @@ export function DeploymentList({
               <Subheading>{deployment.name}</Subheading>
               <DeploymentStatus deployment={deployment} />
             </Row>
-            {pausedReason?.type === 'error' && (
-              <Notice hasError>
-                Auto-paused after scheduled run error: <code>{pausedReason.errorType}</code>. Unpause once resolved.
-              </Notice>
-            )}
             <Details items={buildDeploymentDetails(deployment, agentHref, agentName)} />
             <Row>
               {!isArchived && (
@@ -260,15 +350,12 @@ export function DeploymentList({
                   >
                     {isPaused ? 'Unpause' : 'Pause'}
                   </Button>
-                  <Button
-                    aria-label={`Archive ${deployment.name}`}
-                    disabled={pending !== undefined}
+                  <ArchiveDeploymentControl
+                    deployment={deployment}
+                    isDisabled={pending !== undefined}
                     isPending={pending === `${deployment.id}:archive`}
-                    pendingLabel="Archiving…"
-                    onClick={() => onArchive(deployment)}
-                  >
-                    Archive
-                  </Button>
+                    onArchive={onArchive}
+                  />
                 </>
               )}
               <Button

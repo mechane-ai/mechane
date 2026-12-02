@@ -1,7 +1,7 @@
-import { Button } from '@mechane-ai/elements';
+import { Button, Row, Status } from '@mechane-ai/elements';
 import { DataTable, DataTablePlaceholder } from '@mechane-ai/elements/collections';
 import type { DataTableColumn, DataTableSort } from '@mechane-ai/elements/collections';
-import { AsyncRegion, Notice } from '@mechane-ai/elements/feedback';
+import { AsyncRegion, EmptyState } from '@mechane-ai/elements/feedback';
 import { PageLayout } from '@mechane-ai/elements/layout';
 
 export type Worker = { readonly id: string; readonly name: string; readonly status: string };
@@ -44,11 +44,18 @@ export function SearchableCollection({ query, result, onQueryChange, onRetry, wo
 
   const placeholder = <DataTablePlaceholder caption="Workers" columns={columns} />;
 
-  const failure = result.status === 'failed' && (
-    <Notice hasError>
-      Could not load workers. <Button onClick={onRetry}>Retry</Button>
-    </Notice>
-  );
+  const failure =
+    result.status === 'failed' &&
+    (page === undefined ? (
+      <EmptyState role="alert" title="Could not load workers" action={<Button onClick={onRetry}>Retry</Button>} />
+    ) : (
+      <Row>
+        <Status tone="negative" role="alert">
+          Could not refresh workers.
+        </Status>
+        <Button onClick={onRetry}>Retry</Button>
+      </Row>
+    ));
 
   return (
     <PageLayout title="Workers">

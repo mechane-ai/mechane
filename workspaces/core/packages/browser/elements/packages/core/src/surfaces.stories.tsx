@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import * as stylex from '@stylexjs/stylex';
-import { EmptyState, Notice } from '../../feedback/src/index.ts';
+import { EmptyState } from '../../feedback/src/index.ts';
 import { spacing } from '../../foundations/src/tokens.stylex.ts';
 import { Button } from './actions.tsx';
 import { SectionHeading } from './section-heading.tsx';
@@ -12,12 +12,12 @@ const styles = stylex.create({ linkContent: { padding: spacing.lg } });
 const meta = {
   title: 'Feedback/Surfaces',
   component: Panel,
-  subcomponents: { Columns, Divider, EmptyState, Notice, Row, Stack, SurfaceLink, SectionHeading },
+  subcomponents: { Columns, Divider, EmptyState, Row, Stack, SurfaceLink, SectionHeading },
   parameters: {
     docs: {
       description: {
         component:
-          'Supported. Use Stack for vertically related sections and Row for aligned controls. SectionHeading identifies a section with optional metadata and actions. Use Subheading inside an existing section. Columns supports views that need simultaneous comparison and remain readable at their containing widths. Panel bounds an independent unit such as a conflict decision or navigable item. A chart report owns its frame. SurfaceLink makes supplied content one native navigation target with shared hover, press, and inset keyboard focus. Put it inside an unpadded Panel when the item needs a boundary. Its child owns content layout and padding. Use TextLink for inline navigation and Button for actions. Keep other interactive controls outside SurfaceLink. EmptyState explains an empty result and its next action. Notice announces progress or a local error. AsyncRegion owns delayed loading with a destination-specific placeholder. The application chooses read state, retry behavior and permission-aware actions. Keep existing content mounted during refreshes.',
+          'Supported. Use Stack for vertically related sections and Row for aligned controls. SectionHeading identifies a section with optional metadata and actions. Use Subheading inside an existing section. Columns supports views that need simultaneous comparison and remain readable at their containing widths. Panel bounds an independent unit such as a conflict decision or navigable item. A chart report owns its frame. SurfaceLink makes supplied content one native navigation target with shared hover, press, and inset keyboard focus. Put it inside an unpadded Panel when the item needs a boundary. Its child owns content layout and padding. Use TextLink for inline navigation and Button for actions. Keep other interactive controls outside SurfaceLink. EmptyState explains an empty result or failed initial read and its next action. AsyncRegion owns delayed loading with a destination-specific placeholder. The application chooses read state, retry behavior and permission-aware actions. Keep existing content mounted during refreshes.',
       },
     },
   },
@@ -59,9 +59,9 @@ export const LinkedPanel: Story = {
 
 export const InitialFailure: Story = {
   render: () => (
-    <Notice hasError>
-      Items could not be loaded. <Button>Retry</Button>
-    </Notice>
+    <EmptyState role="alert" title="Unable to load items" action={<Button>Retry</Button>}>
+      Items could not be loaded.
+    </EmptyState>
   ),
 };
 

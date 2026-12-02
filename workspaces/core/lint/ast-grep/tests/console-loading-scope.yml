@@ -1,7 +1,7 @@
 # Generated from @mechane/rules by `mise run fix`; change the registry, never this file.
 id: console-loading-scope
 valid:
-  - "import { Notice } from '@mechane-ai/elements/feedback';"
+  - "import { EmptyState } from '@mechane-ai/elements/feedback';"
   - "import type { LoadingScopeProps } from '@mechane-ai/elements/feedback';"
 invalid:
   - "import { LoadingScope } from '@mechane-ai/elements/feedback';"

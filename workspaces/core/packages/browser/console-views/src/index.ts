@@ -12,5 +12,10 @@ export { ManagedFileList, ManagedFileListPlaceholder, UploadFileForm } from './m
 export { RoutineForm } from './managed/routine-form.tsx';
 export { RoutineList } from './managed/routines.tsx';
 export { DeploymentForm } from './managed/deployment-form.tsx';
-export { DeploymentList, DeploymentRunList } from './managed/deployments.tsx';
+export {
+  DeploymentList,
+  DeploymentListPlaceholder,
+  DeploymentRunList,
+  DeploymentRunsPlaceholder,
+} from './managed/deployments.tsx';
 export type { DeploymentItem } from './managed/deployments.tsx';

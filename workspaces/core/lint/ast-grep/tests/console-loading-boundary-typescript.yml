@@ -2,7 +2,7 @@
 id: console-loading-boundary-typescript
 valid:
   - "import { ResourceView } from '../resource.tsx';"
-  - "import { Notice, SkeletonText } from '@mechane-ai/elements/feedback';"
+  - "import { EmptyState, SkeletonText } from '@mechane-ai/elements/feedback';"
   - "import type { AsyncRegionState } from '@mechane-ai/elements/feedback';"
 invalid:
   - "import { AsyncRegion } from '@mechane-ai/elements/feedback';"

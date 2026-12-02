@@ -1,5 +1,5 @@
 import { Button, Heading, Muted, Stack } from '@mechane-ai/elements';
-import { EmptyState, Notice } from '@mechane-ai/elements/feedback';
+import { EmptyState } from '@mechane-ai/elements/feedback';
 import { createConsoleDataOwner, isSignedOut, loadViewerSession, problemMessage } from '@mechane/console-data';
 import type { ConsoleDataOwner, ViewerSession } from '@mechane/console-data';
 import { useEffect, useState } from 'react';
@@ -56,12 +56,18 @@ export function ConsoleApplication({ location, navigate }: ConsoleNavigation): R
   if (state.kind === 'failed') {
     return (
       <ConsoleEntrance>
-        <Stack>
-          <Notice hasError>{problemMessage(state.error)}</Notice>
-          <Button onClick={reconnect} isPending={state.isRetrying} pendingLabel="Trying again…">
-            Try again
-          </Button>
-        </Stack>
+        <div role="alert">
+          <EmptyState
+            title="Unable to connect"
+            action={
+              <Button onClick={reconnect} isPending={state.isRetrying} pendingLabel="Trying again…">
+                Try again
+              </Button>
+            }
+          >
+            {problemMessage(state.error)}
+          </EmptyState>
+        </div>
       </ConsoleEntrance>
     );
   }

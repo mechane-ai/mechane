@@ -1,7 +1,7 @@
 import { Button, Row, Stack } from '@mechane-ai/elements';
 import { PromptInput } from '@mechane-ai/elements/ai';
-import { EmptyState, Notice } from '@mechane-ai/elements/feedback';
-import { Field, Input, SelectControl, Textarea } from '@mechane-ai/elements/forms';
+import { EmptyState } from '@mechane-ai/elements/feedback';
+import { Field, FormStatus, Input, SelectControl, Textarea } from '@mechane-ai/elements/forms';
 import { useState } from 'react';
 import type { ReactNode, SubmitEvent } from 'react';
 
@@ -82,7 +82,7 @@ export function StartSessionForm({
           <Field.Label>First message (optional)</Field.Label>
           <Textarea isSensitive value={firstMessage} onValueChange={setFirstMessage} />
         </Field.Root>
-        {error !== undefined && <Notice hasError>{error}</Notice>}
+        {error !== undefined && <FormStatus status="error" message={error} />}
         <Row>
           <Button
             type="submit"

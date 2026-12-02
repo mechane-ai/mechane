@@ -1,8 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { Button, Row, Stack } from '../../core/src/index.ts';
-import { Notice } from '../../feedback/src/index.ts';
+import { Button, Row, Stack, Status } from '../../core/src/index.ts';
 import { createAgent } from '../../foundations/src/agent/index.ts';
 import type { DataTableColumn } from './data-table-layout.tsx';
 import { DataTable } from './data-table.tsx';
@@ -84,8 +83,16 @@ function ProjectSearch(): ReactNode {
       <Row>
         <Button onClick={findProjects}>Open archived design project</Button>
       </Row>
-      {error.length > 0 && <Notice hasError>{error}</Notice>}
-      {opened.length > 0 && <Notice>Opened {opened}</Notice>}
+      {error.length > 0 && (
+        <Status tone="negative" role="alert">
+          {error}
+        </Status>
+      )}
+      {opened.length > 0 && (
+        <Status tone="positive" role="status">
+          Opened {opened}
+        </Status>
+      )}
       <DataTable
         caption="Projects"
         columns={columns}

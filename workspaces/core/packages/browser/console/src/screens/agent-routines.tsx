@@ -1,5 +1,5 @@
-import { Button, Stack } from '@mechane-ai/elements';
-import { Notice, Skeleton } from '@mechane-ai/elements/feedback';
+import { Button, Muted, Stack } from '@mechane-ai/elements';
+import { FieldPlaceholder, Skeleton, toast } from '@mechane-ai/elements/feedback';
 import { Field, SelectControl } from '@mechane-ai/elements/forms';
 import { PageInset, PageSection, Workbench, WorkbenchScroll } from '@mechane-ai/elements/layout';
 import type { ConsoleData } from '@mechane/console-data';
@@ -25,8 +25,11 @@ export function AgentRoutines({ data, agentId, sessionHref }: AgentRoutinesProps
   const cursor = pages.at(-1) ?? null;
   const list = useMemo(() => data.reads.routines(agentId, cursor), [data, agentId, cursor]);
   const routines = useRoutines(data, list);
-  const command = useManagedCommand();
-  const [result, setResult] = useState<string>();
+
+  const command = useManagedCommand({
+    onError: (message) => toast.error({ title: 'Routine action failed', description: message }),
+  });
+
   const occurrenceIds = useRef(new Map<RoutineId, RoutineOccurrenceId>());
 
   function create(): void {
@@ -38,13 +41,12 @@ export function AgentRoutines({ data, agentId, sessionHref }: AgentRoutinesProps
     const occurrenceId = occurrenceIds.current.get(target) ?? RoutineOccurrenceId.make(crypto.randomUUID());
 
     occurrenceIds.current.set(target, occurrenceId);
-    setResult(undefined);
     command.run(
       `${routine.routineId}:run`,
       () => data.routines.run({ routineId: target, occurrenceId }),
       () => {
         occurrenceIds.current.delete(target);
-        setResult(`Run requested for ${routine.name}.`);
+        toast.success({ title: `Run requested for ${routine.name}` });
       },
     );
   }
@@ -53,12 +55,11 @@ export function AgentRoutines({ data, agentId, sessionHref }: AgentRoutinesProps
     const target = RoutineId.make(routine.routineId);
     const update = routine.isPaused ? data.routines.resume : data.routines.pause;
 
-    setResult(undefined);
     command.run(
       `${routine.routineId}:schedule`,
       () => update({ routineId: target }),
       () => {
-        setResult(routine.isPaused ? `Resumed ${routine.name}.` : `Paused ${routine.name}.`);
+        toast.success({ title: routine.isPaused ? `Resumed ${routine.name}` : `Paused ${routine.name}` });
       },
     );
   }
@@ -75,8 +76,6 @@ export function AgentRoutines({ data, agentId, sessionHref }: AgentRoutinesProps
               </Button>
             }
           >
-            {command.error !== undefined && <Notice hasError>{command.error}</Notice>}
-            {result !== undefined && <Notice>{result}</Notice>}
             <ResourceView state={routines} label="Loading routines" placeholder={<Skeleton width={176} />}>
               {(page, notice) => {
                 const next = page.next;
@@ -112,6 +111,7 @@ export function AgentRoutines({ data, agentId, sessionHref }: AgentRoutinesProps
                 onCreated={() => {
                   setPages([]);
                   setRoutineId(undefined);
+                  toast.success({ title: 'Routine created' });
                 }}
               />
             </PageInset>
@@ -166,7 +166,11 @@ function CreateAgentRoutine({ data, agentId, routineId, onCreated, onCancel }: C
         command.run('create', () => data.routines.create({ ...draft, routineId, sessionId: target }), onCreated);
       }}
       sessionPicker={
-        <ResourceView state={sessions} label="Loading target sessions" placeholder={<Skeleton width={176} />}>
+        <ResourceView
+          state={sessions}
+          label="Loading target sessions"
+          placeholder={<FieldPlaceholder label="Target session" />}
+        >
           {(page, notice) => {
             const next = page.next;
             const goNext = next === null || isPending ? undefined : () => setPages([...pages, next]);
@@ -175,7 +179,7 @@ function CreateAgentRoutine({ data, agentId, routineId, onCreated, onCancel }: C
               <Stack isCompact>
                 {notice}
                 {options.length === 0 ? (
-                  <Notice>No active sessions on this page.</Notice>
+                  <Muted>No active sessions on this page.</Muted>
                 ) : (
                   <Field.Root name="sessionId" disabled={isPending}>
                     <Field.Label>Target session</Field.Label>

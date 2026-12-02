@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { AttributionGraph } from '../../../charts/src/graph/index.ts';
 import type { AttributionGraphProps } from '../../../charts/src/graph/index.ts';
 import { ToneScope } from '../../../charts/src/index.ts';
-import { Notice } from '../../../feedback/src/index.ts';
+import { Status } from '../../../core/src/index.ts';
 import type { FeatureCardData, InterpretabilityChangeDetails } from './features.ts';
 import { kitStyles } from './kit-styles.ts';
 import { NodePanel } from './node-panel.tsx';
@@ -63,7 +63,11 @@ export function AttributionWorkbench({
   const stray = Object.keys(details).find((id) => !nodeIds.has(id));
 
   if (stray !== undefined) {
-    return <Notice hasError>{`${graph.title}: details name node ${stray}, which is not in the graph.`}</Notice>;
+    return (
+      <Status tone="negative" role="alert">
+        {`${graph.title}: details name node ${stray}, which is not in the graph.`}
+      </Status>
+    );
   }
 
   return (

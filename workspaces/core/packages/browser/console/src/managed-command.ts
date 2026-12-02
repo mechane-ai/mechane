@@ -2,11 +2,16 @@ import { problemMessage } from '@mechane/console-data';
 import { useRef, useState } from 'react';
 import { useScreenLifetime } from './use-screen-lifetime.ts';
 
-export function useManagedCommand() {
+type ManagedCommandOptions = { readonly onError?: ((message: string) => void) | undefined };
+
+export function useManagedCommand(options?: ManagedCommandOptions) {
   const [pending, setPending] = useState<string>();
   const [error, setError] = useState<string>();
   const sending = useRef(false);
+  const latestOnError = useRef(options?.onError);
   const isCurrent = useScreenLifetime();
+
+  latestOnError.current = options?.onError;
 
   function run<Value>(name: string, execute: () => Promise<Value>, done?: (value: Value) => void): void {
     if (sending.current) {
@@ -31,7 +36,10 @@ export function useManagedCommand() {
       if (result.status === 'fulfilled') {
         done?.(result.value);
       } else {
-        setError(problemMessage(result.reason));
+        const message = problemMessage(result.reason);
+
+        setError(message);
+        latestOnError.current?.(message);
       }
     }
 

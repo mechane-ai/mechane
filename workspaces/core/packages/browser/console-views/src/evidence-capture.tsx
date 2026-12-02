@@ -1,7 +1,7 @@
-import { Button, CopyValue, Status } from '@mechane-ai/elements';
+import { Button, CopyValue, Muted, Status } from '@mechane-ai/elements';
 import { Details } from '@mechane-ai/elements/collections';
 import { MediaViewer, MediaViewerPlaceholder } from '@mechane-ai/elements/content';
-import { EmptyState, Notice } from '@mechane-ai/elements/feedback';
+import { EmptyState } from '@mechane-ai/elements/feedback';
 import type { EvidenceArtifact, EvidenceDescriptor } from '@mechane/protocol';
 import { Duration, Option } from 'effect';
 import type { ReactNode } from 'react';
@@ -40,21 +40,23 @@ export function CaptureMedia({
     return (
       <>
         <MediaViewerPlaceholder />
-        <Notice>The capture is in progress. This page updates when the capture is stored.</Notice>
+        <Status role="status">The capture is in progress. This page updates when the capture is stored.</Status>
       </>
     );
   }
 
   if (artifact.status === 'failed') {
     return (
-      <Notice hasError>{Option.getOrElse(artifact.failureReason, () => 'The capture could not be stored.')}</Notice>
+      <EmptyState role="alert" title="Capture failed">
+        {Option.getOrElse(artifact.failureReason, () => 'The capture could not be stored.')}
+      </EmptyState>
     );
   }
 
   const descriptor = Option.getOrUndefined(artifact.descriptor);
 
   if (descriptor === undefined) {
-    return <Notice>Media details are unavailable for this capture.</Notice>;
+    return <Muted>Media details are unavailable for this capture.</Muted>;
   }
 
   return (

@@ -1,4 +1,5 @@
 import { AgentAvatar } from '@mechane-ai/elements';
+import { Toaster } from '@mechane-ai/elements/feedback';
 import {
   Navigation,
   NavigationLink,
@@ -127,6 +128,7 @@ function StoryShell({
       }
     >
       {children}
+      <Toaster />
     </ConsoleShell>
   );
 }
@@ -433,7 +435,7 @@ function DeploymentsStory(): ReactNode {
       <PageLayout title="Deployments">
         <Workbench>
           <WorkbenchScroll label="Deployments">
-            <PageSection title="Deployments">
+            <PageInset>
               <DeploymentList
                 deployments={items}
                 pending={undefined}
@@ -454,12 +456,13 @@ function DeploymentsStory(): ReactNode {
                     ),
                   );
                 }}
-                onArchive={(deployment) => {
+                onArchive={(deployment, close) => {
                   setItems((current) =>
                     current.map((item) =>
                       item.id === deployment.id ? { ...item, archivedAt: '2026-11-25T18:00:00Z' } : item,
                     ),
                   );
+                  close();
                 }}
                 onToggleRuns={(deployment) => {
                   setSelectedRunsId((current) => (current === deployment.id ? undefined : deployment.id));
@@ -471,7 +474,7 @@ function DeploymentsStory(): ReactNode {
                   />
                 )}
               />
-            </PageSection>
+            </PageInset>
           </WorkbenchScroll>
         </Workbench>
       </PageLayout>

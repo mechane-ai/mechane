@@ -5,8 +5,8 @@ import type { RelationEdge, RelationGroup, RelationNode } from '../../../charts/
 import { formatValue } from '../../../charts/src/index.ts';
 import type { ChartTone, FigureProps, FigureSelectionProps, ValueFormat } from '../../../charts/src/index.ts';
 import { Details } from '../../../collections/src/index.ts';
-import { Badge, Divider, Row, Stack, Text } from '../../../core/src/index.ts';
-import { EmptyState, Notice } from '../../../feedback/src/index.ts';
+import { Badge, Divider, Row, Stack, Status, Text } from '../../../core/src/index.ts';
+import { EmptyState } from '../../../feedback/src/index.ts';
 import { SegmentedControl } from '../../../forms/src/index.ts';
 
 export type LineageNodeKind = 'baseline' | 'milestone' | 'branch' | 'merge' | 'killed';
@@ -406,7 +406,11 @@ export function LineageGraph({
   const ids = new Set(nodes.map((node) => node.id));
 
   if (ids.size !== nodes.length) {
-    return <Notice hasError>Lineage nodes must have unique identifiers.</Notice>;
+    return (
+      <Status tone="negative" role="alert">
+        Lineage nodes must have unique identifiers.
+      </Status>
+    );
   }
 
   const frontierNodes = selectFrontierNodes(nodes);

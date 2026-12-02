@@ -1,6 +1,7 @@
 import { Button } from '@mechane-ai/elements';
-import { AsyncRegion, EmptyState, Notice } from '@mechane-ai/elements/feedback';
+import { AsyncRegion, EmptyState, toast } from '@mechane-ai/elements/feedback';
 import { problemMessage } from '@mechane/console-data';
+import { useEffect, useId, useRef } from 'react';
 import type { ReactNode } from 'react';
 
 type RefreshState =
@@ -27,21 +28,47 @@ export function ResourceView<T>({
   failure,
   label = 'Loading content',
 }: ResourceViewProps<T>): ReactNode {
+  const refreshToastId = useId();
+  const latestRetry = useRef<(() => void) | undefined>(undefined);
+  const failedRefresh = state.kind === 'ready' && state.refresh.kind === 'failed' ? state.refresh : undefined;
+  const refreshProblem = failedRefresh === undefined ? undefined : problemMessage(failedRefresh.problem);
+
+  latestRetry.current = failedRefresh?.retry;
+
+  useEffect(() => {
+    if (failedRefresh === undefined || refreshProblem === undefined) {
+      toast.dismiss({ id: refreshToastId });
+
+      return;
+    }
+
+    if (failedRefresh.isRetrying) {
+      toast.loading({ id: refreshToastId, title: 'Retrying refresh', description: 'Showing the last result.' });
+
+      return;
+    }
+
+    toast.error({
+      id: refreshToastId,
+      title: 'Refresh failed',
+      description: `Showing the last result. ${refreshProblem}`,
+      shouldPersist: true,
+      action: { label: 'Retry refresh', shouldDismiss: false, onClick: () => latestRetry.current?.() },
+    });
+  }, [failedRefresh, refreshProblem, refreshToastId]);
+
+  useEffect(
+    () => () => {
+      toast.dismiss({ id: refreshToastId });
+    },
+    [refreshToastId],
+  );
+
   switch (state.kind) {
     case 'ready':
       return (
         <AsyncRegion state="ready" label={label} placeholder={placeholder}>
-          {children(
-            state.value,
-            state.refresh.kind === 'failed' ? (
-              <Notice hasError>
-                Showing the last result. Refresh failed. {problemMessage(state.refresh.problem)}{' '}
-                <Button onClick={state.refresh.retry} isPending={state.refresh.isRetrying} pendingLabel="Retrying…">
-                  Retry refresh
-                </Button>
-              </Notice>
-            ) : null,
-          )}
+          {children(state.value, null)}
         </AsyncRegion>
       );
     case 'failed':

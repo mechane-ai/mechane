@@ -30,8 +30,9 @@ Hold a slow read, fail one, and return an empty result.
 - A slow first read shows a shape-matched skeleton. Check that its loading announcement is available to a screen reader
   and visually hidden. Dates, filters and other usable controls keep their positions when data arrives.
 - A refresh keeps the last result, its focus and any draft on screen, with progress or the failure beside it.
-- A failed first read shows a `Notice` with Retry in place. A successful empty result shows an `EmptyState`.
-- Each failure has one presentation. Not a banner and a toast for the same error.
+- A failed first read shows an `EmptyState` with Retry in place. A successful empty result shows an `EmptyState`.
+- A failed refresh retains usable content and reports once through `toast` with Retry. Each failure has one
+  presentation.
 - Hold a destination read or route module open. Activate its link, then try Back and Forward. On the first rendered
   frame the old heading, rows and record actions have left the changing region, and the shell stays usable. Release
   responses out of order and confirm only the current destination can appear. Repeat for a record selected by URL.

@@ -4,7 +4,7 @@ import { formatValue } from '../../../charts/src/index.ts';
 import type { FigureStatus, NumericDomain, ValueFormat } from '../../../charts/src/index.ts';
 import { DataTable, DataTablePlaceholder, DataTableText } from '../../../collections/src/index.ts';
 import type { DataTableColumn, DataTableSort } from '../../../collections/src/index.ts';
-import { Notice } from '../../../feedback/src/index.ts';
+import { Status } from '../../../core/src/index.ts';
 import { featureLimits, matchesQuery, repeatedFeatureId, useFeatureHighlight } from './features.ts';
 import type { FeatureSummary, InterpretabilityChangeDetails } from './features.ts';
 
@@ -130,7 +130,11 @@ export function FeatureList({
         ? `This list shows at most ${featureLimits.features} features. Supply a page of them.`
         : `Feature ${repeated} appears twice. Features must have unique identifiers.`;
 
-    return <Notice hasError>{`${title}: ${problem}`}</Notice>;
+    return (
+      <Status tone="negative" role="alert">
+        {`${title}: ${problem}`}
+      </Status>
+    );
   }
 
   const hasProfile = profileDomain !== undefined && features.some((feature) => feature.profile !== undefined);

@@ -3,8 +3,7 @@ import { useId } from 'react';
 import type { ReactNode } from 'react';
 import { EmbeddingMap } from '../../../charts/src/relationship/index.ts';
 import type { EmbeddingMapProps } from '../../../charts/src/relationship/index.ts';
-import { Button } from '../../../core/src/index.ts';
-import { Notice } from '../../../feedback/src/index.ts';
+import { Button, Status } from '../../../core/src/index.ts';
 import { Field, Input } from '../../../forms/src/index.ts';
 import { FeatureCard } from './feature-card.tsx';
 import type { FeatureCardLabels } from './feature-card.tsx';
@@ -105,7 +104,11 @@ export function EmbeddingAtlas({
   const missing = landmarks.find((landmark) => details[landmark.id] === undefined);
 
   if (missing !== undefined) {
-    return <Notice hasError>{`${map.title}: landmark ${missing.id} has no feature details.`}</Notice>;
+    return (
+      <Status tone="negative" role="alert">
+        {`${map.title}: landmark ${missing.id} has no feature details.`}
+      </Status>
+    );
   }
 
   const matches = landmarks.filter((landmark) => {

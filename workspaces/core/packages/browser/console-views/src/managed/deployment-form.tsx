@@ -1,6 +1,5 @@
 import { Button, Row, Stack } from '@mechane-ai/elements';
-import { Notice } from '@mechane-ai/elements/feedback';
-import { Field, Input, SelectControl, Textarea } from '@mechane-ai/elements/forms';
+import { Field, FormStatus, Input, SelectControl, Textarea } from '@mechane-ai/elements/forms';
 import { useState } from 'react';
 import type { ReactNode, SubmitEvent } from 'react';
 
@@ -212,7 +211,7 @@ export function DeploymentForm({
           />
           <Field.Description>Leave blank for no per-session spend limit.</Field.Description>
         </Field.Root>
-        {feedbackMessage !== undefined && <Notice hasError>{feedbackMessage}</Notice>}
+        {feedbackMessage !== undefined && <FormStatus status="error" message={feedbackMessage} />}
         <Row>
           <Button
             type="submit"

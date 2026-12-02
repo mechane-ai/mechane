@@ -1,5 +1,5 @@
 import { Status, TextButton } from '@mechane-ai/elements';
-import { Notice, Skeleton } from '@mechane-ai/elements/feedback';
+import { Skeleton, toast } from '@mechane-ai/elements/feedback';
 import { PageLayout, ToolbarAction, Workbench, WorkbenchFooter } from '@mechane-ai/elements/layout';
 import type { ConsoleData, ManagedSession } from '@mechane/console-data';
 import {
@@ -166,7 +166,11 @@ function SessionDetail({
   const router = useRouter();
   const workspace = data.workspace.id;
   const target = { agentId, sessionId };
-  const command = useManagedCommand();
+
+  const command = useManagedCommand({
+    onError: (message) => toast.error({ title: 'Session action failed', description: message }),
+  });
+
   const draft = useWorkspaceDrafts();
   const paging = useManagedPaging(location, workspace);
 
@@ -279,7 +283,6 @@ function SessionDetail({
           </>
         )}
       </ResourceView>
-      {command.error !== undefined && <Notice hasError>{command.error}</Notice>}
       {canCompose && (
         <WorkbenchFooter>
           <SessionComposer

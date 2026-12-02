@@ -1,7 +1,7 @@
-import { CopyValue, Row, Stack, Subheading } from '@mechane-ai/elements';
+import { CopyValue, Muted, Row, Stack, Subheading } from '@mechane-ai/elements';
 import { DataTable, DataTablePlaceholder, DataTableText, Details } from '@mechane-ai/elements/collections';
 import type { DataTableColumnLayout } from '@mechane-ai/elements/collections';
-import { EmptyState, Notice } from '@mechane-ai/elements/feedback';
+import { EmptyState } from '@mechane-ai/elements/feedback';
 import type { ConsoleSessionEvidenceArtifact } from '@mechane/protocol';
 import { Option } from 'effect';
 import type { ReactNode } from 'react';
@@ -82,7 +82,7 @@ export function ManagedEvidenceDetails({
         ]}
       />
       {origin === undefined ? (
-        <Notice>Execution origin was not recorded.</Notice>
+        <Muted>Execution origin was not recorded.</Muted>
       ) : (
         <Details
           items={[

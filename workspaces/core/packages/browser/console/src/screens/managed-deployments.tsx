@@ -1,5 +1,5 @@
-import { Button, Row, Stack, TextLink } from '@mechane-ai/elements';
-import { Notice, Skeleton } from '@mechane-ai/elements/feedback';
+import { Button, Muted, Row, Stack } from '@mechane-ai/elements';
+import { FieldPlaceholder, toast } from '@mechane-ai/elements/feedback';
 import { Field, SelectControl } from '@mechane-ai/elements/forms';
 import {
   PageInset,
@@ -10,11 +10,18 @@ import {
   WorkbenchScroll,
 } from '@mechane-ai/elements/layout';
 import type { ConsoleData } from '@mechane/console-data';
-import { DeploymentForm, DeploymentList, DeploymentRunList, SessionPagination } from '@mechane/console-views';
+import {
+  DeploymentForm,
+  DeploymentList,
+  DeploymentListPlaceholder,
+  DeploymentRunList,
+  DeploymentRunsPlaceholder,
+  SessionPagination,
+} from '@mechane/console-views';
 import type { DeploymentItem } from '@mechane/console-views';
 import { useRouter } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useManagedCommand } from '../managed-command.ts';
 import { managedDestination } from '../managed-navigation.ts';
@@ -30,17 +37,19 @@ import type { ConsoleLocation } from '../types.ts';
 
 type PagedItems<Item> = { readonly items: ReadonlyArray<Item>; readonly next: string | null };
 type SelectOption = { readonly value: string; readonly label: string };
-type FeedbackBanner = { readonly content: ReactNode; readonly isError: boolean };
 
 type DeploymentsContentProps = {
   readonly data: ConsoleData;
   readonly agentId?: string;
-  readonly initialPage?: string | null;
+  readonly isIncludingArchived: boolean;
+  readonly pages: ReadonlyArray<string>;
+  readonly onPagesChange: (nextPages: ReadonlyArray<string>) => void;
   readonly isCreating: boolean;
-  readonly onStartCreate: () => void;
   readonly onFinishCreate: () => void;
   readonly agentHref?: (agentId: string) => string;
+  readonly agentName?: (agentId: string) => string | undefined;
   readonly sessionHref: (agentId: string, sessionId: string) => string;
+  readonly openSession: (agentId: string, sessionId: string) => void;
 };
 
 export function WorkspaceDeployments({
@@ -52,30 +61,72 @@ export function WorkspaceDeployments({
 }): ReactNode {
   const router = useRouter();
   const [isCreating, setCreating] = useState(false);
+  const [isIncludingArchived, setIncludingArchived] = useState(false);
+  const initialPage = location.page ?? null;
+  const [pages, setPages] = useState<ReadonlyArray<string>>(() => (initialPage === null ? [] : [initialPage]));
   const workspace = data.workspace.id;
+  const agentsRequest = useMemo(() => data.reads.agents(null), [data]);
+  const agents = useManagedAgents(data, agentsRequest);
+
+  const agentNames = useMemo(() => {
+    const names = new Map<string, string>();
+
+    if (agents.kind === 'ready') {
+      for (const agent of agents.value.items) {
+        if (agent.name.length > 0) {
+          names.set(agent.id, agent.name);
+        }
+      }
+    }
+
+    return names;
+  }, [agents]);
+
+  function toggleArchived(): void {
+    setIncludingArchived((current) => !current);
+    setPages([]);
+  }
 
   return (
     <PageLayout
       title={isCreating ? 'New deployment' : 'Deployments'}
       actions={
         !isCreating && (
-          <ToolbarAction icon={<Plus size={16} aria-hidden />} onClick={() => setCreating(true)}>
-            New deployment
-          </ToolbarAction>
+          <>
+            <ToolbarAction onClick={toggleArchived}>
+              {isIncludingArchived ? 'Hide archived' : 'Show archived'}
+            </ToolbarAction>
+            <ToolbarAction icon={<Plus size={16} aria-hidden />} onClick={() => setCreating(true)}>
+              New deployment
+            </ToolbarAction>
+          </>
         )
       }
     >
-      <DeploymentsContent
-        data={data}
-        initialPage={location.page ?? null}
-        isCreating={isCreating}
-        onStartCreate={() => setCreating(true)}
-        onFinishCreate={() => setCreating(false)}
-        agentHref={(agentId) => router.buildLocation(managedDestination({ workspace, agent: agentId })).publicHref}
-        sessionHref={(agentId, sessionId) =>
-          router.buildLocation(managedDestination({ workspace, agent: agentId, session: sessionId })).publicHref
-        }
-      />
+      <Workbench>
+        <WorkbenchScroll label="Deployments">
+          <PageInset>
+            <DeploymentsContent
+              data={data}
+              isIncludingArchived={isIncludingArchived}
+              pages={pages}
+              onPagesChange={setPages}
+              isCreating={isCreating}
+              onFinishCreate={() => setCreating(false)}
+              agentHref={(agentId) =>
+                router.buildLocation(managedDestination({ workspace, agent: agentId })).publicHref
+              }
+              agentName={(agentId) => agentNames.get(agentId)}
+              sessionHref={(agentId, sessionId) =>
+                router.buildLocation(managedDestination({ workspace, agent: agentId, session: sessionId })).publicHref
+              }
+              openSession={(agentId, sessionId) => {
+                void router.navigate(managedDestination({ workspace, agent: agentId, session: sessionId }));
+              }}
+            />
+          </PageInset>
+        </WorkbenchScroll>
+      </Workbench>
     </PageLayout>
   );
 }
@@ -89,35 +140,73 @@ export function AgentDeployments({
   readonly agentId: string;
   readonly sessionHref: (sessionId: string) => string;
 }): ReactNode {
+  const router = useRouter();
   const [isCreating, setCreating] = useState(false);
+  const [isIncludingArchived, setIncludingArchived] = useState(false);
+  const [pages, setPages] = useState<ReadonlyArray<string>>([]);
+  const workspace = data.workspace.id;
+
+  function toggleArchived(): void {
+    setIncludingArchived((current) => !current);
+    setPages([]);
+  }
 
   return (
-    <DeploymentsContent
-      data={data}
-      agentId={agentId}
-      isCreating={isCreating}
-      onStartCreate={() => setCreating(true)}
-      onFinishCreate={() => setCreating(false)}
-      sessionHref={(_runAgentId, sessionId) => sessionHref(sessionId)}
-    />
+    <Workbench>
+      <WorkbenchScroll label="Deployments">
+        <PageSection
+          title={isCreating ? 'New deployment' : 'Deployments'}
+          actions={
+            !isCreating && (
+              <Row>
+                <Button onClick={toggleArchived}>{isIncludingArchived ? 'Hide archived' : 'Show archived'}</Button>
+                <Button variant="solid" onClick={() => setCreating(true)}>
+                  New deployment
+                </Button>
+              </Row>
+            )
+          }
+        >
+          <PageInset>
+            <DeploymentsContent
+              data={data}
+              agentId={agentId}
+              isIncludingArchived={isIncludingArchived}
+              pages={pages}
+              onPagesChange={setPages}
+              isCreating={isCreating}
+              onFinishCreate={() => setCreating(false)}
+              sessionHref={(_runAgentId, sessionId) => sessionHref(sessionId)}
+              openSession={(runAgentId, sessionId) => {
+                void router.navigate(managedDestination({ workspace, agent: runAgentId, session: sessionId }));
+              }}
+            />
+          </PageInset>
+        </PageSection>
+      </WorkbenchScroll>
+    </Workbench>
   );
 }
 
 function DeploymentsContent({
   data,
   agentId,
-  initialPage = null,
+  isIncludingArchived,
+  pages,
+  onPagesChange,
   isCreating,
-  onStartCreate,
   onFinishCreate,
   agentHref,
+  agentName,
   sessionHref,
+  openSession,
 }: DeploymentsContentProps): ReactNode {
-  const [isIncludingArchived, setIncludingArchived] = useState(false);
-  const [pages, setPages] = useState<ReadonlyArray<string>>(() => (initialPage === null ? [] : [initialPage]));
   const [selectedRunsId, setSelectedRunsId] = useState<string>();
-  const [feedback, setFeedback] = useState<FeedbackBanner>();
-  const command = useManagedCommand();
+
+  const command = useManagedCommand({
+    onError: (message) => toast.error({ title: 'Deployment action failed', description: message }),
+  });
+
   const cursor = pages.at(-1) ?? null;
 
   const request = useMemo(
@@ -132,13 +221,7 @@ function DeploymentsContent({
 
   const deployments = useManagedDeployments(data, request);
 
-  function toggleArchived(): void {
-    setIncludingArchived((current) => !current);
-    setPages([]);
-  }
-
   function handleRun(deployment: DeploymentItem): void {
-    setFeedback(undefined);
     command.run(
       `${deployment.id}:run`,
       () => data.managed.runDeploymentNow(deployment.id, deployment.agentId),
@@ -146,22 +229,17 @@ function DeploymentsContent({
         setSelectedRunsId(deployment.id);
 
         if (typeof run.sessionId === 'string') {
-          const href = sessionHref(run.agentId, run.sessionId);
+          const runSessionId = run.sessionId;
 
-          setFeedback({
-            content: (
-              <>
-                Started run for {deployment.name}. <TextLink href={href}>{`Open session (${run.sessionId})`}</TextLink>
-              </>
-            ),
-            isError: false,
+          toast.success({
+            title: `Started run for ${deployment.name}`,
+            description: `Session ${runSessionId}`,
+            action: { label: 'Open session', onClick: () => openSession(run.agentId, runSessionId) },
           });
         } else if (typeof run.errorType === 'string') {
-          const detail = run.errorMessage ?? run.errorType;
-
-          setFeedback({ content: `Run for ${deployment.name} failed (${run.errorType}): ${detail}`, isError: true });
+          toast.error({ title: `Run failed for ${deployment.name}`, description: run.errorMessage ?? run.errorType });
         } else {
-          setFeedback({ content: `Started run for ${deployment.name}.`, isError: false });
+          toast.success({ title: `Started run for ${deployment.name}` });
         }
       },
     );
@@ -170,26 +248,22 @@ function DeploymentsContent({
   function handleTogglePause(deployment: DeploymentItem): void {
     const isPaused = deployment.status === 'paused';
 
-    setFeedback(undefined);
     command.run(
       `${deployment.id}:pause`,
       () => (isPaused ? data.managed.unpauseDeployment(deployment.id) : data.managed.pauseDeployment(deployment.id)),
       () => {
-        setFeedback({
-          content: isPaused ? `Unpaused ${deployment.name}.` : `Paused ${deployment.name}.`,
-          isError: false,
-        });
+        toast.success({ title: isPaused ? `Unpaused ${deployment.name}` : `Paused ${deployment.name}` });
       },
     );
   }
 
-  function handleArchive(deployment: DeploymentItem): void {
-    setFeedback(undefined);
+  function handleArchive(deployment: DeploymentItem, close: () => void): void {
     command.run(
       `${deployment.id}:archive`,
       () => data.managed.archiveDeployment(deployment.id),
       () => {
-        setFeedback({ content: `Archived ${deployment.name}.`, isError: false });
+        close();
+        toast.success({ title: `Archived ${deployment.name}` });
       },
     );
   }
@@ -198,69 +272,51 @@ function DeploymentsContent({
     setSelectedRunsId((current) => (current === deployment.id ? undefined : deployment.id));
   }
 
-  return (
-    <Workbench>
-      <WorkbenchScroll label="Deployments">
-        {isCreating ? (
-          <PageSection title="New deployment">
-            <PageInset>
-              <CreateDeploymentPanel
-                data={data}
-                fixedAgentId={agentId}
-                onCancel={onFinishCreate}
-                onCreated={() => {
-                  setPages([]);
-                  onFinishCreate();
-                }}
-              />
-            </PageInset>
-          </PageSection>
-        ) : (
-          <PageSection
-            title="Deployments"
-            actions={
-              <Row>
-                <Button onClick={toggleArchived}>{isIncludingArchived ? 'Hide archived' : 'Show archived'}</Button>
-                <Button variant="solid" onClick={onStartCreate}>
-                  New deployment
-                </Button>
-              </Row>
-            }
-          >
-            {command.error !== undefined && <Notice hasError>{command.error}</Notice>}
-            {feedback !== undefined && <Notice hasError={feedback.isError}>{feedback.content}</Notice>}
-            <ResourceView state={deployments} label="Loading deployments" placeholder={<Skeleton width={176} />}>
-              {(page, notice) => {
-                const nextCursor = page.next;
+  if (isCreating) {
+    return (
+      <CreateDeploymentPanel
+        data={data}
+        fixedAgentId={agentId}
+        onCancel={onFinishCreate}
+        onCreated={() => {
+          onPagesChange([]);
+          onFinishCreate();
+          toast.success({ title: 'Deployment created' });
+        }}
+      />
+    );
+  }
 
-                return (
-                  <>
-                    {notice}
-                    <DeploymentList
-                      deployments={page.items}
-                      pending={command.pending}
-                      selectedRunsDeploymentId={selectedRunsId}
-                      agentHref={agentHref}
-                      onRun={handleRun}
-                      onTogglePause={handleTogglePause}
-                      onArchive={handleArchive}
-                      onToggleRuns={handleToggleRuns}
-                      renderRuns={(deployment) => (
-                        <DeploymentRunsPanel data={data} deploymentId={deployment.id} sessionHref={sessionHref} />
-                      )}
-                    />
-                    <SessionPagination
-                      onPrevious={pages.length > 0 ? () => setPages(pages.slice(0, -1)) : undefined}
-                      onNext={nextCursor === null ? undefined : () => setPages([...pages, nextCursor])}
-                    />
-                  </>
-                );
-              }}
-            </ResourceView>
-          </PageSection>
-        )}
-      </WorkbenchScroll>
-    </Workbench>
+  return (
+    <ResourceView state={deployments} label="Loading deployments" placeholder={<DeploymentListPlaceholder />}>
+      {(page, notice) => {
+        const nextCursor = page.next;
+
+        return (
+          <>
+            {notice}
+            <DeploymentList
+              deployments={page.items}
+              pending={command.pending}
+              selectedRunsDeploymentId={selectedRunsId}
+              agentHref={agentHref}
+              agentName={agentName}
+              onRun={handleRun}
+              onTogglePause={handleTogglePause}
+              onArchive={handleArchive}
+              onToggleRuns={handleToggleRuns}
+              renderRuns={(deployment) => (
+                <DeploymentRunsPanel data={data} deploymentId={deployment.id} sessionHref={sessionHref} />
+              )}
+            />
+            <SessionPagination
+              onPrevious={pages.length > 0 ? () => onPagesChange(pages.slice(0, -1)) : undefined}
+              onNext={nextCursor === null ? undefined : () => onPagesChange([...pages, nextCursor])}
+            />
+          </>
+        );
+      }}
+    </ResourceView>
   );
 }
 
@@ -279,7 +335,7 @@ function DeploymentRunsPanel({
   const runs = useManagedDeploymentRuns(data, request);
 
   return (
-    <ResourceView state={runs} label="Loading deployment runs" placeholder={<Skeleton width={176} />}>
+    <ResourceView state={runs} label="Loading deployment runs" placeholder={<DeploymentRunsPlaceholder />}>
       {(page, notice) => {
         const nextCursor = page.next;
 
@@ -377,6 +433,7 @@ function AgentPickerField({
     <PagedSelectField
       name="agentId"
       label="Agent"
+      placeholder="Choose an agent"
       loadingLabel="Loading agents"
       emptyMessage="No active agents on this page."
       state={agents}
@@ -421,6 +478,7 @@ function EnvironmentPickerField({
     <PagedSelectField
       name="environmentId"
       label="Environment"
+      placeholder="Choose an environment"
       loadingLabel="Loading environments"
       emptyMessage="No environments on this page."
       state={environments}
@@ -440,6 +498,7 @@ function EnvironmentPickerField({
 function PagedSelectField<Item>({
   name,
   label,
+  placeholder,
   loadingLabel,
   emptyMessage,
   state,
@@ -452,6 +511,7 @@ function PagedSelectField<Item>({
 }: {
   readonly name: string;
   readonly label: string;
+  readonly placeholder: string;
   readonly loadingLabel: string;
   readonly emptyMessage: string;
   readonly state: ResourceState<PagedItems<Item>>;
@@ -463,9 +523,16 @@ function PagedSelectField<Item>({
   readonly onPagesChange: (nextPages: ReadonlyArray<string>) => void;
 }): ReactNode {
   const onPrevious = pages.length > 0 && !isPending ? () => onPagesChange(pages.slice(0, -1)) : undefined;
+  const onlyOptionValue = options.length === 1 ? options[0]?.value : undefined;
+
+  useEffect(() => {
+    if (selectedId === null && onlyOptionValue !== undefined) {
+      onSelect(onlyOptionValue);
+    }
+  }, [selectedId, onlyOptionValue, onSelect]);
 
   return (
-    <ResourceView state={state} label={loadingLabel} placeholder={<Skeleton width={176} />}>
+    <ResourceView state={state} label={loadingLabel} placeholder={<FieldPlaceholder label={label} />}>
       {(page, notice) => {
         const nextCursor = page.next;
         const onNext = nextCursor === null || isPending ? undefined : () => onPagesChange([...pages, nextCursor]);
@@ -474,12 +541,13 @@ function PagedSelectField<Item>({
           <Stack isCompact>
             {notice}
             {options.length === 0 ? (
-              <Notice>{emptyMessage}</Notice>
+              <Muted>{emptyMessage}</Muted>
             ) : (
               <Field.Root name={name} disabled={isPending}>
                 <Field.Label>{label}</Field.Label>
                 <SelectControl
                   label={label}
+                  placeholder={placeholder}
                   value={selectedId}
                   items={options}
                   onValueChange={onSelect}

@@ -1,6 +1,5 @@
 import { Button, Row, Stack } from '@mechane-ai/elements';
-import { Notice } from '@mechane-ai/elements/feedback';
-import { Field, Input, Textarea } from '@mechane-ai/elements/forms';
+import { Field, FormStatus, Input, Textarea } from '@mechane-ai/elements/forms';
 import { RoutineInstructions, RoutineInterval, RoutineName } from '@mechane/protocol';
 import { Schema } from 'effect';
 import { useState } from 'react';
@@ -86,8 +85,8 @@ export function RoutineForm({
             onChange={(event) => setInterval(event.currentTarget.value)}
           />
         </Field.Root>
-        {validation !== undefined && <Notice hasError>{validation}</Notice>}
-        {error !== undefined && <Notice hasError>{error}</Notice>}
+        {validation !== undefined && <FormStatus status="error" message={validation} />}
+        {error !== undefined && <FormStatus status="error" message={error} />}
         <Row>
           <Button
             type="submit"

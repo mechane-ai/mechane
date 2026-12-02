@@ -20,9 +20,9 @@ Elements owns plain-text payloads, one optional action and compact visual defaul
 dismissal, live announcements and keyboard access. The toaster accepts `side` and `align` for placement. Press Alt+T to
 focus the notification region. Send a notification to an isolated `Toaster` by passing its `id` as the notification's
 `toasterId`. Use a stable notification ID for a resource's refresh failure and offer Retry. Retain usable content and
-drafts, and dismiss owned notifications on recovery or navigation. A failed first read uses a local `Notice` and Retry
-instead of an empty result. Field validation stays beside its field. Give each failure one presentation owner rather
-than showing it as both a banner and a toast.
+drafts, and dismiss owned notifications on recovery or navigation. A failed first read uses an `EmptyState` with Retry
+instead of an empty result. Form validation and submit errors stay beside their form with `Field.Error` or `FormStatus`.
+Give each failure one presentation owner rather than duplicating it across inline state and a toast.
 
 `Accordion` groups related disclosures; `Collapsible` owns a single optional region. Their controlled and default values
 are mutually exclusive. They contain supplied content and do not fetch on opening. `Breadcrumb` describes location using

@@ -1,6 +1,5 @@
 import { Button, Row, Stack } from '@mechane-ai/elements';
-import { Notice } from '@mechane-ai/elements/feedback';
-import { Field, Input, Textarea } from '@mechane-ai/elements/forms';
+import { Field, FormStatus, Input, Textarea } from '@mechane-ai/elements/forms';
 import { useState } from 'react';
 import type { ReactNode, SubmitEvent } from 'react';
 
@@ -42,7 +41,7 @@ export function StartAgentForm({
           <Field.Label>Instructions (optional)</Field.Label>
           <Textarea value={system} onChange={(event) => setSystem(event.currentTarget.value)} />
         </Field.Root>
-        {error !== undefined && <Notice hasError>{error}</Notice>}
+        {error !== undefined && <FormStatus status="error" message={error} />}
         <Row>
           <Button
             type="submit"
@@ -85,7 +84,7 @@ export function CreateEnvironmentForm({
           <Field.Label>Environment name</Field.Label>
           <Input required value={name} onChange={(event) => setName(event.currentTarget.value)} />
         </Field.Root>
-        {error !== undefined && <Notice hasError>{error}</Notice>}
+        {error !== undefined && <FormStatus status="error" message={error} />}
         <Row>
           <Button
             type="submit"

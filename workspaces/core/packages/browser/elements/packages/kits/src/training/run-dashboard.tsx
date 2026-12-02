@@ -4,7 +4,7 @@ import { ChartGrid, ToneScope } from '../../../charts/src/index.ts';
 import type { FigureProps, PlotAxis, PlotHeight } from '../../../charts/src/index.ts';
 import { CurveChart } from '../../../charts/src/trend/index.ts';
 import type { CurvePoint } from '../../../charts/src/trend/index.ts';
-import { Notice } from '../../../feedback/src/index.ts';
+import { Status } from '../../../core/src/index.ts';
 import { spacing } from '../../../foundations/src/tokens.stylex.ts';
 import { RunLegend } from './run-legend.tsx';
 import type { RunLegendLabels } from './run-legend.tsx';
@@ -133,7 +133,11 @@ export function RunDashboard({
   const problem = dashboardProblem({ runs, metrics, series, selected, hidden });
 
   if (problem !== undefined) {
-    return <Notice hasError>{`${title}: ${problem}`}</Notice>;
+    return (
+      <Status tone="negative" role="alert">
+        {`${title}: ${problem}`}
+      </Status>
+    );
   }
 
   const shown = runs.filter((run) => !hidden.includes(run.id));

@@ -3,8 +3,7 @@ import type { ReactNode } from 'react';
 import type { FigureProps, ValueFormat } from '../../../charts/src/index.ts';
 import { TokenPredictions } from '../../../charts/src/text/index.ts';
 import type { TokenPrediction } from '../../../charts/src/text/index.ts';
-import { Button, Row } from '../../../core/src/index.ts';
-import { Notice } from '../../../feedback/src/index.ts';
+import { Button, Row, Status } from '../../../core/src/index.ts';
 import { Slider } from '../../../forms/src/index.ts';
 import { colors, radii, spacing, typography } from '../../../foundations/src/tokens.stylex.ts';
 import { repeatedFeatureId } from './features.ts';
@@ -133,7 +132,11 @@ export function SteeringPanel({
     (stray === undefined ? undefined : `A strength is given for ${stray}, which is not among the features.`);
 
   if (problem !== undefined) {
-    return <Notice hasError>{`${title}: ${problem}`}</Notice>;
+    return (
+      <Status tone="negative" role="alert">
+        {`${title}: ${problem}`}
+      </Status>
+    );
   }
 
   const neutral = Object.fromEntries(features.map((feature) => [feature.id, feature.neutral ?? 0]));

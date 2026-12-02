@@ -1,6 +1,5 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { Button, Panel, Row, Stack, Text } from '../../core/src/index.ts';
-import { Notice } from '../../feedback/src/index.ts';
+import { Button, Panel, Row, Stack, Status, Text } from '../../core/src/index.ts';
 import { Checkbox, Field, Input } from '../../forms/src/index.ts';
 import { themeProps } from './theme.ts';
 
@@ -37,7 +36,9 @@ export const Dark: Story = {
               Include archived records
             </Field.Label>
           </Field.Root>
-          <Notice hasError>The refresh failed. Your current results remain available.</Notice>
+          <Status tone="negative" role="alert">
+            The refresh failed. Your current results remain available.
+          </Status>
           <Row>
             <Button variant="solid">Save changes</Button>
             <Button variant="outline">Cancel</Button>

@@ -1,10 +1,10 @@
-import { Button } from '@mechane-ai/elements';
-import { Notice } from '@mechane-ai/elements/feedback';
+import { toast } from '@mechane-ai/elements/feedback';
 import { createConsoleData, isStorageFailure, problemMessage } from '@mechane/console-data';
 import type { ConsoleData, ConsoleDataOwner, ViewerSession } from '@mechane/console-data';
 import {
   ConsoleShell,
   ConversationPlaceholder,
+  DeploymentListPlaceholder,
   EvidencePagePlaceholder,
   ManagedEvidenceListPlaceholder,
   ManagedFileListPlaceholder,
@@ -105,6 +105,10 @@ function workspacePlaceholder(selected: ConsoleLocation): ReactNode {
 
   if (selected.agent === undefined && selected.view === 'files') {
     return <ManagedFileListPlaceholder />;
+  }
+
+  if (selected.view === 'deployments') {
+    return <DeploymentListPlaceholder />;
   }
 
   return <ManagedListPlaceholder kind={selected.agent === undefined ? 'agents' : 'sessions'} />;
@@ -495,33 +499,50 @@ function WorkspaceContent({
     return unsubscribe;
   }, [data]);
 
-  return (
-    <>
-      {shouldOfferRecovery && (
-        <Notice>
-          {recovery.isPending
-            ? 'Reopening local storage. Your draft is kept.'
-            : 'Local storage needs to be reopened. Your draft is kept.'}{' '}
-          <Button onClick={recover} isPending={recovery.isPending} pendingLabel="Reopening…">
-            Reopen storage
-          </Button>
-          {recovery.problem !== undefined && <> {problemMessage(recovery.problem)}</>}
-        </Notice>
-      )}
-      {location.view === 'definition' ? (
-        <WorkspaceSettings data={data} session={session} workspace={data.workspace} />
-      ) : location.view === 'files' ? (
-        <WorkspaceFiles data={data} location={location} />
-      ) : location.agent === undefined && location.view === 'deployments' ? (
-        <WorkspaceDeployments data={data} location={location} />
-      ) : (
-        <ManagedScreen
-          key={JSON.stringify([location.agent, location.session, location.thread])}
-          data={data}
-          location={location}
-          navigate={navigate}
-        />
-      )}
-    </>
+  const triggerRecovery = useEffectEvent(() => recover());
+  const storageToastId = 'console-storage-recovery';
+
+  useEffect(() => {
+    if (!shouldOfferRecovery) {
+      toast.dismiss({ id: storageToastId });
+
+      return;
+    }
+
+    if (recovery.isPending) {
+      toast.loading({ id: storageToastId, title: 'Reopening local storage', description: 'Your draft is kept.' });
+
+      return;
+    }
+
+    toast.warning({
+      id: storageToastId,
+      title: 'Local storage needs to be reopened',
+      description: recovery.problem === undefined ? 'Your draft is kept.' : problemMessage(recovery.problem),
+      shouldPersist: true,
+      action: { label: 'Reopen storage', shouldDismiss: false, onClick: triggerRecovery },
+    });
+  }, [shouldOfferRecovery, recovery.isPending, recovery.problem]);
+
+  useEffect(
+    () => () => {
+      toast.dismiss({ id: storageToastId });
+    },
+    [],
+  );
+
+  return location.view === 'definition' ? (
+    <WorkspaceSettings data={data} session={session} workspace={data.workspace} />
+  ) : location.view === 'files' ? (
+    <WorkspaceFiles data={data} location={location} />
+  ) : location.agent === undefined && location.view === 'deployments' ? (
+    <WorkspaceDeployments data={data} location={location} />
+  ) : (
+    <ManagedScreen
+      key={JSON.stringify([location.agent, location.session, location.thread])}
+      data={data}
+      location={location}
+      navigate={navigate}
+    />
   );
 }

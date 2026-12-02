@@ -1,6 +1,6 @@
-import { Button, Muted, Stack, TextLink } from '@mechane-ai/elements';
+import { Button, Muted, Stack, Status, TextLink } from '@mechane-ai/elements';
 import { Details } from '@mechane-ai/elements/collections';
-import { Notice } from '@mechane-ai/elements/feedback';
+import { toast } from '@mechane-ai/elements/feedback';
 import { SettingsSection } from '@mechane-ai/elements/forms';
 import { PageLayout, ReadingColumn } from '@mechane-ai/elements/layout';
 import { browserAuthenticationMessage, completeBrowserAuthentication } from '@mechane/console-data';
@@ -26,7 +26,6 @@ export function WorkspaceSettings({
 }): ReactNode {
   const { hasPersistenceError } = useNavigationPreferences();
   const [isSigningOut, setSigningOut] = useState(false);
-  const [signOutFailure, setSignOutFailure] = useState<string>();
 
   function finishSignOut({ lifetime }: FinishSignOutInput): void {
     const authentication = completeBrowserAuthentication({
@@ -41,7 +40,7 @@ export function WorkspaceSettings({
       },
       (failure: unknown) => {
         lifetime.abort();
-        setSignOutFailure(browserAuthenticationMessage({ failure }));
+        toast.error({ title: 'Could not sign out', description: browserAuthenticationMessage({ failure }) });
         setSigningOut(false);
       },
     );
@@ -70,7 +69,9 @@ export function WorkspaceSettings({
         <Stack>
           <SettingsSection title="Workspace">
             <Details items={[{ label: 'Name', value: workspace.name }]} />
-            {hasPersistenceError && <Notice hasError>This browser could not save your pins and recent agents.</Notice>}
+            {hasPersistenceError && (
+              <Status tone="negative">This browser could not save your pins and recent agents.</Status>
+            )}
           </SettingsSection>
           <SettingsSection title="Account">
             <Details
@@ -88,7 +89,6 @@ export function WorkspaceSettings({
                 },
               ]}
             />
-            {signOutFailure !== undefined && <Notice hasError>{signOutFailure}</Notice>}
           </SettingsSection>
           <SettingsSection title="About">
             <Stack isCompact>

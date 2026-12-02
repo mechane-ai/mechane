@@ -78,7 +78,7 @@ The last bin has `"count": null`. The chart draws it hollow, not as zero.
 ## Check and draw it
 
 ```tsx
-import { Notice } from '@mechane-ai/elements/feedback';
+import { Status } from '@mechane-ai/elements';
 import { useState } from 'react';
 
 function AgentFigure({ input }: { readonly input: unknown }) {
@@ -86,7 +86,11 @@ function AgentFigure({ input }: { readonly input: unknown }) {
   const result = validateFigureSpec(input);
 
   if (result.kind === 'invalid') {
-    return <Notice hasError>{result.message}</Notice>;
+    return (
+      <Status tone="negative" role="alert">
+        {result.message}
+      </Status>
+    );
   }
 
   return <Figure spec={result.spec} selected={selected} onSelectedChange={(id) => setSelected(id)} />;

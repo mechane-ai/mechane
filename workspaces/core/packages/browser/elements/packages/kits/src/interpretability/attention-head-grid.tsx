@@ -5,8 +5,7 @@ import type { FigureProps } from '../../../charts/src/index.ts';
 import { AttentionMatrix } from '../../../charts/src/matrix/index.ts';
 import type { AttentionToken } from '../../../charts/src/matrix/index.ts';
 import { TokenLinks } from '../../../charts/src/text/index.ts';
-import { Button } from '../../../core/src/index.ts';
-import { Notice } from '../../../feedback/src/index.ts';
+import { Button, Status } from '../../../core/src/index.ts';
 import { spacing } from '../../../foundations/src/tokens.stylex.ts';
 import { repeatedFeatureId } from './features.ts';
 import type { InterpretabilityChangeDetails } from './features.ts';
@@ -125,7 +124,11 @@ export function AttentionHeadGrid({
     (isSelectedMissing ? `The selected head ${selected} is not among the heads.` : undefined);
 
   if (problem !== undefined) {
-    return <Notice hasError>{`${title}: ${problem}`}</Notice>;
+    return (
+      <Status tone="negative" role="alert">
+        {`${title}: ${problem}`}
+      </Status>
+    );
   }
 
   function markPair(id: string, event: Event | undefined): void {

@@ -4,8 +4,8 @@ import type { TreeNode } from '../../../charts/src/graph/index.ts';
 import { formatValue } from '../../../charts/src/index.ts';
 import type { ChartTone, FigureProps, FigureSelectionProps, ValueFormat } from '../../../charts/src/index.ts';
 import { Details } from '../../../collections/src/index.ts';
-import { Badge, Divider, Row, Stack, Text } from '../../../core/src/index.ts';
-import { EmptyState, Notice } from '../../../feedback/src/index.ts';
+import { Badge, Divider, Row, Stack, Status, Text } from '../../../core/src/index.ts';
+import { EmptyState } from '../../../feedback/src/index.ts';
 
 export type MilestoneKind = 'baseline' | 'result' | 'breakthrough' | 'counterexample' | 'decision';
 
@@ -114,13 +114,21 @@ export function MilestonePath({
   const ids = new Set(milestones.map((item) => item.id));
 
   if (ids.size !== milestones.length) {
-    return <Notice hasError>Milestones must have unique identifiers.</Notice>;
+    return (
+      <Status tone="negative" role="alert">
+        Milestones must have unique identifiers.
+      </Status>
+    );
   }
 
   const roots = milestones.filter((item) => item.parentId === null);
 
   if (roots.length !== 1) {
-    return <Notice hasError>MilestonePath requires exactly one root milestone (parentId: null).</Notice>;
+    return (
+      <Status tone="negative" role="alert">
+        MilestonePath requires exactly one root milestone (parentId: null).
+      </Status>
+    );
   }
 
   const nodes: ReadonlyArray<TreeNode> = milestones.map((item) => ({

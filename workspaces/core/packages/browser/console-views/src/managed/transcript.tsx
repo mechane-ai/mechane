@@ -1,7 +1,7 @@
-import { CopyValue, Row, Text, TextButton } from '@mechane-ai/elements';
+import { CopyValue, Row, Status, Text, TextButton } from '@mechane-ai/elements';
 import { Approval, Conversation, Message, MessageAction } from '@mechane-ai/elements/ai';
 import { Markdown } from '@mechane-ai/elements/content/markdown';
-import { EmptyState, Notice } from '@mechane-ai/elements/feedback';
+import { EmptyState } from '@mechane-ai/elements/feedback';
 import { useLayoutEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { ManagedTimestamp } from './timestamp.tsx';
@@ -153,7 +153,11 @@ function TranscriptEvent({
   }
 
   if (event.type === 'session.error') {
-    return <Notice hasError>{event.text.length === 0 ? title : event.text}</Notice>;
+    return (
+      <Status tone="negative" role="alert">
+        {event.text.length === 0 ? title : event.text}
+      </Status>
+    );
   }
 
   return (

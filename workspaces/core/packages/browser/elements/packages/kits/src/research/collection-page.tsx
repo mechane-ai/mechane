@@ -17,7 +17,7 @@ import type {
   LocalTableQuery,
 } from '../../../collections/src/index.ts';
 import { SectionHeading } from '../../../core/src/index.ts';
-import { AsyncRegion, Notice } from '../../../feedback/src/index.ts';
+import { AsyncRegion, EmptyState } from '../../../feedback/src/index.ts';
 import { SegmentedControl } from '../../../forms/src/index.ts';
 import { CollectionLayout, PageInset, PageLayout, Workbench } from '../../../layout/src/index.ts';
 
@@ -188,7 +188,7 @@ function useCollectionFrame<Row extends object>({
 
   const failureContent = failure ?? (
     <PageInset>
-      <Notice hasError>Could not load {title.toLowerCase()}.</Notice>
+      <EmptyState role="alert" title={`Could not load ${title.toLowerCase()}.`} />
     </PageInset>
   );
 

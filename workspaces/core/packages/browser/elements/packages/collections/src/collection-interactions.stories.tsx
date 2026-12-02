@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Button, Row, SectionHeading, Stack } from '../../core/src/index.ts';
-import { AsyncRegion, Notice } from '../../feedback/src/index.ts';
+import { AsyncRegion, EmptyState } from '../../feedback/src/index.ts';
 import { PageLayout } from '../../layout/src/index.ts';
 import { useCommandShortcuts } from '../../navigation/src/commands/index.ts';
 import { CollectionToolbar } from './collection-controls.tsx';
@@ -95,7 +95,9 @@ function CollectionExample({ state = 'ready', hasNavigation = false }: Collectio
             placeholder={<DataTablePlaceholder caption="Records" columns={columns} />}
           >
             {state === 'failed' ? (
-              <Notice hasError>The application supplies its recovery action here.</Notice>
+              <EmptyState role="alert" title="Unable to load">
+                The application supplies its recovery action here.
+              </EmptyState>
             ) : (
               <TableQueryFrame search filters>
                 <DataTable
