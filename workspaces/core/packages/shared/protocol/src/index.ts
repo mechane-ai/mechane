@@ -77,6 +77,7 @@ export {
   ConnectionNotFound,
   ConnectionLimitReached,
   ToolGrantInvalid,
+  type NotificationConflict,
 } from './errors/errors.ts';
 /**
  * Standalone @mechane/client callers can distinguish archived mechs and exhausted sandbox capacity from transport
@@ -91,6 +92,8 @@ export {
   SandboxCapacityReached,
   SandboxDisabled,
   TurnNotFound,
+  type ModelInvalid,
+  type TurnEnded,
 } from './errors/mech.errors.ts';
 /**
  * Standalone @mechane/client callers can inspect a failed artifact read without receiving its upstream body.
@@ -99,13 +102,11 @@ export {
  */
 export { ReleaseSourceUnavailable } from './errors/release-source.errors.ts';
 /**
- * The emitted client declaration names the remaining concrete failures through the public protocol module.
+ * The standalone client declaration names evidence failures through the public protocol module.
  *
  * @public
  */
 export type { EvidenceNotFound, EvidenceUnavailable } from './errors/evidence.errors.ts';
-export type { NotificationConflict } from './errors/errors.ts';
-export type { ModelInvalid, TurnEnded } from './errors/mech.errors.ts';
 
 export type { FailureCodec } from './errors/types.ts';
 
