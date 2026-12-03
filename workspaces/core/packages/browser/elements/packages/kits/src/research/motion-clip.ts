@@ -1,45 +1,16 @@
 import { invalidMotion } from './motion-error.tsx';
-
-export type MotionBounds = readonly [number, number, number, number];
-export type MotionPoint = readonly [tick: number, horizontal: number, vertical: number];
-
-export type MotionTrack = {
-  readonly id: string;
-  readonly label: string;
-  readonly points: ReadonlyArray<MotionPoint>;
-  readonly end: number;
-  readonly notes?: ReadonlyArray<readonly [number, string]>;
-};
-
-export type MotionArm = {
-  readonly label: string;
-  readonly tracks: ReadonlyArray<MotionTrack>;
-  readonly regions?: ReadonlyArray<{ readonly label: string; readonly bounds: MotionBounds }>;
-  readonly metrics?: ReadonlyArray<{
-    readonly label: string;
-    readonly values: ReadonlyArray<readonly [number, number]>;
-  }>;
-};
-
-export type MotionMoment = {
-  readonly id: string;
-  readonly label: string;
-  readonly tick: number;
-  readonly detail?: string;
-};
-
-export type MotionClip = {
-  readonly version: 1;
-  readonly title: string;
-  readonly first: number;
-  readonly last: number;
-  readonly hz: number;
-  readonly speed: number;
-  readonly bounds: MotionBounds;
-  readonly arms: ReadonlyArray<MotionArm>;
-  readonly moments: ReadonlyArray<MotionMoment>;
-  readonly source?: unknown;
-};
+import type {
+  MotionArm,
+  MotionBounds,
+  MotionClip,
+  MotionMoment,
+  MotionNote,
+  MotionPoint,
+  MotionTrack,
+  MotionView,
+} from './motion-types.ts';
+import { motionZoomLevels } from './motion-types.ts';
+import { normalizeMotionView } from './motion-view.ts';
 
 const limits = {
   text: 4096,
@@ -144,15 +115,16 @@ export function parseMotionClip(input: unknown): MotionClip {
 
   function series<T>(
     value: unknown,
-    width: number,
+    width: number | readonly [number, number],
     read: (at: number, row: ReadonlyArray<unknown>) => T,
   ): ReadonlyArray<T> {
+    const [minWidth, maxWidth] = typeof width === 'number' ? [width, width] : width;
     const rows = list(value, budget.remaining, 1);
     budget.remaining -= rows.length;
     let previous = Number.NEGATIVE_INFINITY;
 
     return rows.map((item) => {
-      const row = list(item, width, width);
+      const row = list(item, maxWidth, minWidth);
       const at = tick(row[0]);
 
       requireValue(at > previous, 'Sample ticks must increase within each series.');
@@ -182,7 +154,17 @@ export function parseMotionClip(input: unknown): MotionClip {
       const notes =
         track['notes'] === undefined
           ? []
-          : series<readonly [number, string]>(track['notes'], widths.pair, (at, row) => [at, text(row[1])]);
+          : series<MotionNote>(track['notes'], [widths.pair, widths.point], (at, row) => {
+              const label = text(row[1]);
+
+              if (row.length === widths.pair) {
+                return [at, label];
+              }
+
+              const pair = list(row[2], widths.pair, widths.pair);
+
+              return [at, label, [number(pair[0]), number(pair[1])]];
+            });
 
       return { id: text(track['id']), label: text(track['label']), points, end, notes };
     });
@@ -222,6 +204,57 @@ export function parseMotionClip(input: unknown): MotionClip {
     return { label: text(entry['label']), tracks, regions, metrics };
   }
 
+  const arms = list(data['arms'], limits.arms, 1).map(arm);
+
+  function preset(setting: unknown): MotionView {
+    const fields = record(setting);
+    const zoom = motionZoomLevels.find((level) => level === fields['zoom']);
+
+    requireValue(fields['zoom'] === undefined || zoom !== undefined, 'Moment zoom must be a listed level.');
+
+    const field = fields['selected'];
+    const selected = field === null || field === undefined ? null : record(field);
+    const metric = fields['metric'];
+
+    function toggle(name: string, isDefaultOn: boolean): boolean {
+      const value = fields[name];
+
+      if (value === undefined) {
+        return isDefaultOn;
+      }
+
+      if (typeof value !== 'boolean') {
+        return invalidMotion('Moment layer settings must be true or false.');
+      }
+
+      return value;
+    }
+
+    const parsed = normalizeMotionView(
+      { arms },
+      {
+        selected: selected === null ? null : { arm: integer(selected['arm']), id: text(selected['id']) },
+        zoom: zoom ?? 1,
+        isFollowing: toggle('isFollowing', false),
+        showTrails: toggle('showTrails', true),
+        showRegions: toggle('showRegions', true),
+        ...(metric === undefined ? {} : { metric: text(metric) }),
+      },
+    );
+
+    requireValue(
+      selected === null || parsed.selected !== null,
+      'Moment selection must name an existing track and arm.',
+    );
+    requireValue(
+      fields['isFollowing'] !== true || parsed.isFollowing,
+      'Following a moment needs an actor and a zoomed camera.',
+    );
+    requireValue(metric === undefined || parsed.metric === metric, 'Moment metric must name a recorded measure.');
+
+    return parsed;
+  }
+
   const moments = list(data['moments'], limits.moments).map((item): MotionMoment => {
     const moment = record(item);
     const detail = moment['detail'];
@@ -230,6 +263,7 @@ export function parseMotionClip(input: unknown): MotionClip {
       id: text(moment['id']),
       label: text(moment['label']),
       tick: tick(moment['tick']),
+      ...(moment['view'] === undefined ? {} : { view: preset(moment['view']) }),
       ...(detail === undefined ? {} : { detail: text(detail) }),
     };
   });
@@ -247,7 +281,7 @@ export function parseMotionClip(input: unknown): MotionClip {
     hz,
     speed,
     bounds: bounds(data['bounds']),
-    arms: list(data['arms'], limits.arms, 1).map(arm),
+    arms,
     moments,
     source: data['source'],
   };

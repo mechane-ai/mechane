@@ -4,10 +4,16 @@ import { PlaybackBar, TimelineScrubber } from '../../../content/src/index.ts';
 import { Button, Row, Stack, Text } from '../../../core/src/index.ts';
 import { SelectControl } from '../../../forms/src/index.ts';
 import { useVisibleMotion } from '../../../foundations/src/visible-motion.ts';
+import { MotionHistory, MotionInspection } from './motion-inspection.tsx';
 import { defaultMotionLabels, MotionScene } from './motion-scene.tsx';
 import type { MotionSceneProps } from './motion-scene.tsx';
+import type { MotionMoment, MotionView } from './motion-types.ts';
+import { defaultMotionView, inspectedMetric, normalizeMotionView } from './motion-view.ts';
 
 export type MotionFigureProps = MotionSceneProps & {
+  readonly scene?: ReactNode;
+  readonly speed?: number | undefined;
+  readonly onSpeedChange?: ((speed: number) => void) | undefined;
   readonly onTickChange: (tick: number) => void;
   readonly isPlaying?: boolean;
   readonly onPlayingChange?: (isPlaying: boolean) => void;
@@ -16,6 +22,11 @@ export type MotionFigureProps = MotionSceneProps & {
 /** Play only on request. Pause on every seek and when the reader enables reduced motion. */
 export function MotionFigure({
   clip,
+  scene,
+  speed: givenSpeed,
+  onSpeedChange,
+  view: controlledView,
+  onViewChange,
   tick,
   onTickChange,
   isPlaying: controlled,
@@ -27,7 +38,32 @@ export function MotionFigure({
 }: MotionFigureProps): ReactNode {
   const labels = { ...defaultMotionLabels, ...given };
   const [isLocallyPlaying, setPlaying] = useState(false);
-  const [speed, setSpeed] = useState(clip.speed);
+  const [localSpeed, setSpeed] = useState(clip.speed);
+  const speed = givenSpeed ?? localSpeed;
+  const [localView, setLocalView] = useState<MotionView>(defaultMotionView);
+  const view = useMemo(() => normalizeMotionView(clip, controlledView ?? localView), [clip, controlledView, localView]);
+  const metric = inspectedMetric(clip, view);
+
+  function changeView(next: MotionView) {
+    if (controlledView === undefined) {
+      setLocalView(next);
+    }
+
+    onViewChange?.(next);
+
+    if (next.selected?.id !== view.selected?.id || next.selected?.arm !== view.selected?.arm) {
+      play(false);
+    }
+  }
+
+  function changeSpeed(next: number) {
+    if (givenSpeed === undefined) {
+      setSpeed(next);
+    }
+
+    onSpeedChange?.(next);
+  }
+
   const isPlaying = controlled ?? isLocallyPlaying;
   const { ref, isActive } = useVisibleMotion(isPlaying, true);
   const markers = useMemo(() => clip.moments.map(({ id, label, tick: position }) => ({ id, label, position })), [clip]);
@@ -48,6 +84,14 @@ export function MotionFigure({
   function seek(next: number) {
     play(false);
     onTickChange(Math.min(clip.last, Math.max(clip.first, next)));
+  }
+
+  function chooseMoment(moment: MotionMoment) {
+    seek(moment.tick);
+
+    if (moment.view !== undefined) {
+      changeView(normalizeMotionView(clip, moment.view));
+    }
   }
 
   const pause = useEffectEvent(() => play(false));
@@ -111,15 +155,29 @@ export function MotionFigure({
   return (
     <div ref={ref}>
       <Stack isCompact>
-        <MotionScene
-          isGuided={isGuided}
-          clip={clip}
-          tick={tick}
-          isInspecting={isInspecting}
-          locale={locale}
-          labels={labels}
-        />
+        {scene ?? (
+          <MotionScene
+            view={view}
+            onViewChange={changeView}
+            isGuided={isGuided}
+            clip={clip}
+            tick={tick}
+            isInspecting={isInspecting}
+            locale={locale}
+            labels={labels}
+          />
+        )}
+        {isInspecting && (
+          <MotionInspection
+            hasMap={scene === undefined || scene === null}
+            clip={clip}
+            view={view}
+            onChange={changeView}
+            labels={labels}
+          />
+        )}
         <TimelineScrubber
+          backdrop={isInspecting && metric !== undefined ? <MotionHistory clip={clip} metric={metric} /> : undefined}
           label={labels.tick}
           min={clip.first}
           max={clip.last}
@@ -127,14 +185,20 @@ export function MotionFigure({
           markers={markers}
           onValueChange={seek}
           onScrubStart={() => play(false)}
-          onMarkerSelect={() => play(false)}
+          onMarkerSelect={(marker) => {
+            const moment = clip.moments.find((item) => item.id === marker.id);
+
+            if (moment !== undefined) {
+              chooseMoment(moment);
+            }
+          }}
           formatValue={(value) => format.format(value)}
         />
         <PlaybackBar
           isPlaying={isPlaying}
           onPlayingChange={play}
           speed={speed}
-          onSpeedChange={setSpeed}
+          onSpeedChange={changeSpeed}
           onStepBackward={() => seek(tick - 1)}
           onStepForward={() => seek(tick + 1)}
           isDisabled={clip.first === clip.last}
@@ -145,7 +209,7 @@ export function MotionFigure({
               <Button
                 key={moment.id}
                 variant={moment === active ? 'outline' : 'ghost'}
-                onClick={() => seek(moment.tick)}
+                onClick={() => chooseMoment(moment)}
               >
                 {moment.label}
               </Button>
@@ -164,7 +228,7 @@ export function MotionFigure({
               const moment = clip.moments.find((item) => item.id === id);
 
               if (moment !== undefined) {
-                seek(moment.tick);
+                chooseMoment(moment);
               }
             }}
           />

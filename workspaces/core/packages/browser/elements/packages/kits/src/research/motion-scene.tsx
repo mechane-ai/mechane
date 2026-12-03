@@ -1,13 +1,15 @@
 import * as stylex from '@stylexjs/stylex';
-import { useState } from 'react';
+import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
+import { ChartSeriesMarker } from '../../../charts/src/index.ts';
 import { automaticTone, FigureFrame, SpatialLayer } from '../../../charts/src/plot/index.ts';
 import { Row, Stack, Text } from '../../../core/src/index.ts';
 import { SelectControl } from '../../../forms/src/index.ts';
 import { spacing } from '../../../foundations/src/tokens.stylex.ts';
-import type { MotionClip } from './motion-clip.ts';
 import { InvalidTick } from './motion-error.tsx';
 import { motionSceneAt } from './motion-frame.ts';
+import type { MotionClip, MotionView } from './motion-types.ts';
+import { defaultMotionView, inspectedMetric, motionCamera, normalizeMotionView } from './motion-view.ts';
 
 const styles = stylex.create({
   arms: {
@@ -21,6 +23,11 @@ const styles = stylex.create({
 
 export type MotionLabels = {
   readonly tick: string;
+  readonly metric: string;
+  readonly zoom: string;
+  readonly follow: string;
+  readonly trails: string;
+  readonly regions: string;
   readonly start: string;
   readonly moment: string;
   readonly actor: string;
@@ -31,6 +38,11 @@ export type MotionLabels = {
 
 export const defaultMotionLabels: MotionLabels = {
   tick: 'Tick',
+  metric: 'Metric history',
+  zoom: 'Zoom',
+  follow: 'Follow actor',
+  trails: 'Trails',
+  regions: 'Regions',
   start: 'Start',
   moment: 'Jump to moment',
   actor: 'Inspect actor',
@@ -41,6 +53,8 @@ export const defaultMotionLabels: MotionLabels = {
 
 export type MotionSceneProps = {
   readonly clip: MotionClip;
+  readonly view?: MotionView | undefined;
+  readonly onViewChange?: ((view: MotionView) => void) | undefined;
   readonly tick: number;
   readonly isInspecting?: boolean;
   readonly isGuided?: boolean;
@@ -50,6 +64,8 @@ export type MotionSceneProps = {
 
 function Arm({
   frame,
+  view,
+  onSelect,
   arm,
   isCompact,
   index,
@@ -57,7 +73,11 @@ function Arm({
   isInspecting,
   format,
   labels,
+  metric,
 }: {
+  readonly metric: string | undefined;
+  readonly view: MotionView;
+  readonly onSelect: (id: string | null) => void;
   readonly frame: ReturnType<typeof motionSceneAt>[number];
   readonly isCompact: boolean;
   readonly arm: MotionClip['arms'][number];
@@ -67,8 +87,7 @@ function Arm({
   readonly format: Intl.NumberFormat;
   readonly labels: MotionLabels;
 }): ReactNode {
-  const [choice, select] = useState<string | null>(null);
-  const selected = isInspecting ? choice : null;
+  const selected = view.selected?.arm === index ? view.selected.id : null;
   const actor = frame.actors.find((point) => point.id === selected);
   const start = arm.tracks.length === 1 ? arm.tracks[0]?.points[0] : undefined;
 
@@ -79,34 +98,43 @@ function Arm({
       </Text>
     );
 
+  const shown = isInspecting ? frame.metrics.filter((entry) => entry.label === metric) : frame.metrics.slice(0, 2);
   const canInspect = isInspecting && arm.tracks.length > 0;
 
-  const description = [
-    frame.label,
-    ...frame.regions.map((region) => region.label),
-    ...frame.actors.map((point) => `${point.label} (${format.format(point.x)}, ${format.format(point.y)})`),
-  ].join(', ');
+  const description = isInspecting
+    ? arm.label
+    : [
+        frame.label,
+        ...frame.regions.map((region) => region.label),
+        ...frame.actors.map((point) => `${point.label} (${format.format(point.x)}, ${format.format(point.y)})`),
+      ].join(', ');
 
   return (
     <Stack isCompact>
       <Row shouldSpaceBetween>
-        <Text>
-          <strong>{frame.label}</strong>
-        </Text>
-        {frame.metrics.map(({ label, value }) => (
+        <Row>
+          <ChartSeriesMarker tone={automaticTone(index)} />
+          <Text>
+            <strong>{frame.label}</strong>
+          </Text>
+        </Row>
+        {shown.map(({ label, value }) => (
           <Text key={label}>
             {label} <strong>{value === null ? '—' : format.format(value)}</strong>
           </Text>
         ))}
       </Row>
       <SpatialLayer
+        destination={actor?.note?.[2]}
         isCompact={isCompact}
         origin={start === undefined ? undefined : { x: start[1], y: start[2], label: labels.start }}
         locale={format.resolvedOptions().locale}
         isDense={arm.tracks.length > 6}
         bounds={bounds}
         label={description}
-        regions={frame.regions}
+        regions={view.showRegions ? frame.regions : []}
+        showTrails={view.showTrails}
+        onSelectedChange={isInspecting ? onSelect : undefined}
         points={frame.actors}
         tone={automaticTone(index)}
         shape={index % 2 === 0 ? 'circle' : 'diamond'}
@@ -122,7 +150,7 @@ function Arm({
               label: `${label} · ${value}`,
             }))}
             value={selected}
-            onValueChange={select}
+            onValueChange={onSelect}
           />
           {selected !== null && (
             <Text variant="caption">
@@ -141,6 +169,8 @@ function Arm({
 /** Draw one frame at an integer tick. Posters, movies and interactive playback share this rendering. */
 export function MotionScene({
   clip,
+  view: controlled,
+  onViewChange,
   tick,
   isInspecting = false,
   isGuided = false,
@@ -150,11 +180,28 @@ export function MotionScene({
   const labels = { ...defaultMotionLabels, ...given };
   const format = new Intl.NumberFormat(locale, { maximumFractionDigits: 6 });
 
+  const [local, setLocal] = useState<MotionView>(defaultMotionView);
+  const view = useMemo(() => normalizeMotionView(clip, controlled ?? local), [clip, controlled, local]);
+
   if (!Number.isSafeInteger(tick) || tick < clip.first || tick > clip.last) {
     return <InvalidTick title={clip.title} locale={locale} first={clip.first} last={clip.last} />;
   }
 
+  const metric = inspectedMetric(clip, view);
   const frames = motionSceneAt(clip, tick);
+  const selected = view.selected;
+  const actor = selected === null ? undefined : frames[selected.arm]?.actors.find((item) => item.id === selected.id);
+  const camera = motionCamera(clip.bounds, view, actor);
+
+  function select(arm: number, id: string | null) {
+    const next = { ...view, selected: id === null ? null : { arm, id }, isFollowing: id !== null && view.isFollowing };
+
+    if (controlled === undefined) {
+      setLocal(next);
+    }
+
+    onViewChange?.(next);
+  }
 
   return (
     <FigureFrame
@@ -175,8 +222,11 @@ export function MotionScene({
               key={arm.label}
               isCompact={isGuided}
               arm={arm}
+              metric={metric}
               index={index}
-              bounds={clip.bounds}
+              view={view}
+              onSelect={(id) => select(index, id)}
+              bounds={camera}
               frame={frame}
               isInspecting={isInspecting}
               format={format}

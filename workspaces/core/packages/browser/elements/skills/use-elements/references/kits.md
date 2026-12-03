@@ -202,3 +202,13 @@ to play.
   pairs. Inspection shows the latest note at or before the selected tick. Use `isGuided` when adjacent prose already
   offers the named jumps. It keeps a pair side by side. Use `MotionScene` at explicit ticks for stills and movies and
   `motionSceneAt` for matching data. A position with `sampled: false` is an estimate.
+
+The inspection view selects one actor by arm index and track ID. Pick a mark on the map, choose from the actor list, or
+focus the map and use an arrow key followed by Enter. Zoom and follow keep comparison arms on one camera. Turning off
+trails or regions changes presentation. An optional third note field gives an observed destination as `[x, y]`. The
+dashed segment connects the selected actor to that destination.
+
+Use `MotionFigure` with `view` and `onViewChange` when a host shares camera or selection state. A moment may supply
+`view` to restore a measured actor, camera and metric when activated. The metric history shares the timeline rail and
+preserves measured changes as steps. `readMotionLocation` and `writeMotionLocation` round-trip the selected tick and
+inspection settings. Reuse `NativeMotionFigure` and its verified mapping when the same window has recorded footage.

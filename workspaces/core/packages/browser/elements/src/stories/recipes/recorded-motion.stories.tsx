@@ -30,6 +30,7 @@ const recording = {
             [340, 17, 8],
           ],
           end: 340,
+          notes: [[120, 'Travel to the survey endpoint', [17, 8]]],
         },
       ],
       regions: [{ label: 'Survey', bounds: [2, 4, 10, 12] }],
@@ -46,7 +47,13 @@ const recording = {
   ],
   moments: [
     { id: 'edge', label: 'At boundary', tick: 200 },
-    { id: 'exit', label: 'Outside', tick: 201, detail: 'Beacon B leaves the survey area.' },
+    {
+      id: 'exit',
+      label: 'Outside',
+      tick: 201,
+      view: { selected: { arm: 1, id: 'b' }, zoom: 2, isFollowing: true },
+      detail: 'Beacon B leaves the survey area.',
+    },
   ],
 };
 

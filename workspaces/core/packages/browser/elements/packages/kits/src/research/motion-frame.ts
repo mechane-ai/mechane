@@ -1,5 +1,5 @@
-import type { MotionClip, MotionPoint, MotionTrack } from './motion-clip.ts';
 import { invalidMotion } from './motion-error.tsx';
+import type { MotionClip, MotionPoint, MotionTrack } from './motion-types.ts';
 
 const halves = 2;
 const steps = 12;

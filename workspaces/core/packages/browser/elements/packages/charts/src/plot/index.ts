@@ -110,3 +110,4 @@ export type { TickInput, TimeTickInput } from './ticks.ts';
 export { linearTicks, logTicks, scaleTicks, symlogTicks, timeTicks } from './ticks.ts';
 export { SpatialLayer } from './spatial-layer.tsx';
 export type { SpatialLayerProps } from './spatial-layer.tsx';
+export { StepHistory } from './step-history.tsx';

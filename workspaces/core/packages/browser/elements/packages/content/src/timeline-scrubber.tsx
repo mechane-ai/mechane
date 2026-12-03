@@ -22,6 +22,8 @@ export type TimelineMarker = {
 export type TimelineScrubberChangeDetails = ChangeDetails<'scrub' | 'step-key' | 'marker' | 'imperative'>;
 
 export type TimelineScrubberProps = {
+  /** An optional background plot covering the same linear domain as the scrub rail. */
+  readonly backdrop?: ReactNode;
   readonly value: number;
   readonly max: number;
   readonly min?: number;
@@ -109,6 +111,8 @@ const styles = stylex.create({
     'userSelect': 'none',
     ':is([data-disabled])': { opacity: controls.disabledOpacity },
   },
+  backdrop: { position: 'relative', height: 56, pointerEvents: 'none' },
+  playhead: { position: 'absolute', top: 0, bottom: 0, width: 1, backgroundColor: colors.ink },
   slider: {
     'position': 'relative',
     'display': 'flex',
@@ -171,10 +175,11 @@ const styles = stylex.create({
     transitionDuration: '0ms',
   },
   insetOffset: (insetInlineStart: string) => ({ insetInlineStart }),
+  railArea: { position: 'relative' },
   markersLayer: {
     position: 'absolute',
     insetBlock: 0,
-    insetInline: THUMB_HALF,
+    insetInline: 0,
     zIndex: MARKER_LAYER_Z_INDEX,
     pointerEvents: 'none',
   },
@@ -546,6 +551,7 @@ const timelineScrubber = definePrimitive({
  * dragging, and `@mechane-ai/elements/agent` inspection while leaving playback timing to the caller.
  */
 export function TimelineScrubber({
+  backdrop,
   value,
   max,
   min = 0,
@@ -814,43 +820,51 @@ export function TimelineScrubber({
       ...stylex.props(styles.root, xstyle),
       children: (
         <>
-          {sliderElement}
-          {sortedMarkers.length > 0 && (
-            <div {...stylex.props(styles.markersLayer)}>
-              {sortedMarkers.map(({ marker, position }) => {
-                const markerPercent = span > 0 ? fractionOf(position, { min: safeMin, max: safeMax }) * 100 : 0;
-                const tone: TimelineMarkerTone = marker.tone ?? 'neutral';
-
-                return (
-                  <button
-                    key={marker.id}
-                    type="button"
-                    tabIndex={-1}
-                    data-marker-id={marker.id}
-                    aria-label={marker.label}
-                    title={marker.label}
-                    disabled={isDisabled}
-                    onClick={(event) => {
-                      if (handledMarkerClickRef.current === marker.id) {
-                        handledMarkerClickRef.current = null;
-
-                        return;
-                      }
-
-                      if (isDisabled || span <= 0) {
-                        return;
-                      }
-
-                      scrubber.api.activateMarker(marker, position, event.nativeEvent);
-                    }}
-                    {...stylex.props(styles.markerButton, styles.insetOffset(`${markerPercent}%`))}
-                  >
-                    <span aria-hidden {...stylex.props(styles.markerPip, markerToneStyles[tone])} />
-                  </button>
-                );
-              })}
+          {backdrop !== undefined && (
+            <div aria-hidden {...stylex.props(styles.backdrop)}>
+              {backdrop}
+              <span {...stylex.props(styles.playhead, styles.insetOffset(`${progressPercent}%`))} />
             </div>
           )}
+          <div {...stylex.props(styles.railArea)}>
+            {sliderElement}
+            {sortedMarkers.length > 0 && (
+              <div {...stylex.props(styles.markersLayer)}>
+                {sortedMarkers.map(({ marker, position }) => {
+                  const markerPercent = span > 0 ? fractionOf(position, { min: safeMin, max: safeMax }) * 100 : 0;
+                  const tone: TimelineMarkerTone = marker.tone ?? 'neutral';
+
+                  return (
+                    <button
+                      key={marker.id}
+                      type="button"
+                      tabIndex={-1}
+                      data-marker-id={marker.id}
+                      aria-label={marker.label}
+                      title={marker.label}
+                      disabled={isDisabled}
+                      onClick={(event) => {
+                        if (handledMarkerClickRef.current === marker.id) {
+                          handledMarkerClickRef.current = null;
+
+                          return;
+                        }
+
+                        if (isDisabled || span <= 0) {
+                          return;
+                        }
+
+                        scrubber.api.activateMarker(marker, position, event.nativeEvent);
+                      }}
+                      {...stylex.props(styles.markerButton, styles.insetOffset(`${markerPercent}%`))}
+                    >
+                      <span aria-hidden {...stylex.props(styles.markerPip, markerToneStyles[tone])} />
+                    </button>
+                  );
+                })}
+              </div>
+            )}
+          </div>
         </>
       ),
     },

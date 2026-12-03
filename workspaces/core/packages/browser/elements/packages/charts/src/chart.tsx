@@ -340,7 +340,7 @@ const chart = definePrimitive({
           show(id, { reason, event });
 
           isHovering = event.pointerType === 'mouse';
-        } else if (reason === 'item-hover' && isHovering) {
+        } else if (isHovering || reason === 'item-press') {
           show(null, { reason, event });
 
           isHovering = false;

@@ -61,7 +61,9 @@ Check 360 pixels wide, a tablet width and a wide desktop.
 
 - For recorded motion, seek forward and backward across a measured change. Check its exact tick, including on the
   keyboard. Drag during playback, leave the viewport and enable reduced motion while playing. The paused frame must stay
-  readable and the controls must keep their place. Compare the same tick in the poster and the player.
+  readable and the controls must keep their place. Compare the same tick in the poster and the player. In Inspect,
+  select an actor by pointer and keyboard, scrub its metric history, reopen the shared view, and verify that all arms
+  share the camera.
 
 ## 5. Honest content
 

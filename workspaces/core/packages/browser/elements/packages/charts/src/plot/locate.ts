@@ -1,5 +1,7 @@
 import type { ChartPoint } from '../chart.tsx';
 
+const SQUARED = 2;
+
 /** Where a mark sits in the plot's drawn pixels. */
 export type MarkPosition = { readonly id: string; readonly x: number; readonly y: number };
 
@@ -12,26 +14,36 @@ export function locateNearest({
   width,
   height,
   axis = 'both',
+  maxDistance,
 }: {
   readonly marks: ReadonlyArray<MarkPosition>;
   /** The size the marks were laid out in. The pointer arrives in rendered pixels and is rescaled to it. */
   readonly width: number;
   readonly height: number;
+  /** Largest hit distance in rendered CSS pixels. */
+  readonly maxDistance?: number;
   readonly axis?: 'x' | 'y' | 'both' | undefined;
 }): (point: ChartPoint) => string | undefined {
   return (point) => {
-    const x = (point.x / point.width) * width;
-    const y = (point.y / point.height) * height;
+    const scaleX = point.width / width;
+    const scaleY = point.height / height;
 
-    const distances = marks.map((mark) => {
-      const dx = axis === 'y' ? 0 : mark.x - x;
-      const dy = axis === 'x' ? 0 : mark.y - y;
+    const hit: { distance: number; id: string | undefined } = {
+      distance: (maxDistance ?? Number.POSITIVE_INFINITY) ** SQUARED,
+      id: undefined,
+    };
 
-      return dx * dx + dy * dy;
-    });
+    for (const mark of marks) {
+      const dx = axis === 'y' ? 0 : mark.x * scaleX - point.x;
+      const dy = axis === 'x' ? 0 : mark.y * scaleY - point.y;
+      const distance = dx * dx + dy * dy;
 
-    const nearest = distances.indexOf(Math.min(...distances));
+      if (distance <= hit.distance) {
+        hit.distance = distance;
+        hit.id = mark.id;
+      }
+    }
 
-    return marks[nearest]?.id;
+    return hit.id;
   };
 }
