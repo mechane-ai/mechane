@@ -1,3 +1,5 @@
+import { Text } from '@mechane-ai/elements';
+import { PageInset, PageLayout } from '@mechane-ai/elements/layout';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { ResearchHistory } from '../../../recipes/research-history.tsx';
 
@@ -10,46 +12,53 @@ const meta = {
 
 export default meta;
 
-const QUESTION_AT = Date.UTC(2026, 10, 20, 9);
-const COMPARISON_AT = Date.UTC(2026, 10, 21, 10);
-const DECISION_AT = Date.UTC(2026, 10, 21, 14);
+const OPENING_DECISION_AT = Date.UTC(2026, 10, 20, 9);
+const ENDGAME_DECISION_AT = Date.UTC(2026, 10, 21, 14);
+
+function openStory(href: string): void {
+  globalThis.location.assign(href);
+}
 
 export const Example: StoryObj<typeof meta> = {
   args: {
-    lanes: [
-      { id: 'coordination', label: 'Discussion', tone: 'series1' },
-      { id: 'evidence', label: 'Evidence', tone: 'series2' },
-    ],
+    title: 'Research decisions',
+    lanes: [{ id: 'decisions', label: 'Policy lab' }],
     events: [
       {
-        id: 'comparison-task',
-        laneId: 'coordination',
-        label: 'Check the opening change',
-        start: QUESTION_AT,
-        end: DECISION_AT,
-        href: 'https://example.com/threads/opening-change',
-        linkLabel: 'Open the comparison task',
+        id: 'opening',
+        laneId: 'decisions',
+        label: 'Keep the incumbent opening',
+        start: OPENING_DECISION_AT,
+        href: './iframe.html?id=recipes-research-history--opening-thread&viewMode=story',
       },
       {
-        id: 'paired-results',
-        laneId: 'evidence',
-        label: 'Paired game results posted',
-        start: COMPARISON_AT,
-        href: 'https://example.com/comparisons/paired-game-results',
-        linkLabel: 'Open the paired game results',
-      },
-      {
-        id: 'decision-reply',
-        laneId: 'coordination',
-        label: 'Keep the incumbent',
-        start: DECISION_AT,
-        href: 'https://example.com/threads/opening-change#decision',
-        linkLabel: 'Read the decision reply',
+        id: 'endgame',
+        laneId: 'decisions',
+        label: 'Retest the endgame candidate',
+        start: ENDGAME_DECISION_AT,
+        href: './iframe.html?id=recipes-research-history--endgame-thread&viewMode=story',
       },
     ],
-    artifacts: [
-      { id: 'incumbent', parentIds: [], label: 'Incumbent', kind: 'baseline' },
-      { id: 'opening-change', parentIds: ['incumbent'], label: 'Opening change', kind: 'branch' },
-    ],
+    openSource: openStory,
   },
+};
+
+export const OpeningThread: StoryObj = {
+  render: () => (
+    <PageLayout title="Opening comparison">
+      <PageInset>
+        <Text>Keep the incumbent opening. The candidate turned one win into a draw in the paired comparison.</Text>
+      </PageInset>
+    </PageLayout>
+  ),
+};
+
+export const EndgameThread: StoryObj = {
+  render: () => (
+    <PageLayout title="Endgame comparison">
+      <PageInset>
+        <Text>Retest the candidate. Two series are still missing from the endgame comparison.</Text>
+      </PageInset>
+    </PageLayout>
+  ),
 };

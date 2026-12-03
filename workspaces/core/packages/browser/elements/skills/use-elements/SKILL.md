@@ -78,10 +78,10 @@ persistence and every asynchronous operation.
 - **Workspace dashboard.** Look up `workspace-report` for linked charts, metrics and a drill-down table inside a
   persistent shell. Look up `workspace-files` for loading, empty and detail views, or `session-timeline` for agent
   activity. Each recipe's catalog entry names a runnable Storybook example.
-- **Research history.** Look up `research-history` for a full-width `EventStrip`, native links for evidence and a
-  `LineageGraph` for recorded artifact parents. Use source IDs and timestamps. Show posts as points and give bars a
-  duration only when the source supplies both endpoints. Keep existing rows visible during history reads and show when
-  older results are still missing.
+- **Research history.** Start with `research-history` for one kind of event on a full-width `EventStrip`. Use source IDs
+  and timestamps. Arrow keys inspect the chart. Enter or a press opens the source page through the app's router. Put
+  evidence details and artifact ancestry on their own pages. Give intervals a duration only when the source supplies
+  both endpoints. Keep loaded events visible while older history loads and say when coverage is incomplete.
 - **Searchable collection.** Start with the `searchable-collection` recipe. The collection owns its heading, query
   controls and read boundary. Supply all authorized rows for local search, or a controlled query for paged data. Link
   each record to its detail route and restore the query and position on Back.

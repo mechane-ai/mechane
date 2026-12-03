@@ -2,6 +2,15 @@
 
 Newest first. Each section lists what an application must change, then what it may adopt.
 
+## 0.69.2
+
+The `research-history` recipe shows one kind of event with a direct route to each source. Existing component APIs
+require no changes.
+
+## 0.69.1
+
+An `EventStrip` time window clips marks. Its readout and accessible table retain the recorded endpoints and duration.
+
 ## 0.67.0
 
 - Import `CollectionPage` and `CollectionSection` from `@mechane-ai/elements/collections`. Give the collection its read
