@@ -183,3 +183,5 @@ export { BYTES_PER_MEBIBYTE as EVIDENCE_CHUNK_MAX_BYTES } from '@mechane/records
 export { BrowserEvidenceProgress } from './operations/evidence/browser-evidence-progress.ts';
 
 export { sandboxEvidenceContentPath } from './operations/evidence/evidence-service-paths.ts';
+export { SharingGrantDays } from './operations/sharing/constants.ts';
+export { SharingDurationDays } from './operations/sharing/schemas.ts';

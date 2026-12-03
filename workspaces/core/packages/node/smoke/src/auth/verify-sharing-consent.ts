@@ -1,8 +1,18 @@
 import Anthropic from '@anthropic-ai/sdk';
 import { call } from '@mechane/client';
 import type { CallRequest } from '@mechane/client';
+import { SharingGrantDays } from '@mechane/protocol';
 import type { OperationName } from '@mechane/protocol';
-import { HttpStatusCode, ManagedAgentId, ManagedSessionId, PrincipalId, RoutineId } from '@mechane/records';
+import {
+  HttpHeader,
+  HttpMethod,
+  HttpStatusCode,
+  ManagedAgentId,
+  ManagedSessionId,
+  MediaType,
+  PrincipalId,
+  RoutineId,
+} from '@mechane/records';
 import type { WorkspaceId } from '@mechane/records';
 import type { Account, ScenarioInput } from '@mechane/testing';
 import { Duration, Effect, Option, Redacted, Schema } from 'effect';
@@ -120,7 +130,14 @@ export async function verifySharingConsent({
     assert.equal(preview.exoWorkspaceId, destination.exoWorkspaceId);
     assert.equal(preview.redirectUri, CALLBACK);
 
-    const selection = { workspaceId, requestId, agentId, routineIds: [routineId], deploymentIds: [deployment.id] };
+    const selection = {
+      workspaceId,
+      requestId,
+      agentId,
+      routineIds: [routineId],
+      deploymentIds: [deployment.id],
+      durationDays: SharingGrantDays.Maximum,
+    };
 
     await assert.rejects(request({ name: 'approveSharingRequest', input: selection, credential: memberCredential }), {
       status: HttpStatusCode.Forbidden,
@@ -183,6 +200,10 @@ export async function verifySharingConsent({
           credential: clientCredential,
         });
 
+        const defaultLifetime = Duration.days(SharingGrantDays.Default);
+
+        assert.equal(isolated.expiresIn, Duration.toSeconds(defaultLifetime));
+
         const foreignCredential = Redacted.make(isolated.accessToken);
 
         const visible = await request({ name: 'readSharedAgent', input: {}, credential: foreignCredential });
@@ -217,6 +238,24 @@ export async function verifySharingConsent({
       }),
       { status: HttpStatusCode.NotFound },
     );
+
+    const invalidDuration = await fetch(
+      new URL(`/api/v1/workspaces/${workspaceId}/sharing/authorizations`, stack.origin),
+      {
+        method: HttpMethod.Post,
+        headers: { [HttpHeader.Authorization]: `Bearer ${owner.token}`, [HttpHeader.ContentType]: MediaType.Json },
+        body: JSON.stringify({
+          request_id: requestId,
+          agent_id: agentId,
+          routine_ids: selection.routineIds,
+          deployment_ids: selection.deploymentIds,
+          duration_days: SharingGrantDays.Maximum + 1,
+        }),
+      },
+    );
+
+    await invalidDuration.body?.cancel();
+    assert.equal(invalidDuration.status, HttpStatusCode.BadRequest);
 
     const approved = await request({ name: 'approveSharingRequest', input: selection, credential: ownerCredential });
 
@@ -257,6 +296,10 @@ export async function verifySharingConsent({
     await assert.rejects(request({ name: 'exchangeSharingCode', input: exchange, credential: clientCredential }), {
       status: HttpStatusCode.Unauthorized,
     });
+
+    const lifetime = Duration.days(SharingGrantDays.Maximum);
+
+    assert.equal(grant.expiresIn, Duration.toSeconds(lifetime));
 
     const credential = Redacted.make(grant.accessToken);
     const shared = await request({ name: 'readSharedAgent', input: {}, credential });

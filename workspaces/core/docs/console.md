@@ -56,17 +56,17 @@ shared root `Toaster` and `toast` API from `@mechane-ai/elements/feedback` rathe
 
 Start a Mechane connection from an agent or calendar source in exo. Sign in to the Mechane Console and choose a
 workspace you own. Check the displayed exo origin and destination workspace before choosing an agent. Select the
-individual routines and deployments exo may read, then choose **Share read-only access**. Leave both lists empty to
-share the agent’s identity alone. Cancel closes the request without granting access. If a request expires, start again
-from exo.
+individual routines and deployments exo may read. Choose an access duration and select **Share read-only access**. The
+default is 30 days and the longest option is three years (1,095 days). Leave both lists empty to share the agent’s
+identity alone. Cancel closes the request without granting access. If a request expires, start again from exo.
 
 The grant covers schedule metadata and the latest 50 run receipts for each selection. Routine receipts can identify
 occurrences in an existing session. Deployment runs start fresh sessions and can be manual or scheduled. Prompts,
 session content and files stay private. Scheduling, running and pausing remain Mechane operations.
 
 Workspace owners can open **Settings → Shared automations** to inspect the destination, selected IDs and expiry.
-**Revoke access** disconnects that grant immediately. Each grant expires after 30 days. To change a selection, revoke
-the grant and authorize a new connection from exo.
+**Revoke access** disconnects that grant immediately. To change the selection or expiration of an existing grant,
+disconnect it in exo and authorize a new connection.
 
 ## Archived diagnostics and evidence
 

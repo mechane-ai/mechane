@@ -1,5 +1,5 @@
 import type { ControlStore } from '@mechane/control-store';
-import { catalog, KeyUnrecognized, RequestInvalid } from '@mechane/protocol';
+import { catalog, KeyUnrecognized, RequestInvalid, SharingGrantDays } from '@mechane/protocol';
 import { createHash, timingSafeEqual } from 'node:crypto';
 import type { AuthenticationConfiguration } from '../auth/configuration.ts';
 import { createAuthToken, hashAuthToken } from '../auth/secrets.ts';
@@ -83,6 +83,7 @@ export function createSharingOperations({ store, authentication }: SharingOption
         const approved = await sharing.authorize({
           identityPolicy,
           ...input,
+          durationDays: input.durationDays ?? SharingGrantDays.Default,
           requestHash: hashAuthToken(input.requestId),
           codeHash: hashAuthToken(code),
           principalId: requireAuthenticated(caller).principalId,

@@ -308,6 +308,7 @@
     "POST /api/v1/workspaces/:workspace_id/sharing/authorizations body.agent_id",
     "POST /api/v1/workspaces/:workspace_id/sharing/authorizations body.routine_ids",
     "POST /api/v1/workspaces/:workspace_id/sharing/authorizations body.deployment_ids",
+    "POST /api/v1/workspaces/:workspace_id/sharing/authorizations body.duration_days",
     "POST /api/v1/workspaces/:workspace_id/sharing/authorizations output.redirect_url",
     "POST /api/v1/sharing/token body.client_id",
     "POST /api/v1/sharing/token body.redirect_uri",

@@ -17,6 +17,7 @@ import {
   RunTrigger,
   SessionMode,
   SharingClient,
+  SharingGrantDays,
 } from './constants.ts';
 
 const SELECTION_MAX_ITEMS = 100;
@@ -58,7 +59,18 @@ export const SharingRequest = wireStruct({
 });
 
 export const SharingPreview = wireStruct({ fields: { ...destination, expiresAt: WireTime } });
-export const SharingSelection = wireStruct({ fields: { requestId: ConsentRequestId, ...resources } });
+
+/** The workspace owner may authorize a grant for up to 1,095 days. */
+export const SharingDurationDays = Schema.Int.check(
+  Schema.isGreaterThanOrEqualTo(1),
+  Schema.isLessThanOrEqualTo(SharingGrantDays.Maximum),
+);
+
+export type SharingDurationDays = typeof SharingDurationDays.Type;
+
+export const SharingSelection = wireStruct({
+  fields: { requestId: ConsentRequestId, ...resources, durationDays: Schema.optionalKey(SharingDurationDays) },
+});
 
 export const CodeExchange = wireStruct({
   fields: {

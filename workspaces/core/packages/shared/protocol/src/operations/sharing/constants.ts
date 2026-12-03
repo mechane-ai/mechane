@@ -5,6 +5,9 @@ export const SharingClient = {
   TokenType: 'Bearer',
 } as const;
 
+/** The consent screen offers fixed durations in days. */
+export const SharingGrantDays = { Default: 30, OneYear: 365, Maximum: 1095 } as const;
+
 export const AutomationType = { Routine: 'routine', Deployment: 'deployment' } as const;
 export const AutomationStatus = { Active: 'active', Paused: 'paused' } as const;
 export const SessionMode = { Fresh: 'fresh_session', Same: 'same_session' } as const;

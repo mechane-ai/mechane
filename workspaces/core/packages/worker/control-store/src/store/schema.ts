@@ -518,4 +518,9 @@ $policy$;
   { version: 21, sql: personalEnvironmentMigrationSql },
   { version: 22, rollout: 'rolling', sql: deploymentMigrationSql },
   { version: 23, rollout: 'rolling', sql: sharingMigrationSql },
+  {
+    version: 24,
+    rollout: 'rolling',
+    sql: `ALTER TABLE mechane.sharing_grants ADD COLUMN duration_days integer NOT NULL DEFAULT 30;`,
+  },
 ] as const;
