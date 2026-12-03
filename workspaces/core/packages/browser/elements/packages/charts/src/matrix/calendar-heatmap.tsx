@@ -1,7 +1,7 @@
+import { dateFormatter } from '@ui-sdk/core/date';
 import type { ReactNode } from 'react';
 import { addCalendarDays, parseCalendarDate, serializeCalendarDate } from '../../../forms/src/dates/index.ts';
 import type { CalendarDate } from '../../../forms/src/dates/index.ts';
-import { formatTime } from '../figure/figure-format.ts';
 import type { ValueFormat } from '../figure/figure-format.ts';
 import { fitDomain } from '../plot/plot-layout.ts';
 import type { NumericDomain } from '../plot/scale.ts';
@@ -96,7 +96,7 @@ function calendarLayout({
 
     return {
       id: WEEKDAYS[(first + row) % DAYS_PER_WEEK] ?? weekStartsOn,
-      label: formatTime({ timestamp: instant(date), locale, format: weekdayFormat }),
+      label: dateFormatter(locale, weekdayFormat).format(instant(date)),
     };
   });
 
@@ -111,9 +111,8 @@ function calendarLayout({
 
     return {
       id: serializeCalendarDate(weekStart),
-      label: `Week of ${formatTime({ timestamp: instant(inRange[0] ?? weekStart), locale, format: dayFormat })}`,
-      axisLabel:
-        monthStart === undefined ? '' : formatTime({ timestamp: instant(monthStart), locale, format: monthFormat }),
+      label: `Week of ${dateFormatter(locale, dayFormat).format(instant(inRange[0] ?? weekStart))}`,
+      axisLabel: monthStart === undefined ? '' : dateFormatter(locale, monthFormat).format(instant(monthStart)),
     };
   });
 
@@ -216,7 +215,7 @@ export function CalendarHeatmap(props: CalendarHeatmapProps): ReactNode {
 
     return date === undefined
       ? `${row.label}, ${column.label}`
-      : formatTime({ timestamp: dayNumber(date) * DAY_MS, locale, format: dayFormat });
+      : dateFormatter(locale, dayFormat).format(dayNumber(date) * DAY_MS);
   }
 
   return (

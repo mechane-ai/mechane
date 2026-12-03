@@ -1,4 +1,3 @@
-import { dateFormatter } from '@ui-sdk/core/date';
 import { formatNumber } from '@ui-sdk/core/number';
 import type { NumberFormat } from '@ui-sdk/core/number';
 
@@ -44,13 +43,40 @@ export type TimeFormatInput = {
   readonly format: TimeFormat;
 };
 
+const FORMATTER_LIMIT = 64;
+
+function createFormatterCache() {
+  const instantFormatters = new Map<string, Intl.DateTimeFormat>();
+
+  return function lookup(locale: string, options: Intl.DateTimeFormatOptions): Intl.DateTimeFormat {
+    const key = JSON.stringify([locale, options]);
+    const cached = instantFormatters.get(key);
+
+    if (cached !== undefined) {
+      return cached;
+    }
+
+    const formatter = new Intl.DateTimeFormat(locale, options);
+
+    if (instantFormatters.size >= FORMATTER_LIMIT) {
+      instantFormatters.clear();
+    }
+
+    instantFormatters.set(key, formatter);
+
+    return formatter;
+  };
+}
+
+const instantFormatter = createFormatterCache();
+
 /** An instant as the reader sees it, in the format's declared time zone. */
 export function formatTime({ timestamp, locale, format }: TimeFormatInput): string {
   if (typeof format === 'function') {
     return format(timestamp);
   }
 
-  return dateFormatter(locale, format).format(timestamp);
+  return instantFormatter(locale, format).format(timestamp);
 }
 
 const zoneFields = {
@@ -67,7 +93,7 @@ const SECOND = 1000;
 
 /** How far a time zone is ahead of UTC at an instant, in milliseconds, so axis ticks land on local clock steps. */
 export function zoneOffset(timestamp: number, timeZone: string): number {
-  const parts = dateFormatter('en-US', { ...zoneFields, timeZone }).formatToParts(timestamp);
+  const parts = instantFormatter('en-US', { ...zoneFields, timeZone }).formatToParts(timestamp);
 
   function field(type: Intl.DateTimeFormatPartTypes): number {
     return Number(parts.find((part) => part.type === type)?.value);

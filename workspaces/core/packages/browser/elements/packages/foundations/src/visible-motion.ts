@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 
-export function useVisibleMotion(isEnabled: boolean) {
+export function useVisibleMotion(isEnabled: boolean, isUserPlayback = false) {
   const ref = useRef<HTMLDivElement>(null);
   const [isActive, setIsActive] = useState(false);
 
@@ -15,7 +15,9 @@ export function useVisibleMotion(isEnabled: boolean) {
     let isVisible = false;
 
     function update() {
-      setIsActive(isVisible && !document.hidden && !preference.matches);
+      const canMove = isUserPlayback || !preference.matches;
+
+      setIsActive(isVisible && !document.hidden && canMove);
     }
 
     const observer = new IntersectionObserver((entries) => {
@@ -33,7 +35,7 @@ export function useVisibleMotion(isEnabled: boolean) {
       preference.removeEventListener('change', update);
       document.removeEventListener('visibilitychange', update);
     };
-  }, [isEnabled]);
+  }, [isEnabled, isUserPlayback]);
 
   return { ref, isActive: isEnabled && isActive };
 }

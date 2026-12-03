@@ -179,3 +179,26 @@ import { RunDashboard, RunTable } from '@mechane-ai/elements/kits/training';
   />
 </>;
 ```
+
+### Recorded motion
+
+Use the `recorded-motion` recipe for spatial observations on one integer clock. Limit attachment bytes before reading
+JSON. Call `parseMotionClip` once, catch invalid input at the read boundary and offer the original evidence. The reader
+controls `tick` through `MotionFigure.onTickChange`. Key by clip identity when changing recordings. Keep playback local
+unless a poster or essay needs the controlled `isPlaying` and `onPlayingChange` pair. Start paused until a reader asks
+to play.
+
+- Supply version 1, title, inclusive first and last ticks, hz, initial speed, and shared bounds in left, top, right,
+  bottom order. Y increases down the page. Supply one to eight labeled arms and a list of named moments with distinct
+  IDs, integer ticks and optional detail. Source metadata stays opaque.
+- Within each arm, give tracks a stable ID, label, increasing `[tick, x, y]` points and inclusive end. Motion
+  interpolates between points and holds the final position until end. Split tracks at gaps or jumps. Use disjoint
+  segments of the same ID to resume. Metric `[tick, value]` pairs change exactly at the given tick. Supply measured
+  values separately from sampled motion. Regions take a label and bounds.
+- Keep long clips sparse where motion is predictable. Preserve the exact observations behind the finding. The decoder
+  accepts up to one million samples across positions and metrics, 4096 segments per arm and 512 moments. Smaller focused
+  windows usually read better.
+- Use `isInspecting` for actor coordinates and the latest moment. Optional track `notes` are increasing `[tick, text]`
+  pairs. Inspection shows the latest note at or before the selected tick. Use `isGuided` when adjacent prose already
+  offers the named jumps. It keeps a pair side by side. Use `MotionScene` at explicit ticks for stills and movies and
+  `motionSceneAt` for matching data. A position with `sampled: false` is an estimate.

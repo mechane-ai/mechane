@@ -8,42 +8,10 @@ import type { ArticleScope } from './article-context.ts';
 import { articleLayout, articleSticky } from './article-layout.stylex.ts';
 import { lessonBeat } from './beat.tsx';
 import { ArticleNotes } from './notes.tsx';
+import { uncover } from './uncover.ts';
 
 /** The band of the viewport, from the top, where the beat being read sits: a thin line a third of the way down. */
 const READING_BAND = '-33% 0px -62% 0px';
-
-/** The room, in pixels, left between the compact contents bar and an element moved out from under it. */
-const UNCOVER_GAP = 8;
-
-const SCROLLERS: ReadonlySet<string> = new Set(['auto', 'scroll']);
-
-/** The nearest ancestor that scrolls `element` vertically, or the page. */
-function scrollerOf(element: Element): Element | null {
-  const parent = element.parentElement;
-
-  if (parent === null) {
-    return document.scrollingElement;
-  }
-
-  const isScroller = SCROLLERS.has(getComputedStyle(parent).overflowY) && parent.scrollHeight > parent.clientHeight;
-
-  return isScroller ? parent : scrollerOf(parent);
-}
-
-/** Scrolls `target` out from under the sticky compact contents bar, when the bar shows and covers it. */
-function uncover(bar: HTMLElement, target: Element): void {
-  if (bar.contains(target) || !bar.checkVisibility()) {
-    return;
-  }
-
-  const barBox = bar.getBoundingClientRect();
-  const box = target.getBoundingClientRect();
-  const isCovered = box.top < barBox.bottom && box.bottom > barBox.top;
-
-  if (isCovered) {
-    scrollerOf(target)?.scrollBy({ top: box.top - barBox.bottom - UNCOVER_GAP, behavior: 'instant' });
-  }
-}
 
 /** Uncovers the element the address bar's hash names, when it is in the essay. */
 function uncoverHash(root: HTMLElement, bar: HTMLElement): void {

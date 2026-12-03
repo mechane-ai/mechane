@@ -26,3 +26,10 @@ export type {
   WorkReportItem,
 } from './work-heartbeat.tsx';
 export { WorkHeartbeat } from './work-heartbeat.tsx';
+export type { MotionClip, MotionArm, MotionMoment, MotionPoint, MotionBounds, MotionTrack } from './motion-clip.ts';
+export { parseMotionClip } from './motion-clip.ts';
+export { motionSceneAt } from './motion-frame.ts';
+export type { MotionLabels, MotionSceneProps } from './motion-scene.tsx';
+export { MotionScene } from './motion-scene.tsx';
+export type { MotionFigureProps } from './motion-figure.tsx';
+export { MotionFigure } from './motion-figure.tsx';

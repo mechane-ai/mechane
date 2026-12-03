@@ -142,8 +142,8 @@ export type TimeTickInput = {
   /** The first and last instant, in milliseconds since the epoch. */
   readonly domain: NumericDomain;
   readonly count: number;
-  /** How far the reader's time zone is ahead of UTC at the domain's start, in milliseconds. */
-  readonly zoneOffset: number;
+  /** Milliseconds ahead of UTC, either fixed or evaluated at each instant across clock changes. */
+  readonly zoneOffset: number | ((timestamp: number) => number);
 };
 
 /**
@@ -161,9 +161,52 @@ export function timeTicks({ domain, count, zoneOffset }: TimeTickInput): Readonl
   const ideal = (stop - start) / count;
   const steps = Object.values(stepSeconds).map((seconds) => seconds * MILLISECONDS_PER_SECOND);
   const step = steps.find((candidate) => candidate >= ideal) ?? stepSeconds.year * MILLISECONDS_PER_SECOND;
-  const origin = step > WEEK ? Math.ceil((start + zoneOffset) / DAY) * DAY : 0;
-  const first = origin + Math.ceil((start + zoneOffset - origin) / step) * step;
-  const length = Math.max(0, Math.min(TICKS_MAX, Math.floor((stop + zoneOffset - first) / step) + 1));
+  const offsetAt = typeof zoneOffset === 'number' ? () => zoneOffset : zoneOffset;
+  const origin = step > WEEK ? Math.ceil((start + offsetAt(start)) / DAY) * DAY : 0;
 
-  return Array.from({ length }, (_, index) => first + index * step - zoneOffset);
+  function* boundaries(): Generator<number> {
+    let cursor = Math.ceil(start);
+
+    while (cursor <= stop) {
+      const offset = offsetAt(cursor);
+      const wall = cursor + offset - origin;
+      const boundary = origin + Math.ceil(wall / step) * step - offset;
+
+      if (boundary === cursor) {
+        yield cursor;
+      }
+
+      const next = boundary === cursor ? cursor + step : boundary;
+
+      // A clock change can introduce another boundary or skip the one calculated under the old offset.
+      const end = Math.min(next, Math.floor(stop));
+      cursor = offsetAt(end) === offset ? next : firstOffsetChange(cursor, end, offsetAt);
+    }
+  }
+
+  const iterator = boundaries();
+
+  return Array.from({ length: TICKS_MAX }, () => {
+    const boundary = iterator.next();
+
+    return boundary.done === true ? undefined : boundary.value;
+  }).filter((tick) => tick !== undefined);
+}
+
+function firstOffsetChange(start: number, end: number, offsetAt: (timestamp: number) => number): number {
+  const offset = offsetAt(start);
+  let before = start;
+  let after = end;
+
+  while (after - before > 1) {
+    const middle = before + Math.floor((after - before) / DOUBLE);
+
+    if (offsetAt(middle) === offset) {
+      before = middle;
+    } else {
+      after = middle;
+    }
+  }
+
+  return after;
 }

@@ -86,6 +86,8 @@ persistence and every asynchronous operation.
   `AppShell.sidebarControls` for a workspace picker.
 - **Linked figures.** Give each model, run or series one id. Wrap the figures in `ToneScope` and `ChartLink` so a thing
   keeps one hue and inspecting it in one figure marks it in the others.
+- **Recorded simulation.** Use the `recorded-motion` recipe and the [research kit](references/kits.md) for a draggable
+  spatial replay, named moments and matching stills.
 - **A chart you cannot name.** Read `chartGuide` from `/charts/figure`, or the chooser in
   [charts](references/charts.md). It lists all 50 registered charts by family, with when to use each one.
 - **Allocation report.** Show how one total divides with a parts strip above one explanatory chart. Give each part one

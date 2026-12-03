@@ -591,32 +591,62 @@ const timeDetail: ReadonlyArray<Intl.DateTimeFormatOptions> = [
   { month: 'short', day: 'numeric' },
   { year: 'numeric', month: 'short', day: 'numeric' },
   { year: 'numeric', month: 'short', day: 'numeric', second: '2-digit' },
+  { year: 'numeric', month: 'short', day: 'numeric', second: '2-digit', timeZoneName: 'shortOffset' },
 ];
 
 /**
  * The ticks of a time axis: instants on round clock steps in the format's zone, at least three on an axis longer than
  * 120 pixels. When two ticks would read alike, such as two midnights written "00:00", the labels gain the date, then
- * the year, then seconds. Fields the format sets itself stay as it sets them, and a function format is used as
- * supplied.
+ * the year, seconds, then the offset for a repeated clock hour. Fields the format sets itself stay as it sets them, and
+ * a function format is used as supplied.
  */
 export function timeAxisTicks({ domain, length, timeFormat, locale, timeZone }: TimeAxisTicksInput): AxisTicks {
   const zone = typeof timeFormat === 'function' ? timeZone : timeFormat.timeZone;
-  const offset = zone === undefined ? 0 : zoneOffset(domain[0], zone);
+  const offset = zone === undefined ? 0 : (instant: number) => zoneOffset(instant, zone);
   const minimum = ticksMinimum(length);
   const count = Math.max(minimum, Math.round(length / X_TICK_SPACING));
 
-  const attempts = Array.from({ length: TICK_ATTEMPTS }, (_, index) =>
-    timeTicks({ domain, count: count + index, zoneOffset: offset }),
-  );
+  function ticksFor(target: number): ReadonlyArray<number> {
+    return timeTicks({ domain, count: target, zoneOffset: offset });
+  }
 
-  const values = attempts.find((ticks) => ticks.length >= minimum) ?? attempts[0] ?? [];
+  function chooseTicks(): ReadonlyArray<number> {
+    const initial = ticksFor(count);
 
-  const ladder: ReadonlyArray<TimeFormat> =
-    typeof timeFormat === 'function'
-      ? [timeFormat]
-      : [timeFormat, ...timeDetail.map((detail) => ({ ...detail, ...timeFormat }))];
+    if (initial.length >= minimum) {
+      return initial;
+    }
 
-  const texts = ladder.map((format) => values.map((timestamp) => formatTime({ timestamp, locale, format })));
+    const attempts = Array.from({ length: TICK_ATTEMPTS - 1 }, (_, index) => count + index + 1);
 
-  return { values, labels: texts.find(isDistinct) ?? texts.at(-1) ?? [] };
+    for (const target of attempts) {
+      const attempt = ticksFor(target);
+
+      if (attempt.length >= minimum) {
+        return attempt;
+      }
+    }
+
+    return initial;
+  }
+
+  const values = chooseTicks();
+
+  function labelsFor(format: TimeFormat): ReadonlyArray<string> {
+    return values.map((timestamp) => formatTime({ timestamp, locale, format }));
+  }
+
+  let labels = labelsFor(timeFormat);
+
+  if (typeof timeFormat !== 'function' && timeFormat.dateStyle === undefined && timeFormat.timeStyle === undefined) {
+    for (const detail of timeDetail) {
+      if (isDistinct(labels)) {
+        break;
+      }
+
+      labels = labelsFor({ ...detail, ...timeFormat });
+    }
+  }
+
+  return { values, labels };
 }

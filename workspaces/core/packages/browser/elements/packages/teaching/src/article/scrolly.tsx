@@ -11,6 +11,7 @@ import { BlockError, outsideText } from './article-error.tsx';
 import { articleLayout, articleSticky } from './article-layout.stylex.ts';
 import { FigureColumn, FigureCopy } from './figure.tsx';
 import { stateValues, valuesProblem } from './lesson-values.ts';
+import { uncover } from './uncover.ts';
 import { walkMarkup } from './walk.ts';
 
 const WIDE = '@container scrolly (min-width: 640px)';
@@ -35,6 +36,9 @@ const styles = stylex.create({
   figure: {
     position: 'sticky',
     insetBlockStart: articleSticky.top,
+    maxHeight: { default: '60svh', [WIDE]: `calc(100svh - ${articleSticky.top})` },
+    overflowY: 'auto',
+    boxSizing: 'border-box',
     zIndex: 1,
     gridRow: { default: 1, [WIDE]: 1 },
     gridColumn: { default: 1, [WIDE]: 2 },
@@ -142,6 +146,7 @@ export function Scrolly({ figure, children }: ScrollyProps): ReactNode {
   const article = useArticle();
   const { setMany } = useLessonContext();
   const [active, setActive] = useState<string | null>(null);
+  const figureRef = useRef<HTMLDivElement>(null);
   const stepsRef = useRef<HTMLDivElement>(null);
   const found = article === null ? { error: outsideText('Scrolly') } : stepsOf(children, article.lesson);
   const steps = 'steps' in found ? found.steps : [];
@@ -157,33 +162,60 @@ export function Scrolly({ figure, children }: ScrollyProps): ReactNode {
   });
 
   useEffect(() => {
-    const root = stepsRef.current;
-
-    if (root === null || !isLive) {
+    if (stepsRef.current === null || figureRef.current === null || !isLive) {
       return;
     }
 
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const target = entries.find((entry) => entry.isIntersecting)?.target;
-        const shown = target instanceof HTMLElement ? target.dataset['step'] : undefined;
-        const step = latest.current.steps.find((item) => item.id === shown);
+    const root = stepsRef.current;
+    const stage = figureRef.current;
 
-        if (step !== undefined && step.id !== latest.current.applied) {
-          latest.current.applied = step.id;
+    // A fast scroll can skip several steps. Read the final positions together so a stale crossing cannot win.
+    function follow(): void {
+      const column = root.getBoundingClientRect();
+      const pinned = stage.getBoundingClientRect();
+      const stacked = pinned.left < column.right && pinned.right > column.left;
+      const top = stacked ? Math.max(0, pinned.bottom) : 0;
+      const line = (top + window.innerHeight) / 2;
 
-          setActive(step.id);
-          latest.current.setMany(step.values, { reason: 'scroll' });
-        }
-      },
-      { rootMargin: '-50% 0px -50% 0px' },
-    );
+      if (column.top > line || column.bottom < line) {
+        return;
+      }
 
-    for (const element of root.querySelectorAll('[data-step]')) {
-      observer.observe(element);
+      const shown = Array.from(root.children).find((child) => child.getBoundingClientRect().bottom >= line);
+      const id = shown instanceof HTMLElement ? shown.dataset['step'] : undefined;
+      const step = latest.current.steps.find((item) => item.id === id);
+
+      if (step !== undefined && step.id !== latest.current.applied) {
+        latest.current.applied = step.id;
+
+        setActive(step.id);
+        latest.current.setMany(step.values, { reason: 'scroll' });
+      }
     }
 
-    return () => observer.disconnect();
+    function revealFocus(): void {
+      const target = document.activeElement;
+
+      if (target !== null && root.contains(target)) {
+        uncover(stage, target);
+      }
+    }
+
+    const observer = new ResizeObserver(follow);
+
+    root.addEventListener('focusin', revealFocus);
+    observer.observe(root);
+    observer.observe(stage);
+    window.addEventListener('scroll', follow, true);
+    window.addEventListener('resize', follow);
+    follow();
+
+    return () => {
+      observer.disconnect();
+      root.removeEventListener('focusin', revealFocus);
+      window.removeEventListener('scroll', follow, true);
+      window.removeEventListener('resize', follow);
+    };
   }, [isLive, stepKey]);
 
   if (article === null || problem !== undefined) {
@@ -240,7 +272,7 @@ export function Scrolly({ figure, children }: ScrollyProps): ReactNode {
   return (
     <div {...stylex.props(styles.root)}>
       <div {...stylex.props(styles.layout)}>
-        <div {...stylex.props(styles.figure)}>
+        <div ref={figureRef} {...stylex.props(styles.figure)}>
           <FigureColumn value>{figure}</FigureColumn>
         </div>
         <div ref={stepsRef} {...stylex.props(styles.steps)}>

@@ -108,3 +108,5 @@ export type { BandScale, BandScaleInput, ContinuousScale, ContinuousScaleInput }
 export { bandScale, columnExtent, continuousScale, isFiniteDomain, outsideDomain, scaleDomainError } from './scale.ts';
 export type { TickInput, TimeTickInput } from './ticks.ts';
 export { linearTicks, logTicks, scaleTicks, symlogTicks, timeTicks } from './ticks.ts';
+export { SpatialLayer } from './spatial-layer.tsx';
+export type { SpatialLayerProps } from './spatial-layer.tsx';

@@ -54,6 +54,10 @@ In order of what matters most to a learner:
 12. **Keyboard.** Every `Param` takes arrow keys; each scene and chart is one Tab stop whose arrow keys reach every
     labelled object; a draggable `ScenePoint` is its own Tab stop, a slider the arrow keys move; a pressable card turns
     on Enter or Space; in the present view Right, Space and Left move.
+13. **Guided replays.** Scroll several passages at once, then back. Check the tick against the visible passage,
+    including on a phone where the figure pins above the text. Drag or step one tick with the keyboard and scroll again.
+    The reader keeps that tick until they choose a passage or resume following the text. Both actions pause playback.
+    Check that the figure leaves room to read and that every control stays reachable.
 
 ## 3. Read the code once
 

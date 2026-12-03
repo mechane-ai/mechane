@@ -82,6 +82,11 @@ Take the part from `explainerGuide` (in `@mechane-ai/elements/lesson/spec`), who
   params through `sets`, which keeps them on their step grid and inside their range; do not round in a handler.
 - **No `requestAnimationFrame`, timer or CSS keyframe for motion.** Change a part's props and it eases on the shared
   clock, which also gives reduced motion its end state. Drive time with `Playback`.
+- **For recorded motion, let prose guide the player until the reader takes over.** Give each `ScrollyStep` the observed
+  tick, for example `values={{ passage: moment.tick }}`. Feed `MotionFigure` from `@mechane-ai/elements/kits/research`
+  the lesson value `manual ? cursor : passage`. Play and drag set `manual` and update the cursor. Keep tracking the
+  passage while the reader explores. A passage button pauses and selects its tick. A “Follow the text” button pauses and
+  returns to the current passage.
 - **No hand-placed SVG where a scene part exists.** Parts are inspectable, keyboard-reachable and themed. Draw what no
   part draws with `SceneCustom`, which hands you the scene's scales and tones.
 - **Stable ids name things, not slots.** The Queen of Hearts is `queen-hearts` in every state and figure, so it moves

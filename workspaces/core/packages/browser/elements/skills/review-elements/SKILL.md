@@ -59,6 +59,10 @@ Check 360 pixels wide, a tablet width and a wide desktop.
 - Turn on reduced motion. Fades and slides stop, and nothing waits for an animation to finish. A scene lands on its new
   state at once and a `Playback` jumps to its end.
 
+- For recorded motion, seek forward and backward across a measured change. Check its exact tick, including on the
+  keyboard. Drag during playback, leave the viewport and enable reduced motion while playing. The paused frame must stay
+  readable and the controls must keep their place. Compare the same tick in the poster and the player.
+
 ## 5. Honest content
 
 - Unknown is not zero. A missing value shows as unavailable, and a chart draws a gap.

@@ -22,7 +22,7 @@ type Story = StoryObj;
 
 const MINUTE = 60_000;
 const HOUR = 60 * MINUTE;
-const DAY_START = Date.UTC(2026, 10, 20);
+const DAY_START = Date.UTC(2026, 10, 20, 8);
 const day = [DAY_START, DAY_START + 24 * HOUR] as const;
 
 function at(hours: number, minutes = 0): number {
@@ -57,12 +57,12 @@ const events: ReadonlyArray<EventStripItem> = [
   { id: 'a9', laneId: 'alerts', label: 'Disk above 90%', start: at(22, 10) },
 ];
 
-const clock = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'UTC' } as const;
+const clock = { hour: '2-digit', minute: '2-digit', hourCycle: 'h23', timeZone: 'America/Los_Angeles' } as const;
 
 export const OperationsDay: Story = {
   render: () => (
     <EventStrip
-      title="Production on 20 November"
+      title="Production on 20 November · Pacific time"
       description="Synthetic operations log. Overlapping evaluation runs stack into rows; dashed rules are release cuts."
       locale="en-US"
       lanes={lanes}
