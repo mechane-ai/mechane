@@ -109,6 +109,10 @@ function RunsWithSelection() {
         ]}
         events={runs}
         domain={[LAUNCH, LAUNCH + 13 * HOUR]}
+        windows={[
+          { id: 'all', label: 'All', durationMs: null },
+          { id: 'last-six-hours', label: 'Last 6 hours', durationMs: 6 * HOUR },
+        ]}
         timeFormat={elapsed}
         timeZone="UTC"
         selected={selected}

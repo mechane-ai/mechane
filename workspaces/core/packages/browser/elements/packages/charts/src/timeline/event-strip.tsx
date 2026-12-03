@@ -212,9 +212,9 @@ function eventStripInputError({
 }
 
 /**
- * Events along time in a few lanes: deploys, incidents, evaluation runs and alerts. An instant is a dot and an interval
- * a bar, and events that overlap in a lane stack into rows. Dashed rules mark supplied instants across every lane, and
- * the arrow keys step through events in time while Up and Down move to a neighboring lane.
+ * Show events in lanes with dots for instants, bars for intervals and dashed rules for shared markers. Use the arrow
+ * keys to inspect events in time and move between lanes. Time windows clip marks, and inspection and the data table
+ * report the recorded times and duration.
  */
 export function EventStrip(props: EventStripProps): ReactNode {
   const {
@@ -274,7 +274,7 @@ export function EventStrip(props: EventStripProps): ReactNode {
     ? [Math.max(baseDomain[0], baseDomain[1] - activeDurationMs), baseDomain[1]]
     : baseDomain;
 
-  const events = isWindowed
+  const windowedEvents = isWindowed
     ? normalizedEvents.flatMap((event) => {
         const eventEnd = event.end ?? event.start;
 
@@ -286,9 +286,11 @@ export function EventStrip(props: EventStripProps): ReactNode {
         const clampedEnd = event.end === undefined ? undefined : Math.min(domain[1], event.end);
         const nextEnd = clampedEnd !== undefined && clampedEnd > clampedStart ? clampedEnd : undefined;
 
-        return [{ ...event, start: clampedStart, end: nextEnd }];
+        return [{ recorded: event, visible: { ...event, start: clampedStart, end: nextEnd } }];
       })
-    : normalizedEvents;
+    : normalizedEvents.map((event) => ({ recorded: event, visible: event }));
+
+  const events = windowedEvents.map(({ visible }) => visible);
 
   const markers = isWindowed
     ? rawMarkers.filter((marker) => marker.at >= domain[0] && marker.at <= domain[1])
@@ -405,14 +407,9 @@ export function EventStrip(props: EventStripProps): ReactNode {
     label: band.lane.label,
   }));
 
-  const ordered = events
-    .map((event, index) => ({ event, index }))
-    .toSorted((first, second) =>
-      first.event.start === second.event.start ? first.index - second.index : first.event.start - second.event.start,
-    )
-    .map((entry) => entry.event);
+  const ordered = windowedEvents.toSorted((first, second) => first.visible.start - second.visible.start);
 
-  const placed = ordered.map((event, rank) => {
+  const placed = ordered.map(({ recorded, visible: event }, rank) => {
     const band = bands.find((candidate) => candidate.lane.id === event.laneId);
     const laneIndex = band?.index ?? 0;
     const lane = lanes[laneIndex];
@@ -422,10 +419,10 @@ export function EventStrip(props: EventStripProps): ReactNode {
     const x2 = event.end === undefined ? x1 : Math.max(x1 + BAR_WIDTH_MIN, scale.position(event.end));
     const tone = event.tone ?? tones({ id: event.laneId, tone: lane?.tone, index: laneIndex });
 
-    return { event, rank, laneIndex, laneLabel: lane?.label ?? event.laneId, x1, x2, y, tone };
+    return { event, recorded, rank, laneIndex, laneLabel: lane?.label ?? event.laneId, x1, x2, y, tone };
   });
 
-  const items = placed.map(({ event, laneLabel }) => {
+  const items = placed.map(({ recorded: event, laneLabel }) => {
     const span =
       event.end === undefined
         ? timeText(event.start)
