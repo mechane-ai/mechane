@@ -1,43 +1,18 @@
-import { EventStrip } from '@mechane-ai/elements/charts/timeline';
-import type { EventStripItem, EventStripLane } from '@mechane-ai/elements/charts/timeline';
-import { PageInset, PageLayout } from '@mechane-ai/elements/layout';
+import { StreamTimeline } from '@mechane-ai/elements/charts/timeline';
+import type { StreamTimelineProps } from '@mechane-ai/elements/charts/timeline';
+import { PageLayout } from '@mechane-ai/elements/layout';
 
-type ResearchEvent = EventStripItem & { readonly href: string };
-
-type ResearchHistoryProps = {
-  readonly title: string;
-  readonly lanes: ReadonlyArray<EventStripLane>;
-  readonly events: ReadonlyArray<ResearchEvent>;
-  readonly openSource: (href: string) => void;
-};
-
-const clock = { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit', timeZone: 'UTC' } as const;
+type ResearchHistoryProps = Omit<StreamTimelineProps, 'label'> & { readonly title: string };
 
 /**
- * Show one kind of research event, such as decisions, with lanes for its groups. Inspect events with the arrow keys and
- * open their source pages with Enter or a press.
+ * Scan research streams on a shared time axis and follow each stream to its thread. Link each milestone or recorded
+ * interval to its exact source, supplying both endpoints only for recorded intervals. Retain existing rows when loading
+ * more history.
  */
-export function ResearchHistory({ title, lanes, events, openSource }: ResearchHistoryProps) {
-  function activateEvent(id: string): void {
-    const event = events.find((candidate) => candidate.id === id);
-
-    if (event !== undefined) {
-      openSource(event.href);
-    }
-  }
-
+export function ResearchHistory({ title, ...timeline }: ResearchHistoryProps) {
   return (
     <PageLayout title={title}>
-      <PageInset>
-        <EventStrip
-          title="Timeline"
-          locale="en-US"
-          lanes={lanes}
-          events={events}
-          timeFormat={clock}
-          onSelectedChange={activateEvent}
-        />
-      </PageInset>
+      <StreamTimeline label={title} {...timeline} />
     </PageLayout>
   );
 }

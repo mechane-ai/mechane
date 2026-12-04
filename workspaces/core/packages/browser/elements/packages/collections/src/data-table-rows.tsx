@@ -7,6 +7,7 @@ import type { ReactNode } from 'react';
 import { Checkbox } from '../../forms/src/index.ts';
 import { accessibility } from '../../foundations/src/accessibility.ts';
 import { tableGeometry } from '../../foundations/src/constants.stylex.ts';
+import { useRowWindow } from '../../foundations/src/use-row-window.ts';
 import { useScrollTabIndex } from '../../foundations/src/use-scroll-tab-index.ts';
 import { CollectionPagination } from './collection-controls.tsx';
 import type { CollectionPaginationProps } from './collection-controls.tsx';
@@ -36,7 +37,6 @@ import type {
   TableResultStatus,
 } from './table-results.tsx';
 import { useEndReached } from './use-end-reached.ts';
-import { useTableWindow } from './use-table-window.ts';
 
 const features = tableFeatures({});
 
@@ -210,7 +210,7 @@ export function TableRows<Row extends object>({
     return () => observer.disconnect();
   }, [window, hideCaption, hideHeaders]);
 
-  const rowWindow = useTableWindow({
+  const rowWindow = useRowWindow({
     isEnabled: window !== undefined,
     viewport,
     count: rows.length,

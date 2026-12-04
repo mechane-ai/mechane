@@ -24,6 +24,7 @@ const FOUNDATION_ENTRIES = [
   'accessibility.ts',
   'visible-motion.ts',
   'use-scroll-tab-index.ts',
+  'use-row-window.ts',
   'control-state.ts',
   'control-density.ts',
   'chart-tones.ts',

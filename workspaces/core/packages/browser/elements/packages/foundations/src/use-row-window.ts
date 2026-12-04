@@ -3,7 +3,7 @@ import type { VirtualItem } from '@ui-sdk/core';
 import { useLayoutEffect, useRef, useState, useSyncExternalStore } from 'react';
 import type { RefObject } from 'react';
 
-type TableWindowOptions = {
+type RowWindowOptions = {
   readonly isEnabled: boolean;
   readonly viewport: RefObject<HTMLElement | null>;
   readonly count: number;
@@ -22,7 +22,7 @@ type MeasureRef = (element: HTMLElement | null) => () => void;
 const noItems: ReadonlyArray<VirtualItem> = [];
 
 /** Renders only the rows in view, on the UI SDK virtualizer. Each item's `start` is measured from the first row. */
-export function useTableWindow(options: TableWindowOptions) {
+export function useRowWindow(options: RowWindowOptions) {
   const latest = useRef(options);
 
   const [{ rows, subscribe, readItems, scrollToIndex }] = useState(() => {

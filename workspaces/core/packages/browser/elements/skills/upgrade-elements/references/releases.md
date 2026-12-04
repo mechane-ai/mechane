@@ -2,6 +2,11 @@
 
 Newest first. Each section lists what an application must change, then what it may adopt.
 
+## 0.70.0
+
+Applications can import `StreamTimeline` from `@mechane-ai/elements/charts/timeline` to browse linked streams on one
+scrolling time axis. The `research-history` recipe takes stream rows with source links and an explicit time domain.
+
 ## 0.69.2
 
 The `research-history` recipe shows one kind of event with a direct route to each source. Existing component APIs

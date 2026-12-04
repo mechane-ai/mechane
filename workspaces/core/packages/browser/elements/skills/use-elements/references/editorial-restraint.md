@@ -5,9 +5,9 @@ route so people can copy the address, open another tab and return to their place
 own destination. Keep a chart and its breakdown together when both answer the same question. A persistent inspector is
 appropriate when the task requires simultaneous context, such as inspecting a trace while scrubbing it.
 
-Give an overview one representation of its records. For a timeline, show one kind of event and open the source page when
-the reader activates a mark. Keep the chart's keyboard readout and accessible data. Put record details and related
-investigations on their own routes.
+Give an overview one representation of its records. For a stream timeline, align every row to one time axis. A row title
+opens its stream. A mark opens the source for that interval or milestone. A group of overlapping marks lets the reader
+choose the source. Put record details and related investigations on their own routes.
 
 ## Surfaces and copy
 

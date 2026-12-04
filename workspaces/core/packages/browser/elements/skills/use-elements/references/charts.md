@@ -122,10 +122,11 @@ Import from `@mechane-ai/elements/charts/hierarchy`.
 
 Import from `@mechane-ai/elements/charts/timeline`.
 
-| Chart        | Shows                                                 | Use it when                                                                                             | Another chart is better when                                                                       |
-| ------------ | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
-| `Waterfall`  | When did each step of a request or run start and end? | Use it for the recorded timing of many steps on one scale, with exact timing stated for each row.       | Use EventStrip for events in a few lanes over a long window, and BreakdownBar for totals per step. |
-| `EventStrip` | What happened when, across a few kinds of events?     | Use it for deploys, incidents, runs and alerts over hours or days, where overlaps between lanes matter. | Use Waterfall for the steps of one request, and LineChart for a measured value over time.          |
+| Chart            | Shows                                                 | Use it when                                                                                               | Another chart is better when                                                                       |
+| ---------------- | ----------------------------------------------------- | --------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| `Waterfall`      | When did each step of a request or run start and end? | Use it for the recorded timing of many steps on one scale, with exact timing stated for each row.         | Use EventStrip for events in a few lanes over a long window, and BreakdownBar for totals per step. |
+| `EventStrip`     | What happened when, across a few kinds of events?     | Use it for deploys, incidents, runs and alerts over hours or days, where overlaps between lanes matter.   | Use Waterfall for the steps of one request, and LineChart for a measured value over time.          |
+| `StreamTimeline` | Which streams have recorded activity in this window?  | Give each named stream a row on the shared time axis, and link every interval or milestone to its source. | Use EventStrip for a small set of event categories.                                                |
 
 ### `relationship`
 
@@ -222,6 +223,9 @@ import { CurveChart } from '@mechane-ai/elements/charts/trend';
   `BridgeChart`.
 - `Sparkline` takes `layout` of `'inline'` or `'figure'`. `SparkCell` takes `label` of `'last'` or `'peak'`.
 - `CurveChart` takes `markers`, a list of `{ x, label }`. `SmallMultiples` panels take `bands`.
+- `StreamTimeline` owns vertical scrolling. Keep row and mark IDs stable and give each source a real `href`. An app
+  router can save the position supplied to `onNavigate` on the current history entry and pass it back as
+  `restorePosition` on Back. Append rows from `onEndReached` while retaining the loaded records.
 - `EventStrip` takes `gutterWidth`. `eventStripGutter(labels)` returns one wide enough for every lane label, so stacked
   strips line up.
 - `Waterfall` draws in the shared frame and takes `description`, `actions`, `source` and `transforms`.

@@ -49,7 +49,7 @@ Wrap the SDK component when one names the interaction, and add only the Elements
 | A typed date                                    | `@ui-sdk/react/date-input`, as `packages/forms/src/dates/date-inputs.tsx`                |
 | A region that follows new content to its end    | `@ui-sdk/react/scroll-area`, as `packages/ai/src/conversation.tsx`                       |
 | Rows or cells with one Tab stop and a selection | `createGridFocus` and `createSelection`, as `packages/collections/src/table-results.tsx` |
-| A long list that renders only what shows        | `createVirtualizer`, as `packages/collections/src/use-table-window.ts`                   |
+| A long list that renders only what shows        | `createVirtualizer`, as `packages/foundations/src/use-row-window.ts`                     |
 
 A control that can sit in a toolbar or outside one reads the toolbar around it, as `useToolbarButton` does. A part of
 the SDK toolbar throws outside its root.

@@ -20,3 +20,7 @@ export type {
   WaterfallTone,
 } from './waterfall.tsx';
 export { Waterfall } from './waterfall.tsx';
+export type { StreamTimelineMark } from './stream-timeline-layout.ts';
+export type { StreamTimelinePosition } from './stream-track.tsx';
+export type { StreamTimelineProps, StreamTimelineRow } from './stream-timeline.tsx';
+export { StreamTimeline } from './stream-timeline.tsx';

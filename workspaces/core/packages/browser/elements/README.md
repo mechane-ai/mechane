@@ -462,6 +462,7 @@ when to use each chart and when another is better. Use a table when exact compar
 | `/charts/hierarchy`    | `Icicle`              | How does a total split through nested levels?                             |
 | `/charts/timeline`     | `TraceTimeline`       | How long did concurrent spans take across lanes, with zoom and highlight? |
 | `/charts/timeline`     | `Waterfall`           | When did each step of a request or run start and end?                     |
+| `/charts/timeline`     | `StreamTimeline`      | Which streams have activity in this window, and where is the source?      |
 | `/charts/timeline`     | `EventStrip`          | What happened when, across a few kinds of events?                         |
 | `/charts/relationship` | `ContourPlot`         | What does a value look like over two continuous inputs?                   |
 | `/charts/relationship` | `ScatterMatrix`       | How do several measures relate to each other, pair by pair?               |
