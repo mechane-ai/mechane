@@ -5,9 +5,8 @@ import { PageLayout } from '@mechane-ai/elements/layout';
 type ResearchHistoryProps = Omit<StreamTimelineProps, 'label'> & { readonly title: string };
 
 /**
- * Scan research streams on a shared time axis and follow each stream to its thread. Link each milestone or recorded
- * interval to its exact source, supplying both endpoints only for recorded intervals. Retain existing rows when loading
- * more history.
+ * Place research streams on a shared time axis. Supply each milestone’s source and each reported interval’s launch and
+ * result. Keep loaded records in place while older history arrives.
  */
 export function ResearchHistory({ title, ...timeline }: ResearchHistoryProps) {
   return (

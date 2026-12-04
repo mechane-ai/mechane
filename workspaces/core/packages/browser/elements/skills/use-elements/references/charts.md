@@ -128,6 +128,12 @@ Import from `@mechane-ai/elements/charts/timeline`.
 | `EventStrip`     | What happened when, across a few kinds of events?     | Use it for deploys, incidents, runs and alerts over hours or days, where overlaps between lanes matter.   | Use Waterfall for the steps of one request, and LineChart for a measured value over time.          |
 | `StreamTimeline` | Which streams have recorded activity in this window?  | Give each named stream a row on the shared time axis, and link every interval or milestone to its source. | Use EventStrip for a small set of event categories.                                                |
 
+Use the extent of the available history as the timeline's domain. The initial window frames recent reports, and **Fit
+results** reveals the whole extent. Pass an exact source's timestamp when a search should bring that source into view.
+Let the shared ruler choose readable local calendar labels as the viewport changes. Let the component own horizontal
+panning and zoom so vertical scrolling continues through the lanes. Use the same board time zone for the ruler and
+source inspection.
+
 ### `relationship`
 
 Import from `@mechane-ai/elements/charts/relationship`.

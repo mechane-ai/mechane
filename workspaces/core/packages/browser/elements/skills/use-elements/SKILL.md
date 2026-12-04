@@ -78,10 +78,10 @@ persistence and every asynchronous operation.
 - **Workspace dashboard.** Look up `workspace-report` for linked charts, metrics and a drill-down table inside a
   persistent shell. Look up `workspace-files` for loading, empty and detail views, or `session-timeline` for agent
   activity. Each recipe's catalog entry names a runnable Storybook example.
-- **Research history.** Start with `research-history` for a scrollable `StreamTimeline` with one row per research stream
-  on a shared date axis. Link each title to its thread and each mark to the record it represents. Supply both endpoints
-  for a measured interval and a single timestamp for a milestone. Nearby marks share a chooser. Keep loaded rows visible
-  when appending history and restore the reader’s position on Back.
+- **Research history.** Start with `research-history` for a `StreamTimeline` of linked milestones and observed
+  intervals. Each lane carries its regular-weight label on the time axis. Supply the two times for a recorded interval
+  and the launch destination when available. Keep loaded rows visible during backfill and restore the time window, row
+  and source focus on Back. See [timeline composition](references/charts.md#timeline).
 - **Searchable collection.** Start with the `searchable-collection` recipe. The collection owns its heading, query
   controls and read boundary. Supply all authorized rows for local search, or a controlled query for paged data. Link
   each record to its detail route and restore the query and position on Back.

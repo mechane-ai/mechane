@@ -2,6 +2,13 @@
 
 Newest first. Each section lists what an application must change, then what it may adopt.
 
+## 0.71.0
+
+`StreamTimeline` labels each interval or report on its time lane. To link both ends of an interval, supply its
+`startSource` and keep the result in `href`. Give a long source title a shorter `displayLabel` when the lane needs one.
+Pass `focusTime` to bring a search result into view and restore the position from `onNavigate` when the reader returns
+from a source.
+
 ## 0.70.0
 
 Applications can import `StreamTimeline` from `@mechane-ai/elements/charts/timeline` to browse linked streams on one

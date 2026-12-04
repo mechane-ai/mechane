@@ -5,58 +5,63 @@ import { StreamTimeline } from './stream-timeline.tsx';
 import type { StreamTimelineProps, StreamTimelineRow } from './stream-timeline.tsx';
 import type { StreamTimelinePosition } from './stream-track.tsx';
 
-const day = 86_400_000;
-const start = Date.UTC(2026, 9, 1);
-const domain = [start, start + 30 * day] as const;
-const topics = ['Search depth', 'Learning rate', 'Rollout length', 'Parallel evaluation'];
+const minute = 60_000;
+const day = 24 * 60 * minute;
+const noon = Date.UTC(2026, 11, 3, 20);
 
-const rows: ReadonlyArray<StreamTimelineRow> = Array.from({ length: 240 }, (_, index) => {
-  const id = `study-${index + 1}`;
-  const href = `#${id}-source`;
+function at(minutes: number): number {
+  return noon + minutes * minute;
+}
+
+function run(id: string, title: string, [start, end]: readonly [number, number]): StreamTimelineRow {
+  const href = `#${id}`;
 
   return {
     id,
-    title: `${topics[index % topics.length]} study · cohort ${index + 1}`,
+    title,
     href,
     marks: [
-      { id: `${id}-plan`, label: 'Research plan', href: `${href}-plan`, start: start + day },
       {
-        id: `${id}-trial`,
-        label: 'Training trial',
-        href: `${href}-trial`,
-        start: start + day * 5,
-        end: start + day * 20,
-        tone: 'series2',
+        id: `${id}-result`,
+        label: `${title} result`,
+        href: `${href}-result`,
+        start,
+        end,
+        startSource: { id: `${id}-launch`, label: `${title} launch`, href },
       },
-      {
-        id: `${id}-review`,
-        label: 'Checkpoint review',
-        href: `${href}-review`,
-        start: start + day * 12,
-        tone: 'series3',
-      },
-      { id: `${id}-note`, label: 'Checkpoint notes', href: `${href}-note`, start: start + day * 12, tone: 'series3' },
     ],
   };
-});
+}
 
-const meta = {
-  title: 'Charts/StreamTimeline',
-  component: StreamTimeline,
-  args: { rows, domain, timeZone: 'America/Los_Angeles', locale: 'en-US', label: 'Research streams' },
-  parameters: {
-    layout: 'fullscreen',
-    docs: {
-      description: {
-        component:
-          'A virtualized list of linked streams on one time axis. Supply records in reading order and give each source its own destination. Overlapping hit targets offer a list of sources.',
-      },
-    },
-  },
-} satisfies Meta<typeof StreamTimeline>;
+function report(id: string, title: string, start: number): StreamTimelineRow {
+  const href = `#${id}`;
 
-export default meta;
-type Story = StoryObj<typeof meta>;
+  return { id, title, href, marks: [{ id: `${id}-report`, label: title, href, start }] };
+}
+
+const workerCover = run('worker-cover', 'Worker cover', [at(19), at(81)]);
+
+const afternoon = [
+  run('hosted-panel', 'Hosted panel', [at(0), at(48)]),
+  workerCover,
+  run('captains', 'Sol captains', [at(43), at(77)]),
+  run('short-run', 'Five-minute timing experiment', [at(72), at(77)]),
+  report('lineup', 'Keep the mixed lineup', at(99)),
+];
+
+const series = ['Search depth', 'Learning rate', 'Rollout length', 'Parallel evaluation'];
+
+const reports = Array.from({ length: 180 }, (_, index) =>
+  report(`study-${index}`, `${series[index % series.length]} · cohort ${index + 1}`, at(99 - index)),
+);
+
+const overlapping = {
+  ...report('partners', 'Transfer to unseen partners', at(23)),
+  marks: [
+    { id: 'narrow', label: 'Retain the narrow partner split', href: '#narrow', start: at(23) },
+    { id: 'repeat', label: 'Repeat on held-out partner assignments', href: '#repeat', start: at(23) },
+  ],
+} satisfies StreamTimelineRow;
 
 function VisitSource(props: StreamTimelineProps) {
   const [href, setHref] = useState<string>();
@@ -78,6 +83,41 @@ function VisitSource(props: StreamTimelineProps) {
   );
 }
 
-export const Continuous: Story = { render: (props) => <VisitSource {...props} /> };
+const meta = {
+  title: 'Charts/StreamTimeline',
+  component: StreamTimeline,
+  render: (props) => <VisitSource {...props} />,
+  args: {
+    rows: afternoon,
+    domain: [at(0), at(99)],
+    timeZone: 'America/Los_Angeles',
+    locale: 'en-US',
+    label: 'Research streams',
+  },
+  parameters: {
+    layout: 'fullscreen',
+    docs: {
+      description: {
+        component:
+          'Read a stream at the time it was observed. Pan through history, zoom to inspect short intervals, and follow a milestone, result or launch to its source.',
+      },
+    },
+  },
+} satisfies Meta<typeof StreamTimeline>;
+
+export default meta;
+type Story = StoryObj<typeof meta>;
+
+export const AfternoonRuns: Story = {};
+export const IndependentReports: Story = { args: { rows: reports, domain: [at(-80), at(99)] } };
+export const CoincidentSources: Story = { args: { rows: [workerCover, overlapping], domain: [at(19), at(81)] } };
+
+export const EarlierBaseline: Story = {
+  args: {
+    rows: [...afternoon, report('baseline', 'Record the baseline before the tournament', noon - 35 * day)],
+    domain: [noon - 35 * day, at(99)],
+  },
+};
+
 export const Loading: Story = { args: { status: 'loading', rows: [] } };
 export const Empty: Story = { args: { rows: [] } };

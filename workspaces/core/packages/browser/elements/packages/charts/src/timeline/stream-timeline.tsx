@@ -1,16 +1,16 @@
 import * as stylex from '@stylexjs/stylex';
-import { ChevronRight } from 'lucide-react';
 import { useLayoutEffect, useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { RouteLink } from '../../../core/src/index.ts';
+import { createPortal } from 'react-dom';
 import { useRowWindow } from '../../../foundations/src/use-row-window.ts';
-import { timeAxisTicks } from '../plot/plot-layout.ts';
 import type { NumericDomain } from '../plot/scale.ts';
-import { STREAM_TARGET_SIZE_PX, streamTimePosition } from './stream-timeline-layout.ts';
+import { STREAM_RULER_HEIGHT, StreamRuler, useStreamRuler } from './stream-ruler.tsx';
 import type { StreamTimelineMark } from './stream-timeline-layout.ts';
 import { streamStyles as styles } from './stream-timeline-styles.ts';
 import { StreamTrack } from './stream-track.tsx';
 import type { FollowStreamLink, StreamTimelinePosition } from './stream-track.tsx';
+import { StreamZoomControls } from './stream-zoom-controls.tsx';
+import { useStreamWindow } from './use-stream-window.ts';
 
 export type StreamTimelineRow = {
   readonly id: string;
@@ -23,6 +23,8 @@ export type StreamTimelineProps = {
   readonly label: string;
   readonly rows: ReadonlyArray<StreamTimelineRow>;
   readonly domain: NumericDomain;
+  readonly focusTime?: number | undefined;
+  readonly controlsHost?: HTMLElement | null | undefined;
   readonly locale: string;
   readonly timeZone: string;
   readonly status?: 'loading' | 'ready' | undefined;
@@ -33,9 +35,23 @@ export type StreamTimelineProps = {
 };
 
 type InspectionKind = 'pointer' | 'focus' | 'popup';
-type Inspection = { readonly domain: NumericDomain; readonly held: ReadonlyMap<InspectionKind, StreamTimelineRow> };
-const AXIS_HEIGHT = 40;
-const DAY_MS = 86_400_000;
+type Inspection = ReadonlyMap<InspectionKind, StreamTimelineRow>;
+const ROW_HEIGHT = 46;
+const COMPACT_HEADER_WIDTH = 560;
+const KEYBOARD_ZOOM_FACTOR = 2;
+const zoomKeys: ReadonlySet<string> = new Set(['+', '=', '-']);
+
+const shell = stylex.create({
+  viewport: (headerHeight: number) => ({
+    overflowX: 'auto',
+    overscrollBehaviorX: 'contain',
+    scrollPaddingBlockStart: headerHeight,
+  }),
+  rail: (width: number) => ({ minWidth: '100%', width }),
+  surface: (width: number) => ({ position: 'sticky', left: 0, width }),
+  axis: (height: number) => ({ top: 0, height, zIndex: 1 }),
+  actions: { display: 'flex', alignItems: 'center', justifyContent: 'flex-end' },
+});
 
 function streamInputError(rows: ReadonlyArray<StreamTimelineRow>, domain: NumericDomain): string | undefined {
   function validTime(timestamp: number): boolean {
@@ -94,6 +110,8 @@ function StreamTimelineView({
   locale,
   timeZone,
   status = 'ready',
+  controlsHost,
+  focusTime,
   onEndReached,
   endContent,
   onNavigate,
@@ -101,17 +119,18 @@ function StreamTimelineView({
 }: StreamTimelineProps): ReactNode {
   const viewport = useRef<HTMLDivElement>(null);
   const lastScrollTop = useRef(0);
-  const [viewportWidth, setViewportWidth] = useState(0);
-  const isCompact = viewportWidth < 560;
-  const gutter = isCompact ? 0 : Math.min(280, Math.max(160, Math.round(viewportWidth * 0.27)));
-  const columns = isCompact ? 'minmax(0, 1fr)' : `${gutter}px minmax(0, 1fr)`;
-  const width = viewportWidth - gutter;
+
+  const view = useStreamWindow({ viewport, data: domain, focusTime, restored: restorePosition?.timeWindow });
+
+  const { window: displayedDomain, width } = view;
+  const ruler = useStreamRuler({ domain: displayedDomain, width, locale, timeZone });
+  const gridLines = useMemo(() => ruler.ticks.map((tick) => tick.x), [ruler]);
   const [focusRow, setFocusRow] = useState<string>();
   const [inspection, setInspection] = useState<Inspection>();
   const [scrolledTo, setScrolledTo] = useState<StreamTimelinePosition>();
   const [restored, setRestored] = useState<StreamTimelinePosition>();
   const pending = restorePosition === restored ? undefined : restorePosition;
-  const rowHeight = isCompact ? 92 : 52;
+  const rowHeight = ROW_HEIGHT;
   const focusIndex = rows.findIndex((row) => row.id === focusRow);
   const restoreIndex = pending === undefined ? -1 : rows.findIndex((row) => row.id === pending.rowId);
 
@@ -121,32 +140,10 @@ function StreamTimelineView({
     count: rows.length,
     keyOf: (index) => rows[index]?.id ?? String(index),
     estimate: rowHeight,
-    margin: AXIS_HEIGHT,
+    margin: STREAM_RULER_HEIGHT,
     keep: () => [focusIndex - 1, focusIndex, focusIndex + 1, restoreIndex],
     onEnd: status === 'ready' ? onEndReached : undefined,
   });
-
-  useLayoutEffect(() => {
-    const root = viewport.current;
-
-    if (root === null) {
-      return;
-    }
-
-    const element = root;
-
-    function measure() {
-      setViewportWidth(element.clientWidth);
-    }
-
-    measure();
-
-    const observer = new ResizeObserver(measure);
-
-    observer.observe(element);
-
-    return () => observer.disconnect();
-  }, []);
 
   useLayoutEffect(() => {
     if (pending === undefined || restoreIndex < 0) {
@@ -158,23 +155,14 @@ function StreamTimelineView({
     }
 
     viewport.current.scrollTop =
-      pending.rowOffset === undefined ? pending.scrollTop : AXIS_HEIGHT + restoreIndex * rowHeight - pending.rowOffset;
+      pending.rowOffset === undefined
+        ? pending.scrollTop
+        : STREAM_RULER_HEIGHT + restoreIndex * rowHeight - pending.rowOffset;
 
     lastScrollTop.current = viewport.current.scrollTop;
 
     setScrolledTo(pending);
   }, [pending, restoreIndex, rowHeight, width, rows.length]);
-
-  useLayoutEffect(() => {
-    if (pending !== undefined && scrolledTo === pending && pending.rowId === pending.id) {
-      const anchor = viewport.current?.querySelector<HTMLAnchorElement>(`#${CSS.escape(pending.id)}`);
-
-      if (anchor instanceof HTMLAnchorElement) {
-        anchor.focus({ preventScroll: true });
-        setRestored(pending);
-      }
-    }
-  });
 
   const lastLayout = useRef({ rows, rowHeight });
 
@@ -193,8 +181,8 @@ function StreamTimelineView({
 
     const scrollTop = lastScrollTop.current;
     const firstVisible = Math.floor(scrollTop / previous.rowHeight);
-    const lastVisible = Math.floor((scrollTop + root.clientHeight - AXIS_HEIGHT) / previous.rowHeight);
-    const activeRow = inspection?.held.get('popup') ?? inspection?.held.get('pointer');
+    const lastVisible = Math.floor((scrollTop + root.clientHeight - STREAM_RULER_HEIGHT) / previous.rowHeight);
+    const activeRow = inspection?.get('popup') ?? inspection?.get('pointer');
     const activeId = focusRow ?? activeRow?.id;
     const activeIndex = previous.rows.findIndex((row) => row.id === activeId);
     const hasVisibleFocus = activeIndex >= firstVisible && activeIndex <= lastVisible;
@@ -218,62 +206,35 @@ function StreamTimelineView({
     }
   }, [rows, rowHeight, pending, focusRow, inspection]);
 
-  const heldRows = Array.from(inspection?.held.values() ?? []).filter((previous) => {
+  const heldRows = Array.from(inspection?.values() ?? []).flatMap((previous) => {
     const current = rows.find((row) => row.id === previous.id);
 
     if (current === undefined) {
-      return false;
-    }
-
-    if (current.marks === previous.marks) {
-      return true;
-    }
-
-    const currentIds = new Set(current.marks.map((mark) => mark.id));
-
-    return previous.marks.every((mark) => currentIds.has(mark.id));
-  });
-
-  const displayedDomain = heldRows.length > 0 ? (inspection?.domain ?? domain) : domain;
-
-  const ticks = useMemo(() => {
-    if (width <= STREAM_TARGET_SIZE_PX) {
       return [];
     }
 
-    const span = displayedDomain[1] - displayedDomain[0];
+    if (current.marks === previous.marks) {
+      return [current];
+    }
 
-    const date: Intl.DateTimeFormatOptions =
-      span <= DAY_MS ? { hour: 'numeric', minute: '2-digit' } : { month: 'short', day: 'numeric' };
+    // Keep new neighbors from moving a focused target, but apply edits and withdrawals to every visible source.
+    const priorIds = new Set(previous.marks.map((mark) => mark.id));
 
-    const axisTicks = timeAxisTicks({
-      domain: displayedDomain,
-      length: width - STREAM_TARGET_SIZE_PX,
-      timeFormat: { ...date, timeZone },
-      locale,
-    });
-
-    return axisTicks.values.map((timestamp, index) => ({
-      timestamp,
-      x: streamTimePosition({ timestamp, domain: displayedDomain, widthPx: width }),
-      label: axisTicks.labels[index],
-    }));
-  }, [displayedDomain, width, timeZone, locale]);
+    return [{ ...current, marks: current.marks.filter((mark) => priorIds.has(mark.id)) }];
+  });
 
   const clock = useMemo(
     () => new Intl.DateTimeFormat(locale, { dateStyle: 'medium', timeStyle: 'medium', timeZone }),
     [locale, timeZone],
   );
 
-  const zoneLabel = useMemo(() => {
-    const formatter = new Intl.DateTimeFormat(locale, { timeZone, timeZoneName: 'longGeneric' });
-
-    return formatter.formatToParts(0).find((part) => part.type === 'timeZoneName')?.value ?? timeZone;
-  }, [locale, timeZone]);
-
   function inspect(kind: InspectionKind, isActive: boolean, row: StreamTimelineRow) {
+    if (isActive) {
+      view.hold();
+    }
+
     setInspection((previous) => {
-      const current = previous?.held.get(kind);
+      const current = previous?.get(kind);
 
       if (isActive && current?.id === row.id) {
         return previous;
@@ -283,7 +244,7 @@ function StreamTimelineView({
         return previous;
       }
 
-      const held = new Map(previous?.held);
+      const held = new Map(previous);
 
       if (isActive) {
         held.set(kind, row);
@@ -291,125 +252,140 @@ function StreamTimelineView({
         held.delete(kind);
       }
 
-      return held.size > 0 ? { domain: displayedDomain, held } : undefined;
+      return held.size > 0 ? held : undefined;
     });
   }
 
-  return (
-    <div
-      ref={viewport}
-      onScroll={(event) => {
-        lastScrollTop.current = event.currentTarget.scrollTop;
-      }}
-      role="region"
-      aria-label={label}
-      aria-busy={status === 'loading'}
-      {...stylex.props(styles.viewport)}
-    >
-      <div {...stylex.props(styles.grid(columns), styles.axis)}>
-        {!isCompact && <span {...stylex.props(styles.axisLabel)}>{zoneLabel}</span>}
-        <div {...stylex.props(styles.track)}>
-          <svg role="img" aria-label={`Time axis in ${timeZone}`} width="100%" height={AXIS_HEIGHT}>
-            {isCompact && (
-              <text x={8} y={12} {...stylex.props(styles.axisText)}>
-                {zoneLabel}
-              </text>
-            )}
-            {ticks.map(({ timestamp, x, label: tickLabel }) => (
-              <g key={timestamp}>
-                <line x1={x} x2={x} y1={32} y2={40} {...stylex.props(styles.gridLine)} />
-                <text
-                  x={x}
-                  y={27}
-                  textAnchor={x < 35 ? 'start' : x > width - 35 ? 'end' : 'middle'}
-                  {...stylex.props(styles.axisText)}
-                >
-                  {tickLabel}
-                </text>
-              </g>
-            ))}
-          </svg>
-        </div>
-      </div>
-      {status === 'loading' && rows.length === 0 && (
-        <>
-          <div role="status" {...stylex.props(styles.state)}>
-            Loading streams…
-          </div>
-          {Array.from({ length: 6 }, (_, index) => (
-            <div aria-hidden="true" key={index} {...stylex.props(styles.grid(columns), styles.body(rowHeight))}>
-              <span {...stylex.props(styles.placeholder)} />
-              <span {...stylex.props(styles.placeholder)} />
-            </div>
-          ))}
-        </>
-      )}
-      {status === 'ready' && rows.length === 0 && <div {...stylex.props(styles.state)}>No streams in this view.</div>}
-      <div role="list" aria-label={label} {...stylex.props(styles.body(rows.length * rowHeight))}>
-        {rowWindow.items.map(({ index }) => {
-          const start = index * rowHeight;
-          const supplied = rows[index];
+  const controls =
+    status === 'ready' && rows.length > 0 ? (
+      <StreamZoomControls
+        isCompact={width < COMPACT_HEADER_WIDTH}
+        span={view.span}
+        onSpan={view.setSpan}
+        onFit={view.fit}
+        onLatest={view.hasLatest ? undefined : view.latest}
+      />
+    ) : null;
 
-          if (supplied === undefined) {
-            return null;
+  return (
+    <>
+      {controlsHost === undefined
+        ? controls !== null && <div {...stylex.props(shell.actions)}>{controls}</div>
+        : controlsHost !== null && createPortal(controls, controlsHost)}
+      <div
+        ref={viewport}
+        onScroll={(event) => {
+          lastScrollTop.current = event.currentTarget.scrollTop;
+
+          view.readScroll(event.currentTarget.scrollLeft);
+        }}
+        onKeyDown={(event) => {
+          const modified = event.altKey || event.ctrlKey || event.metaKey;
+
+          if (event.defaultPrevented || modified || event.nativeEvent.isComposing) {
+            return;
           }
 
-          const row = heldRows.find((record) => record.id === supplied.id) ?? supplied;
-
-          const follow: FollowStreamLink = (event, { id, href }, groupIndex) => {
-            if (onNavigate === undefined || event.defaultPrevented || event.button !== 0) {
-              return;
-            }
-
-            const hasCommand = event.metaKey || event.ctrlKey;
-
-            if (hasCommand || event.altKey || event.shiftKey) {
-              return;
-            }
-
+          if (zoomKeys.has(event.key)) {
             event.preventDefault();
+            view.zoom(event.key === '-' ? KEYBOARD_ZOOM_FACTOR : 1 / KEYBOARD_ZOOM_FACTOR);
+          }
+        }}
+        role="region"
+        aria-label={label}
+        tabIndex={0}
+        aria-busy={status === 'loading'}
+        {...stylex.props(styles.viewport, shell.viewport(STREAM_RULER_HEIGHT), styles.focus)}
+      >
+        <div ref={view.railElement} {...stylex.props(shell.rail(view.rail.width))}>
+          <div {...stylex.props(styles.axis, shell.surface(width), shell.axis(STREAM_RULER_HEIGHT))}>
+            {rows.length > 0 && <StreamRuler ruler={ruler} />}
+          </div>
+          <div {...stylex.props(shell.surface(width))}>
+            {status === 'loading' && rows.length === 0 && (
+              <>
+                <div role="status" {...stylex.props(styles.state)}>
+                  Loading streams…
+                </div>
+                {Array.from({ length: 6 }, (_, index) => (
+                  <div aria-hidden="true" key={index} {...stylex.props(styles.body(rowHeight))}>
+                    <span {...stylex.props(styles.placeholder)} />
+                  </div>
+                ))}
+              </>
+            )}
+            {status === 'ready' && rows.length === 0 && (
+              <div {...stylex.props(styles.state)}>No streams in this view.</div>
+            )}
+            <div role="list" aria-label={label} {...stylex.props(styles.body(rows.length * rowHeight))}>
+              {rowWindow.items.map(({ index }) => {
+                const start = index * rowHeight;
+                const supplied = rows[index];
 
-            const scrollTop = viewport.current?.scrollTop ?? 0;
+                if (supplied === undefined) {
+                  return null;
+                }
 
-            onNavigate(href, { id, rowId: row.id, scrollTop, rowOffset: AXIS_HEIGHT + start - scrollTop, groupIndex });
-          };
+                const row = heldRows.find((record) => record.id === supplied.id) ?? supplied;
 
-          return (
-            <div
-              key={row.id}
-              role="listitem"
-              aria-posinset={index + 1}
-              aria-setsize={rows.length}
-              onFocus={() => setFocusRow(row.id)}
-              {...stylex.props(styles.grid(columns), styles.row(start, rowHeight))}
-            >
-              <RouteLink
-                id={row.id}
-                href={row.href}
-                title={row.title}
-                {...stylex.props(styles.rowLink, styles.focus)}
-                onClick={(event) => follow(event, row)}
-              >
-                <span {...stylex.props(styles.title)}>{row.title}</span>
-                <ChevronRight aria-hidden="true" size={14} {...stylex.props(styles.arrow)} />
-              </RouteLink>
-              <StreamTrack
-                marks={row.marks}
-                domain={displayedDomain}
-                width={width}
-                ticks={ticks.map((tick) => tick.x)}
-                clock={clock}
-                rowTitle={row.title}
-                follow={follow}
-                inspect={(kind, isActive) => inspect(kind, isActive, row)}
-                restore={pending?.rowId === row.id && scrolledTo === pending ? pending : undefined}
-                onRestored={() => setRestored(pending)}
-              />
+                const follow: FollowStreamLink = (event, { id, href }, groupIndex) => {
+                  if (onNavigate === undefined || event.defaultPrevented || event.button !== 0) {
+                    return;
+                  }
+
+                  const hasCommand = event.metaKey || event.ctrlKey;
+
+                  if (hasCommand || event.altKey || event.shiftKey) {
+                    return;
+                  }
+
+                  event.preventDefault();
+
+                  const scrollTop = viewport.current?.scrollTop ?? 0;
+
+                  onNavigate(href, {
+                    id,
+                    rowId: row.id,
+                    scrollTop,
+                    rowOffset: STREAM_RULER_HEIGHT + start - scrollTop,
+                    groupIndex,
+                    timeWindow: displayedDomain,
+                  });
+                };
+
+                return (
+                  <div
+                    key={row.id}
+                    role="listitem"
+                    aria-label={row.title}
+                    aria-posinset={index + 1}
+                    aria-setsize={rows.length}
+                    onFocus={() => setFocusRow(row.id)}
+                    {...stylex.props(styles.row(start, rowHeight))}
+                  >
+                    <StreamTrack
+                      rowId={row.id}
+                      rowHref={row.href}
+                      onReveal={view.reveal}
+                      marks={row.marks}
+                      domain={displayedDomain}
+                      width={width}
+                      ticks={gridLines}
+                      clock={clock}
+                      rowTitle={row.title}
+                      follow={follow}
+                      inspect={(kind, isActive) => inspect(kind, isActive, row)}
+                      restore={pending?.rowId === row.id && scrolledTo === pending ? pending : undefined}
+                      onRestored={() => setRestored(pending)}
+                    />
+                  </div>
+                );
+              })}
             </div>
-          );
-        })}
+            {endContent}
+          </div>
+        </div>
       </div>
-      {endContent}
-    </div>
+    </>
   );
 }

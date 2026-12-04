@@ -16,71 +16,102 @@ export default meta;
 type ResearchStream = {
   readonly id: string;
   readonly title: string;
-  readonly report?: readonly [startDay: number, endDay: number];
-  readonly decisionDay: number;
+  readonly report?: readonly [startMinute: number, endMinute: number];
+  readonly decisionMinute: number;
   readonly decision: string;
 };
 
 const streams: ReadonlyArray<ResearchStream> = [
-  { id: 'openings', title: 'Opening policy', report: [2, 6], decisionDay: 6, decision: 'Keep the incumbent opening' },
+  {
+    id: 'openings',
+    title: 'Opening policy',
+    report: [10, 30],
+    decisionMinute: 30,
+    decision: 'Keep the incumbent opening',
+  },
   {
     id: 'endgames',
     title: 'Endgame search depth',
-    report: [3, 12],
-    decisionDay: 18,
+    report: [15, 60],
+    decisionMinute: 90,
     decision: 'Retest the deeper search',
   },
-  { id: 'mix', title: 'Opponent sampling', report: [9, 17], decisionDay: 22, decision: 'Include held-out opponents' },
+  {
+    id: 'mix',
+    title: 'Opponent sampling',
+    report: [45, 85],
+    decisionMinute: 110,
+    decision: 'Include held-out opponents',
+  },
   {
     id: 'credit',
     title: 'Delayed reward assignment',
-    report: [1, 7],
-    decisionDay: 11,
+    report: [5, 35],
+    decisionMinute: 55,
     decision: 'Compare longer traces',
   },
-  { id: 'novelty', title: 'Novelty reward', report: [15, 23], decisionDay: 25, decision: 'Reduce the novelty weight' },
-  { id: 'memory', title: 'Memory across rounds', decisionDay: 15, decision: 'Retain the recurrent baseline' },
+  {
+    id: 'novelty',
+    title: 'Novelty reward',
+    report: [75, 115],
+    decisionMinute: 125,
+    decision: 'Reduce the novelty weight',
+  },
+  { id: 'memory', title: 'Memory across rounds', decisionMinute: 75, decision: 'Retain the recurrent baseline' },
   {
     id: 'seeds',
     title: 'Evaluation seed variance',
-    report: [8, 13],
-    decisionDay: 13,
+    report: [40, 65],
+    decisionMinute: 65,
     decision: 'Increase the paired sample',
   },
   {
     id: 'budget',
     title: 'Rollout budget',
-    report: [11, 20],
-    decisionDay: 26,
+    report: [55, 100],
+    decisionMinute: 130,
     decision: 'Freeze the comparison budget',
   },
-  { id: 'replay', title: 'Replay sampling', decisionDay: 16, decision: 'Try uniform sampling' },
+  { id: 'replay', title: 'Replay sampling', decisionMinute: 80, decision: 'Try uniform sampling' },
   {
     id: 'transfer',
     title: 'Transfer to unseen maps',
-    report: [14, 20],
-    decisionDay: 24,
+    report: [70, 100],
+    decisionMinute: 120,
     decision: 'Add a held-out map',
   },
   {
     id: 'handoffs',
     title: 'Cooperative handoffs',
-    report: [5, 15],
-    decisionDay: 19,
+    report: [25, 75],
+    decisionMinute: 95,
     decision: 'Record missed handoffs',
   },
-  { id: 'length', title: 'Episode length', report: [18, 25], decisionDay: 28, decision: 'Keep the longer evaluation' },
+  {
+    id: 'length',
+    title: 'Episode length',
+    report: [90, 125],
+    decisionMinute: 140,
+    decision: 'Keep the longer evaluation',
+  },
 ];
 
-function november(day: number): number {
-  return Date.UTC(2026, 10, day);
+function time(minute: number): number {
+  return Date.UTC(2026, 10, 27, 17, minute);
 }
+
+const displayTime = new Intl.DateTimeFormat('en-US', {
+  timeZone: 'America/Los_Angeles',
+  hour: 'numeric',
+  minute: '2-digit',
+  timeZoneName: 'short',
+});
 
 function sourceHref(record: string): string {
   return `./iframe.html?id=recipes-research-history--source&viewMode=story&args=record:${record}`;
 }
 
-function streamRow({ id, title, report, decisionDay, decision }: ResearchStream): StreamTimelineRow {
+function streamRow({ id, title, report, decisionMinute, decision }: ResearchStream): StreamTimelineRow {
   const reportId = `${id}-report`;
   const decisionId = `${id}-decision`;
 
@@ -89,14 +120,15 @@ function streamRow({ id, title, report, decisionDay, decision }: ResearchStream)
   if (report !== undefined) {
     marks.push({
       id: reportId,
-      label: 'Evaluation run',
+      label: `${title} evaluation result`,
+      startSource: { id: `${id}-launch`, label: `${title} launch`, href: sourceHref(`${id}-launch`) },
       href: sourceHref(reportId),
-      start: november(report[0]),
-      end: november(report[1]),
+      start: time(report[0]),
+      end: time(report[1]),
     });
   }
 
-  marks.push({ id: decisionId, label: decision, href: sourceHref(decisionId), start: november(decisionDay) });
+  marks.push({ id: decisionId, label: decision, href: sourceHref(decisionId), start: time(decisionMinute) });
 
   return { id, title, href: sourceHref(id), marks };
 }
@@ -105,29 +137,36 @@ export const Example: StoryObj<typeof meta> = {
   args: {
     title: 'Research streams',
     rows: streams.map(streamRow),
-    domain: [november(1), november(30)],
+    domain: [time(5), time(140)],
     locale: 'en-US',
-    timeZone: 'UTC',
+    timeZone: 'America/Los_Angeles',
   },
 };
 
 function sourceRecord(record: string) {
   for (const stream of streams) {
     if (record === stream.id) {
-      return { title: stream.title, body: `Decision on November ${stream.decisionDay}: ${stream.decision}.` };
+      return { title: stream.title, body: `${displayTime.format(time(stream.decisionMinute))} · ${stream.decision}.` };
+    }
+
+    if (record === `${stream.id}-launch` && stream.report !== undefined) {
+      return {
+        title: `${stream.title} launch`,
+        body: `Evaluation began at ${displayTime.format(time(stream.report[0]))}.`,
+      };
     }
 
     if (record === `${stream.id}-report` && stream.report !== undefined) {
       return {
         title: `${stream.title} evaluation`,
-        body: `The run started November ${stream.report[0]} and finished November ${stream.report[1]}, 2026.`,
+        body: `The run launched at ${displayTime.format(time(stream.report[0]))} and finished at ${displayTime.format(time(stream.report[1]))}.`,
       };
     }
 
     if (record === `${stream.id}-decision`) {
       return {
         title: stream.decision,
-        body: `${stream.title} decision recorded November ${stream.decisionDay}, 2026.`,
+        body: `${stream.title} decision recorded at ${displayTime.format(time(stream.decisionMinute))}.`,
       };
     }
   }
