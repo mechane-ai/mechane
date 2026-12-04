@@ -95,6 +95,10 @@ function StreamSource({ mark, children, label, index, isFirst, left, width, foll
   );
 }
 
+function focusRestoredChoice(element: HTMLAnchorElement | null): void {
+  element?.focus({ preventScroll: true });
+}
+
 export function StreamTrack({
   marks,
   domain,
@@ -353,6 +357,7 @@ export function StreamTrack({
                   <li key={mark.id}>
                     <RouteLink
                       {...stylex.props(styles.choice, styles.focus)}
+                      ref={restoreIndex === index && restore?.id === mark.id ? focusRestoredChoice : undefined}
                       data-source={mark.id}
                       id={firstSolo.has(mark.id) ? undefined : mark.id}
                       href={mark.href}

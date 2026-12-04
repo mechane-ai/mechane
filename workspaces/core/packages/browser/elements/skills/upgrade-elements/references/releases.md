@@ -2,6 +2,10 @@
 
 Newest first. Each section lists what an application must change, then what it may adopt.
 
+## 0.71.1
+
+Returning to a source in a group focuses it in the timeline's source picker when later history moves it to another row.
+
 ## 0.71.0
 
 `StreamTimeline` labels each interval or report on its time lane. To link both ends of an interval, supply its

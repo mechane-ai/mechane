@@ -112,6 +112,27 @@ export const AfternoonRuns: Story = {};
 export const IndependentReports: Story = { args: { rows: reports, domain: [at(-80), at(99)] } };
 export const CoincidentSources: Story = { args: { rows: [workerCover, overlapping], domain: [at(19), at(81)] } };
 
+const latePosition: StreamTimelinePosition = { rowId: overlapping.id, id: 'repeat', scrollTop: 0 };
+
+function LateSource(props: StreamTimelineProps) {
+  const [isLoaded, setLoaded] = useState(false);
+
+  return (
+    <>
+      <Button onClick={() => setLoaded(true)} disabled={isLoaded}>
+        Load earlier reports
+      </Button>
+      <StreamTimeline
+        {...props}
+        rows={[isLoaded ? overlapping : { ...overlapping, marks: [] }]}
+        restorePosition={latePosition}
+      />
+    </>
+  );
+}
+
+export const RestoringLateSource: Story = { render: (props) => <LateSource {...props} /> };
+
 export const EarlierBaseline: Story = {
   args: {
     rows: [...afternoon, report('baseline', 'Record the baseline before the tournament', noon - 35 * day)],
