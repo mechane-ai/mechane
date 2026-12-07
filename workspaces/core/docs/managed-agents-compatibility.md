@@ -22,6 +22,15 @@ Anthropic documents differences between its own hosted and self-hosted products.
 self-hosted product, including scheduled deployments and beta file uploads, have implementations in Mechane. Use the
 Mechane operation matrix and the installation's capabilities to choose how to migrate.
 
+## Repeated local times
+
+A daily `30 1 * * *` deployment in `America/Los_Angeles` illustrates a scheduling difference. When clocks move back,
+Anthropic documents two runs at 1:30 a.m. Mechane schedules the first occurrence and skips the second. Both services
+skip a local time that disappears when clocks move forward. Check whether your job needs both occurrences before
+cutover. A UTC schedule avoids the clock change and shifts relative to local time as the offset changes.
+[Anthropic scheduling behavior](https://platform.claude.com/docs/en/managed-agents/scheduled-deployments) ·
+[Mechane scheduling tests](../packages/worker/server/testing/managed-deployments.ts)
+
 ## Behavior checks
 
 The [SDK lifecycle scenario](../packages/node/smoke/src/managed-agents/managed-agent-lifecycle.ts) exercises normal

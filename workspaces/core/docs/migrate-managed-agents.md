@@ -56,8 +56,10 @@ mise -C workspaces/core exec -- sh packages/node/smoke/clients/compare-managed-m
 ## Switch a scheduled application
 
 Keep the app's `beta.deployments` calls. Set the destination agent, environment, and optional resource IDs. Keep the
-cron expression, IANA timezone, initial events and supported budget configuration. A scheduled or manual run opens a
-fresh session with the pinned agent version. List deployment runs to get the resulting session ID or creation error.
+cron expression, IANA timezone, initial events and supported budget configuration. For a local-time schedule, check the
+[clock-change behavior](managed-agents-compatibility.md#repeated-local-times) before cutover. A scheduled or manual run
+opens a fresh session with the pinned agent version. List deployment runs to get the resulting session ID or creation
+error.
 
 1. Create the destination deployment without a cron schedule. Verify a manual run with a task that has no production
    effects. Inspect its initial event, session output and run record.
@@ -68,7 +70,7 @@ fresh session with the pinned agent version. List deployment runs to get the res
    schedule, account for in-flight work, and resume the source.
 
 Use a [Mechane routine](notifications.md#schedule-a-routine) when a timer should deliver another message to the **same**
-session. This is a Mechane extension. A hosted cron deployment maps directly to a Mechane deployment.
+session. This is a Mechane extension. Use a deployment when each occurrence should start a new session.
 
 [Anthropic scheduled deployments](https://platform.claude.com/docs/en/managed-agents/scheduled-deployments) ·
 [Mechane Console deployment controls](console.md#deployments)

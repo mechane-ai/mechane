@@ -1,9 +1,13 @@
 # Mechane
 
-Mechane runs persistent agents with durable conversations, sandbox computers, a browser Console, and a command-line
-interface. Applications using hosted Claude Managed Agents can keep Anthropic's SDK or `ant` CLI.
-[Move an application to Mechane](workspaces/core/docs/migrate-managed-agents.md) to configure the destination and check
-the [hosted feature differences](workspaces/core/docs/managed-agents-compatibility.md).
+Mechane runs persistent agents in sandbox computers. Give an agent a job, reconnect to its session, and inspect what its
+tools did in the Console or CLI.
+
+Mechane implements the supported parts of Anthropic’s hosted Claude Managed Agents API. An application can keep
+Anthropic’s SDK or `ant` CLI and send new work to a Mechane installation. Recreate the resources your application uses
+at the destination. Existing sessions stay at their original service.
+[Migration guide](workspaces/core/docs/migrate-managed-agents.md) ·
+[Supported features and exclusions](workspaces/core/docs/managed-agents-compatibility.md)
 
 ## Start
 

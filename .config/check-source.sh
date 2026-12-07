@@ -69,6 +69,8 @@ if [[ -n "$base" && "$base" != "$head" ]] && verified=$(checked_base "$base"); t
     check_provider=false
     check_tofu=false
     selected='diff'
+    guidance=false
+    other=false
     while IFS= read -r -d '' path; do
       case "$path" in
         workspaces/core/infrastructure/provider/*)
@@ -85,8 +87,22 @@ if [[ -n "$base" && "$base" != "$head" ]] && verified=$(checked_base "$base"); t
       if [[ "$selected" == full ]]; then
         continue
       fi
+      # The public export omits the private guidance workspaces, checker, and mise task.
+      if [[ -f .config/check-guidance.mts ]] && [[ "$path" == workspaces/strategy/*.md || "$path" == workspaces/conventions/*.md || "$path" == .context/index.md ]]; then
+        guidance=true
+      else
+        other=true
+      fi
+      if [[ "$guidance" == true && "$other" == true ]]; then
+        selected=full
+        continue
+      fi
       if [[ ! "$path" =~ ^[a-zA-Z0-9_./@+-]+$ || ! -f "$path" || -L "$path" ]]; then
         selected=full
+        continue
+      fi
+      if [[ "$guidance" == true ]]; then
+        selected=guidance
         continue
       fi
       case "$path" in

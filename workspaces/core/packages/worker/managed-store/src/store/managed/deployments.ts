@@ -20,6 +20,7 @@ import { HttpStatusCode, isWellFormedText } from '@mechane/records';
 import { Schema } from 'effect';
 import { pinManagedAgent } from './agent-pins.ts';
 import { archiveDeployments } from './deployment-archive.ts';
+import { decodeDeploymentSchedule } from './deployment-cron.ts';
 import { createManagedDeploymentDispatchStore } from './deployment-dispatch.ts';
 import {
   hydrateDeploymentResources,
@@ -28,7 +29,7 @@ import {
   validateDeploymentVaults,
 } from './deployment-resources.ts';
 import { createManagedDeploymentRunStore } from './deployment-runs.ts';
-import { computeUpcomingRuns, nextCronOccurrence, validateDeploymentSchedule } from './deployment-schedule.ts';
+import { computeUpcomingRuns, nextCronOccurrence, nextDeploymentOccurrence } from './deployment-schedule.ts';
 import { sessionAgent } from './session-configuration.ts';
 import { requireBudgetable } from './session-create.ts';
 import type { BudgetModelValidator } from './session-create.ts';
@@ -497,7 +498,7 @@ async function createDeployment(
   const initialEvents = checkedDeploymentInitialEvents(body['initial_events']);
   const metadata = checkedMetadata(body['metadata']);
   const budgetCents = managedBudgetCents(body['budget']);
-  const schedule = validateDeploymentSchedule(body['schedule']);
+  const schedule = decodeDeploymentSchedule(body['schedule']);
 
   const pinned = await pinAndValidateAgent(transaction, {
     scope,
@@ -514,7 +515,8 @@ async function createDeployment(
   const vaultIds = await validateDeploymentVaults(transaction, scope, body['vault_ids']);
   const preparedResources = await validateResourcesInput(transaction, input);
   const id = managedId('depl');
-  const nextScheduledAt = nextScheduleIso(schedule?.expression ?? null, schedule?.timezone ?? null);
+
+  const nextScheduledAt = nextDeploymentOccurrence(schedule, new Date())?.toISOString() ?? null;
 
   const inserted = await transaction.client.query(
     `INSERT INTO mechane.managed_deployments
@@ -540,8 +542,8 @@ async function createDeployment(
       JSON.stringify(preparedResources.publicResources),
       JSON.stringify(metadata),
       budgetCents,
-      schedule?.expression ?? null,
-      schedule?.timezone ?? null,
+      schedule?.declaration.expression ?? null,
+      schedule?.declaration.timezone ?? null,
       nextScheduledAt,
     ],
   );
@@ -684,7 +686,7 @@ async function updateDeployment(
   let shouldCancelDispatches = false;
 
   if (hasProvidedField(body, 'schedule')) {
-    const nextSchedule = validateDeploymentSchedule(body['schedule']);
+    const nextSchedule = decodeDeploymentSchedule(body['schedule']);
 
     if (nextSchedule === null) {
       scheduleExpression = null;
@@ -692,14 +694,14 @@ async function updateDeployment(
       nextScheduledAt = null;
       shouldCancelDispatches = true;
     } else {
-      scheduleExpression = nextSchedule.expression;
-      scheduleTimezone = nextSchedule.timezone;
+      scheduleExpression = nextSchedule.declaration.expression;
+      scheduleTimezone = nextSchedule.declaration.timezone;
 
       if (
-        current.schedule_expression !== nextSchedule.expression ||
-        current.schedule_timezone !== nextSchedule.timezone
+        current.schedule_expression !== nextSchedule.declaration.expression ||
+        current.schedule_timezone !== nextSchedule.declaration.timezone
       ) {
-        nextScheduledAt = nextScheduleIso(nextSchedule.expression, nextSchedule.timezone);
+        nextScheduledAt = nextDeploymentOccurrence(nextSchedule, new Date())?.toISOString() ?? null;
         shouldCancelDispatches = true;
       }
     }

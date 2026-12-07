@@ -23,7 +23,7 @@ type MarkTarget = Range & { readonly sources: ReadonlyArray<StreamTimelineSource
 
 type Glyph = Range & { readonly mark: StreamTimelineMark };
 
-export const STREAM_TARGET_SIZE_PX = 44;
+const STREAM_TARGET_SIZE_PX = 44;
 const LABEL_GAP_PX = 8;
 const ESTIMATED_LETTER_PX = 7;
 const HALF = 0.5;

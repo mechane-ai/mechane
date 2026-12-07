@@ -47,6 +47,16 @@ jobs:
           CHECK_BASE: ${{ steps.plan.outputs.base }}
         run: mise exec -- bash .config/check-browser-pr.sh "$CHECK_BASE"
       - uses: ./.github/actions/setup
+        if: steps.plan.outputs.scope == 'guidance'
+        env:
+          GITHUB_TOKEN: ${{ github.token }}
+        with:
+          tools: node
+          install-packages: 'false'
+      - name: Check strategy and conventions guidance
+        if: steps.plan.outputs.scope == 'guidance'
+        run: mise run check:guidance
+      - uses: ./.github/actions/setup
         if: steps.plan.outputs.scope == 'shell'
         env:
           GITHUB_TOKEN: ${{ github.token }}

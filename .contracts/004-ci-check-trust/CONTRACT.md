@@ -50,8 +50,10 @@ Pull requests fetch enough history for this selection. Product checks and full f
 Manual runs and unavailable receipts run the complete static graph and both infrastructure source checks. With a checked base, unknown or removed paths run the complete static graph
 and select infrastructure checks from that exact diff. The selected commit caps the ratchet baselines when available.
 
-Recognized prose changes get Git diff validation. Hosted deployment shell edits get pinned ShellCheck, and affected
-provider and OpenTofu inputs get focused source checks. Recognized product edits get types, formatting, rule and
+Recognized prose changes get Git diff validation. In the private factory, Markdown-only edits in the strategy and
+conventions workspaces and their context index also validate local guidance links with the pinned Node runtime.
+Mixed guidance and other edits use the complete static graph. Factory checks validate guidance when unrelated files move.
+Hosted deployment shell edits get pinned ShellCheck, and affected provider and OpenTofu inputs get focused source checks. Recognized product edits get types, formatting, rule and
 reference checks, native tests, and type-aware lint of changed files and importers from the newly generated boundary
 graph. A browser-only pull request checks its changed source with the pinned formatter, parser and syntax rules.
 The main push runs browser type checking, the boundary graph and affected type-aware lint before source export. The
