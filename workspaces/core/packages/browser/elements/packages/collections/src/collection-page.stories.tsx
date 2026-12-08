@@ -1,5 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import { useState } from 'react';
+import type { ReactNode } from 'react';
 import { expect } from 'storybook/test';
+import { Button, Muted, Row, Stack, Subheading } from '../../core/src/index.ts';
+import { PageInset } from '../../layout/src/index.ts';
 import { CollectionPage } from './collection-page.tsx';
 
 const meta = {
@@ -56,3 +60,48 @@ export const WithRouteNavigation: StoryObj = {
     await expect(canvas.queryByText('Replication')).not.toBeInTheDocument();
   },
 };
+
+function InspectedStudies(): ReactNode {
+  const [activeId, setActiveId] = useState<string | undefined>('calibration');
+  const active = records.find((record) => record.id === activeId);
+
+  return (
+    <CollectionPage
+      title="Studies"
+      read={{ state: 'ready', rows: records }}
+      getRowId={(record) => record.id}
+      activeRowId={activeId}
+      rowAction={{ label: (record) => `Inspect ${record.name}`, onActivate: (record) => setActiveId(record.id) }}
+      columns={[
+        { id: 'name', label: 'Study', role: 'primary', cell: (record) => record.name },
+        { id: 'status', label: 'Status', role: 'status', cell: (record) => record.status },
+      ]}
+      query={{
+        mode: 'local',
+        search: (record) => record.name,
+        filters: [{ id: 'status', label: 'Status', value: (record) => record.status }],
+      }}
+      inspector={
+        active === undefined
+          ? undefined
+          : {
+              label: `${active.name} details`,
+              content: (
+                <PageInset>
+                  <Stack>
+                    <Row shouldSpaceBetween>
+                      <Subheading>{active.name}</Subheading>
+                      <Button onClick={() => setActiveId(undefined)}>Close</Button>
+                    </Row>
+                    <Muted>{`Status: ${active.status}`}</Muted>
+                  </Stack>
+                </PageInset>
+              ),
+            }
+      }
+      empty="No studies."
+    />
+  );
+}
+
+export const WithInspector: StoryObj = { render: () => <InspectedStudies /> };

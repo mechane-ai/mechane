@@ -290,8 +290,13 @@ const chart = definePrimitive({
       inspect: (id: string) => show(id, { reason: 'imperative' }),
       /** Closes the readout. The keyboard cursor stays where it is. */
       dismiss: (reason: ChartInspectReason = 'imperative', event?: Event) => show(null, { reason, event }),
-      get select() {
-        return context.options().onSelect === undefined ? undefined : select;
+      /** Requests selection of an item. Throws when the chart does not accept selection. */
+      select(id: string, event?: Event): boolean {
+        if (context.options().onSelect === undefined) {
+          throw new Error('This chart has no item selection.');
+        }
+
+        return select(id, event);
       },
       /** Every item with its exact values, so an agent reads the chart without stepping through it. */
       items: () => context.options().items.map((item) => ({ value: item.id, label: readout(item.id) })),

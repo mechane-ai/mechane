@@ -109,13 +109,14 @@ const MINUTE = 60 * SECOND;
 const HOUR = 60 * MINUTE;
 const DAY = 24 * HOUR;
 
-const secondUnit = { unit: 'second', size: SECOND } as const;
+const millisecondUnit = { unit: 'millisecond', size: 1, maxFractionDigits: 0 } as const;
 
 const durationUnits = [
-  { unit: 'day', size: DAY },
-  { unit: 'hour', size: HOUR },
-  { unit: 'minute', size: MINUTE },
-  secondUnit,
+  { unit: 'day', size: DAY, maxFractionDigits: 1 },
+  { unit: 'hour', size: HOUR, maxFractionDigits: 1 },
+  { unit: 'minute', size: MINUTE, maxFractionDigits: 1 },
+  { unit: 'second', size: SECOND, maxFractionDigits: 1 },
+  millisecondUnit,
 ] as const;
 
 const styles = stylex.create({
@@ -132,12 +133,12 @@ export function eventStripGutter(labels: ReadonlyArray<string>): number {
 }
 
 function durationText(duration: number, locale: string): string {
-  const chosen = durationUnits.find((candidate) => duration >= candidate.size) ?? secondUnit;
+  const chosen = durationUnits.find((candidate) => duration >= candidate.size) ?? millisecondUnit;
 
   return formatValue({
     value: duration / chosen.size,
     locale,
-    format: { style: 'unit', unit: chosen.unit, unitDisplay: 'long', maximumFractionDigits: 1 },
+    format: { style: 'unit', unit: chosen.unit, unitDisplay: 'long', maximumFractionDigits: chosen.maxFractionDigits },
   });
 }
 
@@ -157,7 +158,7 @@ function autoStripDomain(
   const minInstant = Math.min(...instants);
   const maxInstant = Math.max(...instants);
   const span = maxInstant - minInstant;
-  const pad = span > 0 ? Math.max(MINUTE, Math.round(span * AUTO_DOMAIN_PAD_RATIO)) : HOUR * HALF;
+  const pad = span > 0 ? Math.max(1, Math.round(span * AUTO_DOMAIN_PAD_RATIO)) : HOUR * HALF;
 
   return [minInstant - pad, maxInstant + pad];
 }

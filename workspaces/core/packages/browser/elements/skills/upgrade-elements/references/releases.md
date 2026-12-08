@@ -2,6 +2,23 @@
 
 Newest first. Each section lists what an application must change, then what it may adopt.
 
+## 0.73.0
+
+No change is required. Two props are new, and two runtime behaviors are fixed.
+
+- **`Drawer.Popup` `size`** accepts `"sm"` (400px), `"md"` (560px), or `"lg"` (760px), each capped at `100vw`, and clips
+  horizontal overflow (`overflow-x: hidden`) so wide tables or code blocks inside right-edge drawers never clip controls
+  or push the sheet offscreen. Omit `size` to preserve content-driven widths such as `AppShell`.
+- **`CollectionPage` `inspector`** accepts a `Workbench` inspector (`{ label, content }`) and renders the table body
+  inside a resizable split pane below the filter toolbar while preserving `window: { height: "fill" }`. Omit `inspector`
+  for the existing full-width layout.
+- **`EventStrip` sub-minute auto-domains and sub-second durations** now scale automatic domain padding proportionally to
+  the event span instead of enforcing a 1-minute minimum pad, and format sub-second interval durations in milliseconds
+  instead of `0 seconds`.
+- **Chart and collection agent actions** (`Chart` `select` and `QueryControls` `setQuery`, `submitSearch`, `setFilter`)
+  are now always exposed as methods that throw descriptive errors when unavailable instead of getters returning
+  `undefined` or `null`, eliminating `[ui-sdk]` `agent.actions` dev/test warnings.
+
 ## 0.72.0
 
 No change is required. Two props are new.

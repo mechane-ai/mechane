@@ -3,7 +3,7 @@ import { CircleAlert } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
 import { IconButton, SectionHeading } from '../../core/src/index.ts';
 import { AsyncRegion } from '../../feedback/src/index.ts';
-import { CollectionLayout, PageLayout } from '../../layout/src/index.ts';
+import { CollectionLayout, PageLayout, Workbench } from '../../layout/src/index.ts';
 import { Popover } from '../../overlays/src/index.ts';
 import { CollectionToolbar } from './collection-controls.tsx';
 import type { CollectionFilter } from './collection-filters.tsx';
@@ -59,12 +59,18 @@ type CollectionProps<Row> = SortProperties<Row> &
 
 export type CollectionPageProps<Row> = CollectionProps<Row> & {
   readonly navigation?: ComponentProps<typeof PageLayout>['navigation'];
+  /** Optional persistent side inspector rendered beside the rows in a resizable split pane. */
+  readonly inspector?: ComponentProps<typeof Workbench>['inspector'];
 };
 
 export type CollectionSectionProps<Row> = CollectionProps<Row> & { readonly id?: string; readonly meta?: ReactNode };
 
 type Surface =
-  | { readonly kind: 'page'; readonly navigation: ComponentProps<typeof PageLayout>['navigation'] }
+  | {
+      readonly kind: 'page';
+      readonly navigation: ComponentProps<typeof PageLayout>['navigation'];
+      readonly inspector: ComponentProps<typeof Workbench>['inspector'];
+    }
   | { readonly kind: 'section'; readonly id: string | undefined; readonly meta: ReactNode };
 
 type QueryResult<Row> = {
@@ -78,8 +84,12 @@ type QueryResult<Row> = {
 const noRows: ReadonlyArray<never> = [];
 
 /** A full-width primary list with its query in the page title. Supply controlled values for server-paged data. */
-export function CollectionPage<Row extends object>({ navigation, ...props }: CollectionPageProps<Row>): ReactNode {
-  return <Collection {...props} surface={{ kind: 'page', navigation }} />;
+export function CollectionPage<Row extends object>({
+  navigation,
+  inspector,
+  ...props
+}: CollectionPageProps<Row>): ReactNode {
+  return <Collection {...props} surface={{ kind: 'page', navigation, inspector }} />;
 }
 
 /** A full-width collection within a record or tab. Its title, query controls and rows share one geometry owner. */
@@ -210,10 +220,13 @@ function CollectionFrame<Row extends object>({
   const body = <AsyncRegion label={`Loading ${title}`} placeholder={placeholder} {...region} />;
 
   if (surface.kind === 'page') {
+    const content =
+      surface.inspector === undefined ? body : <Workbench inspector={surface.inspector}>{body}</Workbench>;
+
     return (
       <div {...controls.findRegion} {...stylex.props(styles.page)}>
         <PageLayout title={title} actions={headerActions} navigation={surface.navigation}>
-          <CollectionLayout header={chips}>{body}</CollectionLayout>
+          <CollectionLayout header={chips}>{content}</CollectionLayout>
         </PageLayout>
       </div>
     );

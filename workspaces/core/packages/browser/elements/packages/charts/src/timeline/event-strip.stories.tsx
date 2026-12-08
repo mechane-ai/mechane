@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
+import { expect } from 'storybook/test';
 import { ChartGrid } from '../chart-grid.tsx';
 import { EventStrip } from './event-strip.tsx';
 import type { EventStripItem, EventStripLane } from './event-strip.tsx';
@@ -20,7 +21,8 @@ const meta = {
 export default meta;
 type Story = StoryObj;
 
-const MINUTE = 60_000;
+const SECOND = 1000;
+const MINUTE = 60 * SECOND;
 const HOUR = 60 * MINUTE;
 const DAY_START = Date.UTC(2026, 10, 20, 8);
 const day = [DAY_START, DAY_START + 24 * HOUR] as const;
@@ -124,6 +126,59 @@ function RunsWithSelection() {
 }
 
 export const SelectableRuns: Story = { render: () => <RunsWithSelection /> };
+
+const BURST_START = Date.UTC(2026, 10, 20, 8, 10, 0);
+
+const burstClock = {
+  hour: '2-digit',
+  minute: '2-digit',
+  second: '2-digit',
+  hourCycle: 'h23',
+  timeZone: 'UTC',
+} as const;
+
+const burstLanes: ReadonlyArray<EventStripLane> = [
+  { id: 'requests', label: 'Requests' },
+  { id: 'tools', label: 'Tool calls' },
+];
+
+const burstEvents: ReadonlyArray<EventStripItem> = [
+  { id: 'req-1', laneId: 'requests', label: 'Auth check', start: BURST_START, end: BURST_START + 420 },
+  {
+    id: 'tool-1',
+    laneId: 'tools',
+    label: 'Index query',
+    start: BURST_START + 2 * SECOND,
+    end: BURST_START + 6.5 * SECOND,
+  },
+  { id: 'req-2', laneId: 'requests', label: 'Response sent', start: BURST_START + 15 * SECOND },
+];
+
+export const SubMinuteSpan: Story = {
+  tags: ['interaction'],
+  render: () => (
+    <EventStrip
+      title="Sub-minute tool burst"
+      description="Automatic domain over a 15-second span with sub-second and multi-second intervals."
+      locale="en-US"
+      lanes={burstLanes}
+      events={burstEvents}
+      timeFormat={burstClock}
+    />
+  ),
+  play: async ({ canvas, canvasElement }) => {
+    const table = canvas.getByRole('table', { name: 'Sub-minute tool burst events' });
+
+    await expect(table).toHaveTextContent('420 milliseconds');
+    await expect(table).toHaveTextContent('4.5 seconds');
+
+    const tickLabels = Array.from(canvasElement.querySelectorAll('svg text'), (node) => node.textContent);
+
+    await expect(tickLabels.some((label) => label.startsWith('08:10:'))).toBe(true);
+    await expect(tickLabels.some((label) => label.startsWith('08:11:'))).toBe(false);
+    await expect(tickLabels.some((label) => label === '08:09:00')).toBe(false);
+  },
+};
 
 export const States: Story = {
   render: () => (

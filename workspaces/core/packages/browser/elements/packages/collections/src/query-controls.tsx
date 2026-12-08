@@ -58,49 +58,55 @@ const collectionQuery = definePrimitive({
   sync: queryState,
   controlled: ['value', 'filters'],
   api: ({ options }) => ({
-    get setQuery() {
+    setQuery(value: unknown): void {
       const { search, isDisabled } = options();
 
-      if (isDisabled || search === undefined) {
-        return null;
+      if (isDisabled) {
+        throw new Error('The query controls are disabled.');
       }
 
-      return (value: unknown) => {
-        if (typeof value !== 'string') {
-          throw new TypeError('The search term must be a string.');
-        }
+      if (search === undefined) {
+        throw new Error('This collection has no search control.');
+      }
 
-        dispatch({ options: () => search }, 'onChange', value, { reason: 'imperative' });
-      };
+      if (typeof value !== 'string') {
+        throw new TypeError('The search term must be a string.');
+      }
+
+      dispatch({ options: () => search }, 'onChange', value, { reason: 'imperative' });
     },
-    get submitSearch() {
+    submitSearch(): void {
       const { search, isDisabled } = options();
 
-      if (isDisabled || search?.onSubmit === undefined) {
-        return null;
+      if (isDisabled) {
+        throw new Error('The query controls are disabled.');
       }
 
-      return () => {
-        dispatch({ options: () => search }, 'onSubmit', search.value, { reason: 'imperative' });
-      };
+      if (search?.onSubmit === undefined) {
+        throw new Error('This collection has no search submission.');
+      }
+
+      dispatch({ options: () => search }, 'onSubmit', search.value, { reason: 'imperative' });
     },
-    get setFilter() {
+    setFilter(id: string, value?: string): void {
       const { groups, isDisabled } = options();
 
-      if (isDisabled || groups.length === 0) {
-        return null;
+      if (isDisabled) {
+        throw new Error('The query controls are disabled.');
       }
 
-      return (id: string, value?: string) => {
-        const [filterId, choice] = value === undefined ? readFilterOption(id) : [id, value];
-        const group = groups.find((candidate) => candidate.id === filterId);
+      if (groups.length === 0) {
+        throw new Error('This collection has no filter controls.');
+      }
 
-        if (group === undefined || !group.options.some((option) => option.value === choice)) {
-          throw new Error('Unknown filter or option. Choose one of the listed filter options.');
-        }
+      const [filterId, choice] = value === undefined ? readFilterOption(id) : [id, value];
+      const group = groups.find((candidate) => candidate.id === filterId);
 
-        dispatch({ options: () => group }, 'onChange', choice, { reason: 'imperative' });
-      };
+      if (group === undefined || !group.options.some((option) => option.value === choice)) {
+        throw new Error('Unknown filter or option. Choose one of the listed filter options.');
+      }
+
+      dispatch({ options: () => group }, 'onChange', choice, { reason: 'imperative' });
     },
     items() {
       return options().groups.flatMap((group) =>

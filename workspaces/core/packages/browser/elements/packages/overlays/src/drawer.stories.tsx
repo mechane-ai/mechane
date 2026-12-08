@@ -1,11 +1,12 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import * as stylex from '@stylexjs/stylex';
-import { Button, Stack, TextLink } from '../../core/src/index.ts';
+import { Button, Row, Stack, TextLink } from '../../core/src/index.ts';
 import { spacing } from '../../foundations/src/tokens.stylex.ts';
 import { Drawer } from './drawer.tsx';
 
 const styles = stylex.create({
   content: { width: 240, maxWidth: '100%', boxSizing: 'border-box', padding: spacing.xl },
+  sizedContent: { boxSizing: 'border-box', padding: spacing.xl },
 });
 
 const meta = {
@@ -23,7 +24,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Supported. Drawer.Root opens a left-edge or right-edge region through Trigger, controlled by side (default "left"). Backdrop covers the page while Popup displays the panel. Title and Description name it, and Close dismisses it. Use Drawer.createController to connect an external Trigger to Root. Keep unrelated screen content outside the modal root. AppShell already composes this family for phone navigation. Use AppShell for application navigation, Dialog for a centered decision, RecordPage for record detail that needs a shareable URL, and Workbench for a persistent split view; use Drawer with side="right" for transient edge sheets and inspectors. The application supplies content, the closing action, and any width needed by that content. Keep Title visually hidden only when the visible context already names the region.',
+          'Supported. Drawer.Root opens a left-edge or right-edge region through Trigger, controlled by side (default "left"). Backdrop covers the page while Popup displays the panel. Popup accepts an optional size preset ("sm", "md", or "lg", capped at 100vw) and clips horizontal overflow so wide content stays inside the sheet; omit size when the content supplies its own width. Title and Description name it, and Close dismisses it. Use Drawer.createController to connect an external Trigger to Root. Keep unrelated screen content outside the modal root. AppShell already composes this family for phone navigation. Use AppShell for application navigation, Dialog for a centered decision, RecordPage for record detail that needs a shareable URL, and Workbench for a persistent split view; use Drawer with side="right" for transient edge sheets and inspectors. Keep Title visually hidden only when the visible context already names the region.',
       },
     },
   },
@@ -57,8 +58,8 @@ export const RightEdge: Story = {
     <Drawer.Root side="right">
       <Drawer.Trigger render={<Button />}>Inspect item</Drawer.Trigger>
       <Drawer.Backdrop />
-      <Drawer.Popup>
-        <div {...stylex.props(styles.content)}>
+      <Drawer.Popup size="md">
+        <div {...stylex.props(styles.sizedContent)}>
           <Stack>
             <Drawer.Title>Item inspector</Drawer.Title>
             <Drawer.Description>Transient edge sheet over the current view.</Drawer.Description>
@@ -67,5 +68,35 @@ export const RightEdge: Story = {
         </div>
       </Drawer.Popup>
     </Drawer.Root>
+  ),
+};
+
+const drawerSizes = [
+  { size: 'sm', label: 'Small (400px)', trigger: 'Open small drawer' },
+  { size: 'md', label: 'Medium (560px)', trigger: 'Open medium drawer' },
+  { size: 'lg', label: 'Large (760px)', trigger: 'Open large drawer' },
+] as const;
+
+export const Sizes: Story = {
+  render: () => (
+    <Row>
+      {drawerSizes.map((preset) => (
+        <Drawer.Root key={preset.size} side="right">
+          <Drawer.Trigger render={<Button />}>{preset.trigger}</Drawer.Trigger>
+          <Drawer.Backdrop />
+          <Drawer.Popup size={preset.size}>
+            <div {...stylex.props(styles.sizedContent)}>
+              <Stack>
+                <Drawer.Title>{preset.label}</Drawer.Title>
+                <Drawer.Description>
+                  Width preset capped at the viewport width with horizontal overflow hidden.
+                </Drawer.Description>
+                <Drawer.Close render={<Button />}>Close</Drawer.Close>
+              </Stack>
+            </div>
+          </Drawer.Popup>
+        </Drawer.Root>
+      ))}
+    </Row>
   ),
 };
