@@ -21,6 +21,7 @@ const VALUES = {
       '.storybook',
       'vite.config.ts',
     ],
+    '@mechane/cli': ['src', 'scripts', 'testing'],
     '@mechane/console': ['src', 'scripts', '.storybook', 'vite.config.ts', 'worker-licenses.ts'],
     '@mechane/distribution': ['src', 'testing'],
     '@mechane/runtime': ['src', 'testing'],

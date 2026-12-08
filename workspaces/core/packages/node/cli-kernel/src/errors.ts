@@ -143,6 +143,8 @@ export class ApprovalTimedOut extends Schema.TaggedError<ApprovalTimedOut>()('Ap
   timeout: Schema.Duration,
 }) {}
 
+export class WakeApprovalExpired extends Schema.TaggedError<WakeApprovalExpired>()('WakeApprovalExpired', {}) {}
+
 /**
  * A step on a private file or folder of the CLI failed at the path it touched. Its reason is the system's text, or the
  * CLI's own for a saved login that does not decode, since the decoder's text could quote its key.

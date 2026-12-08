@@ -49,9 +49,20 @@ and timezone, then list deployment runs to find the session created for each occ
 
 ## Authorize exo work
 
-Open the target session in the Mechane Console. A workspace owner can open **exo Work access** and choose **Issue a wake
-credential**. Copy the workspace ID, session ID and credential to the work item in exo. Mechane shows the credential
-once. It expires after 90 days. Return to the same session to revoke it or issue a replacement.
+A workspace owner can authorize exo to wake an existing session from the Mechane CLI. Sign in with the owner account and
+choose a new target file in a private directory:
+
+```sh
+mechane --workspace "$MECHANE_WORKSPACE" session wake-authorize "$SESSION_ID" --target-file "$TARGET_FILE"
+```
+
+Open the link printed in the terminal, check the session and request ID, and approve. The request expires after ten
+minutes. The CLI saves the authorized workspace ID, session ID, and credential together in the target file. Pass that
+file to `exo work create` or `exo work update` with `--wake-target "@$TARGET_FILE"`. After exo saves it, remove the
+local copy. The grant lasts 90 days.
+
+The session's **exo Work access** dialog also supports direct issuance and revocation. A direct issue shows the owner
+the credential once. The [exo CLI skill](https://exo.systems/cli/SKILL.md) describes how the agent claims a work run.
 
 The credential authorizes a wake carrying an exo work run ID for that session. The agent still needs its own exo session
 to claim and complete the work. A retry with the same wake occurrence returns the previous admission. The Mechane

@@ -12,6 +12,8 @@ type RoutineCommands = {
   readonly refreshKind: (kind: ReadKind) => Promise<void>;
 };
 
+type ApproveWake = Omit<OperationInput<typeof catalog.approveExoWakeRequest>, 'workspaceId'>;
+
 export function createRoutineCommands({ api, workspaceId, refreshKind }: RoutineCommands) {
   async function saveRoutine<Name extends RoutineAction>(name: Name, input: RoutineInput<Name>) {
     const result = await api(name, { ...input, workspaceId });
@@ -22,6 +24,7 @@ export function createRoutineCommands({ api, workspaceId, refreshKind }: Routine
   }
 
   return {
+    approveWakeRequest: (input: ApproveWake) => api('approveExoWakeRequest', { workspaceId, ...input }),
     listWakeCredentials: (sessionId: ManagedSessionId) => api('listExoWakes', { workspaceId, sessionId }),
     issueWakeCredential: (sessionId: ManagedSessionId) => api('issueExoWake', { workspaceId, sessionId }),
     revokeWakeCredential: (sessionId: ManagedSessionId, grantId: RoutineId) =>

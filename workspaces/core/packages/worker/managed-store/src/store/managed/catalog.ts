@@ -2,6 +2,7 @@ import type { CredentialKeyring, StoreContext } from '@mechane/authority-store';
 import { createManagedAgentStore } from './agents.ts';
 import { createManagedDeploymentStore } from './deployments.ts';
 import { createManagedEvidenceStore } from './evidence-store.ts';
+import { createExoWakeRequestStore } from './exo-wake-requests.ts';
 import { createExoWakeStore } from './exo-wakes.ts';
 import { createManagedFileStore } from './files.ts';
 import { createInstalledCommandAccess } from './installed-command-access.ts';
@@ -26,6 +27,7 @@ export function createManagedCatalog(context: StoreContext, keyring: CredentialK
     files: createManagedFileStore(context),
     routines: createRoutineStore(context),
     exoWakes: createExoWakeStore(context),
+    exoWakeRequests: createExoWakeRequestStore(context),
     sessions: createManagedSessionStore(context, keyring),
     worker: createManagedWorkerStore(context),
     memory: createManagedMemoryStore(context),

@@ -243,3 +243,9 @@ export function useSharingGrants(data: ConsoleData) {
 
   return useReadState({ data, request, observation, value: data.sharing.grants(request), records: [] });
 }
+
+export function useExoWakeRequest(data: ConsoleData, request: ReadRequest<'exoWakeRequest'>) {
+  const observation = useReadReceipt(data, request);
+
+  return useReadState({ data, request, observation, value: data.routines.wakeRequest(request), records: [] });
+}

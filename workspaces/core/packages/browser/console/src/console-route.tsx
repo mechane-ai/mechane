@@ -1,7 +1,7 @@
 import { Outlet, useMatch, useNavigate, useParams, useRouterState } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { ConsoleApplication } from './application.tsx';
-import { managedDestination, managedSearch } from './managed-navigation.ts';
+import { managedDestination, managedSearch, sessionSearch } from './managed-navigation.ts';
 import type { ConsoleLocation } from './types.ts';
 
 export function ConsoleRoute(): ReactNode {
@@ -21,8 +21,13 @@ export function ConsoleRoute(): ReactNode {
 
   function selectedLocation(): ConsoleLocation {
     if (params.workspaceId !== undefined && params.agentId !== undefined) {
+      const query =
+        params.sessionId !== undefined && evidenceRoute === undefined
+          ? sessionSearch(route.search)
+          : managedSearch(route.search);
+
       return {
-        ...managedSearch(route.search),
+        ...query,
         workspace: params.workspaceId,
         agent: params.agentId,
         ...(evidenceRoute === undefined ? {} : { isSessionEvidence: true }),

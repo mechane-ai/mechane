@@ -9,6 +9,7 @@
     "packages/node/checks-kernel/src",
     "packages/node/cli/src",
     "packages/node/cli/scripts",
+    "packages/node/cli/testing",
     "packages/node/cli-kernel/src",
     "packages/node/cli-login/src",
     "packages/node/cli-update/src",

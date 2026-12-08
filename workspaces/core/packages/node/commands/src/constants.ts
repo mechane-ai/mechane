@@ -26,6 +26,7 @@ export const ErrorCode = {
   SavedLoginMissing: 'SavedLoginMissing',
   VerificationUrlMismatched: 'VerificationUrlMismatched',
   ApprovalTimedOut: 'ApprovalTimedOut',
+  WakeApprovalExpired: 'WakeApprovalExpired',
   ReleaseStampMissing: 'ReleaseStampMissing',
   TargetUnpublished: 'TargetUnpublished',
   BinaryMismatched: 'BinaryMismatched',

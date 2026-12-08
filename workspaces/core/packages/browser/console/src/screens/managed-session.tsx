@@ -1,6 +1,7 @@
 import { Status, TextButton } from '@mechane-ai/elements';
 import { Skeleton, toast } from '@mechane-ai/elements/feedback';
-import { PageLayout, ToolbarAction, Workbench, WorkbenchFooter } from '@mechane-ai/elements/layout';
+import { FormStatus } from '@mechane-ai/elements/forms';
+import { PageLayout, ReadingColumn, ToolbarAction, Workbench, WorkbenchFooter } from '@mechane-ai/elements/layout';
 import type { ConsoleData, ManagedSession } from '@mechane/console-data';
 import {
   ConversationPlaceholder,
@@ -25,6 +26,7 @@ import { useAgentAttention, useManagedEvents } from '../reads.ts';
 import { ResourceView } from '../resource.tsx';
 import type { ConsoleNavigation } from '../types.ts';
 import { ArchiveManagedResource } from './archive-managed-resource.tsx';
+import { ExoWakeApproval } from './exo-wake-approval.tsx';
 import { ExoWakeCredentials } from './exo-wake-credentials.tsx';
 import { ManagedSessionEvidence } from './managed-evidence.tsx';
 
@@ -56,6 +58,8 @@ export function ManagedSessionScreen(props: SessionScreenProps): ReactNode {
   }
 
   const agentName = session?.agentName ?? 'Agent';
+  const wakeRequest = props.location.wakeRequest;
+  const canReviewWake = wakeRequest !== undefined && data.workspace.role === MembershipRole.Owner;
 
   return (
     <PageLayout
@@ -75,6 +79,21 @@ export function ManagedSessionScreen(props: SessionScreenProps): ReactNode {
         {(value, notice) => (
           <>
             {notice}
+            {canReviewWake && (
+              <ExoWakeApproval
+                key={wakeRequest}
+                data={data}
+                session={value}
+                agentId={agentId}
+                requestId={wakeRequest}
+                close={() => navigate({ workspace, agent: agentId, session: sessionId })}
+              />
+            )}
+            {wakeRequest !== undefined && !canReviewWake && (
+              <ReadingColumn>
+                <FormStatus status="error" message="A workspace owner must approve requests to wake this session." />
+              </ReadingColumn>
+            )}
             <SessionDetail {...props} session={value} />
           </>
         )}

@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { managedSearch } from '../managed-navigation.ts';
+import { sessionSearch } from '../managed-navigation.ts';
 
 export const Route = createFileRoute('/workspaces/$workspaceId/agents/$agentId/sessions/$sessionId')({
-  validateSearch: managedSearch,
+  validateSearch: sessionSearch,
   head: () => ({ meta: [{ title: 'Session · Mechane Console' }] }),
 });

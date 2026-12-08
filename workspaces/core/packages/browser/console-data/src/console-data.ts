@@ -27,7 +27,7 @@ import {
 import type { CanonicalWriter } from './collections.ts';
 import { containsRemovedResource, purgeManagedResource } from './managed-access.ts';
 import { createManagedCommands } from './managed-commands.ts';
-import { ManagedSessionUnavailable } from './managed-errors.ts';
+import { ManagedResourceMismatch, ManagedSessionUnavailable } from './managed-errors.ts';
 import type { ManagedAttention, ManagedHistoryPage } from './managed-reads.ts';
 import { loadManagedAttention, loadManagedHistory, loadManagedRead } from './managed-reads.ts';
 import { createReadDiagnostics } from './read-diagnostics.ts';
@@ -120,6 +120,7 @@ function readInterval(request: ReadRequest): number | false {
     case 'agents':
     case 'managedEnvironments':
       return false;
+    case 'exoWakeRequest':
     case 'sharingPreview':
     case 'sharingGrants':
     case 'agent':
@@ -484,6 +485,19 @@ async function createData(options: CreateConsoleData, workspaceOwner: WorkspaceO
 
   async function readTabPage(request: ReadRequest<TabReadKind>, requestSignal: AbortSignal) {
     switch (request.kind) {
+      case 'exoWakeRequest': {
+        const wake = await api(
+          'getExoWakeRequest',
+          { workspaceId, sessionId: request.sessionId, requestId: request.requestId },
+          requestSignal,
+        );
+
+        if (wake.agentId !== request.agentId || wake.requestId !== request.requestId) {
+          throw new ManagedResourceMismatch({});
+        }
+
+        return wake;
+      }
       case 'sharingPreview':
         return await api('previewSharingRequest', { requestId: request.requestId }, requestSignal);
       case 'sharingGrants':
@@ -1224,7 +1238,13 @@ async function createData(options: CreateConsoleData, workspaceOwner: WorkspaceO
           ? queryClient.getQueryData<Output<'listSharingGrants'>>(readQueryKey(scope, request))
           : undefined,
     },
-    routines: createRoutineCommands({ api, workspaceId, refreshKind }),
+    routines: {
+      ...createRoutineCommands({ api, workspaceId, refreshKind }),
+      wakeRequest: (request: ReadRequest<'exoWakeRequest'>) =>
+        !signal.aborted && readRevocation(request) === undefined
+          ? queryClient.getQueryData<Output<'getExoWakeRequest'>>(readQueryKey(scope, request))
+          : undefined,
+    },
     managed: createManagedCommands({
       client: managedClient,
       signal,

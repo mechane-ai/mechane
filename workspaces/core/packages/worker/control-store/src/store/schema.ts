@@ -2,6 +2,7 @@ import { managedUsageMigration } from '@mechane/authority-store';
 import {
   deploymentMigrationSql,
   exoWakeMigrationSql,
+  exoWakeRequestMigrationSql,
   installedAllocationMigrationSql,
   installedEnvironmentMigrationSql,
   managedOidcMigrationSql,
@@ -525,4 +526,5 @@ $policy$;
     sql: `ALTER TABLE mechane.sharing_grants ADD COLUMN duration_days integer NOT NULL DEFAULT 30;`,
   },
   { version: 25, rollout: 'rolling', sql: exoWakeMigrationSql },
+  { version: 26, rollout: 'rolling', sql: exoWakeRequestMigrationSql },
 ] as const;

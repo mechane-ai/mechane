@@ -25,6 +25,11 @@ export const CREDENTIAL_FAILURE_MESSAGES: Readonly<FailureMessages<CredentialFai
       message: `the deployment named the approval page ${url.href}, which is not on its origin`,
       next: Option.some('approve nothing there, and check the origin'),
     }),
+  WakeApprovalExpired: ({ _tag }) => {
+    const next = Option.some('run the command again');
+
+    return ownMessage({ code: _tag, status: ExitStatus.Unavailable, message: 'the exo wake approval expired', next });
+  },
   ApprovalTimedOut: ({ _tag, userCode, timeout }) =>
     ownMessage({
       code: _tag,

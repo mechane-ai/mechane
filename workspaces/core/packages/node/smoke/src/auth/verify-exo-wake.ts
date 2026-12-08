@@ -1,12 +1,19 @@
 import type Anthropic from '@anthropic-ai/sdk';
-import { catalog } from '@mechane/protocol';
+import {
+  catalog,
+  ExoWakeRequestStatus,
+  KeyMetadata,
+  TOKEN_RANDOM_BYTES,
+  TokenPrefix,
+  TYPED_CODE_FIELD,
+} from '@mechane/protocol';
 import { HttpHeader, HttpMethod, HttpStatusCode, MediaType } from '@mechane/records';
 import type { ManagedSessionId, WorkspaceId } from '@mechane/records';
-import { requireFixtures, waitFor } from '@mechane/testing';
+import { approveAndClaimKey, requireFixtures, runCli, startApproval, waitFor } from '@mechane/testing';
 import type { Account, ScenarioInput } from '@mechane/testing';
-import { Schema } from 'effect';
+import { Redacted, Result, Schema } from 'effect';
 import assert from 'node:assert/strict';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomBytes, randomUUID } from 'node:crypto';
 
 type Fixture = Pick<ScenarioInput, 'stack'> & {
   readonly owner: Account;
@@ -16,6 +23,213 @@ type Fixture = Pick<ScenarioInput, 'stack'> & {
   readonly managed: Anthropic;
   readonly sharingToken: string;
 };
+
+function output<S extends Schema.Codec<unknown, unknown>>(schema: S, text: string): S['Type'] {
+  const decoded = Schema.decodeUnknownResult(Schema.fromJsonString(schema))(text);
+
+  assert.ok(Result.isSuccess(decoded), 'The wake authorization response did not match its schema');
+
+  return decoded.success;
+}
+
+function encodeBody(body: object | undefined) {
+  if (body === undefined) {
+    return null;
+  }
+
+  return JSON.stringify(body);
+}
+
+async function verifyWakeRequest(
+  { stack, owner, member, workspaceId, sessionId, sharingToken }: Fixture,
+  credentials: URL,
+  jsonHeaders: Readonly<Record<string, string>>,
+) {
+  const path = credentials.pathname.replace(/\/credentials$/u, '/requests');
+  const credential = TokenPrefix.ExoWake + randomBytes(TOKEN_RANDOM_BYTES).toString('base64url');
+  const tokenHash = createHash('sha256').update(credential).digest('hex');
+
+  async function keyRequest(
+    pathname: string,
+    key: string,
+    { method = HttpMethod.Get, body }: { readonly method?: HttpMethod; readonly body?: object } = {},
+  ) {
+    return await fetch(new URL(pathname, stack.origin), {
+      method,
+      headers: { ...jsonHeaders, [HttpHeader.Authorization]: `Bearer ${key}` },
+      body: encodeBody(body),
+    });
+  }
+
+  async function status(response: Response, expected: number) {
+    await response.body?.cancel();
+    assert.equal(response.status, expected);
+  }
+
+  async function list() {
+    const result = await owner.browser.request({ url: credentials });
+
+    assert.equal(result.status, HttpStatusCode.Ok);
+
+    return output(catalog.listExoWakes.output, result.text).items;
+  }
+
+  async function start(key: string, hash = tokenHash) {
+    return await keyRequest(path, key, { method: HttpMethod.Post, body: { token_hash: hash } });
+  }
+
+  function otherHash() {
+    return randomBytes(TOKEN_RANDOM_BYTES).toString('hex');
+  }
+
+  await status(await start(member.token), HttpStatusCode.Forbidden);
+
+  const approval = await startApproval({ stack, name: 'wake authorization boundary' });
+  const page = await owner.browser.request({ url: approval.verificationUrl });
+  const review = await owner.browser.submit({ page, fields: { [TYPED_CODE_FIELD]: approval.userCode } });
+  const named = await approveAndClaimKey({ stack, approval, browser: owner.browser, review });
+
+  try {
+    await status(await start(Redacted.value(named.token), otherHash()), HttpStatusCode.Unauthorized);
+  } finally {
+    await runCli({ stack, account: owner, args: ['key', 'revoke', named.key.id], schema: KeyMetadata });
+  }
+
+  const before = await list();
+  const digestOfSharingToken = createHash('sha256').update(sharingToken).digest('hex');
+  const alias = await start(owner.token, digestOfSharingToken);
+
+  assert.equal(alias.status, HttpStatusCode.Ok);
+
+  const aliasRequest = output(catalog.requestExoWake.output, await alias.text());
+  const started = await start(owner.token);
+
+  assert.equal(started.status, HttpStatusCode.Ok);
+
+  const request = output(catalog.requestExoWake.output, await started.text());
+  const retried = await start(owner.token);
+
+  assert.equal(retried.status, HttpStatusCode.Ok);
+  assert.equal(output(catalog.requestExoWake.output, await retried.text()).requestId, request.requestId);
+
+  const requestPath = `${path}/${request.requestId}`;
+  const approvePath = `${requestPath}/approve`;
+
+  async function browserApprove(account: Account, pathname = approvePath) {
+    return await account.browser.request({
+      url: new URL(pathname, stack.origin),
+      method: HttpMethod.Post,
+      headers: jsonHeaders,
+      body: '{}',
+    });
+  }
+
+  const approvedAlias = await browserApprove(owner, `${path}/${aliasRequest.requestId}/approve`);
+
+  assert.equal(approvedAlias.status, HttpStatusCode.Ok);
+  assert.equal(output(catalog.approveExoWakeRequest.output, approvedAlias.text).status, ExoWakeRequestStatus.Approved);
+
+  const wakePath = path.replace(/\/requests$/u, '');
+  const unapprovedWake = { occurrence_id: randomUUID(), run_id: randomUUID() };
+
+  try {
+    await status(
+      await keyRequest(wakePath, sharingToken, { method: HttpMethod.Post, body: unapprovedWake }),
+      HttpStatusCode.Unauthorized,
+    );
+  } finally {
+    const revokedAlias = await owner.browser.request({
+      url: new URL(`${credentials.pathname}/${aliasRequest.requestId}`, stack.origin),
+      method: HttpMethod.Delete,
+      headers: jsonHeaders,
+      body: '{}',
+    });
+
+    assert.equal(revokedAlias.status, HttpStatusCode.Ok);
+  }
+
+  const observed = await owner.browser.request({ url: new URL(requestPath, stack.origin) });
+
+  assert.equal(observed.status, HttpStatusCode.Ok);
+  assert.equal(output(catalog.getExoWakeRequest.output, observed.text).status, ExoWakeRequestStatus.Pending);
+  await status(
+    await keyRequest(approvePath, owner.token, { method: HttpMethod.Post, body: {} }),
+    HttpStatusCode.Unauthorized,
+  );
+
+  const wrongSession = await browserApprove(owner, approvePath.replace(sessionId, 'sesn_foreign'));
+
+  assert.equal(wrongSession.status, HttpStatusCode.BadRequest);
+
+  const memberPath = catalog.setWorkspaceMember.path
+    .replace(':workspace_id', workspaceId)
+    .replace(':principal_id', member.principalId);
+
+  async function setMemberRole(role: 'owner' | 'member') {
+    await status(
+      await keyRequest(memberPath, owner.token, { method: HttpMethod.Put, body: { role } }),
+      HttpStatusCode.Ok,
+    );
+  }
+
+  await setMemberRole('owner');
+
+  try {
+    const wrongOwner = await browserApprove(member);
+
+    assert.equal(wrongOwner.status, HttpStatusCode.BadRequest);
+
+    const startedByMember = await start(member.token, otherHash());
+
+    assert.equal(startedByMember.status, HttpStatusCode.Ok);
+
+    const stale = output(catalog.requestExoWake.output, await startedByMember.text());
+
+    await setMemberRole('member');
+    await setMemberRole('owner');
+
+    const expired = await browserApprove(member, `${path}/${stale.requestId}/approve`);
+
+    assert.equal(expired.status, HttpStatusCode.Ok);
+    assert.equal(output(catalog.approveExoWakeRequest.output, expired.text).status, ExoWakeRequestStatus.Expired);
+  } finally {
+    await setMemberRole('member');
+  }
+
+  const pending = await keyRequest(requestPath, owner.token);
+
+  assert.equal(pending.status, HttpStatusCode.Ok);
+  assert.equal(output(catalog.getExoWakeRequest.output, await pending.text()).status, ExoWakeRequestStatus.Pending);
+  assert.deepEqual(await list(), before);
+  await status(
+    await keyRequest(wakePath, credential, { method: HttpMethod.Post, body: unapprovedWake }),
+    HttpStatusCode.Unauthorized,
+  );
+
+  const approved = await browserApprove(owner);
+
+  assert.equal(approved.status, HttpStatusCode.Ok);
+  assert.equal(output(catalog.approveExoWakeRequest.output, approved.text).status, ExoWakeRequestStatus.Approved);
+
+  const replay = await browserApprove(owner);
+
+  assert.equal(replay.status, HttpStatusCode.Ok);
+  assert.equal(output(catalog.approveExoWakeRequest.output, replay.text).status, ExoWakeRequestStatus.Approved);
+
+  const after = await list();
+  const grants = after.filter((grant) => !before.some((prior) => prior.grantId === grant.grantId));
+  const grant = grants[0];
+
+  assert.equal(grants.length, 1);
+  assert.ok(grant !== undefined);
+
+  const polled = await keyRequest(requestPath, owner.token);
+
+  assert.equal(polled.status, HttpStatusCode.Ok);
+  assert.equal(output(catalog.getExoWakeRequest.output, await polled.text()).status, ExoWakeRequestStatus.Approved);
+
+  return { grantId: grant.grantId, credential };
+}
 
 export async function verifyExoWake({ stack, owner, member, workspaceId, sessionId, managed, sharingToken }: Fixture) {
   const { origin } = stack;
@@ -36,12 +250,12 @@ export async function verifyExoWake({ stack, owner, member, workspaceId, session
 
   assert.equal(refused.status, HttpStatusCode.Forbidden);
 
-  const issued = await issue(owner);
+  const grant = await verifyWakeRequest(
+    { stack, owner, member, workspaceId, sessionId, managed, sharingToken },
+    credentials,
+    jsonHeaders,
+  );
 
-  assert.equal(issued.status, HttpStatusCode.Ok);
-
-  const issuedGrant = Schema.fromJsonString(catalog.issueExoWake.output);
-  const grant = Schema.decodeUnknownSync(issuedGrant)(issued.text);
   const occurrenceId = randomUUID();
   const runId = randomUUID();
   const { model } = requireFixtures(stack);

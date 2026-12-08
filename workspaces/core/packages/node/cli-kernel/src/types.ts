@@ -16,6 +16,7 @@ import type {
   TargetUnpublished,
   UsageInvalid,
   VerificationUrlMismatched,
+  WakeApprovalExpired,
   WorkspaceSelectionRefused,
 } from './errors.ts';
 import type { COMMAND_OUTPUTS } from './output/command-outputs.ts';
@@ -67,7 +68,12 @@ export type RunFailure =
   | EvalFailure;
 
 /** Every way a command's credentials fail beside the server: its private files, its saved login, or its approval. */
-export type CredentialFailure = CredentialsFailed | SavedLoginMissing | VerificationUrlMismatched | ApprovalTimedOut;
+export type CredentialFailure =
+  | CredentialsFailed
+  | SavedLoginMissing
+  | VerificationUrlMismatched
+  | ApprovalTimedOut
+  | WakeApprovalExpired;
 
 /** Why a command line or the environment does not decode. */
 export type UsageProblem = UsageInvalid['problem'];

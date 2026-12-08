@@ -27,6 +27,8 @@ type ConsoleOperation =
   | 'approveSharingRequest'
   | 'listSharingGrants'
   | 'revokeSharingGrant'
+  | 'getExoWakeRequest'
+  | 'approveExoWakeRequest'
   | 'listExoWakes'
   | 'issueExoWake'
   | 'revokeExoWake'

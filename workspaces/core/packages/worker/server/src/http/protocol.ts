@@ -1,6 +1,7 @@
 import {
   Access,
   catalog,
+  EXO_WAKE_TOKEN_PATTERN,
   findRoute,
   KeyMissing,
   KeyUnrecognized,
@@ -96,6 +97,10 @@ async function operationCaller({
     const tokenHash = hashAuthToken(token);
 
     if (isExoWake) {
+      if (!EXO_WAKE_TOKEN_PATTERN.test(token)) {
+        throw new KeyUnrecognized({});
+      }
+
       return { authKind: 'exo_wake', principalId: null, keyId: null, tokenHash };
     }
 

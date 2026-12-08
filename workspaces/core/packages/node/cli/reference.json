@@ -1,7 +1,7 @@
 {
   "schema_version": 4,
   "program": "mechane",
-  "release": "0.33.109",
+  "release": "0.33.110",
   "flags": [
     {
       "name": "origin",
@@ -168,6 +168,30 @@
         {
           "name": "routine-id",
           "summary": "the routine UUID"
+        }
+      ]
+    },
+    {
+      "name": "session wake-authorize",
+      "summary": "approve an exo wake credential for this managed session and save it to a new private file",
+      "shape": "document",
+      "operations": [
+        "listWorkspaces",
+        "requestExoWake",
+        "getExoWakeRequest"
+      ],
+      "flags": [
+        {
+          "name": "target-file",
+          "kind": "text",
+          "summary": "new private file for exo work create --wake-target @file",
+          "required": true
+        }
+      ],
+      "arguments": [
+        {
+          "name": "session-id",
+          "summary": "the managed session to wake"
         }
       ]
     },
@@ -778,6 +802,7 @@
     "SavedLoginMissing",
     "VerificationUrlMismatched",
     "ApprovalTimedOut",
+    "WakeApprovalExpired",
     "ReleaseStampMissing",
     "TargetUnpublished",
     "BinaryMismatched",

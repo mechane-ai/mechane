@@ -1,3 +1,5 @@
+import { RoutineId } from '@mechane/records';
+import { Result, Schema } from 'effect';
 import type { ConsoleLocation } from './types.ts';
 
 function agentViewSearch(value: unknown): Pick<ConsoleLocation, 'view'> {
@@ -78,4 +80,15 @@ export function tableSearch(search: Readonly<Record<string, unknown>>) {
     ...(typeof search['search'] === 'string' && search['search'] !== '' && { search: search['search'] }),
     ...(typeof search['filter'] === 'string' && search['filter'] !== '' && { filter: search['filter'] }),
   };
+}
+
+export function sessionSearch(search: Readonly<Record<string, unknown>>) {
+  const decoded = Schema.decodeUnknownResult(RoutineId)(search['wakeRequest']);
+  const selection = managedSearch(search);
+
+  if (Result.isSuccess(decoded)) {
+    return { ...selection, wakeRequest: decoded.success };
+  }
+
+  return selection;
 }

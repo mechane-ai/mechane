@@ -5,6 +5,7 @@ export {
   RoutineName,
   RoutineInstructions,
 } from './operations/routines/schemas.ts';
+export { ExoWakeRequestStatus } from './operations/routines/exo-wake-operations.ts';
 export { catalog } from './catalog.ts';
 export { findRoute } from './find-route.ts';
 export type { RouteMatch } from './find-route.ts';
@@ -29,6 +30,7 @@ export {
   UserCode,
 } from './operations/auth/schemas.ts';
 export {
+  EXO_WAKE_TOKEN_PATTERN,
   KeyPurpose,
   PollStatus,
   TOKEN_RANDOM_BYTES,

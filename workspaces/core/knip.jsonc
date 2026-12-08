@@ -59,8 +59,8 @@
     "packages/node/checks-kernel": { "project": ["src/**/*.{ts,tsx}!"] },
     // A program exports nothing: its `src/main.ts`, and the `bin` its manifest names, are its entries.
     "packages/node/cli": {
-      "entry": ["src/**/main.ts!", "scripts/*/main.ts!"],
-      "project": ["src/**/*.{ts,tsx}!", "scripts/**/*.{ts,tsx}!"],
+      "entry": ["src/**/main.ts!", "scripts/*/main.ts!", "testing/*.ts"],
+      "project": ["src/**/*.{ts,tsx}!", "scripts/**/*.{ts,tsx}!", "testing/**/*.ts"],
     },
     "packages/node/cli-kernel": { "project": ["src/**/*.{ts,tsx}!"] },
     "packages/node/cli-login": { "project": ["src/**/*.{ts,tsx}!"] },

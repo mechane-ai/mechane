@@ -1,9 +1,7 @@
 import { lockWorkspaceAuthority } from '@mechane/authority-store';
 import type { StoreContext, WorkspaceActor } from '@mechane/authority-store';
-import { KeyUnrecognized, RequestConflict, RequestInvalid } from '@mechane/protocol';
-import { findSession } from './session-records.ts';
-
-const ACTIVE_WAKE_GRANT_MAX_ROWS = 20;
+import { KeyUnrecognized, RequestConflict } from '@mechane/protocol';
+import { insertWakeGrant, lockWakeOwnerSession } from './exo-wake-grant.ts';
 
 type SessionTarget = { readonly workspaceId: string; readonly sessionId: string };
 type OwnerTarget = SessionTarget & WorkspaceActor;
@@ -35,38 +33,9 @@ export function createExoWakeStore(context: StoreContext) {
       }),
     issue: (input: GrantIssue) =>
       context.atomic(async (transaction) => {
-        await lockWorkspaceAuthority({ ...input, context: transaction, isOwnerRequired: true });
+        await lockWakeOwnerSession(transaction, input);
 
-        const scope = { workspaceId: input.workspaceId, principalId: input.principalId, isAdmin: true };
-        const session = await findSession(transaction, { id: input.sessionId, scope }, true);
-
-        if (session === undefined || session.archived_at !== null || session.status === 'terminated') {
-          throw new RequestInvalid({ reason: 'Choose a live managed session' });
-        }
-
-        const existing = await transaction.client.query(
-          `SELECT 1 FROM mechane.exo_wake_grants g WHERE g.workspace_id=$1 AND g.session_id=$2
-           AND g.revoked_at IS NULL AND g.expires_at>clock_timestamp() LIMIT $3`,
-          [input.workspaceId, input.sessionId, ACTIVE_WAKE_GRANT_MAX_ROWS],
-        );
-
-        if (existing.rows.length >= ACTIVE_WAKE_GRANT_MAX_ROWS) {
-          throw new RequestConflict({ reason: 'Revoke an existing exo wake credential before issuing another' });
-        }
-
-        const result = await transaction.client.query<{ readonly expires_at: string }>(
-          `INSERT INTO mechane.exo_wake_grants (workspace_id,id,session_id,issuer_id,token_hash)
-           VALUES($1,$2,$3,$4,$5) RETURNING expires_at::text`,
-          [input.workspaceId, input.grantId, session.id, input.principalId, input.tokenHash],
-        );
-
-        const row = result.rows[0];
-
-        if (row === undefined) {
-          throw new RequestConflict({ reason: 'The exo wake credential was not created' });
-        }
-
-        return new Date(row.expires_at).toISOString();
+        return await insertWakeGrant(transaction, input);
       }),
     revoke: (input: GrantRevocation) =>
       context.atomic(async (transaction) => {

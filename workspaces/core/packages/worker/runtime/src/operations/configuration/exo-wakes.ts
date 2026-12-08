@@ -1,10 +1,11 @@
-import { catalog, KeyUnrecognized } from '@mechane/protocol';
+import { catalog, KeyUnrecognized, TokenPrefix } from '@mechane/protocol';
 import { createAuthToken, hashAuthToken } from '../auth/secrets.ts';
-import { validatedOperation } from '../validated-operation.ts';
+import { requireAuthenticated, validatedOperation } from '../validated-operation.ts';
 import type { ConfigurationOperationsInput } from './types.ts';
 
 export function createExoWakeOperations({ store, deliverExoWake }: ConfigurationOperationsInput) {
   const wakes = store.managed.exoWakes;
+  const requests = store.managed.exoWakeRequests;
 
   return {
     listExoWakes: validatedOperation({
@@ -27,7 +28,7 @@ export function createExoWakeOperations({ store, deliverExoWake }: Configuration
         }
 
         const grantId = crypto.randomUUID();
-        const credential = createAuthToken('mechane_wake_');
+        const credential = createAuthToken(TokenPrefix.ExoWake);
 
         const expiresAt = await wakes.issue({
           ...input,
@@ -49,6 +50,36 @@ export function createExoWakeOperations({ store, deliverExoWake }: Configuration
         const isRevoked = await wakes.revoke({ ...input, principalId: caller.principalId });
 
         return { revoked: isRevoked };
+      },
+    }),
+    requestExoWake: validatedOperation({
+      operation: catalog.requestExoWake,
+      run: async ({ input, caller }) => {
+        if (caller.authKind !== 'key') {
+          throw new KeyUnrecognized({});
+        }
+
+        const requestId = crypto.randomUUID();
+
+        return await requests.create({ ...input, requestId, principalId: caller.principalId, keyId: caller.keyId });
+      },
+    }),
+    getExoWakeRequest: validatedOperation({
+      operation: catalog.getExoWakeRequest,
+      run: async ({ input, caller }) => {
+        const principal = requireAuthenticated(caller);
+
+        return await requests.read({ ...input, principalId: principal.principalId });
+      },
+    }),
+    approveExoWakeRequest: validatedOperation({
+      operation: catalog.approveExoWakeRequest,
+      run: async ({ input, caller }) => {
+        if (caller.authKind !== 'session') {
+          throw new KeyUnrecognized({});
+        }
+
+        return await requests.approve({ ...input, principalId: caller.principalId });
       },
     }),
     sendExoWake: validatedOperation({

@@ -4,6 +4,7 @@ export {
   SavedLoginRejected,
   UsageInvalid,
   ApprovalTimedOut,
+  WakeApprovalExpired,
   VerificationUrlMismatched,
   CredentialsFailed,
   BinaryMismatched,

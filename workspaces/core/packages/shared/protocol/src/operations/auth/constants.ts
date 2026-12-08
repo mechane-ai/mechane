@@ -13,6 +13,7 @@ export const TokenPrefix = {
   Poll: 'mkp_',
   Session: 'mks_',
   SignIn: 'mki_',
+  ExoWake: 'mechane_wake_',
 } as const;
 
 export type TokenPrefix = (typeof TokenPrefix)[keyof typeof TokenPrefix];
@@ -38,6 +39,9 @@ export const KEY_TOKEN_PATTERN: Readonly<RegExp> = new RegExp(`^${TokenPrefix.Ke
 export const SERVICE_KEY_TOKEN_PATTERN: Readonly<RegExp> = new RegExp(
   `^${TokenPrefix.WorkspaceService}${TOKEN_RANDOM_PATTERN}$`,
 );
+
+/** A wake credential only authorizes an exo work wake for its pinned session. */
+export const EXO_WAKE_TOKEN_PATTERN: Readonly<RegExp> = new RegExp(`^${TokenPrefix.ExoWake}${TOKEN_RANDOM_PATTERN}$`);
 
 /** A device approval's poll token: its prefix, then its random part. */
 export const POLL_TOKEN_PATTERN: Readonly<RegExp> = new RegExp(`^${TokenPrefix.Poll}${TOKEN_RANDOM_PATTERN}$`);

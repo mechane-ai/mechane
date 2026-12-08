@@ -1,4 +1,5 @@
 import type { ListQuery, ManagedEvent } from '@mechane/console-data';
+import type { RoutineId } from '@mechane/records';
 
 /** Only shareable record selections go in the URL. */
 export type ConsoleLocation = ListQuery & {
@@ -9,6 +10,8 @@ export type ConsoleLocation = ListQuery & {
   /** Managed resource selections resolve under the selected installation and workspace. */
   readonly agent?: string;
   readonly session?: string;
+  /** Owner approval request for the session selected in the route. */
+  readonly wakeRequest?: RoutineId;
   readonly isSessionEvidence?: true;
   readonly thread?: string;
   /** Links to a processed session event retain its timestamp cutoff when later pages arrive. */

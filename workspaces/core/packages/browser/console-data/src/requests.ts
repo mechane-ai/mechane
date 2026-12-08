@@ -1,4 +1,4 @@
-import { EvidenceArtifactId } from '@mechane/records';
+import { EvidenceArtifactId, ManagedAgentId, ManagedSessionId, RoutineId } from '@mechane/records';
 import { Result, Schema } from 'effect';
 import { listQuery, listQueryFields } from './list-query.ts';
 import type { ListQuery } from './list-query.ts';
@@ -22,6 +22,7 @@ const READ_KIND = {
   Routines: 'routines',
   SharingPreview: 'sharingPreview',
   SharingGrants: 'sharingGrants',
+  ExoWakeRequest: 'exoWakeRequest',
 } as const;
 
 /** Stable identity for one declared endpoint and cursor. */
@@ -31,6 +32,12 @@ type ReadId = typeof ReadId.Type;
 const PageCursor = Schema.NullOr(Schema.String);
 
 const ReadTarget = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal(READ_KIND.ExoWakeRequest),
+    agentId: ManagedAgentId,
+    requestId: RoutineId,
+    sessionId: ManagedSessionId,
+  }),
   Schema.Struct({ kind: Schema.Literal(READ_KIND.SharingPreview), requestId: Schema.NonEmptyString }),
   Schema.Struct({ kind: Schema.Literal(READ_KIND.SharingGrants) }),
   Schema.Struct({ kind: Schema.Literal(READ_KIND.Agents), ...listQueryFields('agents'), page: PageCursor }),
@@ -99,7 +106,7 @@ export type ReadRequest<Kind extends ReadKind = ReadKind> = Extract<ReadTarget, 
   readonly id: ReadId;
 };
 
-export type TabReadKind = 'sessionEvents' | 'attention' | 'sharingPreview' | 'sharingGrants';
+export type TabReadKind = 'sessionEvents' | 'attention' | 'sharingPreview' | 'sharingGrants' | 'exoWakeRequest';
 
 export const isTabRead = Schema.is(
   Schema.Struct({
@@ -108,6 +115,7 @@ export const isTabRead = Schema.is(
       READ_KIND.SessionEvents,
       READ_KIND.SharingPreview,
       READ_KIND.SharingGrants,
+      READ_KIND.ExoWakeRequest,
     ]),
   }),
 );
@@ -146,7 +154,10 @@ function request<Target extends ReadTarget>(target: Target): Target & { readonly
 }
 
 /** Builds stable read identities before runtime creation or during route navigation. */
+type ExoWakeRequestTarget = Pick<ReadRequest<'exoWakeRequest'>, 'agentId' | 'sessionId' | 'requestId'>;
+
 export const readRequests = {
+  exoWakeRequest: (target: ExoWakeRequestTarget) => request({ kind: READ_KIND.ExoWakeRequest, ...target }),
   sharingPreview: (requestId: string) => request({ kind: READ_KIND.SharingPreview, requestId }),
   sharingGrants: () => request({ kind: READ_KIND.SharingGrants }),
   attention: (agentId: string) => request({ kind: READ_KIND.Attention, agentId }),

@@ -22,6 +22,7 @@ type ReadSource = {
 type ReadDefinition = { readonly tables: ReadonlyArray<keyof CanonicalTables>; readonly cardinality: 'one' | 'many' };
 
 const readDefinitions = {
+  exoWakeRequest: { tables: [], cardinality: 'one' },
   sharingPreview: { tables: [], cardinality: 'one' },
   sharingGrants: { tables: [], cardinality: 'many' },
   agents: { tables: ['managedAgents'], cardinality: 'many' },

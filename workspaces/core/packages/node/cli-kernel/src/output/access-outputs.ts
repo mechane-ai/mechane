@@ -6,7 +6,7 @@ import {
   Workspace,
   WorkspaceServicePrincipal,
 } from '@mechane/protocol';
-import { wireStruct } from '@mechane/records';
+import { ManagedSessionId, wireStruct, WorkspaceId } from '@mechane/records';
 import { Schema } from 'effect';
 import { CredentialSource } from '../constants.ts';
 
@@ -42,12 +42,17 @@ const KeyCreateResult = wireStruct({ fields: { principal: Principal, key: KeyMet
 
 type KeyCreateResult = typeof KeyCreateResult.Type;
 
+const WakeAuthorizationResult = wireStruct({
+  fields: { workspaceId: WorkspaceId, sessionId: ManagedSessionId, targetFile: Schema.String },
+});
+
 /** Credential outputs expose metadata and saved-file paths without bearer tokens. */
 export const ACCESS_OUTPUTS = {
   'auth login': LoginResult,
   'auth status': StatusResult,
   'auth logout': LogoutResult,
   'key create': KeyCreateResult,
+  'session wake-authorize': WakeAuthorizationResult,
   'key list': KeyList,
   'key revoke': KeyMetadata,
   'service-principal show': WorkspaceServicePrincipal,
