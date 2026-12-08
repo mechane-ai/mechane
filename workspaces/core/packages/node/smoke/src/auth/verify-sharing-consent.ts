@@ -18,6 +18,7 @@ import type { Account, ScenarioInput } from '@mechane/testing';
 import { Duration, Effect, Option, Redacted, Schema } from 'effect';
 import assert from 'node:assert/strict';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { verifyExoWake } from './verify-exo-wake.ts';
 
 const RANDOM_BYTES = 32;
 const CALL_TIMEOUT = Duration.seconds(15);
@@ -313,6 +314,7 @@ export async function verifySharingConsent({
     const automations = await request({ name: 'listSharedAutomations', input: {}, credential });
 
     assert.deepEqual(automations.items.map((item) => item.id).toSorted(), [routineId, deployment.id].toSorted());
+    await verifyExoWake({ stack, owner, member, workspaceId, sessionId, managed, sharingToken: grant.accessToken });
     await assert.rejects(
       request({ name: 'listSharedRuns', input: { kind: 'routine', id: randomUUID() }, credential }),
       { status: HttpStatusCode.NotFound },

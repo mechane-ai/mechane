@@ -22,6 +22,7 @@ const rateLimitedAccess: ReadonlySet<Operation['access']> = new Set([
   Access.Public,
   Access.SharingClient,
   Access.SharingGrant,
+  Access.ExoWake,
 ]);
 
 const sharingAccess: ReadonlySet<Operation['access']> = new Set([Access.SharingClient, Access.SharingGrant]);
@@ -77,7 +78,9 @@ async function operationCaller({
     return { authKind: 'public', principalId: null, keyId: null };
   }
 
-  if (sharingAccess.has(operation.access)) {
+  const isExoWake = operation.access === Access.ExoWake;
+
+  if (isExoWake || sharingAccess.has(operation.access)) {
     const authorization = request.headers.get(HttpHeader.Authorization);
 
     if (authorization === null) {
@@ -90,7 +93,13 @@ async function operationCaller({
       throw new KeyUnrecognized({});
     }
 
-    return { authKind: 'sharing', principalId: null, keyId: null, tokenHash: hashAuthToken(token) };
+    const tokenHash = hashAuthToken(token);
+
+    if (isExoWake) {
+      return { authKind: 'exo_wake', principalId: null, keyId: null, tokenHash };
+    }
+
+    return { authKind: 'sharing', principalId: null, keyId: null, tokenHash };
   }
 
   return await authenticate(request, peerAddress);

@@ -403,7 +403,7 @@ void test(
   },
 );
 
-await test('a routine retries the same session event after an ambiguous admission, and a busy session keeps the next wake pending', async () => {
+async function openIdleSession() {
   const session = createSession(new MemoryStorage());
 
   await session.commit(async (transaction) => {
@@ -415,6 +415,12 @@ await test('a routine retries the same session event after an ambiguous admissio
     state.threadId = THREAD_ID;
     state.status = 'idle';
   }, BACKGROUND_CONTEXT);
+
+  return session;
+}
+
+await test('a routine retries the same session event after an ambiguous admission, and a busy session keeps the next wake pending', async () => {
+  const session = await openIdleSession();
 
   const routineId = crypto.randomUUID();
   const occurrenceId = crypto.randomUUID();
@@ -445,3 +451,29 @@ await test('a routine retries the same session event after an ambiguous admissio
 
   assert.equal(queued, 1);
 });
+
+void test(
+  'an exo wake defers new work while busy and returns the accepted event for a replay',
+  { timeout: TEST_TIMEOUT_MS },
+  async () => {
+    const session = await openIdleSession();
+    const grantId = crypto.randomUUID();
+    const occurrenceId = crypto.randomUUID();
+    const initial = { sessionId: SESSION_ID, exoWake: { grantId, occurrenceId } };
+    const next = { sessionId: SESSION_ID, exoWake: { grantId, occurrenceId: crypto.randomUUID() } };
+    const events = userMessage('Claim the scheduled exo work run');
+
+    const first = await session.commit((transaction) => acceptInputs(transaction, initial, events), BACKGROUND_CONTEXT);
+
+    const waiting = await session.commit((transaction) => acceptInputs(transaction, next, events), BACKGROUND_CONTEXT);
+
+    const replay = await session.commit(
+      (transaction) => acceptInputs(transaction, initial, events),
+      BACKGROUND_CONTEXT,
+    );
+
+    assert.equal(first.length, 1);
+    assert.deepEqual(waiting, []);
+    assert.deepEqual(replay, first);
+  },
+);

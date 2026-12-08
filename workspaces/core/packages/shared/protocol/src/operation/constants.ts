@@ -19,6 +19,7 @@ export const Access = {
   Owner: 'owner',
   SharingClient: 'sharing_client',
   SharingGrant: 'sharing_grant',
+  ExoWake: 'exo_wake',
 } as const;
 
 export type Access = (typeof Access)[keyof typeof Access];
@@ -37,6 +38,7 @@ export const ACCESS_FAILURES = {
   [Access.Public]: [],
   [Access.SharingClient]: [...AUTHENTICATION_FAILURES, RateLimited],
   [Access.SharingGrant]: [...AUTHENTICATION_FAILURES, RateLimited],
+  [Access.ExoWake]: [...AUTHENTICATION_FAILURES, RateLimited],
   [Access.Principal]: [...AUTHENTICATION_FAILURES, ServiceUnavailable, RateLimited],
   [Access.Member]: WORKSPACE_FAILURES,
   [Access.Owner]: [...WORKSPACE_FAILURES, WorkspaceOwnerRequired],

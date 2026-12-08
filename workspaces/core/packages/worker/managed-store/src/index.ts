@@ -21,3 +21,4 @@ export { workerSessionSkills } from './store/managed/skill-mounts.ts';
 export { skillMigrationSql } from './store/managed/skill-schema.ts';
 export { vaultMigrationSql } from './store/managed/vault-migration.ts';
 export { workerMigrationSql } from './store/managed/work-schema.ts';
+export { exoWakeMigrationSql } from './store/managed/exo-wake-schema.ts';

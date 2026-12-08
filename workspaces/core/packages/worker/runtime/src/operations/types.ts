@@ -2,6 +2,7 @@ import type { catalog, Operation, OperationInput, OperationName } from '@mechane
 
 export type AuthCaller =
   | { readonly authKind: 'sharing'; readonly principalId: null; readonly keyId: null; readonly tokenHash: string }
+  | { readonly authKind: 'exo_wake'; readonly principalId: null; readonly keyId: null; readonly tokenHash: string }
   | { readonly authKind: 'public'; readonly principalId: null; readonly keyId: null }
   | { readonly authKind: 'session'; readonly principalId: string; readonly keyId: null }
   | { readonly authKind: 'key'; readonly principalId: string; readonly keyId: string };

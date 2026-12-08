@@ -10,6 +10,7 @@ import {
   SessionThreadPicker,
   SessionTranscript,
 } from '@mechane/console-views';
+import { MembershipRole } from '@mechane/protocol';
 import { useRouter } from '@tanstack/react-router';
 import { ArrowLeft } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
@@ -24,6 +25,7 @@ import { useAgentAttention, useManagedEvents } from '../reads.ts';
 import { ResourceView } from '../resource.tsx';
 import type { ConsoleNavigation } from '../types.ts';
 import { ArchiveManagedResource } from './archive-managed-resource.tsx';
+import { ExoWakeCredentials } from './exo-wake-credentials.tsx';
 import { ManagedSessionEvidence } from './managed-evidence.tsx';
 
 const interruptibleStatuses: ReadonlySet<ManagedSession['status']> = new Set(['running', 'rescheduling']);
@@ -98,6 +100,7 @@ function SessionActions({
   const isHistoric = location.through !== undefined;
   const isArchived = typeof session.archivedAt === 'string';
   const isCurrentSession = location.thread === undefined && !isHistoric;
+  const canManageWakeCredentials = isCurrentSession && data.workspace.role === MembershipRole.Owner;
   const canArchive = isCurrentSession && session.archivedAt === null && session.status === 'idle';
   const stop = useSessionStop(data, agentId, session);
 
@@ -122,6 +125,14 @@ function SessionActions({
         >
           Agent working in another session
         </TextButton>
+      )}
+      {canManageWakeCredentials && (
+        <ExoWakeCredentials
+          key={sessionId}
+          data={data}
+          sessionId={sessionId}
+          isLive={!isArchived && session.status !== 'terminated'}
+        />
       )}
       {canArchive && (
         <ArchiveManagedResource

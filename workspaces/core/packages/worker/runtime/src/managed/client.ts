@@ -25,6 +25,7 @@ import {
 } from './protocol.ts';
 import type {
   ManagedEventPageInput,
+  ManagedExoWake,
   ManagedSessionMutation,
   ManagedSessionOpen,
   ManagedSessionReference,
@@ -116,6 +117,8 @@ export function createManagedAgentRuntime(sessions: Pick<SlotNamespace, 'getByNa
       call({ targetId: input.sessionId, method: 'open', input, output: ManagedSessionState }),
     send: (input: ManagedSessionSend) =>
       call({ targetId: input.sessionId, method: 'send', input, output: Schema.Array(ManagedEvent) }),
+    exoWake: (input: ManagedExoWake) =>
+      call({ targetId: input.sessionId, method: 'exoWake', input, output: Schema.Array(ManagedEvent) }),
     read: (input: ManagedSessionReference) =>
       call({ targetId: input.sessionId, method: 'read', input, output: ManagedSessionState }),
     events: (input: ManagedEventPageInput) =>

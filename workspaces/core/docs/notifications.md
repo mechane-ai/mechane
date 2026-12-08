@@ -47,6 +47,16 @@ Use a Managed Agents deployment for work that should start with a fresh conversa
 and timezone, then list deployment runs to find the session created for each occurrence. See the
 [migration example](migrate-managed-agents.md) and the [Console controls](console.md#deployments).
 
+## Authorize exo work
+
+Open the target session in the Mechane Console. A workspace owner can open **exo Work access** and choose **Issue a wake
+credential**. Copy the workspace ID, session ID and credential to the work item in exo. Mechane shows the credential
+once. It expires after 90 days. Return to the same session to revoke it or issue a replacement.
+
+The credential authorizes a wake carrying an exo work run ID for that session. The agent still needs its own exo session
+to claim and complete the work. A retry with the same wake occurrence returns the previous admission. The Mechane
+session admits a wake when it can accept the message. exo owns the work schedule and tracks completion.
+
 ## Schedule a routine
 
 A routine wakes an existing managed session at a fixed interval. Pick a session with the agent, environment and tools

@@ -12,6 +12,7 @@ export type AccessCredential = {
   readonly [Access.Public]: Option.Option<never>;
   readonly [Access.SharingClient]: Redacted.Redacted;
   readonly [Access.SharingGrant]: Redacted.Redacted;
+  readonly [Access.ExoWake]: Redacted.Redacted;
   readonly [Access.Principal]: Redacted.Redacted | typeof BROWSER_CREDENTIAL;
   readonly [Access.Owner]: Redacted.Redacted | typeof BROWSER_CREDENTIAL;
   readonly [Access.Member]: Redacted.Redacted | typeof BROWSER_CREDENTIAL;

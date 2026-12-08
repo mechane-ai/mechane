@@ -10,7 +10,8 @@ import type { AdmissionSession } from './input-turns.ts';
 import { transition } from './lifecycle.ts';
 import { defineManagedOutcome, interruptManagedOutcome, validateManagedOutcome } from './outcomes.ts';
 import type { ManagedEvent } from './protocol.ts';
-import { prepareRoutineAdmission } from './routine-admission.ts';
+import { prepareScheduledAdmission } from './routine-admission.ts';
+import type { ScheduledScope } from './routine-admission.ts';
 import { ensureManagedSessionAvailable, queueInput, sessionState } from './scheduler.ts';
 import { applyManagedSystemMessage, validateManagedSystemMessages } from './system-message.ts';
 import { readManagedSessionState } from './thread-state.ts';
@@ -52,14 +53,9 @@ export async function acceptInputs(
     threadId,
     workerLeaseId,
     routine,
+    exoWake,
     isBudgetReached = false,
-  }: {
-    readonly sessionId: string;
-    readonly threadId?: string | undefined;
-    readonly workerLeaseId?: string | undefined;
-    readonly routine?: { readonly routineId: string; readonly occurrenceId: string } | undefined;
-    readonly isBudgetReached?: boolean | undefined;
-  },
+  }: ScheduledScope & { readonly isBudgetReached?: boolean | undefined },
   inputs: ReadonlyArray<ManagedInputEvent>,
 ) {
   await ensureManagedSessionAvailable(transaction, sessionId);
@@ -70,8 +66,8 @@ export async function acceptInputs(
 
   const state = await sessionState(transaction, sessionId, threadId);
 
-  const prepared = await prepareRoutineAdmission(transaction, {
-    scope: { sessionId, threadId, workerLeaseId, routine },
+  const prepared = await prepareScheduledAdmission(transaction, {
+    scope: { sessionId, threadId, workerLeaseId, routine, exoWake },
     inputs,
     state,
   });

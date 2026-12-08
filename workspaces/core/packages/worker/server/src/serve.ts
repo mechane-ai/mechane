@@ -9,6 +9,7 @@ import { createApplication } from './application.ts';
 import { authenticateRequest } from './auth/authenticate.ts';
 import { createAuthHandler } from './auth/handler.ts';
 import { limitPublicRequest } from './auth/limit-public-request.ts';
+import { deliverExoWake } from './control/exo-wake-delivery.ts';
 import { deliverRoutine } from './control/routine-delivery.ts';
 import { createProtocolHandler } from './http/protocol.ts';
 import { createManagedGitHandler } from './managed/git.ts';
@@ -51,6 +52,7 @@ export function createServer({
   }
 
   const executeOperation = createOperationExecutor({
+    deliverExoWake: (target) => deliverExoWake({ store, sessions, configuration, wakeInstalledSession }, target),
     deliverRoutine: (workspaceId, routineId, occurrenceId) =>
       deliverRoutine(
         { store, sessions, configuration, wakeInstalledSession },

@@ -30,6 +30,7 @@ export function validatedOperation<Declaration extends Operation>({
 export function requireAuthenticated(caller: AuthCaller): AuthenticatedCaller {
   switch (caller.authKind) {
     case 'sharing':
+    case 'exo_wake':
     case 'public':
       throw new KeyMissing({});
     case 'session':

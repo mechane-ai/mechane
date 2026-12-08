@@ -1,6 +1,7 @@
 import { createAgentPolicyOperations } from './agent-policy.ts';
 import { createCredentialOperations } from './credentials.ts';
 import { createExecutionOperations } from './execution.ts';
+import { createExoWakeOperations } from './exo-wakes.ts';
 import { createRoutineOperations } from './routines.ts';
 import type { ConfigurationOperationsInput } from './types.ts';
 import { createWorkspaceOperations } from './workspaces.ts';
@@ -9,6 +10,7 @@ export function createConfigurationOperations(input: ConfigurationOperationsInpu
   return {
     ...createAgentPolicyOperations(input),
     ...createRoutineOperations(input),
+    ...createExoWakeOperations(input),
     ...createWorkspaceOperations(input),
     ...createCredentialOperations(input),
     ...createExecutionOperations(input),

@@ -5,11 +5,12 @@ import { isInstallationAdministrator } from './auth/admission.ts';
 import type { AuthenticationConfiguration } from './auth/configuration.ts';
 import { createAuthOperations } from './auth/operations.ts';
 import { createConfigurationOperations } from './configuration/configuration.ts';
+import type { ConfigurationOperationsInput } from './configuration/types.ts';
 import { createSharingOperations } from './sharing/operations.ts';
 import type { NamedOperationContext, OperationHandlers } from './types.ts';
 import { validatedOperation } from './validated-operation.ts';
 
-export type OperationExecutorOptions = {
+export type OperationExecutorOptions = Pick<ConfigurationOperationsInput, 'deliverExoWake'> & {
   readonly deliverRoutine: (workspaceId: string, routineId: string, occurrenceId: string) => Promise<void>;
   readonly store: ControlStore;
   readonly configuration: RuntimeConfiguration;
@@ -26,6 +27,7 @@ export function createOperationExecutor(options: OperationExecutorOptions) {
     ...createAuthOperations({ store, configuration: authentication }),
     ...createConfigurationOperations({
       deliverRoutine: options.deliverRoutine,
+      deliverExoWake: options.deliverExoWake,
       store,
       configuration,
       isInstallationAdministrator: async (principalId) =>

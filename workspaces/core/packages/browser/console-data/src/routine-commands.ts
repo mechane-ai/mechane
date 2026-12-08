@@ -1,5 +1,5 @@
 import type { catalog, OperationInput } from '@mechane/protocol';
-import type { WorkspaceId } from '@mechane/records';
+import type { ManagedSessionId, RoutineId, WorkspaceId } from '@mechane/records';
 import type { ConsoleApi } from './api.ts';
 import type { ReadKind } from './requests.ts';
 
@@ -22,6 +22,10 @@ export function createRoutineCommands({ api, workspaceId, refreshKind }: Routine
   }
 
   return {
+    listWakeCredentials: (sessionId: ManagedSessionId) => api('listExoWakes', { workspaceId, sessionId }),
+    issueWakeCredential: (sessionId: ManagedSessionId) => api('issueExoWake', { workspaceId, sessionId }),
+    revokeWakeCredential: (sessionId: ManagedSessionId, grantId: RoutineId) =>
+      api('revokeExoWake', { workspaceId, sessionId, grantId }),
     create: (input: RoutineInput<'createRoutine'>) => saveRoutine('createRoutine', input),
     pause: (input: RoutineInput<'pauseRoutine'>) => saveRoutine('pauseRoutine', input),
     resume: (input: RoutineInput<'resumeRoutine'>) => saveRoutine('resumeRoutine', input),

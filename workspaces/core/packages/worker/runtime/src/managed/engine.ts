@@ -5,6 +5,7 @@ import type { Storage, Tx } from '@earendil-works/pi-durable';
 import type { ManagedIdentitySlot } from '@mechane/agent-slot';
 import { createManagedModels, failManagedRequest, pinnedModelSettings } from '@mechane/model-gateway';
 import type { ManagedExecution } from '@mechane/model-gateway';
+import { KeyUnrecognized } from '@mechane/protocol';
 import { HttpStatusCode } from '@mechane/records';
 import { serialCalls } from '@mechane/utilities';
 import type { InstalledWorkerWake, WithControl } from '../actor/types.ts';
@@ -30,6 +31,7 @@ import { createGenerationRegistry } from './preview-output.ts';
 import type {
   ManagedAgentScope,
   ManagedEvent,
+  ManagedExoWake,
   ManagedSessionMutation,
   ManagedSessionOpen,
   ManagedSessionSend,
@@ -354,17 +356,35 @@ export async function startManagedSessionEngine(options: StartOptions) {
     return reached;
   }
 
-  async function send(input: ManagedSessionSend) {
-    const events = preflightManagedEvents(input.events);
+  async function admitMessages(input: ManagedSessionSend | ManagedExoWake) {
+    const { events: rawEvents, ...admission } = input;
+    const events = preflightManagedEvents(rawEvents);
+    const target = { ...options.scope, sessionId: input.sessionId };
 
     async function fenced<Result>(commit: () => Promise<Result>): Promise<Result> {
-      if (input.routine === undefined) {
+      if ('exoWake' in input) {
+        try {
+          return await options.withControl((store) =>
+            store.managed.exoWakes.withAdmission({ ...target, ...input.exoWake }, commit),
+          );
+        } catch (error) {
+          if (error instanceof KeyUnrecognized) {
+            failManagedRequest(HttpStatusCode.Unauthorized, 'The exo wake credential is unavailable');
+          }
+
+          throw error;
+        }
+      }
+
+      const { routine } = input;
+
+      if (routine === undefined) {
         return await commit();
       }
 
-      const target = { ...options.scope, sessionId: input.sessionId, ...input.routine };
-
-      return await options.withControl((store) => store.managed.routines.schedule.withAdmission(target, commit));
+      return await options.withControl((store) =>
+        store.managed.routines.schedule.withAdmission({ ...target, ...routine }, commit),
+      );
     }
 
     async function tryAdmission() {
@@ -379,17 +399,7 @@ export async function startManagedSessionEngine(options: StartOptions) {
 
             return {
               kind: 'admitted' as const,
-              admitted: await acceptInputs(
-                transaction,
-                {
-                  sessionId: input.sessionId,
-                  threadId: input.threadId,
-                  workerLeaseId: input.workerLeaseId,
-                  routine: input.routine,
-                  isBudgetReached: false,
-                },
-                events,
-              ),
+              admitted: await acceptInputs(transaction, { ...admission, isBudgetReached: false }, events),
             };
           }
 
@@ -415,17 +425,7 @@ export async function startManagedSessionEngine(options: StartOptions) {
             state.isUnbudgeted = true;
           }
 
-          return await acceptInputs(
-            transaction,
-            {
-              sessionId: input.sessionId,
-              threadId: input.threadId,
-              workerLeaseId: input.workerLeaseId,
-              routine: input.routine,
-              isBudgetReached: reached,
-            },
-            events,
-          );
+          return await acceptInputs(transaction, { ...admission, isBudgetReached: reached }, events);
         }, context),
       );
     }
@@ -512,7 +512,8 @@ export async function startManagedSessionEngine(options: StartOptions) {
     harness,
     options,
     open,
-    send,
+    send: admitMessages,
+    exoWake: admitMessages,
     readBudgetScope,
     archiveThread,
     mutateSession,

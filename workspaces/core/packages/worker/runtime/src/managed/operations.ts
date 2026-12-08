@@ -19,6 +19,7 @@ import { receiveDelegateWorkerLeaseLoss } from './delegation/worker-loss.ts';
 import type { ManagedAgentEngine } from './engine.ts';
 import type { ManagedAgentScope } from './protocol.ts';
 import {
+  ManagedExoWake,
   ManagedSessionMutation,
   ManagedSessionOpen,
   ManagedSessionSend,
@@ -37,6 +38,7 @@ type Operation = {
 export const managedWriteOperations: ReadonlySet<string> = new Set<keyof ManagedAgentRuntime>([
   'open',
   'send',
+  'exoWake',
   'mutateSession',
   'archiveThread',
   'delegateUpdateBudget',
@@ -82,6 +84,8 @@ export async function runManagedOperation({ method, input, engine, scope }: Oper
       return Response.json(await engine.open(decodeManagedInput(ManagedSessionOpen, input)));
     case 'send':
       return Response.json(await engine.send(decodeManagedInput(ManagedSessionSend, input)));
+    case 'exoWake':
+      return Response.json(await engine.exoWake(decodeManagedInput(ManagedExoWake, input)));
     case 'archiveThread':
       return Response.json(await engine.archiveThread(decodeManagedInput(ManagedSessionThreadReference, input)));
     case 'mutateSession':

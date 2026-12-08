@@ -61,6 +61,17 @@ export const ManagedSessionSend = Schema.Struct({
 
 export type ManagedSessionSend = typeof ManagedSessionSend.Type;
 
+export const ManagedExoWake = Schema.Struct({
+  ...ManagedEventScope.fields,
+  exoWake: Schema.Struct({
+    grantId: Schema.String.check(Schema.isUUID()),
+    occurrenceId: Schema.String.check(Schema.isUUID()),
+  }),
+  events: Schema.Array(ManagedWireObject),
+});
+
+export type ManagedExoWake = typeof ManagedExoWake.Type;
+
 export const ManagedEvent = Schema.StructWithRest(
   Schema.Struct({ id: Schema.NonEmptyString, type: Schema.NonEmptyString, processed_at: Schema.NullOr(Schema.String) }),
   [ManagedWireObject],

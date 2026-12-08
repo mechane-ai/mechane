@@ -92,6 +92,7 @@ function withLazyRecovery(runtime: ManagedAgentRuntime, reopen: () => Promise<vo
     ...runtime,
     read: (input) => recover(() => runtime.read(input)),
     send: (input) => recover(() => runtime.send(input)),
+    exoWake: (input) => recover(() => runtime.exoWake(input)),
     events: (input) => recover(() => runtime.events(input)),
     stream: (input) => recover(() => runtime.stream(input)),
     threads: (input) => recover(() => runtime.threads(input)),
