@@ -23,7 +23,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Supported. Drawer.Root opens a left-edge region through Trigger. Backdrop covers the page while Popup displays the panel. Title and Description name it, and Close dismisses it. Use Drawer.createController to connect an external Trigger to Root. Keep unrelated screen content outside the modal root. AppShell already composes this family for phone navigation. Use that shell for application navigation and Dialog for a centered decision. The application supplies content, the closing action, and any width needed by that content. Keep Title visually hidden only when the visible context already names the region.',
+          'Supported. Drawer.Root opens a left-edge or right-edge region through Trigger, controlled by side (default "left"). Backdrop covers the page while Popup displays the panel. Title and Description name it, and Close dismisses it. Use Drawer.createController to connect an external Trigger to Root. Keep unrelated screen content outside the modal root. AppShell already composes this family for phone navigation. Use AppShell for application navigation, Dialog for a centered decision, RecordPage for record detail that needs a shareable URL, and Workbench for a persistent split view; use Drawer with side="right" for transient edge sheets and inspectors. The application supplies content, the closing action, and any width needed by that content. Keep Title visually hidden only when the visible context already names the region.',
       },
     },
   },
@@ -45,6 +45,24 @@ export const Recommended: Story = {
             <TextLink href="#active-items">Active items</TextLink>
             <TextLink href="#archive">Archive</TextLink>
             <Drawer.Close render={<Button />}>Close navigation</Drawer.Close>
+          </Stack>
+        </div>
+      </Drawer.Popup>
+    </Drawer.Root>
+  ),
+};
+
+export const RightEdge: Story = {
+  render: () => (
+    <Drawer.Root side="right">
+      <Drawer.Trigger render={<Button />}>Inspect item</Drawer.Trigger>
+      <Drawer.Backdrop />
+      <Drawer.Popup>
+        <div {...stylex.props(styles.content)}>
+          <Stack>
+            <Drawer.Title>Item inspector</Drawer.Title>
+            <Drawer.Description>Transient edge sheet over the current view.</Drawer.Description>
+            <Drawer.Close render={<Button />}>Close inspector</Drawer.Close>
           </Stack>
         </div>
       </Drawer.Popup>

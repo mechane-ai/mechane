@@ -54,7 +54,14 @@ export type ContentRevealProps = {
   readonly children: ReactNode;
 };
 
-export function ContentReveal({ shouldEnter, presentation = 'content', children }: ContentRevealProps): ReactNode {
+type ContentRevealFrameProps = ContentRevealProps & { readonly isBusy?: boolean | undefined };
+
+function ContentRevealFrame({
+  shouldEnter,
+  presentation = 'content',
+  isBusy = false,
+  children,
+}: ContentRevealFrameProps): ReactNode {
   const isAncestorRevealing = useContext(RevealingTogether);
   const [isRevealing, setIsRevealing] = useState(shouldEnter && !isAncestorRevealing);
   const content = useRef<HTMLDivElement>(null);
@@ -82,11 +89,16 @@ export function ContentReveal({ shouldEnter, presentation = 'content', children 
   return (
     <div
       ref={content}
+      aria-busy={isBusy ? true : undefined}
       {...stylex.props(styles.content, isRevealing && styles.reveal, presentationStyles[presentation])}
     >
       <RevealingTogether value={isAncestorRevealing || isRevealing}>{children}</RevealingTogether>
     </div>
   );
+}
+
+export function ContentReveal(props: ContentRevealProps): ReactNode {
+  return <ContentRevealFrame {...props} />;
 }
 
 export type AsyncRegionState = 'pending' | 'ready' | 'failed';
@@ -98,7 +110,13 @@ export type AsyncRegionProps = {
   readonly presentation?: 'content' | 'image';
 } & (
   | { readonly state: 'pending'; readonly children?: never }
-  | { readonly state: 'ready' | 'failed'; readonly children: ReactNode }
+  | {
+      readonly state: 'ready';
+      /** Marks the retained content wrapper busy during a background refresh without unmounting children. */
+      readonly isRefreshing?: boolean | undefined;
+      readonly children: ReactNode;
+    }
+  | { readonly state: 'failed'; readonly children: ReactNode }
 );
 
 type PendingContentProps = {
@@ -200,9 +218,13 @@ export function AsyncRegion(props: AsyncRegionProps): ReactNode {
       ) : props.state === 'failed' ? (
         <div {...stylex.props(styles.content)}>{props.children}</div>
       ) : (
-        <ContentReveal shouldEnter={current.wasPending} presentation={props.presentation ?? 'content'}>
+        <ContentRevealFrame
+          shouldEnter={current.wasPending}
+          presentation={props.presentation ?? 'content'}
+          isBusy={props.isRefreshing}
+        >
           {props.children}
-        </ContentReveal>
+        </ContentRevealFrame>
       )}
     </div>
   );

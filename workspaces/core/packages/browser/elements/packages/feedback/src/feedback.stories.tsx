@@ -30,7 +30,7 @@ const meta = {
     docs: {
       description: {
         component:
-          'Progress describes task completion; Meter describes a bounded current measurement. Both require caller-formatted labels, an explicit maximum and a value; null is unavailable or indeterminate, never zero. Meter defaults to a stacked label and track. Use layout="inline" for a numeric table cell, with its accessible label hidden visually and the formatted value beside a short track. Supply a chart tone to match related marks. Invalid, negative or out-of-range values retain their text and an unfilled unknown track rather than a clamped fill. Skeleton and SkeletonText are decorative geometry for a labelled loading region. ButtonPlaceholder and single-line FieldPlaceholder use the loaded control’s explicit density: standard by default, compact for a local report. Both densities grow to 44px on coarse pointers. Multiline fields retain their row sizing. Supply placeholder widths for the expected content, and announce loading at the owning region. Spinner provides a steady busy glyph and accessible label without continuous motion. AsyncRegion reserves its placeholder immediately, waits two seconds before showing it, and reveals ready content in 80ms. Its image presentation shows the placeholder immediately and fades a newly ready image in over 200ms. Ready-at-mount and failed states are immediate. LoadingScope shares one clock across a page and resets it by identity without remounting children. Pass destination-specific decorative geometry, such as DataTablePlaceholder using the same columns as the real table. Keep ready content mounted while refreshing; the data owner supplies refresh notices alongside it. The loading announcement is separate from the busy region so assistive technology can announce it once.',
+          'Progress describes task completion; Meter describes a bounded current measurement. Both require caller-formatted labels, an explicit maximum and a value; null is unavailable or indeterminate, never zero. Meter defaults to a stacked label and track. Use layout="inline" for a numeric table cell, with its accessible label hidden visually and the formatted value beside a short track. Supply a chart tone to match related marks. Invalid, negative or out-of-range values retain their text and an unfilled unknown track rather than a clamped fill. Skeleton and SkeletonText are decorative geometry for a labelled loading region. ButtonPlaceholder and single-line FieldPlaceholder use the loaded control’s explicit density: standard by default, compact for a local report. Both densities grow to 44px on coarse pointers. Multiline fields retain their row sizing. Supply placeholder widths for the expected content, and announce loading at the owning region. Spinner provides a steady busy glyph and accessible label without continuous motion. AsyncRegion reserves its placeholder immediately, waits two seconds before showing it, and reveals ready content in 80ms. Its image presentation shows the placeholder immediately and fades a newly ready image in over 200ms. Ready-at-mount and failed states are immediate. LoadingScope shares one clock across a page and resets it by identity without remounting children. Pass destination-specific decorative geometry, such as DataTablePlaceholder using the same columns as the real table. Keep ready content mounted while refreshing; pass isRefreshing on the ready state to mark the content wrapper aria-busy without unmounting children or replaying the reveal animation, while the data owner supplies refresh notices alongside it. The loading announcement is separate from the busy region so assistive technology can announce it once.',
       },
     },
   },
@@ -246,8 +246,15 @@ const recordColumns = [
   { id: 'owner', label: 'Owner', role: 'text', cell: (record) => record.owner },
 ] satisfies ReadonlyArray<DataTableColumn<RecordExample>>;
 
-function ReadExample({ initialState = 'pending' }: { readonly initialState?: AsyncRegionState }) {
+function ReadExample({
+  initialState = 'pending',
+  isInitiallyRefreshing = false,
+}: {
+  readonly initialState?: AsyncRegionState;
+  readonly isInitiallyRefreshing?: boolean;
+}) {
   const [state, setState] = useState(initialState);
+  const [isRefreshing, setIsRefreshing] = useState(isInitiallyRefreshing);
   const [attempt, setAttempt] = useState(0);
 
   const region = {
@@ -261,13 +268,33 @@ function ReadExample({ initialState = 'pending' }: { readonly initialState?: Asy
         <Button
           onClick={() => {
             setAttempt(attempt + 1);
+            setIsRefreshing(false);
             setState('pending');
           }}
         >
           Start read
         </Button>
-        <Button onClick={() => setState('ready')}>Complete read</Button>
-        <Button onClick={() => setState('failed')}>Fail read</Button>
+        <Button
+          onClick={() => {
+            setIsRefreshing(false);
+            setState('ready');
+          }}
+        >
+          Complete read
+        </Button>
+        <Button
+          onClick={() => {
+            setIsRefreshing(false);
+            setState('failed');
+          }}
+        >
+          Fail read
+        </Button>
+        {state === 'ready' && (
+          <Button onClick={() => setIsRefreshing((current) => !current)}>
+            {isRefreshing ? 'Finish refresh' : 'Refresh'}
+          </Button>
+        )}
       </Row>
       <Panel isPadded={false}>
         <LoadingScope identity={attempt}>
@@ -278,7 +305,7 @@ function ReadExample({ initialState = 'pending' }: { readonly initialState?: Asy
               <Text>The read failed. Start another read to retry.</Text>
             </AsyncRegion>
           ) : (
-            <AsyncRegion state="ready" {...region}>
+            <AsyncRegion state="ready" isRefreshing={isRefreshing} {...region}>
               <DataTable
                 caption="Synthetic records"
                 hideCaption
@@ -299,7 +326,8 @@ function ReadExample({ initialState = 'pending' }: { readonly initialState?: Asy
       <Muted>
         The placeholder shares the table's column definitions. Complete the read before two seconds to skip loading
         visuals; after two seconds the same reserved geometry becomes visible. Completion never waits for a minimum
-        loading duration. A failure appears immediately.
+        loading duration. A failure appears immediately. Refreshing marks the ready region busy while keeping its rows
+        mounted.
       </Muted>
     </Stack>
   );
@@ -307,6 +335,7 @@ function ReadExample({ initialState = 'pending' }: { readonly initialState?: Asy
 
 export const DelayedRegion: Story = { render: () => <ReadExample /> };
 export const CachedRegion: Story = { render: () => <ReadExample initialState="ready" /> };
+export const RefreshingRegion: Story = { render: () => <ReadExample initialState="ready" isInitiallyRefreshing /> };
 export const FailedRegion: Story = { render: () => <ReadExample initialState="failed" /> };
 
 const image = `data:image/svg+xml,${encodeURIComponent(

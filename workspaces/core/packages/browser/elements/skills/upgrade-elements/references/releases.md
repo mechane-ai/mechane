@@ -2,6 +2,16 @@
 
 Newest first. Each section lists what an application must change, then what it may adopt.
 
+## 0.72.0
+
+No change is required. Two props are new.
+
+- **`Drawer.Root` `side`** opens a transient sheet from the `"left"` (default) or `"right"` edge and places the inner
+  hairline border on the matching edge of `Drawer.Popup`. Use `RecordPage` for detail views that need a shareable URL
+  and `Workbench` for persistent split views; use `Drawer` with `side="right"` for transient edge sheets and inspectors.
+- **`AsyncRegion` `isRefreshing`** on `state="ready"` sets `aria-busy` on the rendered content wrapper while a
+  background refresh runs, keeping children mounted without replaying reveal animations.
+
 ## 0.71.1
 
 Returning to a source in a group focuses it in the timeline's source picker when later history moves it to another row.
