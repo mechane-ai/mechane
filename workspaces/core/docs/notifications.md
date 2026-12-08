@@ -58,9 +58,10 @@ mechane --workspace "$MECHANE_WORKSPACE" session wake-authorize "$SESSION_ID" --
 
 The grant lasts 90 days by default. Pass `--grant-days 1095` for a three-year grant. Review the request in your paired
 chat or open the link printed in the terminal and check the session, request ID, and grant duration before approving.
-The request expires after ten minutes. The CLI saves the authorized workspace ID, session ID, and credential together in
-the target file. Pass that file to `exo work create` or `exo work update` with `--wake-target "@$TARGET_FILE"`. After
-exo saves it, remove the local copy.
+The request is open for 24 hours. If the CLI stops before saving the approved target, rerun the same command with the
+same target file. A private `.pending` receipt beside the target lets the CLI resume the exact request. After approval,
+the CLI writes the target file and clears the receipt. Pass the target file to `exo work create` or `exo work update`
+with `--wake-target "@$TARGET_FILE"`. After exo saves it, remove the local copy.
 
 The session's **exo Work access** dialog lets an owner choose a grant duration, issue a credential directly, or revoke a
 grant. A direct issue shows the owner the credential once. The [exo CLI skill](https://exo.systems/cli/SKILL.md)
@@ -79,10 +80,14 @@ owner account, then start pairing for the exact session:
 mechane --workspace "$MECHANE_WORKSPACE" session wake-review-pair "$SESSION_ID"
 ```
 
-Open the Console link and compare its pairing code with the terminal. Select **Pair this chat host** if they match. The
-CLI saves a separate owner-only review credential. A paired host can review addressed wake requests for this session and
+Open the Console link within 24 hours and compare its pairing code with the terminal. Select **Pair this chat host** if
+they match. The CLI stores the pending pairing in an owner-only profile. If the CLI stops, rerun the same command to
+resume the pairing. After browser approval, the paired host can review addressed wake requests for this session and
 relay your choices for up to 1,095 days. Revoke a host under **Paired chat hosts** in the session's **exo Work access**
 dialog.
+
+Read-sharing consent links opened from exo also allow 24 hours. After consent, exo has five minutes to exchange the
+one-time code.
 
 When acting as the relay in a chat host:
 

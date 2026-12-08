@@ -7,6 +7,9 @@ const OUTPUT_MAX_BYTES = 4_194_304;
 const APPROVAL_NOTICE =
   /[Oo]pen (\S+)(?:, sign in, and type the code | and confirm that the wake review pairing code is )([A-Z]+-[A-Z]+)/u;
 
+const WAKE_APPROVAL_NOTICE = /Open (\S+) to review in the Console instead/u;
+type NoticeReader<Value> = (stderr: string) => Value | undefined;
+
 export function startCli({ stack, account, args, environment = {}, inputText }: CliInput): RunningCli {
   const variables = {
     PATH: process.env['PATH'] ?? '',
@@ -23,7 +26,7 @@ export function startCli({ stack, account, args, environment = {}, inputText }: 
   child.stdin.end(inputText);
 
   const output = { stdout: '', stderr: '', bytes: 0 };
-  const notices = new Set<(notice: CliNotice) => void>();
+  const notices = new Set<() => void>();
   const timeout = setTimeout(() => child.kill('SIGKILL'), CLI_TIMEOUT_MS);
 
   const finished = new Promise<CliResult>((resolve, reject) => {
@@ -44,40 +47,60 @@ export function startCli({ stack, account, args, environment = {}, inputText }: 
     }
 
     output[channel] += value.toString('utf8');
-    const match = APPROVAL_NOTICE.exec(output.stderr);
 
-    if (match?.[1] === undefined || match[2] === undefined) {
-      return;
+    for (const notify of notices) {
+      notify();
     }
-
-    const notice = { url: new URL(match[1]), userCode: match[2] };
-
-    for (const resolve of notices) {
-      resolve(notice);
-    }
-
-    notices.clear();
   }
 
   child.stdout.on('data', (value: Buffer) => receive('stdout', value));
   child.stderr.on('data', (value: Buffer) => receive('stderr', value));
 
-  async function waitForApproval(): Promise<CliNotice> {
-    const match = APPROVAL_NOTICE.exec(output.stderr);
+  async function waitForNotice<Value>(read: NoticeReader<Value>): Promise<Value> {
+    const existing = read(output.stderr);
+
+    if (existing !== undefined) {
+      return existing;
+    }
+
+    const received = new Promise<Value>((resolve) => {
+      function notify(): void {
+        const notice = read(output.stderr);
+
+        if (notice !== undefined) {
+          notices.delete(notify);
+          resolve(notice);
+        }
+      }
+
+      notices.add(notify);
+    });
+
+    const stopped = finished.then(() => {
+      throw new Error('The CLI exited before requesting approval');
+    });
+
+    return await Promise.race([received, stopped]);
+  }
+
+  function readDeviceNotice(stderr: string): CliNotice | undefined {
+    const match = APPROVAL_NOTICE.exec(stderr);
 
     if (match?.[1] !== undefined && match[2] !== undefined) {
       return { url: new URL(match[1]), userCode: match[2] };
     }
 
-    const received = new Promise<CliNotice>((resolve) => {
-      notices.add(resolve);
-    });
+    return undefined;
+  }
 
-    const stopped = finished.then(() => {
-      throw new Error('The CLI exited before requesting device approval');
-    });
+  function readWakeNotice(stderr: string): URL | undefined {
+    const match = WAKE_APPROVAL_NOTICE.exec(stderr);
 
-    return await Promise.race([received, stopped]);
+    if (match?.[1] !== undefined) {
+      return new URL(match[1]);
+    }
+
+    return undefined;
   }
 
   async function stop(): Promise<void> {
@@ -88,5 +111,10 @@ export function startCli({ stack, account, args, environment = {}, inputText }: 
     await finished;
   }
 
-  return { finished, waitForApproval, stop };
+  return {
+    finished,
+    waitForApproval: () => waitForNotice(readDeviceNotice),
+    waitForWakeApproval: () => waitForNotice(readWakeNotice),
+    stop,
+  };
 }

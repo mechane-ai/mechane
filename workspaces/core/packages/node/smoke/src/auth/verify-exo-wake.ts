@@ -12,7 +12,14 @@ import {
 import type { ExoWakeGrantDays } from '@mechane/protocol';
 import { HttpHeader, HttpMethod, HttpStatusCode, MediaType } from '@mechane/records';
 import type { ManagedSessionId, WorkspaceId } from '@mechane/records';
-import { approveAndClaimKey, requireFixtures, runCli, startApproval, waitFor } from '@mechane/testing';
+import {
+  approveAndClaimKey,
+  assertDayLongApproval,
+  requireFixtures,
+  runCli,
+  startApproval,
+  waitFor,
+} from '@mechane/testing';
 import type { Account, ScenarioInput } from '@mechane/testing';
 import { DateTime, Duration, Redacted, Result, Schema } from 'effect';
 import assert from 'node:assert/strict';
@@ -106,11 +113,15 @@ async function verifyWakeRequest(
   assert.equal(alias.status, HttpStatusCode.Ok);
 
   const aliasRequest = output(catalog.requestExoWake.output, await alias.text());
+  const startedAt = DateTime.nowUnsafe();
   const started = await start(owner.token);
 
   assert.equal(started.status, HttpStatusCode.Ok);
 
   const request = output(catalog.requestExoWake.output, await started.text());
+
+  assertDayLongApproval({ startedAt, expiresAt: request.expiresAt });
+
   const retried = await start(owner.token);
 
   assert.equal(retried.status, HttpStatusCode.Ok);

@@ -23,6 +23,7 @@ export type CliNotice = { readonly url: URL; readonly userCode: string };
 export type RunningCli = {
   readonly finished: Promise<CliResult>;
   readonly waitForApproval: () => Promise<CliNotice>;
+  readonly waitForWakeApproval: () => Promise<URL>;
   readonly stop: () => Promise<void>;
 };
 

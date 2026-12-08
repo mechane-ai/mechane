@@ -4,6 +4,7 @@ import { RequestInvalid, SharingResourceNotFound } from '../../errors/errors.ts'
 import { Access } from '../../operation/constants.ts';
 import { NoFields } from '../../operation/schemas.ts';
 import type { Operation } from '../../operation/types.ts';
+import { WireTime } from '../../schemas.ts';
 import { WorkspacePath } from '../workspaces/schemas.ts';
 import {
   AutomationKind,
@@ -32,6 +33,7 @@ const shared = {
 } as const;
 
 const owner = { ...shared, params: WorkspacePath, access: Access.Owner } as const;
+const OptionalDeadline = Schema.optionalKey(WireTime);
 const client = { ...shared, method: HttpMethod.Post, access: Access.SharingClient } as const;
 
 export const SHARING_OPERATIONS = {
@@ -39,7 +41,7 @@ export const SHARING_OPERATIONS = {
     ...client,
     path: '/api/v1/sharing/requests',
     body: SharingRequest,
-    output: wireStruct({ fields: { authorizationUrl: Schema.NonEmptyString } }),
+    output: wireStruct({ fields: { authorizationUrl: Schema.NonEmptyString, expiresAt: OptionalDeadline } }),
   },
   previewSharingRequest: {
     ...shared,

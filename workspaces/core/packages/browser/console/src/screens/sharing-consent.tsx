@@ -5,6 +5,7 @@ import { Field, FormStatus, SelectControl } from '@mechane-ai/elements/forms';
 import { WorkspacePage } from '@mechane-ai/elements/layout';
 import { UnsafeSkeleton } from '@mechane-ai/elements/unsafe';
 import type { ConsoleData } from '@mechane/console-data';
+import { ConsoleTimestamp } from '@mechane/console-views';
 import { MembershipRole, SharingGrantDays } from '@mechane/protocol';
 import { ManagedAgentId, RoutineId } from '@mechane/records';
 import { Result } from 'effect';
@@ -51,6 +52,7 @@ export function SharingConsent({ data, requestId, onCancel }: ConsentProps): Rea
                       { label: 'Application', value: new URL(request.redirectUri).origin },
                       { label: 'exo workspace', value: request.exoWorkspaceId },
                       { label: 'Mechane workspace', value: data.workspace.name },
+                      { label: 'Approve before', value: <ConsoleTimestamp value={request.expiresAt} /> },
                     ]}
                   />
                   {data.workspace.role === MembershipRole.Owner ? (

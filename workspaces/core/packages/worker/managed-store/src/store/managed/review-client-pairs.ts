@@ -3,6 +3,7 @@ import type { StoreContext } from '@mechane/authority-store';
 import { KeyUnrecognized, RequestConflict, RequestInvalid, REVIEW_CLIENT_PAIR_DAYS } from '@mechane/protocol';
 import { lockWakeOwnerSession } from './exo-wake-grant.ts';
 import type { WakeOwnerTarget } from './exo-wake-grant.ts';
+import { lockWakeApprovalLogin, verifyWakeApprovalLoginWindow } from './wake-approval-login.ts';
 
 const PAIR_MAX_ROWS = 12;
 type Scope = Pick<WakeOwnerTarget, 'workspaceId' | 'sessionId'>;
@@ -74,15 +75,7 @@ export function createReviewClientPairStore(context: StoreContext) {
         const session = await lockWakeOwnerSession(transaction, input);
         const { workspaceId, sessionId, principalId, keyId, pairId, tokenHash, userCode, handleNonce } = input;
 
-        const login = await transaction.client.query(
-          `SELECT id FROM mechane.api_keys WHERE id=$1 AND principal_id=$2 AND purpose='login'
-           AND revoked_at IS NULL AND expires_at>clock_timestamp() FOR SHARE`,
-          [keyId, principalId],
-        );
-
-        if (login.rows.length === 0) {
-          throw new KeyUnrecognized({});
-        }
+        const loginExpiresAt = await lockWakeApprovalLogin({ context: transaction, keyId, principalId });
 
         await transaction.client.query(
           `DELETE FROM mechane.review_client_pairs WHERE id IN (
@@ -94,8 +87,12 @@ export function createReviewClientPairStore(context: StoreContext) {
         );
 
         const active = await transaction.client.query(
-          `SELECT 1 FROM mechane.review_client_pairs WHERE workspace_id=$1 AND principal_id=$2
-           AND expires_at>clock_timestamp() AND revoked_at IS NULL LIMIT $3`,
+          `SELECT 1 FROM mechane.review_client_pairs p WHERE workspace_id=$1 AND principal_id=$2
+           AND expires_at>clock_timestamp() AND revoked_at IS NULL
+           AND (approved_at IS NOT NULL OR EXISTS (
+             SELECT 1 FROM mechane.api_keys k WHERE k.id=p.login_key_id
+               AND k.revoked_at IS NULL AND k.expires_at>clock_timestamp()
+           )) LIMIT $3`,
           [workspaceId, principalId, PAIR_MAX_ROWS],
         );
 
@@ -114,6 +111,8 @@ export function createReviewClientPairStore(context: StoreContext) {
         if (row === undefined) {
           throw unavailable();
         }
+
+        verifyWakeApprovalLoginWindow({ approvalExpiresAt: row.expires_at, loginExpiresAt });
 
         return { agent_id: session.agent_id, expires_at: new Date(row.expires_at).toISOString() };
       }),

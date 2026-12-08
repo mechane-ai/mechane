@@ -1,21 +1,27 @@
 import { CredentialsFailed, CredentialsStep } from '@mechane/cli-kernel';
-import { createFile, PrivateMode } from '@mechane/program';
+import { createFile, PrivateMode, replaceFile } from '@mechane/program';
 import { REVIEW_CLIENT_TOKEN_PATTERN } from '@mechane/protocol';
-import { BYTES_PER_KIBIBYTE, ManagedSessionId, RoutineId, WorkspaceId } from '@mechane/records';
-import { Effect, Option, Schema } from 'effect';
-import type { Scope } from 'effect';
+import { ManagedAgentId, ManagedSessionId, RoutineId, WorkspaceId } from '@mechane/records';
+import { Effect, Option, Redacted, Schema } from 'effect';
 import { createHash } from 'node:crypto';
-import { constants, mkdir, open } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { lstatSync } from 'node:fs';
+import { mkdir, realpath } from 'node:fs/promises';
+import { dirname, join, resolve } from 'node:path';
 import { checkUnusedPrivateFilePath } from './check-unused-private-file-path.ts';
+import { readPrivateApprovalFile } from './read-private-approval-file.ts';
 
-const PROFILE_MAX_BYTES = 8 * BYTES_PER_KIBIBYTE;
-const FILE_MODE_RANGE = 0o1000;
-const OPEN_PROFILE_FLAGS = constants.O_RDONLY + constants.O_NOFOLLOW + constants.O_NONBLOCK;
 const PROFILE_READ_REASON = 'Pair this host or use a private wake review profile owned by this user';
 
 const TOKEN_PATTERN = Schema.isPattern(REVIEW_CLIENT_TOKEN_PATTERN);
 const ReviewToken = Schema.String.check(TOKEN_PATTERN);
+
+const PairingRequest = Schema.Struct({
+  agentId: ManagedAgentId,
+  userCode: Schema.NonEmptyString,
+  expiresAt: Schema.DateTimeUtcFromString,
+});
+
+const PendingPairing = Schema.optionalKey(PairingRequest);
 
 const ReviewProfile = Schema.Struct({
   origin: Schema.String,
@@ -23,11 +29,12 @@ const ReviewProfile = Schema.Struct({
   sessionId: ManagedSessionId,
   pairId: RoutineId,
   credential: Schema.RedactedFromValue(ReviewToken),
+  pending: PendingPairing,
 });
 
 const ReviewProfileJson = Schema.fromJsonString(ReviewProfile);
 
-type ReviewProfile = typeof ReviewProfile.Type;
+export type ReviewProfile = typeof ReviewProfile.Type;
 
 type ProfileSelection = {
   readonly configurationRoot: string;
@@ -39,7 +46,8 @@ type ProfileSelection = {
 
 type ProfilePath = { readonly path: string };
 
-type ProfileWrite = ProfilePath & { readonly profile: ReviewProfile };
+type StoredReviewProfile = ProfilePath & { readonly previous: Option.Option<ReviewProfile> };
+type ProfileWrite = StoredReviewProfile & { readonly profile: ReviewProfile };
 
 type ProfileRoot = Pick<ProfileSelection, 'configurationRoot'>;
 
@@ -61,7 +69,7 @@ function profilePath({ configurationRoot, origin, sessionId, reviewFile }: Profi
 
 export const prepareReviewProfile = Effect.fn('prepareReviewProfile')(function* (
   selection: ProfileSelection,
-): Effect.fn.Return<string, CredentialsFailed> {
+): Effect.fn.Return<StoredReviewProfile, CredentialsFailed> {
   if (Option.isNone(selection.reviewFile)) {
     const folder = profileFolder(selection);
 
@@ -77,60 +85,82 @@ export const prepareReviewProfile = Effect.fn('prepareReviewProfile')(function* 
   }
 
   const path = profilePath(selection);
+  const folder = dirname(path);
+  const unavailable = new CredentialsFailed({ step: CredentialsStep.Write, path, reason: PROFILE_READ_REASON });
 
-  return yield* checkUnusedPrivateFilePath({ targetFile: path });
+  const realFolder = yield* Effect.tryPromise({
+    try: () => realpath(folder),
+    catch: () => new CredentialsFailed({ step: CredentialsStep.Read, path, reason: PROFILE_READ_REASON }),
+  });
+
+  if (realFolder !== folder) {
+    return yield* unavailable;
+  }
+
+  const existing = yield* Effect.try({
+    try: () => lstatSync(path, { throwIfNoEntry: false }),
+    catch: () => new CredentialsFailed({ step: CredentialsStep.Read, path, reason: PROFILE_READ_REASON }),
+  });
+
+  const status = Option.fromNullishOr(existing);
+
+  if (Option.isSome(status)) {
+    const profile = yield* loadReviewProfile(selection);
+
+    return { path, previous: Option.some(profile) };
+  }
+
+  yield* checkUnusedPrivateFilePath({ targetFile: path });
+
+  return { path, previous: Option.none() };
 });
 
 export const saveReviewProfile = Effect.fn('saveReviewProfile')(function* ({
   path,
   profile,
+  previous,
 }: ProfileWrite): Effect.fn.Return<void, CredentialsFailed> {
   const contents = Schema.encodeSync(ReviewProfileJson)(profile);
 
-  yield* createFile({ path, contents: `${contents}\n`, mode: PrivateMode.File }).pipe(
-    Effect.mapError(
-      ({ step }) => new CredentialsFailed({ step, path, reason: 'Could not save the private wake review profile' }),
-    ),
-  );
-});
+  const file = { path, contents: `${contents}\n`, mode: PrivateMode.File };
 
-const readProfileText = Effect.fn('readProfileText')(function* ({
-  path,
-}: ProfilePath): Effect.fn.Return<string, CredentialsFailed, Scope.Scope> {
-  const reading = { step: CredentialsStep.Read, path, reason: PROFILE_READ_REASON };
+  if (Option.isSome(previous)) {
+    const prior = previous.value;
 
-  const opened = Effect.tryPromise({
-    try: () => open(path, OPEN_PROFILE_FLAGS),
-    catch: () => new CredentialsFailed(reading),
-  });
+    const acceptPrior = Effect.fn('acceptPrior')(function* (): Effect.fn.Return<void, CredentialsFailed> {
+      const current = yield* decodeReviewProfile({ path });
 
-  const file = yield* Effect.acquireRelease(opened, (handle) =>
-    Effect.tryPromise({ try: () => handle.close(), catch: () => new CredentialsFailed(reading) }).pipe(Effect.orDie),
-  );
+      if (current.pairId !== prior.pairId || Redacted.value(current.credential) !== Redacted.value(prior.credential)) {
+        return yield* new CredentialsFailed({
+          step: CredentialsStep.Write,
+          path,
+          reason: 'The wake review profile changed',
+        });
+      }
+    });
 
-  const fileStatus = yield* Effect.tryPromise({ try: () => file.stat(), catch: () => new CredentialsFailed(reading) });
+    const accept = Option.some(acceptPrior);
 
-  const getOwnerId = Option.fromNullishOr(process.getuid);
-  const isOwned = Option.isNone(getOwnerId) || fileStatus.uid === getOwnerId.value();
-  const hasPrivateMode = fileStatus.mode % FILE_MODE_RANGE === PrivateMode.File;
-  const hasSafeSize = fileStatus.size <= PROFILE_MAX_BYTES;
-  const hasPrivateOwner = isOwned && hasPrivateMode;
+    yield* replaceFile({ ...file, accept }).pipe(Effect.mapError(({ step }) => profileWriteFailure({ path, step })));
 
-  if (!fileStatus.isFile() || !hasPrivateOwner || !hasSafeSize) {
-    return yield* new CredentialsFailed(reading);
+    return;
   }
 
-  return yield* Effect.tryPromise({ try: () => file.readFile('utf8'), catch: () => new CredentialsFailed(reading) });
-}, Effect.scoped);
+  yield* createFile(file).pipe(Effect.mapError(({ step }) => profileWriteFailure({ path, step })));
+});
 
-export const loadReviewProfile = Effect.fn('loadReviewProfile')(function* (
-  selection: ProfileSelection,
-): Effect.fn.Return<ReviewProfile, CredentialsFailed> {
-  const path = profilePath(selection);
+type ProfileWriteFailure = ProfilePath & { readonly step: (typeof CredentialsStep)[keyof typeof CredentialsStep] };
 
-  const text = yield* readProfileText({ path });
+function profileWriteFailure({ path, step }: ProfileWriteFailure): CredentialsFailed {
+  return new CredentialsFailed({ step, path, reason: 'Could not save the private wake review profile' });
+}
 
-  const profile = yield* Schema.decodeUnknownEffect(ReviewProfileJson)(text).pipe(
+const decodeReviewProfile = Effect.fn('decodeReviewProfile')(function* ({
+  path,
+}: ProfilePath): Effect.fn.Return<ReviewProfile, CredentialsFailed> {
+  const text = yield* readPrivateApprovalFile({ path, reason: PROFILE_READ_REASON });
+
+  return yield* Schema.decodeUnknownEffect(ReviewProfileJson)(text).pipe(
     Effect.mapError(
       () =>
         new CredentialsFailed({
@@ -140,7 +170,13 @@ export const loadReviewProfile = Effect.fn('loadReviewProfile')(function* (
         }),
     ),
   );
+});
 
+export const loadReviewProfile = Effect.fn('loadReviewProfile')(function* (
+  selection: ProfileSelection,
+): Effect.fn.Return<ReviewProfile, CredentialsFailed> {
+  const path = profilePath(selection);
+  const profile = yield* decodeReviewProfile({ path });
   const { origin, sessionId, selectedWorkspaceId } = selection;
   const hasScope = profile.origin === origin.origin && profile.sessionId === sessionId;
   const hasWorkspace = Option.isNone(selectedWorkspaceId) || profile.workspaceId === selectedWorkspaceId.value;

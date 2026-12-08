@@ -1,3 +1,4 @@
+export { approvalWindowMigrationSql } from './store/managed/approval-window-schema.ts';
 export { sharingMigrationSql } from './store/managed/sharing-schema.ts';
 export { routineMigrationSql } from './store/managed/routine-schema.ts';
 export { createManagedCatalog } from './store/managed/catalog.ts';

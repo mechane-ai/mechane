@@ -46,9 +46,9 @@ The code exchange reads the configured OAuth secret. The returned GitHub token r
 once and is discarded. A descriptive login name never grants installation or workspace authority.
 
 The application stores hashed opaque session and sign-in tokens in Postgres. Cookies carry no embedded identity or
-state, so encryption is unnecessary. Sessions last at most one hour and sign-in transactions at most ten minutes.
-Production cookies are host-only, HttpOnly, Secure, and use the `__Host-` prefix. Session cookies use SameSite=Strict;
-the short callback transaction uses SameSite=Lax. Loopback development has an explicit cookie exception.
+state, so encryption is unnecessary. Sessions last at most one hour. A new sign-in transaction allows 24 hours
+to finish interactive GitHub sign-in. Production cookies are host-only, HttpOnly, Secure, and use the `__Host-` prefix.
+Session cookies use SameSite=Strict. The callback transaction uses SameSite=Lax. Loopback development has an explicit cookie exception.
 
 GitHub returns only to `/auth/github/callback` under the configured public origin. Unsafe session-authenticated API
 calls and sign-out require the exact Origin. Bearer authentication never silently falls back to a cookie. Sign-out

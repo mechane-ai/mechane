@@ -58,6 +58,7 @@ export function createAuthOperations({ store, configuration }: AuthOperationOpti
           poll_token: pollToken,
           interval_seconds: DEVICE_POLL_SECONDS,
           expires_in_seconds: DEVICE_APPROVAL_SECONDS,
+          expires_at: expiresAt,
         };
       },
     }),

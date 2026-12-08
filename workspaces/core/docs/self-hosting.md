@@ -179,10 +179,9 @@ origin. The registered callback is that origin plus `/v1/oauth/mechane/callback`
 
 Configure exo to use this Mechane installation's public origin. Enable browser sign-in for workspace owners. Start a
 connection in exo and check the destination and resource selection in the [Console](console.md#share-an-agent-with-exo).
-The consent request lasts ten minutes. exo exchanges a single-use, five-minute authorization code from its server using
-the client secret and the PKCE verifier. Its resulting credential grants read access for 30 days. Each connection has
-its own credential. To end access to one connection, revoke its grant in the workspace's Settings or disconnect it from
-exo.
+The consent request lasts 24 hours. exo exchanges a single-use, five-minute authorization code from its server using the
+client secret and the PKCE verifier. Its resulting credential grants read access for 30 days. Each connection has its
+own credential. To end access to one connection, revoke its grant in the workspace's Settings or disconnect it from exo.
 
 ## Installed command access
 

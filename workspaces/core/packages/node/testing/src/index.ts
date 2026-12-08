@@ -31,3 +31,4 @@ export { startMcpFixture } from './fixtures/mcp.ts';
 export { startCommandGate } from './fixtures/command-gate.ts';
 export type { Scenario, ScenarioInput } from './types.ts';
 export { waitFor } from './wait-for.ts';
+export { assertDayLongApproval } from './auth/assert-approval-deadline.ts';

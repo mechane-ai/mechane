@@ -14,8 +14,9 @@ import {
   RoutineId,
 } from '@mechane/records';
 import type { WorkspaceId } from '@mechane/records';
+import { assertDayLongApproval } from '@mechane/testing';
 import type { Account, ScenarioInput } from '@mechane/testing';
-import { Duration, Effect, Option, Redacted, Schema } from 'effect';
+import { DateTime, Duration, Effect, Option, Redacted, Schema } from 'effect';
 import assert from 'node:assert/strict';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
 import { verifyExoWake } from './verify-exo-wake.ts';
@@ -117,6 +118,7 @@ export async function verifySharingConsent({
       { status: HttpStatusCode.BadRequest },
     );
 
+    const startedAt = DateTime.nowUnsafe();
     const started = await request({ name: 'startSharingRequest', input: start, credential: clientCredential });
     const consent = new URL(started.authorizationUrl);
 
@@ -130,6 +132,8 @@ export async function verifySharingConsent({
 
     assert.equal(preview.exoWorkspaceId, destination.exoWorkspaceId);
     assert.equal(preview.redirectUri, CALLBACK);
+    assert.deepEqual(started.expiresAt, preview.expiresAt);
+    assertDayLongApproval({ startedAt, expiresAt: preview.expiresAt });
 
     const selection = {
       workspaceId,

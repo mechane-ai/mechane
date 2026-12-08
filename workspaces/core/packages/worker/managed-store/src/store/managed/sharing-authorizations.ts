@@ -25,6 +25,8 @@ const RequestPreview = Schema.Struct({
   expires_at: StoredTimestamp,
 });
 
+const RequestDeadline = Schema.Struct({ expires_at: StoredTimestamp });
+
 const Callback = Schema.Struct({ redirectUri: StoredText, state: StoredText });
 
 const ApprovedGrant = Schema.Struct({
@@ -40,16 +42,17 @@ const ApprovedGrant = Schema.Struct({
 export function createSharingAuthorizations(context: StoreContext) {
   return {
     async startRequest(input: StartRequest) {
-      await context.atomic(async (transaction) => {
+      return await context.atomic(async (transaction) => {
         await transaction.client.query(
           'DELETE FROM mechane.sharing_requests WHERE request_hash IN (SELECT request_hash FROM mechane.sharing_requests WHERE expires_at<=now() ORDER BY expires_at LIMIT 100 FOR UPDATE SKIP LOCKED)',
         );
         await transaction.client.query(
           'DELETE FROM mechane.sharing_grants WHERE grant_id IN (SELECT grant_id FROM mechane.sharing_grants WHERE expires_at<=now() ORDER BY expires_at LIMIT 100 FOR UPDATE SKIP LOCKED)',
         );
-        await transaction.client.query(
+
+        const started = await transaction.client.query(
           `INSERT INTO mechane.sharing_requests(request_hash,client_id,redirect_uri,exo_workspace_id,state,code_challenge)
-           VALUES($1,$2,$3,$4,$5,$6)`,
+           VALUES($1,$2,$3,$4,$5,$6) RETURNING expires_at`,
           [
             input.requestHash,
             input.clientId,
@@ -59,6 +62,8 @@ export function createSharingAuthorizations(context: StoreContext) {
             input.codeChallenge,
           ],
         );
+
+        return Schema.decodeUnknownSync(RequestDeadline)(started.rows[0]);
       });
     },
     async previewRequest({ requestHash }: RequestKey) {

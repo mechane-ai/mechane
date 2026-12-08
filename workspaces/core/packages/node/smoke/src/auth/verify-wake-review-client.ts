@@ -14,12 +14,12 @@ import {
   wireStruct,
   WorkspaceId,
 } from '@mechane/records';
-import { createAccount, runCli, startCli } from '@mechane/testing';
+import { assertDayLongApproval, createAccount, runCli, startCli } from '@mechane/testing';
 import type { Account, ScenarioInput } from '@mechane/testing';
 import { DateTime, Duration, Schema } from 'effect';
 import assert from 'node:assert/strict';
 import { randomBytes } from 'node:crypto';
-import { readFile, stat } from 'node:fs/promises';
+import { access, readFile, stat } from 'node:fs/promises';
 import { join } from 'node:path';
 
 const Profile = Schema.fromJsonString(Schema.Struct({ credential: Schema.NonEmptyString }));
@@ -62,11 +62,9 @@ async function assertStatus(response: Response, expected: number) {
 async function pairReviewClient({ stack, owner, member, workspaceId, sessionId }: Fixture) {
   const reviewFile = join(owner.configurationRoot, 'wake-review.json');
 
-  const pairing = startCli({
-    stack,
-    account: owner,
-    args: ['session', 'wake-review-pair', sessionId, '--workspace', workspaceId, '--review-file', reviewFile],
-  });
+  const args = ['session', 'wake-review-pair', sessionId, '--workspace', workspaceId, '--review-file', reviewFile];
+  const startedAt = DateTime.nowUnsafe();
+  const pairing = startCli({ stack, account: owner, args });
 
   const headers = { [HttpHeader.Origin]: stack.origin.origin, [HttpHeader.ContentType]: MediaType.Json };
 
@@ -105,6 +103,9 @@ async function pairReviewClient({ stack, owner, member, workspaceId, sessionId }
 
     assert.equal(details.status, 'pending');
     assert.equal(details.userCode, userCode);
+    assertDayLongApproval({ startedAt, expiresAt: details.expiresAt });
+
+    await pairing.stop();
     await assertStatus(
       await request({ url: approvalUrl, method: HttpMethod.Post, bearer: owner.token, body: { user_code: userCode } }),
       HttpStatusCode.Unauthorized,
@@ -158,9 +159,10 @@ async function pairReviewClient({ stack, owner, member, workspaceId, sessionId }
 
     assert.deepEqual(activePairs.items, [{ pairId, expiresAt: activeDetails.expiresAt }]);
 
-    const paired = await pairing.finished;
+    const resumed = startCli({ stack, account: owner, args });
+    const paired = await resumed.finished;
 
-    assert.equal(paired.status, 0, 'The CLI could not claim the approved review profile');
+    assert.equal(paired.status, 0, 'The CLI could not resume the approved review profile');
 
     const permissions = await stat(reviewFile);
 
@@ -213,7 +215,41 @@ export async function verifyWakeReviewClient(fixture: Fixture) {
   }
 
   const requester = await createAccount({ stack, login: owner.login });
-  const requested = await startRequest(owner);
+  const targetFile = join(owner.configurationRoot, 'interrupted-wake.json');
+  const draftFile = `${targetFile}.pending`;
+
+  const wakeArgs = [
+    'session',
+    'wake-authorize',
+    sessionId,
+    '--workspace',
+    workspaceId,
+    '--target-file',
+    targetFile,
+    '--grant-days',
+    String(EXO_WAKE_LONG_GRANT_DAYS),
+  ];
+
+  const startedWake = startCli({ stack, account: owner, args: wakeArgs });
+  const wakeNotice = await startedWake.waitForWakeApproval();
+
+  await startedWake.stop();
+  await assert.rejects(access(targetFile));
+
+  const draftText = await readFile(draftFile, 'utf8');
+  const wakeDraft = Schema.decodeUnknownSync(Profile)(draftText);
+  const draftStatus = await stat(draftFile);
+  const wakeRequestId = wakeNotice.searchParams.get('wakeRequest');
+
+  assert.equal(draftStatus.mode % PUBLIC_FILE_PERMISSION_RANGE, 0);
+  assert.ok(typeof wakeRequestId === 'string');
+
+  const originalRequest = catalog.getExoWakeRequest.path.replace(':request_id', wakeRequestId);
+  const startedRequest = await request({ url: target(originalRequest), bearer: owner.token });
+
+  assert.equal(startedRequest.status, HttpStatusCode.Ok);
+
+  const requested = Schema.decodeUnknownSync(catalog.getExoWakeRequest.output)(await startedRequest.json());
   const other = await startRequest(requester);
   const toDeny = await startRequest(owner);
   const readPath = catalog.getReviewClientRequest.path.replace(':request_id', requested.requestId);
@@ -403,6 +439,19 @@ export async function verifyWakeReviewClient(fixture: Fixture) {
     assert.ok(DateTime.isLessThanOrEqualTo(grant.expiresAt, latestExpiry));
     assert.deepEqual(await decide('approve', reviewed), approved);
     assert.deepEqual(await listGrants(), grants);
+
+    const resumedWake = startCli({ stack, account: owner, args: wakeArgs });
+    const collected = await resumedWake.finished;
+    const targetText = await readFile(targetFile, 'utf8');
+    const targetCredential = Schema.decodeUnknownSync(Profile)(targetText);
+    const targetStatus = await stat(targetFile);
+
+    assert.equal(collected.status, 0);
+    assert.equal(targetStatus.mode % PUBLIC_FILE_PERMISSION_RANGE, 0);
+    assert.ok(targetCredential.credential === wakeDraft.credential);
+    assert.ok(!collected.stdout.includes(wakeDraft.credential) && !collected.stderr.includes(wakeDraft.credential));
+
+    await assert.rejects(access(draftFile));
   } finally {
     const revoked = await owner.browser.request({ url: pairUrl, method: HttpMethod.Delete, headers, body: '{}' });
 
@@ -420,6 +469,36 @@ export async function verifyWakeReviewClient(fixture: Fixture) {
   );
 
   assert.deepEqual(remainingPairs.items, []);
+
+  const replacementArgs = [
+    'session',
+    'wake-review-pair',
+    sessionId,
+    '--workspace',
+    workspaceId,
+    '--review-file',
+    reviewFile,
+  ];
+
+  const replacement = startCli({ stack, account: owner, args: replacementArgs });
+
+  try {
+    const notice = await replacement.waitForApproval();
+    const replacementPairId = notice.url.searchParams.get('wakeReviewPair');
+    const profileText = await readFile(reviewFile, 'utf8');
+    const pending = Schema.decodeUnknownSync(Profile)(profileText);
+
+    assert.ok(typeof replacementPairId === 'string');
+    assert.notEqual(replacementPairId, pairUrl.pathname.split('/').at(-1));
+    assert.ok(pending.credential !== credential);
+
+    await assertStatus(
+      await request({ url: target(readPath), bearer: pending.credential }),
+      HttpStatusCode.Unauthorized,
+    );
+  } finally {
+    await replacement.stop();
+  }
 
   const grantPath = catalog.revokeExoWake.path.replace(':grant_id', requested.requestId);
 

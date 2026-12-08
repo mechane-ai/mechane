@@ -54,13 +54,13 @@ export function createSharingOperations({ store, authentication }: SharingOption
 
         const requestId = createAuthToken('mqr_');
 
-        await sharing.startRequest({ ...input, requestHash: hashAuthToken(requestId) });
+        const request = await sharing.startRequest({ ...input, requestHash: hashAuthToken(requestId) });
 
         const consent = new URL('/console', authentication.origin);
 
         consent.searchParams.set('shareRequest', requestId);
 
-        return { authorization_url: consent.href };
+        return { authorization_url: consent.href, ...request };
       },
     }),
     previewSharingRequest: validatedOperation({

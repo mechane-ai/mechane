@@ -13,6 +13,7 @@ import { insertWakeGrant, lockWakeOwnerSession } from './exo-wake-grant.ts';
 import type { WakeOwnerTarget } from './exo-wake-grant.ts';
 import { findReviewPair } from './review-client-pairs.ts';
 import type { ReviewPair } from './review-client-pairs.ts';
+import { lockWakeApprovalLogin, verifyWakeApprovalLoginWindow } from './wake-approval-login.ts';
 
 const PENDING_WAKE_REQUEST_MAX_ROWS = 20;
 type Target = WakeOwnerTarget & { readonly requestId: string };
@@ -48,15 +49,7 @@ export function createExoWakeRequestStore(context: StoreContext) {
       context.atomic(async (transaction) => {
         const session = await lockWakeOwnerSession(transaction, input);
 
-        const login = await transaction.client.query(
-          `SELECT id FROM mechane.api_keys WHERE id=$1 AND principal_id=$2 AND purpose='login'
-           AND revoked_at IS NULL AND expires_at>clock_timestamp() FOR SHARE`,
-          [input.keyId, input.principalId],
-        );
-
-        if (login.rows.length === 0) {
-          throw new KeyUnrecognized({});
-        }
+        const loginExpiresAt = await lockWakeApprovalLogin({ context: transaction, ...input });
 
         const issuer = [input.workspaceId, input.principalId];
 
@@ -109,6 +102,8 @@ export function createExoWakeRequestStore(context: StoreContext) {
         if (row === undefined) {
           throw new RequestConflict({ reason: 'The exo wake approval request was not created' });
         }
+
+        verifyWakeApprovalLoginWindow({ approvalExpiresAt: row.expires_at, loginExpiresAt });
 
         return issued(row, session.agent_id);
       }),

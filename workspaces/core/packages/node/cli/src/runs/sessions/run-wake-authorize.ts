@@ -1,4 +1,10 @@
-import { WakeApprovalDenied, WakeApprovalExpired, WakeGrantDurationMismatched } from '@mechane/cli-kernel';
+import {
+  CredentialsFailed,
+  CredentialsStep,
+  WakeApprovalDenied,
+  WakeApprovalExpired,
+  WakeGrantDurationMismatched,
+} from '@mechane/cli-kernel';
 import type { CommandResult, RunFailure, RunInput } from '@mechane/cli-kernel';
 import type { CallRequest, ClientFailure, OperationCall } from '@mechane/client';
 import { PROGRAM } from '@mechane/commands';
@@ -9,13 +15,17 @@ import type { WorkspaceId } from '@mechane/records';
 import { DateTime, Duration, Effect, Option, Redacted, Schedule } from 'effect';
 import { createHash, randomBytes } from 'node:crypto';
 import { checkUnusedPrivateFilePath } from '../../settings/check-unused-private-file-path.ts';
+import {
+  clearWakeApprovalDraft,
+  loadWakeApprovalDraft,
+  saveWakeApprovalDraft,
+} from '../../settings/wake-approval-draft.ts';
+import type { WakeApprovalDraft } from '../../settings/wake-approval-draft.ts';
 import { withWorkspace } from '../with-workspace.ts';
 import { sessionConsolePage } from './session-console-page.ts';
-import { isWakeApprovalRetryable } from './wake-approval-retry.ts';
+import { FIRST_WAKE_APPROVAL_POLL, isWakeApprovalRetryable, nextWakeApprovalPoll } from './wake-approval-retry.ts';
 import { writeWakeTargetFile } from './wake-target-file.ts';
 
-const APPROVAL_WAIT_LIMIT = Duration.minutes(10);
-const POLL_INTERVAL = Duration.seconds(2);
 const REQUEST_RETRY_COUNT = 2;
 
 type ExoWakePoll = OperationOutput<typeof catalog.getExoWakeRequest>;
@@ -26,38 +36,54 @@ type WaitApproval = {
   readonly grantDays: ExoWakeGrantDays;
   readonly call: OperationCall<'getExoWakeRequest'>;
   readonly request: CallRequest<'getExoWakeRequest'>;
+  readonly targetFile: string;
 };
+
+type CheckApproval = Pick<WaitApproval, 'grantDays' | 'targetFile'> & { readonly current: ExoWakePoll };
+
+const isApprovalPending = Effect.fn('isApprovalPending')(function* ({
+  current,
+  grantDays,
+  targetFile,
+}: CheckApproval): Effect.fn.Return<boolean, WakeApprovalFailure | CredentialsFailed> {
+  if (current.grantDays !== grantDays) {
+    return yield* new WakeGrantDurationMismatched({ requestedDays: grantDays, reportedDays: current.grantDays });
+  }
+
+  switch (current.status) {
+    case ExoWakeRequestStatus.Approved:
+      return false;
+    case ExoWakeRequestStatus.Pending:
+      return true;
+    case ExoWakeRequestStatus.Denied:
+      yield* clearWakeApprovalDraft({ targetFile });
+
+      return yield* new WakeApprovalDenied({});
+    case ExoWakeRequestStatus.Expired:
+      yield* clearWakeApprovalDraft({ targetFile });
+
+      return yield* new WakeApprovalExpired({});
+  }
+});
 
 const waitForWakeApproval = Effect.fn('waitForWakeApproval')(function* ({
   call,
   request,
   grantDays,
-}: WaitApproval): Effect.fn.Return<void, WakeApprovalFailure> {
-  const schedule = Schedule.spaced(POLL_INTERVAL);
+  targetFile,
+}: WaitApproval): Effect.fn.Return<void, WakeApprovalFailure | CredentialsFailed> {
+  const schedule = Schedule.spaced(FIRST_WAKE_APPROVAL_POLL);
 
-  const pollWakeApproval = Effect.fn('pollWakeApproval')(function* (): Effect.fn.Return<ExoWakePoll, ClientFailure> {
-    yield* Effect.sleep(POLL_INTERVAL);
+  const poll = call(request).pipe(Effect.retry({ schedule, while: (failure) => isWakeApprovalRetryable({ failure }) }));
 
-    return yield* call(request).pipe(
-      Effect.retry({ schedule, while: (failure) => isWakeApprovalRetryable({ failure }) }),
-    );
-  });
+  for (let interval = FIRST_WAKE_APPROVAL_POLL; ; interval = nextWakeApprovalPoll({ interval })) {
+    yield* Effect.sleep(interval);
 
-  for (let current = yield* pollWakeApproval(); ; current = yield* pollWakeApproval()) {
-    if (current.grantDays !== grantDays) {
-      return yield* new WakeGrantDurationMismatched({ requestedDays: grantDays, reportedDays: current.grantDays });
-    }
+    const current = yield* poll;
+    const isPending = yield* isApprovalPending({ current, grantDays, targetFile });
 
-    if (current.status === ExoWakeRequestStatus.Approved) {
+    if (!isPending) {
       return;
-    }
-
-    if (current.status === ExoWakeRequestStatus.Denied) {
-      return yield* new WakeApprovalDenied({});
-    }
-
-    if (current.status === ExoWakeRequestStatus.Expired) {
-      return yield* new WakeApprovalExpired({});
     }
   }
 });
@@ -82,20 +108,69 @@ export const runWakeAuthorize = Effect.fn('runWakeAuthorize')(function* ({
   selectedWorkspaceId,
   input,
 }: RunInput<'session wake-authorize'>): Effect.fn.Return<CommandResult<'session wake-authorize'>, RunFailure> {
-  const { sessionId, grantDays = EXO_WAKE_SHORT_GRANT_DAYS } = input;
-
+  const { sessionId } = input;
   const targetFile = yield* checkUnusedPrivateFilePath({ targetFile: input.targetFile });
+  const stored = yield* loadWakeApprovalDraft({ targetFile });
+  const requestedDays = Option.fromNullishOr(input.grantDays);
 
-  const random = randomBytes(TOKEN_RANDOM_BYTES);
-  const secret = `${TokenPrefix.ExoWake}${random.toString('base64url')}`;
-  const credential = Redacted.make(secret);
-  const tokenHash = createHash('sha256').update(secret).digest('hex');
+  const intendedWorkspace = Option.orElse(selectedWorkspaceId, () => {
+    if (Option.isSome(stored)) {
+      return Option.some(stored.value.workspaceId);
+    }
+
+    return Option.none();
+  });
+
+  const defaultDays = Option.map(stored, (draft) => draft.grantDays);
+  const selectedDays = Option.orElse(requestedDays, () => defaultDays);
+  const grantDays = Option.getOrElse(selectedDays, (): ExoWakeGrantDays => EXO_WAKE_SHORT_GRANT_DAYS);
+
+  if (Option.isSome(stored)) {
+    const {
+      origin: storedOrigin,
+      sessionId: storedSession,
+      workspaceId: storedWorkspace,
+      grantDays: storedDays,
+    } = stored.value;
+
+    const hasMatchingSession = storedOrigin === origin.origin && storedSession === sessionId;
+    const hasMatchingWorkspace = Option.contains(intendedWorkspace, storedWorkspace);
+
+    if (!hasMatchingSession || !hasMatchingWorkspace || storedDays !== grantDays) {
+      return yield* new CredentialsFailed({
+        step: CredentialsStep.Read,
+        path: targetFile,
+        reason: 'Resume the pending wake with its original origin, workspace, session and grant duration',
+      });
+    }
+  }
 
   const authorizeSessionWake = Effect.fn('authorizeSessionWake')(function* ({
     workspaceId,
     token,
-  }: WorkspaceWakeAccess): Effect.fn.Return<WorkspaceId, WakeApprovalFailure> {
-    const requestRetry = Schedule.spaced(POLL_INTERVAL);
+  }: WorkspaceWakeAccess): Effect.fn.Return<WakeApprovalDraft, WakeApprovalFailure | CredentialsFailed> {
+    const prepareDraft = Effect.fn('prepareDraft')(function* (): Effect.fn.Return<
+      WakeApprovalDraft,
+      CredentialsFailed
+    > {
+      if (Option.isSome(stored)) {
+        return stored.value;
+      }
+
+      const random = randomBytes(TOKEN_RANDOM_BYTES);
+      const secret = `${TokenPrefix.ExoWake}${random.toString('base64url')}`;
+      const credential = Redacted.make(secret);
+      const draft = { workspaceId, sessionId, grantDays, origin: origin.origin, credential };
+
+      yield* saveWakeApprovalDraft({ targetFile, draft });
+
+      return draft;
+    });
+
+    const draft = yield* prepareDraft();
+    const secret = Redacted.value(draft.credential);
+    const tokenHash = createHash('sha256').update(secret).digest('hex');
+    const requestRetry = Schedule.spaced(FIRST_WAKE_APPROVAL_POLL);
     const request = { workspaceId, sessionId, tokenHash, ...wakeGrantRequestTerm({ grantDays }) };
 
     const {
@@ -115,14 +190,27 @@ export const runWakeAuthorize = Effect.fn('runWakeAuthorize')(function* ({
       return yield* new WakeGrantDurationMismatched({ requestedDays: grantDays, reportedDays });
     }
 
+    const poll: CallRequest<'getExoWakeRequest'> = {
+      name: 'getExoWakeRequest',
+      input: { workspaceId, sessionId, requestId },
+      credential: token,
+    };
+
+    const current = yield* call(poll);
+    const isPending = yield* isApprovalPending({ current, grantDays, targetFile });
+
+    if (!isPending) {
+      return draft;
+    }
+
     const page = sessionConsolePage({ origin, workspaceId, agentId, sessionId });
 
     page.searchParams.set('wakeRequest', requestId);
 
     const now = DateTime.nowUnsafe();
-    const remainingMs = DateTime.toEpochMillis(expiresAt) - DateTime.toEpochMillis(now);
+    const wait = DateTime.distance(now, expiresAt);
 
-    if (remainingMs <= 0) {
+    if (!Duration.isPositive(wait)) {
       return yield* new WakeApprovalExpired({});
     }
 
@@ -132,31 +220,33 @@ export const runWakeAuthorize = Effect.fn('runWakeAuthorize')(function* ({
     });
     writeDiagnostic({ program: PROGRAM, line: `Open ${page.href} to review in the Console instead` });
 
-    const maxWaitMs = Duration.toMillis(APPROVAL_WAIT_LIMIT);
-    const waitMs = Math.min(remainingMs, maxWaitMs);
-    const duration = Duration.millis(waitMs);
+    const deadlineText = DateTime.formatIso(expiresAt);
+
+    writeDiagnostic({ program: PROGRAM, line: `Approve before ${deadlineText}` });
+
     const expired = new WakeApprovalExpired({});
 
-    yield* waitForWakeApproval({
-      call,
-      grantDays,
-      request: { name: 'getExoWakeRequest', input: { workspaceId, sessionId, requestId }, credential: token },
-    }).pipe(Effect.timeoutOrElse({ duration, orElse: () => Effect.fail(expired) }));
+    yield* waitForWakeApproval({ call, grantDays, request: poll, targetFile }).pipe(
+      Effect.timeoutOrElse({ duration: wait, orElse: () => Effect.fail(expired) }),
+    );
 
-    return workspaceId;
+    return draft;
   });
 
   const apiKey = Option.none<Redacted.Redacted>();
 
-  const workspaceId = yield* withWorkspace({
+  const draft = yield* withWorkspace({
     call,
     origin,
     credentials: { ...credentials, apiKey },
-    selectedWorkspaceId,
+    selectedWorkspaceId: intendedWorkspace,
     use: authorizeSessionWake,
   });
 
+  const { workspaceId, credential } = draft;
+
   yield* writeWakeTargetFile({ workspaceId, sessionId, targetFile, credential });
+  yield* clearWakeApprovalDraft({ targetFile });
 
   return { lines: [`Saved the approved wake target to ${targetFile}`], result: { workspaceId, sessionId, targetFile } };
 });

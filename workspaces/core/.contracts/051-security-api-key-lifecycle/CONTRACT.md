@@ -44,7 +44,8 @@ Search logs, audit records, and metadata responses for key secrets.
 
 Mechane issues its `mk_` keys through browser-approved device requests. The Postgres auth store keeps token hashes,
 principal ownership, purpose, name, expiry, and revocation. A device request fixes its purpose and requested lifetime
-before approval. The browser reviews those values before approving; an API key cannot approve another key.
+before approval. The browser reviews those values before approving. Pending device requests allow 24 hours.
+An API key cannot approve another key.
 
 Shared workspace owners can use their browser session or browser-approved CLI login to provision a service key
 for a stable workspace-local subject. Allocate a distinct member principal. Bind its key to creator-scoped Managed

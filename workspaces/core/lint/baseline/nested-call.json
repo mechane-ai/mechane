@@ -71,7 +71,6 @@
   "packages/node/checks/src/tool-examples/flagged-files.ts": 2,
   "packages/node/checks/src/tool-examples/oxlint-messages.ts": 4,
   "packages/node/cli-login/src/approve-device.ts": 1,
-  "packages/node/cli-login/src/await-approval.ts": 2,
   "packages/node/cli-login/src/run-auth-logout.ts": 1,
   "packages/node/cli-login/src/saved-credential.ts": 1,
   "packages/node/cli-login/src/store/prepare-key-file.ts": 1,

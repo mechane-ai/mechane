@@ -1,13 +1,44 @@
-import { DeviceStep, TYPED_CODE_FIELD } from '@mechane/protocol';
+import { BROWSER_AUTHENTICATION_REQUEST, DeviceStep, TYPED_CODE_FIELD } from '@mechane/protocol';
 import { HttpHeader, HttpMethod, HttpStatusCode } from '@mechane/records';
-import { approveAndClaimKey, createAccount, formFields, pollApproval, startApproval } from '@mechane/testing';
+import {
+  approveAndClaimKey,
+  assertDayLongApproval,
+  createAccount,
+  formFields,
+  pollApproval,
+  startApproval,
+} from '@mechane/testing';
 import type { ScenarioInput } from '@mechane/testing';
+import { DateTime, Duration } from 'effect';
 import assert from 'node:assert/strict';
 
 export async function deviceApprovalRequiresTypedCodeAndCsrf({ stack }: ScenarioInput): Promise<void> {
   const account = await createAccount({ stack });
+  const startedAt = DateTime.nowUnsafe();
   const approval = await startApproval({ stack, name: 'typed device approval' });
   const link = new URL(approval.verificationUrl);
+  const window = Duration.days(1);
+  const seconds = Duration.toSeconds(window);
+
+  assert.equal(Duration.toSeconds(approval.expiresIn), seconds);
+  assert.ok(DateTime.isDateTime(approval.expiresAt));
+  assertDayLongApproval({ startedAt, expiresAt: approval.expiresAt });
+
+  const signIn = new URL('/auth/sign-in', stack.origin);
+
+  const signInResponse = await account.browser.request({
+    url: signIn,
+    method: HttpMethod.Post,
+    headers: {
+      [HttpHeader.Origin]: stack.origin.origin,
+      [HttpHeader.BrowserAuthentication]: BROWSER_AUTHENTICATION_REQUEST,
+    },
+  });
+
+  const cookie = signInResponse.headers.get(HttpHeader.SetCookie) ?? '';
+
+  assert.equal(signInResponse.status, HttpStatusCode.Ok);
+  assert.ok(cookie.includes(`Max-Age=${seconds};`));
 
   link.searchParams.set('code', approval.userCode);
 

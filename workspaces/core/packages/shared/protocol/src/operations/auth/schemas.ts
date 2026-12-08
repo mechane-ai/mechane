@@ -60,6 +60,8 @@ export const Principal = Schema.Struct({ id: PrincipalId, name: RecordName });
 
 export type Principal = typeof Principal.Type;
 
+const OptionalDeviceDeadline = Schema.optionalKey(WireTime);
+
 /** A started device approval: the CLI shows the URL and code, then polls with the token at the interval. */
 export const DeviceApproval = renamedWireStruct({
   fields: {
@@ -68,6 +70,7 @@ export const DeviceApproval = renamedWireStruct({
     pollToken: PollToken,
     interval: DurationFromSeconds,
     expiresIn: DurationFromSeconds,
+    expiresAt: OptionalDeviceDeadline,
   },
   renames: { interval: 'interval_seconds', expiresIn: 'expires_in_seconds' },
 });
