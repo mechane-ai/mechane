@@ -1,10 +1,10 @@
 import * as stylex from '@stylexjs/stylex';
 import { ArrowLeft } from 'lucide-react';
-import type { ReactNode, Ref } from 'react';
+import { Children } from 'react';
+import type { ComponentProps, ReactNode, Ref } from 'react';
 import { Heading, Muted } from '../../core/src/index.ts';
 import { conditions } from '../../foundations/src/constants.stylex.ts';
-import { colors, controls, pageGeometry, spacing, typography } from '../../foundations/src/tokens.stylex.ts';
-import type { PageNavigationProps } from '../../navigation/src/index.ts';
+import { colors, controls, pageGeometry, radii, spacing, typography } from '../../foundations/src/tokens.stylex.ts';
 import { RouteLink } from '../../navigation/src/index.ts';
 import { frame } from './frame.stylex.ts';
 import { PageTitle } from './page-context.tsx';
@@ -52,7 +52,28 @@ const styles = stylex.create({
   },
   header: { display: 'grid', gap: spacing.md, minWidth: 0 },
   identity: { display: 'flex', alignItems: 'center', gap: spacing.md, minWidth: 0 },
+  meta: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    alignItems: 'center',
+    columnGap: spacing.md,
+    rowGap: spacing.xs,
+    minWidth: 0,
+    color: colors.muted,
+    fontSize: typography.captionSize,
+    lineHeight: typography.captionLineHeight,
+  },
   title: { minWidth: 0, outlineStyle: 'none' },
+  skeletonLine: { display: 'inline-flex', alignItems: 'center', height: '1lh', maxWidth: '100%', verticalAlign: 'top' },
+  skeletonBar: {
+    display: 'block',
+    width: '100%',
+    height: '0.6em',
+    backgroundColor: colors.line,
+    borderRadius: radii.sm,
+  },
+  titleSkeleton: { width: '18ch' },
+  descriptionSkeleton: { width: '36ch' },
   icon: { display: 'inline-flex', alignItems: 'center', flexShrink: 0 },
   aside: {
     display: 'flex',
@@ -75,10 +96,16 @@ type RecordBackProps = {
 };
 
 export type RecordPageHeaderProps = {
-  readonly title: ReactNode;
+  readonly title?: ReactNode;
   readonly description?: ReactNode;
+  /** Inline metadata row inside `<header>` for `Status`, `Badge`, `CopyValue` ID, or `Timestamp`. */
+  readonly meta?: ReactNode;
   readonly icon?: ReactNode;
   readonly titleRef?: Ref<HTMLHeadingElement>;
+  /** Reserve the heading (and optional description) height with skeletons on a cold load for zero CLS. */
+  readonly isLoading?: boolean | undefined;
+  /** Reserve the description line height while `isLoading` is true even before description text is known. */
+  readonly hasDescription?: boolean | undefined;
 };
 
 export type RecordPageAsideProps = { readonly children: ReactNode; readonly label?: string };
@@ -112,14 +139,22 @@ function RecordBackLink({ backLabel, backHref, onBack }: RecordBackProps): React
 
 function RecordLayout<Item extends string>({
   navigation,
+  scrollRestorationId,
   children,
   ...props
 }: RecordBackProps & {
-  readonly navigation?: PageNavigationProps<Item> | undefined;
+  readonly navigation?: ComponentProps<typeof PageLayout<Item>>['navigation'];
+  readonly scrollRestorationId?: string | undefined;
   readonly children: ReactNode;
 }): ReactNode {
   return (
-    <PageLayout showBreadcrumb actions={props.actions} title={<RecordBackLink {...props} />} navigation={navigation}>
+    <PageLayout
+      showBreadcrumb
+      actions={props.actions}
+      title={<RecordBackLink {...props} />}
+      navigation={navigation}
+      {...(scrollRestorationId !== undefined && { scrollRestorationId })}
+    >
       {children}
     </PageLayout>
   );
@@ -133,7 +168,21 @@ function RecordPageInset({ children }: RecordPageInsetProps): ReactNode {
   return <div {...stylex.props(styles.content)}>{children}</div>;
 }
 
-function RecordPageHeader({ title, description, icon, titleRef }: RecordPageHeaderProps): ReactNode {
+function RecordPageHeader({
+  title,
+  description,
+  meta,
+  icon,
+  titleRef,
+  isLoading = false,
+  hasDescription = false,
+}: RecordPageHeaderProps): ReactNode {
+  const hasMeta = Children.toArray(meta).length > 0;
+
+  const shouldShowDescription = isLoading
+    ? hasDescription || (description !== undefined && description !== null)
+    : description !== undefined && description !== null;
+
   return (
     <header {...stylex.props(styles.header)}>
       <div {...stylex.props(styles.identity)}>
@@ -142,11 +191,30 @@ function RecordPageHeader({ title, description, icon, titleRef }: RecordPageHead
             {icon}
           </span>
         )}
-        <PageTitle render={<Heading />} ref={titleRef} tabIndex={-1} {...stylex.props(styles.title)}>
-          {title}
-        </PageTitle>
+        {isLoading ? (
+          <Heading aria-hidden {...stylex.props(styles.title)}>
+            <span {...stylex.props(styles.skeletonLine, styles.titleSkeleton)}>
+              <span {...stylex.props(styles.skeletonBar)} />
+            </span>
+          </Heading>
+        ) : (
+          <PageTitle render={<Heading />} ref={titleRef} tabIndex={-1} {...stylex.props(styles.title)}>
+            {title}
+          </PageTitle>
+        )}
       </div>
-      {description !== undefined && description !== null && <Muted>{description}</Muted>}
+      {hasMeta && <div {...stylex.props(styles.meta)}>{meta}</div>}
+      {shouldShowDescription && (
+        <Muted aria-hidden={isLoading ? true : undefined}>
+          {isLoading ? (
+            <span {...stylex.props(styles.skeletonLine, styles.descriptionSkeleton)}>
+              <span {...stylex.props(styles.skeletonBar)} />
+            </span>
+          ) : (
+            description
+          )}
+        </Muted>
+      )}
     </header>
   );
 }

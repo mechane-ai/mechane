@@ -1,7 +1,7 @@
 import { SmallMultiples } from '@mechane-ai/elements/charts/cartesian';
 import { DataTable, Details, Metric, MetricGrid } from '@mechane-ai/elements/collections';
 import type { DataTableColumn } from '@mechane-ai/elements/collections';
-import { PageLayout, PageSection, RecordPage } from '@mechane-ai/elements/layout';
+import { PageLayout, PageSection, ReadingColumn, RecordPage } from '@mechane-ai/elements/layout';
 
 export type ReportDay = {
   readonly date: string;
@@ -46,19 +46,21 @@ export function WorkspaceReport({ days, selectedDay, dayHref, reportHref }: Repo
   if (selectedDay !== undefined) {
     return (
       <RecordPage.Layout backLabel="Deployment timings" backHref={reportHref}>
-        <RecordPage.Body>
-          <RecordPage.Content>
-            <RecordPage.Header title={selectedDay.date} description="Deployment timings · UTC" />
-            <Details
-              items={[
-                { label: 'Completed runs', value: selectedDay.runs },
-                { label: 'Failed runs', value: selectedDay.failed },
-                { label: 'Median queue', value: duration(selectedDay.queueSeconds) },
-                { label: 'Median execution', value: duration(selectedDay.executionSeconds) },
-              ]}
-            />
-          </RecordPage.Content>
-        </RecordPage.Body>
+        <ReadingColumn>
+          <RecordPage.Body>
+            <RecordPage.Content>
+              <RecordPage.Header title={selectedDay.date} description="Deployment timings · UTC" />
+              <Details
+                items={[
+                  { label: 'Completed runs', value: selectedDay.runs },
+                  { label: 'Failed runs', value: selectedDay.failed },
+                  { label: 'Median queue', value: duration(selectedDay.queueSeconds) },
+                  { label: 'Median execution', value: duration(selectedDay.executionSeconds) },
+                ]}
+              />
+            </RecordPage.Content>
+          </RecordPage.Body>
+        </ReadingColumn>
       </RecordPage.Layout>
     );
   }

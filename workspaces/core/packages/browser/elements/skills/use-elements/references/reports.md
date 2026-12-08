@@ -7,11 +7,14 @@ content immediately, including any actions or agent handles for that content. Th
 or reserve its pending area while the read or route module loads. A placeholder delay controls only when the placeholder
 becomes visible.
 
-Render the **same** `AsyncRegion` across a read's pending and ready states. Pass a skeleton matching the result geometry
-as its placeholder. Mounting the region only in the pending branch discards its history and skips the ready fade. Group
-values a reader compares together. Keep available filters usable and preserve usable results while refreshing the same
-selection. Use the component's delay and reduced-motion behavior. On a cold document, wait for session resolution before
-showing account navigation or sign-in.
+Render the **same** `AsyncRegion` across a read's pending and ready states. Pass a skeleton matching the final rendered
+height as its placeholder (`ChartPlaceholder` with the chart's exact `PlotHeight` and `hasLegend`,
+`DataTablePlaceholder` with the table's columns, `Metric isLoading`, and `RecordPage.Header isLoading` with
+`hasDescription`). Never flash `"None"`, `0`, or `EmptyState` while async data is pending. Mounting the region only in
+the pending branch discards its history and skips the ready fade. Group values a reader compares together. Keep
+available filters usable and preserve usable results while refreshing the same selection (pass `isRefreshing` on
+`AsyncRegion` `state="ready"`). Use the component's delay and reduced-motion behavior. On a cold document, wait for
+session resolution before showing account navigation or sign-in.
 
 For a first read, use a visual skeleton in the space the result will occupy. Keep “Loading events” or an equivalent
 short label in the accessible status. For a month view, pass a `loading` label and `SkeletonText` placeholder to

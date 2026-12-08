@@ -346,8 +346,13 @@ Every figure handles the same states:
 - Empty input shows `emptyLabel`. Invalid input shows why it cannot be drawn.
 - A figure that draws part of its data states how much beside its title. Set `coverage`.
 
-`LineChart`, `AreaChart`, `SmallMultiples` and `BarChart` also have placeholders: `TimeSeriesChartPlaceholder`,
-`SmallMultiplesPlaceholder` and `BarChartPlaceholder`. Use the same title, report and height as the loaded chart.
+`ChartPlaceholder` from `@mechane-ai/elements/charts` gives every chart (`FlowDiagram`, `EventStrip`, `RankedBars`,
+`BreakdownBar`, `BarChart`, etc.) a zero-CLS `AsyncRegion` placeholder matching its exact `PlotHeight` (`compact` =
+160px, `regular` = 260px, `tall` = 380px) and optional legend row (`hasLegend`). `LineChart`, `AreaChart`,
+`SmallMultiples` and `BarChart` also have specialized placeholders (`TimeSeriesChartPlaceholder`,
+`SmallMultiplesPlaceholder` and `BarChartPlaceholder`) when known series summaries are rendered during loading. Never
+flash `"None"`, `0`, or `EmptyState` while chart data is pending; pass the same `title`, `report`, and `height` to the
+placeholder as to the loaded chart.
 
 ## Compose a report
 

@@ -55,9 +55,9 @@ persistence and every asynchronous operation.
 | The page needs                                         | Use                                                                                                             | Read                                                     |
 | ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
 | An app frame, a page, sections, a record page          | `AppShell`, `PageLayout`, `PageSection`, `RecordPage`                                                           | [workspace](references/workspace.md)                     |
-| A full-width collection page or titled section         | `CollectionPage` or `CollectionSection` from `/collections`                                                     | [workspace](references/workspace.md)                     |
-| Records compared across columns, search, filters       | `DataTable` with a `query`                                                                                      | [collections](references/collections.md)                 |
-| Compare a detail while operating on its list           | `Inspector`, `Details`                                                                                          | [collections](references/collections.md)                 |
+| A full-width collection page or titled section         | `CollectionPage` or `CollectionSection` from `/collections` (drill down to `RecordPage`)                        | [workspace](references/workspace.md)                     |
+| Records compared across columns, search, filters       | `DataTable` with a `query` and `rowAction={{ href }}` to a `RecordPage`                                         | [collections](references/collections.md)                 |
+| Simultaneous context while scrubbing a trace/timeline  | `Workbench`, `Inspector`, `Details` (never right-edge slide-out drawers over a list)                            | [collections](references/collections.md)                 |
 | Records as cards in columns by state (a kanban board)  | `CardColumns` with `onMoveCard`                                                                                 | [collections](references/collections.md)                 |
 | Fields, choices, dates, files, a save                  | `Field`, the `/forms` controls, `FormActions`, `ConfirmButton`                                                  | [forms](references/forms.md)                             |
 | A trend, comparison, distribution or relationship      | One chart from a `/charts/*` entry                                                                              | [charts](references/charts.md)                           |
@@ -65,8 +65,8 @@ persistence and every asynchronous operation.
 | A run, evaluation, research, service or feature        | A kit from `/kits/training`, `/kits/evaluation`, `/kits/research`, `/kits/operations`, `/kits/interpretability` | [kits](references/kits.md)                               |
 | Page focus, zero-card layout, anti-slop copy           | Flat `MetricGrid`, hairline sections, `CollectionPage`, concise titles                                          | [editorial restraint](references/editorial-restraint.md) |
 | An explorable essay, a lesson, a moving diagram        | `/lesson`, `/scene`, `/article` and `/mdx`, planned with `/lesson/spec`                                         | [teaching](references/teaching.md)                       |
-| A first read, a refresh, an empty or failed read       | `AsyncRegion`, `LoadingScope`, `EmptyState`, `Toaster` / `toast`                                                | [reports](references/reports.md)                         |
-| A command menu, a decision, an anchored panel          | `Menu`, `AlertDialog`, `Dialog`, `Drawer`, `Popover`, `Tooltip`                                                 | the catalog                                              |
+| A first read, a refresh, an empty or failed read       | `AsyncRegion`, `LoadingScope`, `ChartPlaceholder`, `DataTablePlaceholder`, `EmptyState`, `Toaster` / `toast`    | [reports](references/reports.md)                         |
+| A command menu, a decision, an anchored panel          | `Menu`, `AlertDialog`, `Dialog`, `Drawer` (left-edge nav only), `Popover`, `Tooltip`                            | the catalog                                              |
 | Route destinations or panels inside one view           | `PageNavigation` for links, `Tabs` or `ContentTabs` for panels                                                  | [workspace](references/workspace.md)                     |
 | A transcript, a prompt, tool activity, approvals       | `Conversation`, `Message`, `PromptInput`, `Approval`                                                            | [conversations](references/conversations.md)             |
 | Emoji reactions on a message                           | `MessageReactions` in `Message`'s `reactions` slot                                                              | [conversations](references/conversations.md)             |
@@ -84,7 +84,9 @@ persistence and every asynchronous operation.
   and source focus on Back. See [timeline composition](references/charts.md#timeline).
 - **Searchable collection.** Start with the `searchable-collection` recipe. The collection owns its heading, query
   controls and read boundary. Supply all authorized rows for local search, or a controlled query for paged data. Link
-  each record to its detail route and restore the query and position on Back.
+  each record to its full-page `RecordPage` detail route via `rowAction={{ href }}` and restore the query and position
+  on Back. Do not open right-edge slide-out inspector drawers or list pop-out panels over a collection, and keep full
+  collection lists separate from KPI/chart dashboards.
 - **Sectioned report.** Mount the shell around the router outlet. Put each heading and its body in a sibling
   `PageSection`. Headers and tables span the pane by default. Use `PageInset` around local prose or forms and
   `AppShell.sidebarControls` for a workspace picker.

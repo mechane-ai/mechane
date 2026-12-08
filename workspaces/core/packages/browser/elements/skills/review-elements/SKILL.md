@@ -28,8 +28,11 @@ Put the pointer away and complete the page's main task.
 Hold a slow read, fail one, and return an empty result.
 
 - Try an immediate result, then hold a slow first read and release it while the placeholder fades in. Only the slow read
-  needs a visible placeholder. Check for one delayed loading announcement, stable focus and a smooth reveal. The heading
-  and dividers retain their positions. Repeat a background reconnect with a row under the pointer.
+  needs a visible placeholder. Check for one delayed loading announcement, stable focus and a smooth reveal. Never flash
+  `"None"`, `0`, or `EmptyState` while async data is pending; size every placeholder to match the final rendered height
+  (`ChartPlaceholder`, `DataTablePlaceholder`, `Metric isLoading`, `RecordPage.Header isLoading`) so the heading,
+  charts, and dividers retain their positions with zero layout shift. Repeat a background reconnect with a row under the
+  pointer.
 - A refresh keeps the last result, its focus and any draft on screen, with progress or the failure beside it.
 - A failed first read shows an `EmptyState` with Retry in place. A successful empty result shows an `EmptyState`.
 - A failed refresh keeps usable content in place. For a collection, open the header's failure control and reach the
@@ -137,9 +140,12 @@ and its readout.
   must use inline readouts that never obscure curves or clip at container edges.
 - **Zero card bloat.** Metrics use flat `MetricGrid`, lists use full-width `CollectionPage` / `DataTable`, and
   documentation renders flat—not inside stacked bordered `Panel` cards.
-- **Read the first screen.** Remove explanatory rows that repeat labels or narrate ordinary interaction. Check whether a
-  user can open a record, copy its address and return to their place. Identify the action that requires seeing two panes
-  at once before keeping a permanent inspector.
+- **Read the first screen.** Remove explanatory rows that repeat labels or narrate ordinary interaction. Separate
+  dashboards (KPIs and charts) from full collection lists so each page owns one job. Full-page `RecordPage` drill-down
+  is mandatory for collection rows: verify a user can open a record, copy its URL, and return to their place. Reject
+  right-edge slide-out inspector drawers and list pop-out panels over collections.
+- **Bounded scope controls.** Never render unbounded entity lists (worlds, apps, tenants) as `SegmentedControl` pills in
+  `PageLayout.actions`; require `Combobox`, `CollectionFilters`, or `AppShell.sidebarControls` instead.
 - **Pinned shell & area-forking rail.** Scrolling `<main>` keeps the rail and sidebar fixed; rail icons fork top-level
   areas rather than duplicating sidebar links; theme/environment controls live behind `railFooter` Settings while
   explicit refresh actions belong to the data they update.

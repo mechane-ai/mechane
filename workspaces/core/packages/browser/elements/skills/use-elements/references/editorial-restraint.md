@@ -1,9 +1,12 @@
 # One task per page
 
-Lead with the action the reader came to take. A collection opens with its titled list. Link each record to its detail
-route so people can copy the address, open another tab and return to their place. Give an independent investigation its
-own destination. Keep a chart and its breakdown together when both answer the same question. A persistent inspector is
-appropriate when the task requires simultaneous context, such as inspecting a trace while scrubbing it.
+Lead with the action the reader came to take. Separate dashboards (KPIs and charts) from full collection lists so each
+page has one clear job. A collection opens with its titled full-width list (`CollectionPage`). Full-page `RecordPage`
+drill-down is mandatory: link each record to its detail route via `rowAction={{ href }}` so people can copy the address,
+open another tab and return to their place. Right-edge slide-out inspector drawers and list pop-out panels are
+forbidden. Give an independent investigation its own destination. Keep a chart and its breakdown together when both
+answer the same question. A dedicated `Workbench` is appropriate only when the task genuinely requires simultaneous
+context, such as inspecting a trace while scrubbing its timeline.
 
 Give an overview one representation of its records. A stream timeline places a normal table-weight label on its bar or
 beside its milestone. Short intervals keep their measured length. Open the source from the mark and put related
@@ -19,6 +22,16 @@ Give each sentence a job. A label identifies a choice. A qualification identifie
 validation or access error explains what the user can do. Put optional methods and long identifiers in the detail view
 or a named disclosure. Remove copy that narrates ordinary controls, repeats the heading or describes internal matching
 rules. Chart descriptions can identify a non-obvious sample, split or source.
+
+## Scope controls and loading discipline
+
+Never render unbounded entity lists (worlds, apps, tenants, projects) as `SegmentedControl` pills in
+`PageLayout.actions` — `SegmentedControl` is strictly for a small fixed set of views. Put global scope pickers in
+`AppShell.sidebarControls` and filterable entity selectors in `Combobox` or `CollectionFilters`.
+
+Never flash `"None"`, `0`, or `EmptyState` while async data is pending. Size every loading placeholder to match the
+final rendered height (`ChartPlaceholder`, `DataTablePlaceholder`, `Metric isLoading`, `RecordPage.Header isLoading`) so
+cold loads settle with zero layout shift.
 
 ## Background updates
 

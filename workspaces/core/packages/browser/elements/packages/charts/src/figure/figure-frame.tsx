@@ -8,7 +8,7 @@ import { conditions } from '../../../foundations/src/constants.stylex.ts';
 import { colors, spacing, typography } from '../../../foundations/src/tokens.stylex.ts';
 import { ChartFrame } from '../chart-frame.tsx';
 import type { ChartLegendItem } from '../chart-frame.tsx';
-import { ChartInspectionTitle } from '../chart-inspection.tsx';
+import { ChartInspectionTitle, ChartLegendLoading } from '../chart-inspection.tsx';
 import { plotHeights } from '../plot/plot-layout.ts';
 import type { PlotHeight } from '../plot/plot-layout.ts';
 import { useIsCaptioned } from './caption-scope.tsx';
@@ -161,13 +161,40 @@ export function FigureInvalid({ message, ...frame }: FigureFrameInput & { readon
  */
 export function FigureLoading({
   height = 'regular',
+  hasLegend = false,
   ...frame
-}: FigureFrameInput & { readonly height?: PlotHeight | undefined }): ReactNode {
+}: FigureFrameInput & {
+  readonly height?: PlotHeight | undefined;
+  readonly hasLegend?: boolean | undefined;
+}): ReactNode {
   return (
     <div aria-hidden inert>
-      <FigureFrame {...frame} status="loading">
+      <FigureFrame {...frame} status="loading" seriesLegend={hasLegend ? <ChartLegendLoading /> : undefined}>
         <Skeleton height={plotHeights[height]} />
       </FigureFrame>
     </div>
   );
+}
+
+export type ChartPlaceholderProps = Omit<FigureFrameInput, 'title' | 'locale' | 'status'> & {
+  readonly title?: string | undefined;
+  readonly locale?: string | undefined;
+  /** Matches the loaded chart's named plot height: `compact` (160px), `regular` (260px), or `tall` (380px). */
+  readonly height?: PlotHeight | undefined;
+  /** Reserve the named-legend row above the plot when the loaded chart renders a series legend. */
+  readonly hasLegend?: boolean | undefined;
+};
+
+/**
+ * A zero-CLS loading placeholder for any chart inside an `AsyncRegion`. It reserves the figure frame, optional legend
+ * row, and named plot height (`compact`, `regular`, or `tall`).
+ */
+export function ChartPlaceholder({
+  title = 'Loading chart',
+  locale = 'en-US',
+  height = 'regular',
+  hasLegend = false,
+  ...frame
+}: ChartPlaceholderProps): ReactNode {
+  return <FigureLoading {...frame} title={title} locale={locale} height={height} hasLegend={hasLegend} />;
 }

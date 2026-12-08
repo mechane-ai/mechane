@@ -19,6 +19,8 @@ export type { ChartLinkControl, ChartLinkInspectChange, ChartLinkProps } from '.
 export { ChartLink, useChartLinkControl, useLinkedInspection } from './chart-link.tsx';
 export type { CaptionScopeProps } from './figure/caption-scope.tsx';
 export { CaptionScope, useIsCaptioned } from './figure/caption-scope.tsx';
+export type { ChartPlaceholderProps } from './figure/figure-frame.tsx';
+export { ChartPlaceholder } from './figure/figure-frame.tsx';
 export type { TimeFormat, ValueFormat } from './figure/figure-format.ts';
 export { MISSING_VALUE_TEXT, formatTime, formatValue, tickFormat } from './figure/figure-format.ts';
 export type {

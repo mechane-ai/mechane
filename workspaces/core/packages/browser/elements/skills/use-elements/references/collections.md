@@ -62,8 +62,10 @@ An explicit type annotation widens the columns and then requires the controlled 
 
 ## Opening, selecting and paging
 
-- `rowAction` makes a record inspectable. Supply `href` for a real link, or a callback for a local action. Other cell
-  controls keep their own actions. `activeRowId` marks the inspected record without changing selection.
+- `rowAction` makes a record openable. Full-page `RecordPage` drill-down is mandatory for collection lists: supply
+  `href` for a real link to the record's route so users can copy the URL, open another tab, and return to their place.
+  Do not open a right-edge slide-out drawer or pop-out inspector panel over a `CollectionPage`. Other cell controls keep
+  their own actions. `activeRowId` marks the active record without changing selection.
 - Selection needs `selectedIds`, `onSelectionChange` and a label for each row's checkbox. Shift and a click select a
   range, and the header checkbox selects every supplied row.
 - `CollectionPagination` takes the position text and explicit previous and next availability. Never infer another page
@@ -135,8 +137,11 @@ records are compared across shared columns, and `Timeline` for events in time or
 
 ## A selected record
 
-Use a detail link for reading one record. If the task requires inspecting a record while operating on the list,
-`Inspector` puts the list in `master` and the selected record in `detail`, side by side when there is room and stacked
-in a narrow container. Change `revealKey` when the selection changes so a stacked detail scrolls into view. `Details`
-renders labeled fields. `Metric` and `MetricGrid` summarize a record or a period; pass `isLoading` to reserve their
-space. `Timestamp` takes an ISO datetime and a label the app formatted with an explicit locale and time zone.
+Full-page `RecordPage` drill-down is the default destination for every collection row click-through. Do not attach
+right-edge slide-out drawers or pop-out side panels to a `CollectionPage`, and keep full collection lists on their own
+route separate from KPI/chart dashboards. Reserve `Workbench` or `Inspector` strictly for specialized
+simultaneous-context tasks (such as inspecting a span while scrubbing a trace timeline), where `Inspector` puts the list
+in `master` and the selected record in `detail` and updates `revealKey` on selection change. `Details` renders labeled
+fields. `Metric` and `MetricGrid` summarize a record or a period; always pass `isLoading` while pending to reserve their
+height without flashing `0` or `"None"`. `Timestamp` takes an ISO datetime and a label the app formatted with an
+explicit locale and time zone.

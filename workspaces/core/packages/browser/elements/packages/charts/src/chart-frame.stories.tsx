@@ -10,6 +10,7 @@ import { ChartFrame } from './chart-frame.tsx';
 import type { ChartSeriesReport } from './chart-frame.tsx';
 import { formatValue } from './figure/figure-format.ts';
 import type { ValueFormat } from './figure/figure-format.ts';
+import { ChartPlaceholder as ChartPlaceholderView } from './figure/figure-frame.tsx';
 
 const meta = {
   title: 'Charts/Report captions',
@@ -118,4 +119,21 @@ export const Loading: Story = { render: () => <ReportCaptionExample isPending />
 export const NarrowLongLabels: Story = {
   globals: { viewport: { value: 'narrow', isRotated: false } },
   render: () => <ReportCaptionExample hasLongLabels />,
+};
+
+export const ChartPlaceholder: Story = {
+  render: () => (
+    <Stack>
+      <AsyncRegion
+        state="pending"
+        label="Loading event timeline"
+        placeholder={<ChartPlaceholderView title="Stage transitions" height="compact" />}
+      />
+      <AsyncRegion
+        state="pending"
+        label="Loading flow breakdown"
+        placeholder={<ChartPlaceholderView title="Request flow by stage" height="regular" hasLegend />}
+      />
+    </Stack>
+  ),
 };

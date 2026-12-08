@@ -1,8 +1,10 @@
-import type { Meta, StoryObj } from '@storybook/react-vite';
+import type { Meta as StoryMeta, StoryObj } from '@storybook/react-vite';
 import { FileText, Folder, Save } from 'lucide-react';
 import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Button, Muted, Stack, Subheading, Text } from '../../core/src/index.ts';
+import { Timestamp } from '../../collections/src/index.ts';
+import { Badge, Button, CopyValue, Muted, Stack, Status, Subheading, Text } from '../../core/src/index.ts';
+import { AsyncRegion, SkeletonText } from '../../feedback/src/index.ts';
 import { Input, SettingsRow, SettingsSection, Switch } from '../../forms/src/index.ts';
 import { PageNavigation } from '../../navigation/src/index.ts';
 import { AppShell } from './app-shell.tsx';
@@ -28,11 +30,11 @@ const meta = {
     docs: {
       description: {
         component:
-          'Supported. RecordPage composes a record toolbar, focusable heading, content, and optional properties. Put Header and the main content inside Content, with Aside as its sibling inside Body. Body shares ReadingColumn sizing and wraps the aside when the columns no longer fit. Layout owns the back link and sidebar toggle across record read states. Applications supply routing, record data, actions, and titleRef when a completed route change should focus the heading. Use ReadingColumn alone when only a centered content container is needed. SettingsSection groups existing SettingsRow controls without a second card or row style; applications own drafts, labels, validation, and saving. Use Field for compact forms. PageNavigation links to independent pages using href and aria-current; optional onNavigate intercepts only unmodified activation. Use Tabs for panels within one page. The application supplies stable item IDs, selectedId, destinations, and navigation.',
+          'Supported. RecordPage is the default full-page destination for every collection row click-through (do not open a right-edge drawer or pop-out inspector over a list). It composes a record toolbar, focusable heading, optional header metadata row (Status, Badge, CopyValue ID, Timestamp), content, and optional properties. Put Header and the main content inside Content, with Aside as its sibling inside Body, and wrap Body in ReadingColumn or PageInset so content is not flush against the edge. On a cold load, pass isLoading and hasDescription on Header and { isPlaceholder: true, items } on Layout navigation to hold exact geometry with zero CLS. Applications supply routing, record data, actions, scrollRestorationId, and titleRef when a completed route change should focus the heading. SettingsSection groups existing SettingsRow controls without a second card or row style. PageNavigation links to independent pages using href and aria-current; use Tabs for panels within one page.',
       },
     },
   },
-} satisfies Meta;
+} satisfies StoryMeta;
 
 export default meta;
 type Story = StoryObj;
@@ -161,5 +163,59 @@ export const PageLinks: Story = {
       <PageNavigation label="Document pages" items={pages} selectedId="overview" />
       <Muted>These native links retain browser navigation, copying, and opening in another tab.</Muted>
     </Stack>
+  ),
+};
+
+export const Meta: Story = {
+  render: () => (
+    <RecordPage.Layout
+      backLabel="Runs"
+      backHref="#example-runs"
+      scrollRestorationId="run-record-meta"
+      navigation={{ label: 'Run pages', items: pages, selectedId: 'overview' }}
+    >
+      <ReadingColumn>
+        <RecordPage.Body>
+          <RecordPage.Content>
+            <RecordPage.Header
+              title="Calibration sweep 42"
+              description="Evaluated 128 checkpoints across the held-out suite."
+              meta={
+                <>
+                  <Status tone="positive">Completed</Status>
+                  <Badge>Production</Badge>
+                  <CopyValue value="run_01j9x7k2m4" label="Copy run ID" />
+                  <Timestamp dateTime="2026-12-07T22:15:00Z" label="Dec 7, 2026 · 22:15 UTC" />
+                </>
+              }
+            />
+            <Stack isCompact>
+              <Subheading>Summary</Subheading>
+              <Text>All checkpoints cleared the latency and accuracy gates.</Text>
+            </Stack>
+          </RecordPage.Content>
+        </RecordPage.Body>
+      </ReadingColumn>
+    </RecordPage.Layout>
+  ),
+};
+
+export const Loading: Story = {
+  render: () => (
+    <RecordPage.Layout
+      backLabel="Runs"
+      backHref="#example-runs"
+      scrollRestorationId="run-record-loading"
+      navigation={{ isPlaceholder: true, items: pages.map(({ id, label }) => ({ id, label })) }}
+    >
+      <ReadingColumn>
+        <RecordPage.Body>
+          <RecordPage.Content>
+            <RecordPage.Header isLoading hasDescription meta={<SkeletonText width="20ch" />} />
+            <AsyncRegion state="pending" label="Loading run details" placeholder={<SkeletonText lines={4} />} />
+          </RecordPage.Content>
+        </RecordPage.Body>
+      </ReadingColumn>
+    </RecordPage.Layout>
   ),
 };

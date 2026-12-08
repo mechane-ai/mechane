@@ -18,20 +18,26 @@ Compose `PageSection` directly inside `PageLayout`. The section heading and ordi
 `PageSection.summary` for an inset summary or wrap a form or prose block in `PageInset` where it belongs. The
 `calendar-workspace` recipe shows the full-width month and a separate inset agenda.
 
-Place a working surface directly in `PageLayout`, `RecordPage.Body` or `WorkbenchScroll`. Use `ReadingColumn` for
-centered prose or a form with a bounded line length. Keep a wide plot's horizontal scroll inside its figure. Compare
-both outer edges of each section header and table to the working pane at each viewport width. An inspector or drawer can
-be its own working pane.
+Place a working surface directly in `PageLayout`, `RecordPage.Body` or `WorkbenchScroll`. Wrap `RecordPage.Body` in
+`ReadingColumn` (or `PageInset` for full-width record layouts) so content is not flush against the pane edge. Use
+`ReadingColumn` for centered prose or a form with a bounded line length. Keep a wide plot's horizontal scroll inside its
+figure. Compare both outer edges of each section header and table to the working pane at each viewport width. `Drawer`
+is strictly a left-edge navigation sheet (already composed by `AppShell` for phone navigation); right-edge slide-out
+inspector drawers and list pop-out panels are forbidden.
 
-Use `CollectionPage` from `/collections` for the primary list, or `CollectionSection` under a page heading. Search and
-filters belong to the collection title row. The collection handles pending geometry, focus and query controls. The app
-supplies the local or controlled query and the row's destination. For distinct reading or editing tasks use linked
-routes. Use a `Workbench` when the reader needs simultaneous context, such as inspecting a trace while scrubbing its
-timeline.
+Use `CollectionPage` from `/collections` for a pure full-width primary list, or `CollectionSection` under a page
+heading. Separate dashboards (KPIs and charts) from full collection lists so each page owns one job. Search and filters
+belong to the collection title row. The collection handles pending geometry, focus and query controls. The app supplies
+the local or controlled query and links every row to a full-page `RecordPage` destination via `rowAction={{ href }}`.
+Use `RecordPage.Header` (`meta`, `isLoading`, `hasDescription`) and `RecordPage.Layout` (`scrollRestorationId`,
+`PageNavigationPlaceholder`) for zero-CLS cold loads. Use a dedicated `Workbench` only when the reader genuinely needs
+simultaneous context, such as inspecting a trace while scrubbing its timeline.
 
-Use `SegmentedControl` from `/forms` to switch between a few views; one item is always checked. Use `ToggleGroup` for
-independent pressed choices. Both size to their content. Put either beside an Elements field and select, compare their
-outer heights with a fine pointer and a coarse pointer, and check wrapping at phone width.
+Use `SegmentedControl` from `/forms` only to switch between a small fixed set of views (2–4 options); one item is always
+checked. Never render unbounded entity lists (worlds, apps, tenants) as `SegmentedControl` pills in `PageLayout.actions`
+— use `Combobox`, `CollectionFilters`, or `AppShell.sidebarControls` instead. Use `ToggleGroup` for independent pressed
+choices. Both size to their content. Put either beside an Elements field and select, compare their outer heights with a
+fine pointer and a coarse pointer, and check wrapping at phone width.
 
 Use the shell's `railFooter.navigation` and `railFooter.menu` for persistent settings and account controls. Let the
 shell space and position both groups. Put route tabs and their actions in `PageLayout.navigation`. Wrap each report

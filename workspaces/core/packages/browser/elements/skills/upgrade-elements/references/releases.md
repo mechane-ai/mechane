@@ -2,6 +2,29 @@
 
 Newest first. Each section lists what an application must change, then what it may adopt.
 
+## 0.74.0
+
+### Breaking changes
+
+- **`Drawer` is locked to left-edge navigation only.** Removed `Drawer.Root` `side` and `Drawer.Popup` `size`.
+  Right-edge slide-out drawers and pop-out inspectors are not a Mechane pattern — navigate collection row clicks to a
+  full-page `RecordPage` with a shareable URL instead. `Drawer.Popup` keeps `overflow-x: hidden` and restores its fixed
+  right-side hairline border for left-edge navigation sheets.
+- **`CollectionPage` `inspector` removed.** `CollectionPage` is a pure full-width list; link each record to a full-page
+  `RecordPage` via `rowAction={{ href }}`. For specialized simultaneous-context tools (such as trace scrubbing), compose
+  `Workbench` directly.
+
+### Adopt
+
+- **`RecordPage` zero-CLS drill-down and metadata.** `RecordPage.Layout` widens `navigation` to accept
+  `PageNavigationPlaceholder` (`{ isPlaceholder: true, items }`) and forwards `scrollRestorationId` to `PageLayout`.
+  `RecordPage.Header` adds `meta` (for inline `Status`, `Badge`, `CopyValue` ID, and `Timestamp`), `isLoading`, and
+  `hasDescription` so cold record loads hold exact heading and description geometry with zero CLS. Wrap
+  `RecordPage.Body` in `ReadingColumn` (or `PageInset`) so text is not flush against the edge.
+- **`ChartPlaceholder` from `@mechane-ai/elements/charts`.** Universal zero-CLS `AsyncRegion` placeholder wrapping
+  `FigureLoading` with `height?: PlotHeight` (`compact` = 160px, `regular` = 260px, `tall` = 380px), `hasLegend`, and
+  `title` (default `"Loading chart"`) so every chart family reserves its exact rendered height while pending.
+
 ## 0.73.0
 
 No change is required. Two props are new, and two runtime behaviors are fixed.

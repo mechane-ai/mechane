@@ -2,7 +2,7 @@ import { Button } from '@mechane-ai/elements';
 import { DataTable, DataTablePlaceholder, Details } from '@mechane-ai/elements/collections';
 import type { DataTableColumn } from '@mechane-ai/elements/collections';
 import { AsyncRegion, EmptyState } from '@mechane-ai/elements/feedback';
-import { PageLayout, PageSection, RecordPage } from '@mechane-ai/elements/layout';
+import { PageLayout, PageSection, ReadingColumn, RecordPage } from '@mechane-ai/elements/layout';
 
 export type WorkspaceFile = {
   readonly id: string;
@@ -42,20 +42,22 @@ export function WorkspaceFiles({ read, fileHref, folderHref, selectedFile }: Fil
   if (selectedFile !== undefined) {
     return (
       <RecordPage.Layout backLabel="Files" backHref={folderHref}>
-        <RecordPage.Body>
-          <RecordPage.Content>
-            <RecordPage.Header title={selectedFile.name} />
-            <Details
-              items={[
-                { label: 'Path', value: selectedFile.path },
-                { label: 'Type', value: selectedFile.kind },
-                { label: 'Size', value: selectedFile.size },
-                { label: 'Modified (UTC)', value: selectedFile.modified },
-                { label: 'Uploaded by', value: selectedFile.uploader },
-              ]}
-            />
-          </RecordPage.Content>
-        </RecordPage.Body>
+        <ReadingColumn>
+          <RecordPage.Body>
+            <RecordPage.Content>
+              <RecordPage.Header title={selectedFile.name} />
+              <Details
+                items={[
+                  { label: 'Path', value: selectedFile.path },
+                  { label: 'Type', value: selectedFile.kind },
+                  { label: 'Size', value: selectedFile.size },
+                  { label: 'Modified (UTC)', value: selectedFile.modified },
+                  { label: 'Uploaded by', value: selectedFile.uploader },
+                ]}
+              />
+            </RecordPage.Content>
+          </RecordPage.Body>
+        </ReadingColumn>
       </RecordPage.Layout>
     );
   }
