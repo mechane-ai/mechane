@@ -2,6 +2,20 @@
 
 Newest first. Each section lists what an application must change, then what it may adopt.
 
+## 0.76.0
+
+No change is required. `PipelineDiagram` and `PipelineDiagramPlaceholder` are added for left-to-right stage topology and
+lineage views.
+
+- **`PipelineDiagram` from `@mechane-ai/elements/charts/graph`.** Renders stages in automatic longest-path topological
+  columns (with optional explicit `column` overrides and cycle-safe layout), auto-bounded `groups` boxes, smooth cubic
+  Bézier edges with directional arrowheads and optional collision-checked midpoint labels, and upstream/downstream
+  lineage highlighting on hover, focus, or selection. Linked stages render `RouteLink` cards calling `onNavigate(stage)`
+  on unmodified primary clicks while preserving modifier-click new-tab navigation.
+- **`PipelineDiagramPlaceholder` from `@mechane-ai/elements/charts/graph` and `@mechane-ai/elements/charts`.** Zero-CLS
+  skeleton placeholder reserving the exact `FigureFrame` height (`compact`, `regular`, or `tall`) with neutral stage
+  card columns while pipeline topology loads.
+
 ## 0.75.0
 
 No change is required. JSON syntax highlighting is fixed, `RecordPage.Header` adds a compact scale, and `JsonViewer`
