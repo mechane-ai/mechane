@@ -219,3 +219,28 @@ export const Loading: Story = {
     </RecordPage.Layout>
   ),
 };
+
+export const Compact: Story = {
+  render: () => (
+    <RecordPage.Layout backLabel="Traces" backHref="#example-traces" scrollRestorationId="trace-record-compact">
+      <ReadingColumn>
+        <RecordPage.Body>
+          <RecordPage.Content>
+            <RecordPage.Header
+              isCompact
+              title="trace_01j9x7k2m4"
+              description="Compact operational record title using the section heading scale."
+              meta={
+                <>
+                  <Status tone="positive">Completed</Status>
+                  <CopyValue value="trace_01j9x7k2m4" label="Copy trace ID" />
+                </>
+              }
+            />
+            <RecordPage.Header isCompact isLoading hasDescription />
+          </RecordPage.Content>
+        </RecordPage.Body>
+      </ReadingColumn>
+    </RecordPage.Layout>
+  ),
+};

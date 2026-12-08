@@ -67,6 +67,19 @@ export const StructuredOutput: Story = {
         maxEntries={2}
         value={{ first: { nested: { deeper: 'value' } }, second: null, third: true, fourth: 'Hidden by entry limit' }}
       />
+      <JsonViewer
+        label="Embedded trace payload"
+        title="payload"
+        variant="embedded"
+        defaultExpandedDepth={2}
+        maxHeight="none"
+        value={{
+          span: 'tool.read',
+          durationMs: 14,
+          cached: false,
+          result: { path: 'src/main.ts', lines: 120, error: null },
+        }}
+      />
     </Stack>
   ),
 };

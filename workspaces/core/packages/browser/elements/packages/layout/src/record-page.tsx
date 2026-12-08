@@ -102,6 +102,8 @@ export type RecordPageHeaderProps = {
   readonly meta?: ReactNode;
   readonly icon?: ReactNode;
   readonly titleRef?: Ref<HTMLHeadingElement>;
+  /** Use the compact operational heading scale instead of the hero page title. */
+  readonly isCompact?: boolean | undefined;
   /** Reserve the heading (and optional description) height with skeletons on a cold load for zero CLS. */
   readonly isLoading?: boolean | undefined;
   /** Reserve the description line height while `isLoading` is true even before description text is known. */
@@ -174,6 +176,7 @@ function RecordPageHeader({
   meta,
   icon,
   titleRef,
+  isCompact = false,
   isLoading = false,
   hasDescription = false,
 }: RecordPageHeaderProps): ReactNode {
@@ -192,13 +195,18 @@ function RecordPageHeader({
           </span>
         )}
         {isLoading ? (
-          <Heading aria-hidden {...stylex.props(styles.title)}>
+          <Heading isCompact={isCompact} aria-hidden {...stylex.props(styles.title)}>
             <span {...stylex.props(styles.skeletonLine, styles.titleSkeleton)}>
               <span {...stylex.props(styles.skeletonBar)} />
             </span>
           </Heading>
         ) : (
-          <PageTitle render={<Heading />} ref={titleRef} tabIndex={-1} {...stylex.props(styles.title)}>
+          <PageTitle
+            render={<Heading isCompact={isCompact} />}
+            ref={titleRef}
+            tabIndex={-1}
+            {...stylex.props(styles.title)}
+          >
             {title}
           </PageTitle>
         )}

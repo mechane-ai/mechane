@@ -1,8 +1,19 @@
 import * as stylex from '@stylexjs/stylex';
-import { useCallback } from 'react';
+import * as SdkCollapsible from '@ui-sdk/react/collapsible';
+import { ChevronDown } from 'lucide-react';
+import { useCallback, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Collapsible, CopyValue } from '../../core/src/index.ts';
-import { colors, spacing, typography } from '../../foundations/src/tokens.stylex.ts';
+import { Button, CopyValue } from '../../core/src/index.ts';
+import { conditions } from '../../foundations/src/constants.stylex.ts';
+import {
+  colors,
+  controls,
+  motion,
+  radii,
+  spacing,
+  syntaxColors,
+  typography,
+} from '../../foundations/src/tokens.stylex.ts';
 import { useScrollTabIndex } from '../../foundations/src/use-scroll-tab-index.ts';
 import { viewerStyles } from './viewer-styles.ts';
 import { Viewer } from './viewer.tsx';
@@ -18,53 +29,138 @@ export type JsonValue =
 export type JsonViewerProps = {
   readonly value: JsonValue;
   readonly label: string;
-  readonly maxDepth?: number;
-  readonly maxEntries?: number;
+  readonly title?: string | undefined;
+  readonly variant?: 'default' | 'embedded' | undefined;
+  readonly defaultExpandedDepth?: number | undefined;
+  readonly maxDepth?: number | undefined;
+  readonly maxEntries?: number | undefined;
+  readonly maxHeight?: number | 'none' | undefined;
 };
 
-type JsonEntryProps = Required<Pick<JsonViewerProps, 'maxDepth' | 'maxEntries'>> & {
+type JsonEntryProps = {
   readonly value: JsonValue;
   readonly name: string;
   readonly path: string;
   readonly depth: number;
+  readonly expandedDepth: number;
+  readonly maxDepth: number;
+  readonly maxEntries: number;
 };
+
+type ExpansionState = { readonly mode: 'default' | 'all' | 'none'; readonly generation: number };
 
 const styles = stylex.create({
   body: {
-    padding: spacing.md,
+    paddingBlock: spacing.sm,
+    paddingInline: spacing.md,
     overflow: 'auto',
-    maxHeight: 400,
     fontFamily: typography.monoFamily,
     fontSize: typography.captionSize,
+    lineHeight: typography.multilineLineHeight,
   },
-  code: { fontFamily: typography.monoFamily, fontSize: typography.captionSize },
-  entry: { minWidth: 0, whiteSpace: 'pre-wrap', overflowWrap: 'anywhere' },
+  boundedHeight: (maxHeight: number) => ({ maxHeight }),
+  code: {
+    fontFamily: typography.monoFamily,
+    fontSize: typography.captionSize,
+    lineHeight: typography.multilineLineHeight,
+  },
+  entry: {
+    minWidth: 0,
+    minHeight: typography.sectionLineHeight,
+    lineHeight: typography.multilineLineHeight,
+    whiteSpace: 'pre-wrap',
+    overflowWrap: 'anywhere',
+  },
+  trigger: {
+    'display': 'inline-flex',
+    'alignItems': 'center',
+    'gap': spacing.xs,
+    'maxWidth': '100%',
+    'minHeight': { default: typography.sectionLineHeight, [conditions.coarsePointer]: controls.coarseTarget },
+    'paddingBlock': 0,
+    'paddingInline': 0,
+    'borderWidth': 0,
+    'borderRadius': radii.sm,
+    'backgroundColor': {
+      'default': 'transparent',
+      ':hover:not([data-disabled])': { default: null, [conditions.hoverPointer]: colors.canvas },
+      ':active:not([data-disabled])': colors.canvas,
+    },
+    'fontFamily': typography.monoFamily,
+    'fontSize': typography.captionSize,
+    'lineHeight': typography.multilineLineHeight,
+    'fontWeight': typography.regularWeight,
+    'color': colors.ink,
+    'textAlign': 'start',
+    'overflowWrap': 'anywhere',
+    'cursor': 'pointer',
+    ':focus-visible': {
+      outlineWidth: controls.focusWidth,
+      outlineStyle: 'solid',
+      outlineColor: colors.focus,
+      outlineOffset: 2,
+    },
+  },
+  chevron: {
+    flexShrink: 0,
+    width: 12,
+    height: 12,
+    color: colors.muted,
+    transform: { default: 'rotate(-90deg)', [stylex.when.ancestor('[aria-expanded="true"]')]: 'rotate(0deg)' },
+    transitionProperty: 'transform',
+    transitionDuration: { default: motion.duration, [conditions.reducedMotion]: '0ms' },
+    transitionTimingFunction: motion.easing,
+  },
+  panel: { paddingBottom: 0, overflowWrap: 'anywhere' },
   children: {
-    paddingInlineStart: spacing.lg,
+    paddingInlineStart: spacing.md,
     borderInlineStartWidth: 1,
     borderInlineStartStyle: 'solid',
     borderInlineStartColor: colors.line,
     marginInlineStart: spacing.xs,
   },
-  key: { color: colors.muted },
-  string: { color: colors.accent },
-  value: { color: colors.ink },
+  key: { color: syntaxColors.type },
+  string: { color: syntaxColors.string },
+  number: { color: syntaxColors.number },
+  keyword: { color: syntaxColors.keyword },
+  punctuation: { color: colors.muted },
   truncated: { color: colors.muted, fontFamily: typography.fontFamily },
 });
 
 const STRING_PREVIEW_CHARACTERS = 500;
 
-function JsonEntry({ value, name, path, depth, maxDepth, maxEntries }: JsonEntryProps): ReactNode {
+function hasNestedContainers(value: JsonValue, maxDepth: number, maxEntries: number): boolean {
+  if (value === null || typeof value !== 'object' || maxDepth <= 1) {
+    return false;
+  }
+
+  return Object.values(value)
+    .slice(0, maxEntries)
+    .some((entry) => entry !== null && typeof entry === 'object');
+}
+
+function primitiveStyle(value: null | boolean | number | string): stylex.StyleXStyles {
+  if (typeof value === 'string') {
+    return styles.string;
+  }
+
+  if (typeof value === 'number') {
+    return styles.number;
+  }
+
+  return styles.keyword;
+}
+
+function JsonEntry({ value, name, path, depth, expandedDepth, maxDepth, maxEntries }: JsonEntryProps): ReactNode {
   if (value === null || typeof value !== 'object') {
     const text = JSON.stringify(value);
     const isTruncated = text.length > STRING_PREVIEW_CHARACTERS;
 
     return (
       <div {...stylex.props(styles.entry)}>
-        <span {...stylex.props(styles.key)}>{name}: </span>
-        <span {...stylex.props(typeof value === 'string' ? styles.string : styles.value)}>
-          {text.slice(0, STRING_PREVIEW_CHARACTERS)}
-        </span>
+        <span {...stylex.props(styles.key)}>{name}</span>
+        <span {...stylex.props(styles.punctuation)}>: </span>
+        <span {...stylex.props(primitiveStyle(value))}>{text.slice(0, STRING_PREVIEW_CHARACTERS)}</span>
         {isTruncated && <span {...stylex.props(styles.truncated)}>… (value truncated)</span>}
       </div>
     );
@@ -72,25 +168,29 @@ function JsonEntry({ value, name, path, depth, maxDepth, maxEntries }: JsonEntry
 
   const entries = Object.entries(value);
   const summary = Array.isArray(value) ? `${entries.length} items` : `${entries.length} fields`;
+  const brackets = Array.isArray(value) ? '[]' : '{}';
 
   if (depth >= maxDepth) {
     return (
       <div {...stylex.props(styles.entry)}>
-        <span {...stylex.props(styles.key)}>{name}: </span>
+        <span {...stylex.props(styles.key)}>{name}</span>
+        <span {...stylex.props(styles.punctuation)}>: </span>
         <span {...stylex.props(styles.truncated)}>{summary} · depth limit</span>
       </div>
     );
   }
 
   return (
-    <Collapsible.Root defaultOpen={depth === 0} {...stylex.props(styles.entry)}>
-      <Collapsible.Trigger variant="inline">
+    <SdkCollapsible.Collapsible defaultOpen={depth < expandedDepth} {...stylex.props(styles.entry)}>
+      <SdkCollapsible.CollapsibleTrigger {...stylex.props(styles.trigger, stylex.defaultMarker())}>
+        <ChevronDown aria-hidden {...stylex.props(styles.chevron)} />
         <span {...stylex.props(styles.code)}>
-          <span {...stylex.props(styles.key)}>{name}: </span>
-          {Array.isArray(value) ? '[]' : '{}'} <span {...stylex.props(styles.truncated)}>{summary}</span>
+          <span {...stylex.props(styles.key)}>{name}</span>
+          <span {...stylex.props(styles.punctuation)}>: {brackets} </span>
+          <span {...stylex.props(styles.truncated)}>{summary}</span>
         </span>
-      </Collapsible.Trigger>
-      <Collapsible.Panel>
+      </SdkCollapsible.CollapsibleTrigger>
+      <SdkCollapsible.CollapsiblePanel {...stylex.props(styles.panel)}>
         <div {...stylex.props(styles.children, styles.code)}>
           {entries.slice(0, maxEntries).map(([key, entry]) => {
             const entryPath = `${path}/${key.replaceAll('~', '~0').replaceAll('/', '~1')}`;
@@ -102,6 +202,7 @@ function JsonEntry({ value, name, path, depth, maxDepth, maxEntries }: JsonEntry
                 path={entryPath}
                 value={entry}
                 depth={depth + 1}
+                expandedDepth={expandedDepth}
                 maxDepth={maxDepth}
                 maxEntries={maxEntries}
               />
@@ -113,37 +214,83 @@ function JsonEntry({ value, name, path, depth, maxDepth, maxEntries }: JsonEntry
             </div>
           )}
         </div>
-      </Collapsible.Panel>
-    </Collapsible.Root>
+      </SdkCollapsible.CollapsiblePanel>
+    </SdkCollapsible.Collapsible>
   );
 }
 
-export function JsonViewer({ value, label, maxDepth = 6, maxEntries = 50 }: JsonViewerProps): ReactNode {
+export function JsonViewer({
+  value,
+  label,
+  title,
+  variant = 'default',
+  defaultExpandedDepth = 1,
+  maxDepth = 6,
+  maxEntries = 50,
+  maxHeight = 400,
+}: JsonViewerProps): ReactNode {
   const scroll = useScrollTabIndex<HTMLDivElement>();
   const copyValue = useCallback(() => JSON.stringify(value, null, 2), [value]);
+  const [expansion, setExpansion] = useState<ExpansionState>({ mode: 'default', generation: 0 });
+  const boundedMaxDepth = Math.max(1, maxDepth);
+  const boundedMaxEntries = Math.max(1, maxEntries);
+  const isEmbedded = variant === 'embedded';
+  const heading = title ?? label;
+  const canToggleAll = hasNestedContainers(value, boundedMaxDepth, boundedMaxEntries);
+
+  const expandedDepth =
+    expansion.mode === 'all' ? boundedMaxDepth : expansion.mode === 'none' ? 0 : Math.max(0, defaultExpandedDepth);
 
   return (
-    <Viewer kind="json" aria-label={label} {...stylex.props(viewerStyles.root)}>
-      <div {...stylex.props(viewerStyles.header)}>
-        <span {...stylex.props(viewerStyles.label)}>{label}</span>
-        <CopyValue label={label} value={copyValue}>
-          Copy JSON
-        </CopyValue>
+    <Viewer kind="json" aria-label={label} {...stylex.props(viewerStyles.root, isEmbedded && viewerStyles.embedded)}>
+      <div {...stylex.props(viewerStyles.header, isEmbedded && viewerStyles.embeddedHeader)}>
+        <span {...stylex.props(viewerStyles.label)}>{heading}</span>
+        <div {...stylex.props(viewerStyles.actions)}>
+          {canToggleAll && (
+            <>
+              <Button
+                type="button"
+                variant="ghost"
+                density="compact"
+                onClick={() => setExpansion((current) => ({ mode: 'all', generation: current.generation + 1 }))}
+              >
+                Expand all
+              </Button>
+              <Button
+                type="button"
+                variant="ghost"
+                density="compact"
+                onClick={() => setExpansion((current) => ({ mode: 'none', generation: current.generation + 1 }))}
+              >
+                Collapse all
+              </Button>
+            </>
+          )}
+          <CopyValue label={label} value={copyValue} display={isEmbedded ? 'icon' : 'value'}>
+            Copy JSON
+          </CopyValue>
+        </div>
       </div>
       <div
         ref={scroll.ref}
         role="region"
         aria-label={`${label} fields`}
         tabIndex={scroll.tabIndex}
-        {...stylex.props(viewerStyles.scrollRegion, styles.body)}
+        {...stylex.props(
+          viewerStyles.scrollRegion,
+          styles.body,
+          typeof maxHeight === 'number' && styles.boundedHeight(maxHeight),
+        )}
       >
         <JsonEntry
-          name="root"
+          key={`${expansion.generation}:${expandedDepth}`}
+          name={title ?? 'root'}
           path=""
           value={value}
           depth={0}
-          maxDepth={Math.max(1, maxDepth)}
-          maxEntries={Math.max(1, maxEntries)}
+          expandedDepth={expandedDepth}
+          maxDepth={boundedMaxDepth}
+          maxEntries={boundedMaxEntries}
         />
       </div>
     </Viewer>

@@ -25,6 +25,18 @@ type Story = StoryObj<typeof meta>;
 
 export const Source: Story = {};
 
+export const Json: Story = {
+  args: {
+    language: 'json',
+    filename: 'trace.json',
+    code: JSON.stringify(
+      { operation: 'inspect', retries: 2, ok: true, error: null, files: ['src/main.ts', 'README.md'] },
+      null,
+      2,
+    ),
+  },
+};
+
 export const Annotations: Story = {
   args: {
     selectedLines: { start: 3, end: 6 },

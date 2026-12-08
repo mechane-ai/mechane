@@ -2,6 +2,21 @@
 
 Newest first. Each section lists what an application must change, then what it may adopt.
 
+## 0.75.0
+
+No change is required. JSON syntax highlighting is fixed, `RecordPage.Header` adds a compact scale, and `JsonViewer`
+adds dense trace inspection controls.
+
+- **Pierre JSON syntax highlighting (`CodeBlock` and `DiffViewer`).** Added `property`, `property.json_key`, `boolean`,
+  and `constant` mappings to `highlightTheme` so JSON keys, strings, numbers, booleans, and `null` render with distinct
+  `syntaxColors` tokens in light and dark themes.
+- **`RecordPage.Header` `isCompact`.** Pass `isCompact` to render an operational record title at the compact section
+  heading scale (and matching compact skeleton geometry while `isLoading` is true) instead of the 36px hero title.
+- **`JsonViewer` trace/payload upgrades.** Added optional `defaultExpandedDepth` (default `1`), `maxHeight`
+  (`number | 'none'`, default `400`), `variant` (`'default' | 'embedded'`), and `title` props, compact **Expand all** /
+  **Collapse all** header controls for nested payloads, tighter monospace row density (`22px` minimum row height without
+  bottom panel padding), and `syntaxColors` highlighting matching `CodeBlock`.
+
 ## 0.74.0
 
 ### Breaking changes
