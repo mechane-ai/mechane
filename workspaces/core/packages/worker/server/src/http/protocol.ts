@@ -6,6 +6,7 @@ import {
   KeyMissing,
   KeyUnrecognized,
   RequestInvalid,
+  REVIEW_CLIENT_TOKEN_PATTERN,
   RouteNotFound,
   WorkspaceOwnerRequired,
 } from '@mechane/protocol';
@@ -24,6 +25,7 @@ const rateLimitedAccess: ReadonlySet<Operation['access']> = new Set([
   Access.SharingClient,
   Access.SharingGrant,
   Access.ExoWake,
+  Access.ReviewClient,
 ]);
 
 const sharingAccess: ReadonlySet<Operation['access']> = new Set([Access.SharingClient, Access.SharingGrant]);
@@ -81,7 +83,9 @@ async function operationCaller({
 
   const isExoWake = operation.access === Access.ExoWake;
 
-  if (isExoWake || sharingAccess.has(operation.access)) {
+  const isReviewClient = operation.access === Access.ReviewClient;
+
+  if (isExoWake || isReviewClient || sharingAccess.has(operation.access)) {
     const authorization = request.headers.get(HttpHeader.Authorization);
 
     if (authorization === null) {
@@ -102,6 +106,20 @@ async function operationCaller({
       }
 
       return { authKind: 'exo_wake', principalId: null, keyId: null, tokenHash };
+    }
+
+    if (isReviewClient) {
+      if (!REVIEW_CLIENT_TOKEN_PATTERN.test(token)) {
+        throw new KeyUnrecognized({});
+      }
+
+      return {
+        authKind: 'review_client',
+        principalId: null,
+        keyId: null,
+        tokenHash,
+        continuationKey: hashAuthToken(`review-continuation:${token}`),
+      };
     }
 
     return { authKind: 'sharing', principalId: null, keyId: null, tokenHash };

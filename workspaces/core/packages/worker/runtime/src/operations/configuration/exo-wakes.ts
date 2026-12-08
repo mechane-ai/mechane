@@ -1,4 +1,4 @@
-import { catalog, KeyUnrecognized, TokenPrefix } from '@mechane/protocol';
+import { catalog, EXO_WAKE_SHORT_GRANT_DAYS, KeyUnrecognized, TokenPrefix } from '@mechane/protocol';
 import { createAuthToken, hashAuthToken } from '../auth/secrets.ts';
 import { requireAuthenticated, validatedOperation } from '../validated-operation.ts';
 import type { ConfigurationOperationsInput } from './types.ts';
@@ -29,15 +29,17 @@ export function createExoWakeOperations({ store, deliverExoWake }: Configuration
 
         const grantId = crypto.randomUUID();
         const credential = createAuthToken(TokenPrefix.ExoWake);
+        const grantDays = input.grantDays ?? EXO_WAKE_SHORT_GRANT_DAYS;
 
         const expiresAt = await wakes.issue({
           ...input,
           grantId,
+          grantDays,
           tokenHash: hashAuthToken(credential),
           principalId: caller.principalId,
         });
 
-        return { grant_id: grantId, credential, expires_at: expiresAt };
+        return { grant_id: grantId, credential, expires_at: expiresAt, grant_days: grantDays };
       },
     }),
     revokeExoWake: validatedOperation({

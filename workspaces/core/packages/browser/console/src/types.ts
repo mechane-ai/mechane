@@ -12,6 +12,7 @@ export type ConsoleLocation = ListQuery & {
   readonly session?: string;
   /** Owner approval request for the session selected in the route. */
   readonly wakeRequest?: RoutineId;
+  readonly wakeReviewPair?: RoutineId;
   readonly isSessionEvidence?: true;
   readonly thread?: string;
   /** Links to a processed session event retain its timestamp cutoff when later pages arrive. */

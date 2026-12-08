@@ -1,6 +1,7 @@
 import { managedUsageMigration } from '@mechane/authority-store';
 import {
   deploymentMigrationSql,
+  exoWakeGrantDaysMigrationSql,
   exoWakeMigrationSql,
   exoWakeRequestMigrationSql,
   installedAllocationMigrationSql,
@@ -9,6 +10,7 @@ import {
   memoryMigrationSql,
   personalEnvironmentMigrationSql,
   pluggableSandboxMigrationSql,
+  reviewClientMigrationSql,
   routineMigrationSql,
   sharingMigrationSql,
   skillMigrationSql,
@@ -527,4 +529,6 @@ $policy$;
   },
   { version: 25, rollout: 'rolling', sql: exoWakeMigrationSql },
   { version: 26, rollout: 'rolling', sql: exoWakeRequestMigrationSql },
+  { version: 27, rollout: 'rolling', sql: exoWakeGrantDaysMigrationSql },
+  { version: 28, rollout: 'rolling', sql: reviewClientMigrationSql },
 ] as const;

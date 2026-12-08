@@ -56,17 +56,46 @@ choose a new target file in a private directory:
 mechane --workspace "$MECHANE_WORKSPACE" session wake-authorize "$SESSION_ID" --target-file "$TARGET_FILE"
 ```
 
-Open the link printed in the terminal, check the session and request ID, and approve. The request expires after ten
-minutes. The CLI saves the authorized workspace ID, session ID, and credential together in the target file. Pass that
-file to `exo work create` or `exo work update` with `--wake-target "@$TARGET_FILE"`. After exo saves it, remove the
-local copy. The grant lasts 90 days.
+The grant lasts 90 days by default. Pass `--grant-days 1095` for a three-year grant. Review the request in your paired
+chat or open the link printed in the terminal and check the session, request ID, and grant duration before approving.
+The request expires after ten minutes. The CLI saves the authorized workspace ID, session ID, and credential together in
+the target file. Pass that file to `exo work create` or `exo work update` with `--wake-target "@$TARGET_FILE"`. After
+exo saves it, remove the local copy.
 
-The session's **exo Work access** dialog also supports direct issuance and revocation. A direct issue shows the owner
-the credential once. The [exo CLI skill](https://exo.systems/cli/SKILL.md) describes how the agent claims a work run.
+The session's **exo Work access** dialog lets an owner choose a grant duration, issue a credential directly, or revoke a
+grant. A direct issue shows the owner the credential once. The [exo CLI skill](https://exo.systems/cli/SKILL.md)
+describes how the agent claims a work run.
 
 The credential authorizes a wake carrying an exo work run ID for that session. The agent still needs its own exo session
 to claim and complete the work. A retry with the same wake occurrence returns the previous admission. The Mechane
 session admits a wake when it can accept the message. exo owns the work schedule and tracks completion.
+
+### Review wake requests in a paired chat
+
+Pair from the local CLI environment that will relay choices from your chat. Sign in to Mechane once with a workspace
+owner account, then start pairing for the exact session:
+
+```sh
+mechane --workspace "$MECHANE_WORKSPACE" session wake-review-pair "$SESSION_ID"
+```
+
+Open the Console link and compare its pairing code with the terminal. Select **Pair this chat host** if they match. The
+CLI saves a separate owner-only review credential. A paired host can review addressed wake requests for this session and
+relay your choices for up to 1,095 days. Revoke a host under **Paired chat hosts** in the session's **exo Work access**
+dialog.
+
+When acting as the relay in a chat host:
+
+1. Read the exact request ID printed by `wake-authorize`. Run
+   `mechane --output json session wake-review "$SESSION_ID" "$REQUEST_ID"` on the paired host and the same Mechane
+   origin.
+2. For a pending request, show the workspace, session, agent, request ID, grant duration, and expiration from the
+   result. In Codex hosts with an in-chat choice tool, open the native form with **Approve** and **Deny** buttons. Wait
+   for the user's explicit selection. When the host lacks a choice tool, direct the user to the Console approval link.
+3. Relay an explicit selection with `mechane session wake-decide "$SESSION_ID" "$REQUEST_ID" --decision "$DECISION"`.
+   Pipe the exact `result.request.review_handle` from the review result to standard input. Use `approve` or `deny`
+   according to the selected button. Denial closes the request. If the form is dismissed or times out, leave the request
+   pending. Keep the saved profile and review handle in the local CLI environment.
 
 ## Schedule a routine
 

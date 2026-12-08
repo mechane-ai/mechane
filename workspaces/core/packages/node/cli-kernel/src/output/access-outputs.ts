@@ -1,4 +1,5 @@
 import {
+  catalog,
   KeyList,
   KeyMetadata,
   Principal,
@@ -6,7 +7,7 @@ import {
   Workspace,
   WorkspaceServicePrincipal,
 } from '@mechane/protocol';
-import { ManagedSessionId, wireStruct, WorkspaceId } from '@mechane/records';
+import { ManagedSessionId, RoutineId, wireStruct, WorkspaceId } from '@mechane/records';
 import { Schema } from 'effect';
 import { CredentialSource } from '../constants.ts';
 
@@ -46,6 +47,26 @@ const WakeAuthorizationResult = wireStruct({
   fields: { workspaceId: WorkspaceId, sessionId: ManagedSessionId, targetFile: Schema.String },
 });
 
+const WakeReviewPairResult = wireStruct({
+  fields: {
+    origin: Schema.String,
+    workspaceId: WorkspaceId,
+    sessionId: ManagedSessionId,
+    pairId: RoutineId,
+    expiresAt: Schema.DateTimeUtcFromString,
+    pairingUrl: Schema.String,
+  },
+});
+
+const WakeReviewResult = wireStruct({
+  fields: {
+    origin: Schema.String,
+    workspaceId: WorkspaceId,
+    sessionId: ManagedSessionId,
+    request: catalog.getReviewClientRequest.output,
+  },
+});
+
 /** Credential outputs expose metadata and saved-file paths without bearer tokens. */
 export const ACCESS_OUTPUTS = {
   'auth login': LoginResult,
@@ -53,6 +74,9 @@ export const ACCESS_OUTPUTS = {
   'auth logout': LogoutResult,
   'key create': KeyCreateResult,
   'session wake-authorize': WakeAuthorizationResult,
+  'session wake-review-pair': WakeReviewPairResult,
+  'session wake-review': WakeReviewResult,
+  'session wake-decide': catalog.decideReviewClientRequest.output,
   'key list': KeyList,
   'key revoke': KeyMetadata,
   'service-principal show': WorkspaceServicePrincipal,

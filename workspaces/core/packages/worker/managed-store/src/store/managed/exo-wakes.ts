@@ -1,11 +1,19 @@
 import { lockWorkspaceAuthority } from '@mechane/authority-store';
 import type { StoreContext, WorkspaceActor } from '@mechane/authority-store';
 import { KeyUnrecognized, RequestConflict } from '@mechane/protocol';
+import type { ExoWakeGrantDays } from '@mechane/protocol';
 import { insertWakeGrant, lockWakeOwnerSession } from './exo-wake-grant.ts';
 
 type SessionTarget = { readonly workspaceId: string; readonly sessionId: string };
 type OwnerTarget = SessionTarget & WorkspaceActor;
-type GrantIssue = OwnerTarget & { readonly grantId: string; readonly tokenHash: string };
+
+type GrantIssue = OwnerTarget & {
+  readonly grantId: string;
+  readonly tokenHash: string;
+  readonly grantDays: ExoWakeGrantDays;
+};
+
+type GrantRow = { readonly grant_id: string; readonly expires_at: string; readonly grant_days: ExoWakeGrantDays };
 type GrantRevocation = OwnerTarget & { readonly grantId: string };
 type WakeInput = SessionTarget & { readonly tokenHash: string; readonly occurrenceId: string; readonly runId: string };
 type Admission = SessionTarget & { readonly agentId: string; readonly grantId: string; readonly occurrenceId: string };
@@ -22,8 +30,8 @@ export function createExoWakeStore(context: StoreContext) {
       context.atomic(async (transaction) => {
         await lockWorkspaceAuthority({ ...input, context: transaction, isOwnerRequired: true });
 
-        const result = await transaction.client.query<{ readonly grant_id: string; readonly expires_at: string }>(
-          `SELECT g.id AS grant_id,g.expires_at::text FROM mechane.exo_wake_grants g
+        const result = await transaction.client.query<GrantRow>(
+          `SELECT g.id AS grant_id,g.expires_at::text,g.grant_days FROM mechane.exo_wake_grants g
            WHERE g.workspace_id=$1 AND g.session_id=$2 AND g.revoked_at IS NULL AND g.expires_at>clock_timestamp()
            ORDER BY g.expires_at DESC,g.id`,
           [input.workspaceId, input.sessionId],

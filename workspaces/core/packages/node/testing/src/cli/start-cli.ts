@@ -3,9 +3,11 @@ import type { CliInput, CliNotice, CliResult, RunningCli } from './types.ts';
 
 const CLI_TIMEOUT_MS = 90_000;
 const OUTPUT_MAX_BYTES = 4_194_304;
-const APPROVAL_NOTICE = /open (\S+), sign in, and type the code ([A-Z]+-[A-Z]+)/u;
 
-export function startCli({ stack, account, args, environment = {} }: CliInput): RunningCli {
+const APPROVAL_NOTICE =
+  /[Oo]pen (\S+)(?:, sign in, and type the code | and confirm that the wake review pairing code is )([A-Z]+-[A-Z]+)/u;
+
+export function startCli({ stack, account, args, environment = {}, inputText }: CliInput): RunningCli {
   const variables = {
     PATH: process.env['PATH'] ?? '',
     LANG: 'C.UTF-8',
@@ -15,7 +17,11 @@ export function startCli({ stack, account, args, environment = {} }: CliInput): 
   };
 
   const commandArgs = [...stack.cli.args, ...args, '--output', 'json'];
-  const child = spawn(stack.cli.command, commandArgs, { env: variables, stdio: ['ignore', 'pipe', 'pipe'] });
+  const child = spawn(stack.cli.command, commandArgs, { env: variables, stdio: 'pipe' });
+
+  child.stdin.on('error', () => child.kill('SIGKILL'));
+  child.stdin.end(inputText);
+
   const output = { stdout: '', stderr: '', bytes: 0 };
   const notices = new Set<(notice: CliNotice) => void>();
   const timeout = setTimeout(() => child.kill('SIGKILL'), CLI_TIMEOUT_MS);

@@ -31,6 +31,7 @@ export function requireAuthenticated(caller: AuthCaller): AuthenticatedCaller {
   switch (caller.authKind) {
     case 'sharing':
     case 'exo_wake':
+    case 'review_client':
     case 'public':
       throw new KeyMissing({});
     case 'session':

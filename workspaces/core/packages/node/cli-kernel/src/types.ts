@@ -16,7 +16,9 @@ import type {
   TargetUnpublished,
   UsageInvalid,
   VerificationUrlMismatched,
+  WakeApprovalDenied,
   WakeApprovalExpired,
+  WakeGrantDurationMismatched,
   WorkspaceSelectionRefused,
 } from './errors.ts';
 import type { COMMAND_OUTPUTS } from './output/command-outputs.ts';
@@ -73,7 +75,9 @@ export type CredentialFailure =
   | SavedLoginMissing
   | VerificationUrlMismatched
   | ApprovalTimedOut
-  | WakeApprovalExpired;
+  | WakeApprovalDenied
+  | WakeApprovalExpired
+  | WakeGrantDurationMismatched;
 
 /** Why a command line or the environment does not decode. */
 export type UsageProblem = UsageInvalid['problem'];

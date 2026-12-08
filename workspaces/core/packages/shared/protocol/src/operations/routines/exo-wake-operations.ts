@@ -8,7 +8,7 @@ import {
   wireStruct,
   WorkspaceId,
 } from '@mechane/records';
-import { Schema } from 'effect';
+import { Effect, Schema } from 'effect';
 import { KeyUnrecognized, RequestConflict, RequestInvalid, ServiceUnavailable } from '../../errors/errors.ts';
 import { Access } from '../../operation/constants.ts';
 import { NoFields } from '../../operation/schemas.ts';
@@ -31,7 +31,21 @@ const declaration = {
   errors: [KeyUnrecognized, RequestConflict, RequestInvalid, ServiceUnavailable],
 } as const;
 
-const grant = wireStruct({ fields: { grantId: RoutineRecordId, expiresAt: WireTime } });
+/** The default duration of a session wake grant in days. */
+export const EXO_WAKE_SHORT_GRANT_DAYS = 90;
+/** The duration an owner can choose for a long-running integration. */
+export const EXO_WAKE_LONG_GRANT_DAYS = 1095;
+/** The grant lifetimes an owner may approve for an exo wake request. */
+export const ExoWakeGrantDays = Schema.Literals([EXO_WAKE_SHORT_GRANT_DAYS, EXO_WAKE_LONG_GRANT_DAYS]);
+export type ExoWakeGrantDays = typeof ExoWakeGrantDays.Type;
+const ShortGrantDefault = Effect.succeed<ExoWakeGrantDays>(EXO_WAKE_SHORT_GRANT_DAYS);
+const GrantDaysWithDefault = ExoWakeGrantDays.pipe(Schema.withDecodingDefaultKey(ShortGrantDefault));
+const OptionalGrantDays = Schema.optionalKey(ExoWakeGrantDays);
+
+const grant = wireStruct({
+  fields: { grantId: RoutineRecordId, expiresAt: WireTime, grantDays: GrantDaysWithDefault },
+});
+
 const grants = Schema.Array(grant);
 const WakeStatus = { Pending: 'pending', Admitted: 'admitted' } as const;
 const status = Schema.Enum(WakeStatus);
@@ -42,9 +56,22 @@ const requestParams = wireStruct({
 
 const TOKEN_HASH_PATTERN = Schema.isPattern(SHA256_PATTERN);
 const tokenHash = Schema.String.check(TOKEN_HASH_PATTERN);
-const requestFields = { requestId: RoutineRecordId, agentId: ManagedAgentId, expiresAt: WireTime } as const;
+
+const requestFields = {
+  requestId: RoutineRecordId,
+  agentId: ManagedAgentId,
+  expiresAt: WireTime,
+  grantDays: GrantDaysWithDefault,
+} as const;
+
 /** Whether an owner's request to authorize one session wake is still awaiting browser approval. */
-export const ExoWakeRequestStatus = { Pending: 'pending', Approved: 'approved', Expired: 'expired' } as const;
+export const ExoWakeRequestStatus = {
+  Pending: 'pending',
+  Approved: 'approved',
+  Denied: 'denied',
+  Expired: 'expired',
+} as const;
+
 const requestStatus = Schema.Enum(ExoWakeRequestStatus);
 const requestReceipt = wireStruct({ fields: { ...requestFields, status: requestStatus } });
 
@@ -62,9 +89,14 @@ export const EXO_WAKE_OPERATIONS = {
     path: credentialPath,
     method: HttpMethod.Post,
     access: Access.Owner,
-    body: NoFields,
+    body: wireStruct({ fields: { grantDays: OptionalGrantDays } }),
     output: wireStruct({
-      fields: { grantId: RoutineRecordId, credential: Schema.NonEmptyString, expiresAt: WireTime },
+      fields: {
+        grantId: RoutineRecordId,
+        credential: Schema.NonEmptyString,
+        expiresAt: WireTime,
+        grantDays: GrantDaysWithDefault,
+      },
     }),
   },
   revokeExoWake: {
@@ -81,7 +113,7 @@ export const EXO_WAKE_OPERATIONS = {
     path: requestsPath,
     method: HttpMethod.Post,
     access: Access.Owner,
-    body: wireStruct({ fields: { tokenHash } }),
+    body: wireStruct({ fields: { tokenHash, grantDays: OptionalGrantDays } }),
     output: wireStruct({ fields: requestFields }),
   },
   getExoWakeRequest: {
@@ -99,7 +131,7 @@ export const EXO_WAKE_OPERATIONS = {
     params: requestParams,
     method: HttpMethod.Post,
     access: Access.Owner,
-    body: NoFields,
+    body: wireStruct({ fields: { grantDays: OptionalGrantDays } }),
     output: requestReceipt,
   },
   sendExoWake: {

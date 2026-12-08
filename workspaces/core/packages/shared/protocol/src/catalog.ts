@@ -4,6 +4,7 @@ import { AUTH_OPERATIONS } from './operations/auth/auth-operations.ts';
 import { CREDENTIAL_OPERATIONS } from './operations/credentials/credential-operations.ts';
 import { EXECUTION_ACCESS_OPERATIONS } from './operations/execution-access/execution-access-operations.ts';
 import { EXO_WAKE_OPERATIONS } from './operations/routines/exo-wake-operations.ts';
+import { REVIEW_CLIENT_OPERATIONS } from './operations/routines/review-client-operations.ts';
 import { ROUTINE_OPERATIONS } from './operations/routines/routine-operations.ts';
 import { SERVICE_PRINCIPAL_OPERATIONS } from './operations/service-principals/service-principal-operations.ts';
 import { SHARING_OPERATIONS } from './operations/sharing/sharing-operations.ts';
@@ -18,6 +19,7 @@ export const catalog = {
   ...AUTH_OPERATIONS,
   ...ROUTINE_OPERATIONS,
   ...EXO_WAKE_OPERATIONS,
+  ...REVIEW_CLIENT_OPERATIONS,
   ...CREDENTIAL_OPERATIONS,
   ...EXECUTION_ACCESS_OPERATIONS,
   ...SERVICE_PRINCIPAL_OPERATIONS,

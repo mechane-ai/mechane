@@ -21,6 +21,8 @@ import { runEvalInspect } from './run-eval-inspect.ts';
 import { runEvalRun } from './run-eval-run.ts';
 import { runReadiness } from './run-readiness.ts';
 import { runWakeAuthorize } from './sessions/run-wake-authorize.ts';
+import { runWakeReviewPair } from './sessions/run-wake-review-pair.ts';
+import { runWakeDecide, runWakeReview } from './sessions/run-wake-review.ts';
 import { ROUTINE_RUNS } from './workspaces/routine-runs.ts';
 import { runAgentPolicySet, runAgentPolicyShow } from './workspaces/run-agent-policy.ts';
 import { WORKSPACE_RUNS } from './workspaces/workspace-runs.ts';
@@ -43,6 +45,9 @@ export const RUNS: Readonly<Runs> = {
   'auth status': documentRun({ run: runAuthStatus }),
   'auth logout': documentRun({ run: runAuthLogout }),
   'session wake-authorize': documentRun({ run: runWakeAuthorize }),
+  'session wake-review-pair': documentRun({ run: runWakeReviewPair }),
+  'session wake-review': documentRun({ run: runWakeReview }),
+  'session wake-decide': documentRun({ run: runWakeDecide }),
   'key create': documentRun({ run: runKeyCreate }),
   'key list': documentRun({ run: runKeyList }),
   'key revoke': documentRun({ run: runKeyRevoke }),

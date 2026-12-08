@@ -14,6 +14,7 @@ export const TokenPrefix = {
   Session: 'mks_',
   SignIn: 'mki_',
   ExoWake: 'mechane_wake_',
+  ReviewClient: 'mechane_review_',
 } as const;
 
 export type TokenPrefix = (typeof TokenPrefix)[keyof typeof TokenPrefix];
@@ -42,6 +43,11 @@ export const SERVICE_KEY_TOKEN_PATTERN: Readonly<RegExp> = new RegExp(
 
 /** A wake credential only authorizes an exo work wake for its pinned session. */
 export const EXO_WAKE_TOKEN_PATTERN: Readonly<RegExp> = new RegExp(`^${TokenPrefix.ExoWake}${TOKEN_RANDOM_PATTERN}$`);
+
+/** A paired owner's review credential can only read and decide one explicitly addressed request at a time. */
+export const REVIEW_CLIENT_TOKEN_PATTERN: Readonly<RegExp> = new RegExp(
+  `^${TokenPrefix.ReviewClient}${TOKEN_RANDOM_PATTERN}$`,
+);
 
 /** A device approval's poll token: its prefix, then its random part. */
 export const POLL_TOKEN_PATTERN: Readonly<RegExp> = new RegExp(`^${TokenPrefix.Poll}${TOKEN_RANDOM_PATTERN}$`);

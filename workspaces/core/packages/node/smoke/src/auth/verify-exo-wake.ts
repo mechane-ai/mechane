@@ -1,19 +1,23 @@
 import type Anthropic from '@anthropic-ai/sdk';
 import {
   catalog,
+  EXO_WAKE_LONG_GRANT_DAYS,
+  EXO_WAKE_SHORT_GRANT_DAYS,
   ExoWakeRequestStatus,
   KeyMetadata,
   TOKEN_RANDOM_BYTES,
   TokenPrefix,
   TYPED_CODE_FIELD,
 } from '@mechane/protocol';
+import type { ExoWakeGrantDays } from '@mechane/protocol';
 import { HttpHeader, HttpMethod, HttpStatusCode, MediaType } from '@mechane/records';
 import type { ManagedSessionId, WorkspaceId } from '@mechane/records';
 import { approveAndClaimKey, requireFixtures, runCli, startApproval, waitFor } from '@mechane/testing';
 import type { Account, ScenarioInput } from '@mechane/testing';
-import { Redacted, Result, Schema } from 'effect';
+import { DateTime, Duration, Redacted, Result, Schema } from 'effect';
 import assert from 'node:assert/strict';
 import { createHash, randomBytes, randomUUID } from 'node:crypto';
+import { verifyWakeReviewClient } from './verify-wake-review-client.ts';
 
 type Fixture = Pick<ScenarioInput, 'stack'> & {
   readonly owner: Account;
@@ -74,8 +78,8 @@ async function verifyWakeRequest(
     return output(catalog.listExoWakes.output, result.text).items;
   }
 
-  async function start(key: string, hash = tokenHash) {
-    return await keyRequest(path, key, { method: HttpMethod.Post, body: { token_hash: hash } });
+  async function start(key: string, hash = tokenHash, grantDays?: ExoWakeGrantDays) {
+    return await keyRequest(path, key, { method: HttpMethod.Post, body: { token_hash: hash, grant_days: grantDays } });
   }
 
   function otherHash() {
@@ -110,17 +114,19 @@ async function verifyWakeRequest(
   const retried = await start(owner.token);
 
   assert.equal(retried.status, HttpStatusCode.Ok);
-  assert.equal(output(catalog.requestExoWake.output, await retried.text()).requestId, request.requestId);
+  assert.equal(request.grantDays, EXO_WAKE_SHORT_GRANT_DAYS);
+  assert.deepEqual(output(catalog.requestExoWake.output, await retried.text()), request);
+  await status(await start(owner.token, tokenHash, EXO_WAKE_LONG_GRANT_DAYS), HttpStatusCode.Conflict);
 
   const requestPath = `${path}/${request.requestId}`;
   const approvePath = `${requestPath}/approve`;
 
-  async function browserApprove(account: Account, pathname = approvePath) {
+  async function browserApprove(account: Account, pathname = approvePath, grantDays?: ExoWakeGrantDays) {
     return await account.browser.request({
       url: new URL(pathname, stack.origin),
       method: HttpMethod.Post,
       headers: jsonHeaders,
-      body: '{}',
+      body: JSON.stringify({ grant_days: grantDays }),
     });
   }
 
@@ -200,6 +206,10 @@ async function verifyWakeRequest(
 
   assert.equal(pending.status, HttpStatusCode.Ok);
   assert.equal(output(catalog.getExoWakeRequest.output, await pending.text()).status, ExoWakeRequestStatus.Pending);
+
+  const wrongDuration = await browserApprove(owner, approvePath, EXO_WAKE_LONG_GRANT_DAYS);
+
+  assert.equal(wrongDuration.status, HttpStatusCode.Conflict);
   assert.deepEqual(await list(), before);
   await status(
     await keyRequest(wakePath, credential, { method: HttpMethod.Post, body: unapprovedWake }),
@@ -211,6 +221,7 @@ async function verifyWakeRequest(
   assert.equal(approved.status, HttpStatusCode.Ok);
   assert.equal(output(catalog.approveExoWakeRequest.output, approved.text).status, ExoWakeRequestStatus.Approved);
 
+  const afterApproval = await list();
   const replay = await browserApprove(owner);
 
   assert.equal(replay.status, HttpStatusCode.Ok);
@@ -222,6 +233,8 @@ async function verifyWakeRequest(
 
   assert.equal(grants.length, 1);
   assert.ok(grant !== undefined);
+  assert.equal(grant.grantDays, EXO_WAKE_SHORT_GRANT_DAYS);
+  assert.deepEqual(after, afterApproval);
 
   const polled = await keyRequest(requestPath, owner.token);
 
@@ -237,18 +250,42 @@ export async function verifyExoWake({ stack, owner, member, workspaceId, session
   const credentials = new URL(`${path}/credentials`, origin);
   const jsonHeaders = { [HttpHeader.Origin]: origin.origin, [HttpHeader.ContentType]: MediaType.Json };
 
-  async function issue(account: Account) {
+  async function issue(account: Account, grantDays?: ExoWakeGrantDays) {
     return await account.browser.request({
       url: credentials,
       method: HttpMethod.Post,
       headers: jsonHeaders,
-      body: '{}',
+      body: JSON.stringify({ grant_days: grantDays }),
     });
   }
 
   const refused = await issue(member);
 
   assert.equal(refused.status, HttpStatusCode.Forbidden);
+
+  const beforeIssue = DateTime.nowUnsafe();
+  const issued = await issue(owner, EXO_WAKE_LONG_GRANT_DAYS);
+  const afterIssue = DateTime.nowUnsafe();
+
+  assert.equal(issued.status, HttpStatusCode.Ok);
+
+  const longGrant = output(catalog.issueExoWake.output, issued.text);
+  const duration = Duration.days(EXO_WAKE_LONG_GRANT_DAYS);
+  const earliestExpiry = DateTime.addDuration(beforeIssue, duration);
+  const latestExpiry = DateTime.addDuration(afterIssue, duration);
+
+  assert.equal(longGrant.grantDays, EXO_WAKE_LONG_GRANT_DAYS);
+  assert.ok(DateTime.isGreaterThanOrEqualTo(longGrant.expiresAt, earliestExpiry));
+  assert.ok(DateTime.isLessThanOrEqualTo(longGrant.expiresAt, latestExpiry));
+
+  const revokeLongGrant = await owner.browser.request({
+    url: new URL(`${credentials.pathname}/${longGrant.grantId}`, origin),
+    method: HttpMethod.Delete,
+    headers: jsonHeaders,
+    body: '{}',
+  });
+
+  assert.equal(revokeLongGrant.status, HttpStatusCode.Ok);
 
   const grant = await verifyWakeRequest(
     { stack, owner, member, workspaceId, sessionId, managed, sharingToken },
@@ -279,6 +316,7 @@ export async function verifyExoWake({ stack, owner, member, workspaceId, session
   const revokeUrl = new URL(`${credentials.pathname}/${grant.grantId}`, origin);
 
   try {
+    await verifyWakeReviewClient({ stack, owner, member, workspaceId, sessionId });
     await checkStatus(await send(wakeUrl, sharingToken), HttpStatusCode.Unauthorized);
     await checkStatus(
       await send(new URL(path.replace(sessionId, 'sesn_foreign'), origin), grant.credential),

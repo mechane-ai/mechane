@@ -83,12 +83,12 @@ export function tableSearch(search: Readonly<Record<string, unknown>>) {
 }
 
 export function sessionSearch(search: Readonly<Record<string, unknown>>) {
-  const decoded = Schema.decodeUnknownResult(RoutineId)(search['wakeRequest']);
-  const selection = managedSearch(search);
+  const wakeRequest = Schema.decodeUnknownResult(RoutineId)(search['wakeRequest']);
+  const wakeReviewPair = Schema.decodeUnknownResult(RoutineId)(search['wakeReviewPair']);
 
-  if (Result.isSuccess(decoded)) {
-    return { ...selection, wakeRequest: decoded.success };
-  }
-
-  return selection;
+  return {
+    ...managedSearch(search),
+    ...(Result.isSuccess(wakeRequest) && { wakeRequest: wakeRequest.success }),
+    ...(Result.isSuccess(wakeReviewPair) && { wakeReviewPair: wakeReviewPair.success }),
+  };
 }

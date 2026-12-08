@@ -1,63 +1,29 @@
-import { WakeApprovalExpired } from '@mechane/cli-kernel';
+import { WakeApprovalDenied, WakeApprovalExpired, WakeGrantDurationMismatched } from '@mechane/cli-kernel';
 import type { CommandResult, RunFailure, RunInput } from '@mechane/cli-kernel';
 import type { CallRequest, ClientFailure, OperationCall } from '@mechane/client';
 import { PROGRAM } from '@mechane/commands';
 import { writeDiagnostic } from '@mechane/program';
-import { ErrorFamily, ExoWakeRequestStatus, TOKEN_RANDOM_BYTES, TokenPrefix } from '@mechane/protocol';
-import type { catalog, OperationOutput } from '@mechane/protocol';
-import type { ManagedAgentId, ManagedSessionId, RoutineId, WorkspaceId } from '@mechane/records';
-import { DateTime, Duration, Effect, Match, Option, Redacted, Schedule } from 'effect';
+import { EXO_WAKE_SHORT_GRANT_DAYS, ExoWakeRequestStatus, TOKEN_RANDOM_BYTES, TokenPrefix } from '@mechane/protocol';
+import type { catalog, ExoWakeGrantDays, OperationInput, OperationOutput } from '@mechane/protocol';
+import type { WorkspaceId } from '@mechane/records';
+import { DateTime, Duration, Effect, Option, Redacted, Schedule } from 'effect';
 import { createHash, randomBytes } from 'node:crypto';
+import { checkUnusedPrivateFilePath } from '../../settings/check-unused-private-file-path.ts';
 import { withWorkspace } from '../with-workspace.ts';
-import { checkWakeTargetPath, writeWakeTargetFile } from './wake-target-file.ts';
+import { sessionConsolePage } from './session-console-page.ts';
+import { isWakeApprovalRetryable } from './wake-approval-retry.ts';
+import { writeWakeTargetFile } from './wake-target-file.ts';
 
 const APPROVAL_WAIT_LIMIT = Duration.minutes(10);
 const POLL_INTERVAL = Duration.seconds(2);
 const REQUEST_RETRY_COUNT = 2;
 
-type ApprovalPage = {
-  readonly origin: URL;
-  readonly workspaceId: WorkspaceId;
-  readonly agentId: ManagedAgentId;
-  readonly sessionId: ManagedSessionId;
-  readonly requestId: RoutineId;
-};
-
-function wakeApprovalPage({ origin, workspaceId, agentId, sessionId, requestId }: ApprovalPage): URL {
-  const path = [
-    '',
-    'console',
-    'workspaces',
-    encodeURIComponent(workspaceId),
-    'agents',
-    encodeURIComponent(agentId),
-    'sessions',
-    encodeURIComponent(sessionId),
-  ].join('/');
-
-  const page = new URL(path, origin);
-
-  page.searchParams.set('wakeRequest', requestId);
-
-  return page;
-}
-
-const TRANSIENT_ERROR_FAMILIES: ReadonlySet<ErrorFamily> = new Set([ErrorFamily.Unavailable, ErrorFamily.RateLimited]);
-
-type RetryableFailures = {
-  readonly [T in ClientFailure['_tag']]: (failure: Extract<ClientFailure, Readonly<Record<'_tag', T>>>) => boolean;
-};
-
-const RETRYABLE_FAILURES: Readonly<RetryableFailures> = {
-  OriginUnreachable: () => true,
-  RequestTimedOut: () => true,
-  OperationFailed: ({ family }) => TRANSIENT_ERROR_FAMILIES.has(family),
-  ResponseUnreadable: () => false,
-};
-
 type ExoWakePoll = OperationOutput<typeof catalog.getExoWakeRequest>;
 
+type WakeApprovalFailure = ClientFailure | WakeApprovalDenied | WakeApprovalExpired | WakeGrantDurationMismatched;
+
 type WaitApproval = {
+  readonly grantDays: ExoWakeGrantDays;
   readonly call: OperationCall<'getExoWakeRequest'>;
   readonly request: CallRequest<'getExoWakeRequest'>;
 };
@@ -65,27 +31,47 @@ type WaitApproval = {
 const waitForWakeApproval = Effect.fn('waitForWakeApproval')(function* ({
   call,
   request,
-}: WaitApproval): Effect.fn.Return<void, ClientFailure | WakeApprovalExpired> {
+  grantDays,
+}: WaitApproval): Effect.fn.Return<void, WakeApprovalFailure> {
   const schedule = Schedule.spaced(POLL_INTERVAL);
 
   const pollWakeApproval = Effect.fn('pollWakeApproval')(function* (): Effect.fn.Return<ExoWakePoll, ClientFailure> {
     yield* Effect.sleep(POLL_INTERVAL);
 
     return yield* call(request).pipe(
-      Effect.retry({ schedule, while: (failure) => Match.valueTags(failure, RETRYABLE_FAILURES) }),
+      Effect.retry({ schedule, while: (failure) => isWakeApprovalRetryable({ failure }) }),
     );
   });
 
-  for (
-    let current = yield* pollWakeApproval();
-    current.status !== ExoWakeRequestStatus.Approved;
-    current = yield* pollWakeApproval()
-  ) {
+  for (let current = yield* pollWakeApproval(); ; current = yield* pollWakeApproval()) {
+    if (current.grantDays !== grantDays) {
+      return yield* new WakeGrantDurationMismatched({ requestedDays: grantDays, reportedDays: current.grantDays });
+    }
+
+    if (current.status === ExoWakeRequestStatus.Approved) {
+      return;
+    }
+
+    if (current.status === ExoWakeRequestStatus.Denied) {
+      return yield* new WakeApprovalDenied({});
+    }
+
     if (current.status === ExoWakeRequestStatus.Expired) {
       return yield* new WakeApprovalExpired({});
     }
   }
 });
+
+type WakeGrantTerm = { readonly grantDays: ExoWakeGrantDays };
+type OptionalWakeGrantTerm = Pick<OperationInput<typeof catalog.requestExoWake>, 'grantDays'>;
+
+function wakeGrantRequestTerm({ grantDays }: WakeGrantTerm): OptionalWakeGrantTerm {
+  if (grantDays === EXO_WAKE_SHORT_GRANT_DAYS) {
+    return {};
+  }
+
+  return { grantDays };
+}
 
 type WorkspaceWakeAccess = { readonly workspaceId: WorkspaceId; readonly token: Redacted.Redacted };
 
@@ -96,9 +82,9 @@ export const runWakeAuthorize = Effect.fn('runWakeAuthorize')(function* ({
   selectedWorkspaceId,
   input,
 }: RunInput<'session wake-authorize'>): Effect.fn.Return<CommandResult<'session wake-authorize'>, RunFailure> {
-  const { sessionId } = input;
+  const { sessionId, grantDays = EXO_WAKE_SHORT_GRANT_DAYS } = input;
 
-  const targetFile = yield* checkWakeTargetPath({ targetFile: input.targetFile });
+  const targetFile = yield* checkUnusedPrivateFilePath({ targetFile: input.targetFile });
 
   const random = randomBytes(TOKEN_RANDOM_BYTES);
   const secret = `${TokenPrefix.ExoWake}${random.toString('base64url')}`;
@@ -108,22 +94,31 @@ export const runWakeAuthorize = Effect.fn('runWakeAuthorize')(function* ({
   const authorizeSessionWake = Effect.fn('authorizeSessionWake')(function* ({
     workspaceId,
     token,
-  }: WorkspaceWakeAccess): Effect.fn.Return<WorkspaceId, ClientFailure | WakeApprovalExpired> {
+  }: WorkspaceWakeAccess): Effect.fn.Return<WorkspaceId, WakeApprovalFailure> {
     const requestRetry = Schedule.spaced(POLL_INTERVAL);
+    const request = { workspaceId, sessionId, tokenHash, ...wakeGrantRequestTerm({ grantDays }) };
 
-    const { agentId, requestId, expiresAt } = yield* call({
-      name: 'requestExoWake',
-      input: { workspaceId, sessionId, tokenHash },
-      credential: token,
-    }).pipe(
+    const {
+      agentId,
+      requestId,
+      expiresAt,
+      grantDays: reportedDays,
+    } = yield* call({ name: 'requestExoWake', input: request, credential: token }).pipe(
       Effect.retry({
         schedule: requestRetry,
         times: REQUEST_RETRY_COUNT,
-        while: (failure) => Match.valueTags(failure, RETRYABLE_FAILURES),
+        while: (failure) => isWakeApprovalRetryable({ failure }),
       }),
     );
 
-    const page = wakeApprovalPage({ origin, workspaceId, agentId, sessionId, requestId });
+    if (reportedDays !== grantDays) {
+      return yield* new WakeGrantDurationMismatched({ requestedDays: grantDays, reportedDays });
+    }
+
+    const page = sessionConsolePage({ origin, workspaceId, agentId, sessionId });
+
+    page.searchParams.set('wakeRequest', requestId);
+
     const now = DateTime.nowUnsafe();
     const remainingMs = DateTime.toEpochMillis(expiresAt) - DateTime.toEpochMillis(now);
 
@@ -131,8 +126,11 @@ export const runWakeAuthorize = Effect.fn('runWakeAuthorize')(function* ({
       return yield* new WakeApprovalExpired({});
     }
 
-    writeDiagnostic({ program: PROGRAM, line: `Open ${page.href} and approve the exo wake request` });
-    writeDiagnostic({ program: PROGRAM, line: 'Waiting for browser approval' });
+    writeDiagnostic({
+      program: PROGRAM,
+      line: `Review this ${grantDays}-day wake request on a paired host: mechane session wake-review ${sessionId} ${requestId} --output json`,
+    });
+    writeDiagnostic({ program: PROGRAM, line: `Open ${page.href} to review in the Console instead` });
 
     const maxWaitMs = Duration.toMillis(APPROVAL_WAIT_LIMIT);
     const waitMs = Math.min(remainingMs, maxWaitMs);
@@ -141,6 +139,7 @@ export const runWakeAuthorize = Effect.fn('runWakeAuthorize')(function* ({
 
     yield* waitForWakeApproval({
       call,
+      grantDays,
       request: { name: 'getExoWakeRequest', input: { workspaceId, sessionId, requestId }, credential: token },
     }).pipe(Effect.timeoutOrElse({ duration, orElse: () => Effect.fail(expired) }));
 

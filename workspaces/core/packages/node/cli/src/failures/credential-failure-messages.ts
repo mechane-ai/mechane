@@ -25,6 +25,18 @@ export const CREDENTIAL_FAILURE_MESSAGES: Readonly<FailureMessages<CredentialFai
       message: `the deployment named the approval page ${url.href}, which is not on its origin`,
       next: Option.some('approve nothing there, and check the origin'),
     }),
+  WakeGrantDurationMismatched: ({ _tag, requestedDays, reportedDays }) =>
+    bareMessage({
+      code: _tag,
+      status: ExitStatus.Failed,
+      message: `requested ${requestedDays} days for the wake grant and the deployment reported ${reportedDays} days`,
+    }),
+  WakeApprovalDenied: ({ _tag }) =>
+    bareMessage({
+      code: _tag,
+      status: ExitStatus.ForbiddenOrNotFound,
+      message: 'the owner denied this exo wake request',
+    }),
   WakeApprovalExpired: ({ _tag }) => {
     const next = Option.some('run the command again');
 

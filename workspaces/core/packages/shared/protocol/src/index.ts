@@ -1,11 +1,21 @@
 export {
+  REVIEW_CLIENT_PAIR_DAYS,
+  ReviewClientDecision,
+  ReviewClientPairStatus,
+} from './operations/routines/review-client-operations.ts';
+export {
   Routine,
   RoutineList,
   RoutineInterval,
   RoutineName,
   RoutineInstructions,
 } from './operations/routines/schemas.ts';
-export { ExoWakeRequestStatus } from './operations/routines/exo-wake-operations.ts';
+export {
+  EXO_WAKE_LONG_GRANT_DAYS,
+  EXO_WAKE_SHORT_GRANT_DAYS,
+  ExoWakeGrantDays,
+  ExoWakeRequestStatus,
+} from './operations/routines/exo-wake-operations.ts';
 export { catalog } from './catalog.ts';
 export { findRoute } from './find-route.ts';
 export type { RouteMatch } from './find-route.ts';
@@ -31,6 +41,7 @@ export {
 } from './operations/auth/schemas.ts';
 export {
   EXO_WAKE_TOKEN_PATTERN,
+  REVIEW_CLIENT_TOKEN_PATTERN,
   KeyPurpose,
   PollStatus,
   TOKEN_RANDOM_BYTES,

@@ -8,6 +8,7 @@ import { createManagedFileStore } from './files.ts';
 import { createInstalledCommandAccess } from './installed-command-access.ts';
 import { createInstalledEnvironmentStore } from './installed-environment.ts';
 import { createManagedMemoryStore } from './memory.ts';
+import { createReviewClientPairStore } from './review-client-pairs.ts';
 import { createRoutineStore } from './routines.ts';
 import { createManagedSessionStore } from './sessions.ts';
 import { createSharingStore } from './sharing-grants.ts';
@@ -27,6 +28,7 @@ export function createManagedCatalog(context: StoreContext, keyring: CredentialK
     files: createManagedFileStore(context),
     routines: createRoutineStore(context),
     exoWakes: createExoWakeStore(context),
+    reviewClientPairs: createReviewClientPairStore(context),
     exoWakeRequests: createExoWakeRequestStore(context),
     sessions: createManagedSessionStore(context, keyring),
     worker: createManagedWorkerStore(context),

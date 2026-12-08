@@ -5,6 +5,7 @@ import { isInstallationAdministrator } from './auth/admission.ts';
 import type { AuthenticationConfiguration } from './auth/configuration.ts';
 import { createAuthOperations } from './auth/operations.ts';
 import { createConfigurationOperations } from './configuration/configuration.ts';
+import { createReviewClientOperations } from './configuration/review-client.ts';
 import type { ConfigurationOperationsInput } from './configuration/types.ts';
 import { createSharingOperations } from './sharing/operations.ts';
 import type { NamedOperationContext, OperationHandlers } from './types.ts';
@@ -24,6 +25,7 @@ export function createOperationExecutor(options: OperationExecutorOptions) {
 
   const handlers: OperationHandlers = {
     ...createSharingOperations({ store, authentication }),
+    ...createReviewClientOperations({ store, authentication }),
     ...createAuthOperations({ store, configuration: authentication }),
     ...createConfigurationOperations({
       deliverRoutine: options.deliverRoutine,

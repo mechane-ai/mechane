@@ -28,7 +28,8 @@ type WirePart = { readonly schema: Schema.Constraint; readonly path: string };
 type PropertyEntry = readonly [key: string, property: unknown];
 
 /** A property that holds one value, which names a union's variant. */
-type Discriminator = { readonly key: string; readonly value: string };
+type EnumMember = JsonSchemaNode['enum'][number];
+type Discriminator = { readonly key: string; readonly value: EnumMember };
 
 /** A decoded node, its document's definitions, and the entry it stands at, such as `GET /api/v1/keys output.keys[]`. */
 type NodeNamesInput = {
@@ -57,7 +58,7 @@ type PropertyNamesInput = {
   readonly discriminators: ReadonlyArray<string>;
 };
 
-type MemberNamesInput = { readonly values: ReadonlyArray<string>; readonly path: string };
+type MemberNamesInput = { readonly values: ReadonlyArray<EnumMember>; readonly path: string };
 
 /**
  * Every field and closed-set member of each operation's query, body and output under its method and path, and of the
@@ -198,7 +199,10 @@ function propertyNames({ node, definitions, path, discriminators }: PropertyName
 
 /** Each value of a closed set as a member under its field. */
 function memberNames({ values, path }: MemberNamesInput): ReadonlyArray<FieldEntry> {
-  const memberEntry: (value: string) => FieldEntry = (value) => ({ kind: WireKind.Members, entry: `${path}=${value}` });
+  const memberEntry: (value: EnumMember) => FieldEntry = (value) => ({
+    kind: WireKind.Members,
+    entry: `${path}=${value}`,
+  });
 
   return values.map(memberEntry);
 }

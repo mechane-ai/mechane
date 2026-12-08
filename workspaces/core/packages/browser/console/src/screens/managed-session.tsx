@@ -29,6 +29,7 @@ import { ArchiveManagedResource } from './archive-managed-resource.tsx';
 import { ExoWakeApproval } from './exo-wake-approval.tsx';
 import { ExoWakeCredentials } from './exo-wake-credentials.tsx';
 import { ManagedSessionEvidence } from './managed-evidence.tsx';
+import { WakeReviewPair } from './wake-review-pair.tsx';
 
 const interruptibleStatuses: ReadonlySet<ManagedSession['status']> = new Set(['running', 'rescheduling']);
 
@@ -59,7 +60,9 @@ export function ManagedSessionScreen(props: SessionScreenProps): ReactNode {
 
   const agentName = session?.agentName ?? 'Agent';
   const wakeRequest = props.location.wakeRequest;
-  const canReviewWake = wakeRequest !== undefined && data.workspace.role === MembershipRole.Owner;
+  const wakeReviewPair = props.location.wakeReviewPair;
+  const isOwner = data.workspace.role === MembershipRole.Owner;
+  const canReviewWake = wakeRequest !== undefined && isOwner;
 
   return (
     <PageLayout
@@ -92,6 +95,20 @@ export function ManagedSessionScreen(props: SessionScreenProps): ReactNode {
             {wakeRequest !== undefined && !canReviewWake && (
               <ReadingColumn>
                 <FormStatus status="error" message="A workspace owner must approve requests to wake this session." />
+              </ReadingColumn>
+            )}
+            {wakeReviewPair !== undefined && isOwner && (
+              <WakeReviewPair
+                key={wakeReviewPair}
+                data={data}
+                session={value}
+                pairId={wakeReviewPair}
+                close={() => navigate({ workspace, agent: agentId, session: sessionId })}
+              />
+            )}
+            {wakeReviewPair !== undefined && !isOwner && (
+              <ReadingColumn>
+                <FormStatus status="error" message="A workspace owner must pair a review client for this session." />
               </ReadingColumn>
             )}
             <SessionDetail {...props} session={value} />

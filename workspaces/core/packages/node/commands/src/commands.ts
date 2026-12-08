@@ -4,6 +4,7 @@ import { KEY_COMMANDS } from './declarations/access/key-commands.ts';
 import { ROUTINE_COMMANDS } from './declarations/access/routine-commands.ts';
 import { SERVICE_PRINCIPAL_COMMANDS } from './declarations/access/service-principal-commands.ts';
 import { SESSION_WAKE_COMMANDS } from './declarations/access/session-wake-commands.ts';
+import { SESSION_WAKE_REVIEW_COMMANDS } from './declarations/access/session-wake-review-commands.ts';
 import { WORKSPACE_COMMANDS } from './declarations/access/workspace-commands.ts';
 import { WORKSPACE_POLICY_COMMANDS } from './declarations/access/workspace-policy-commands.ts';
 import { DEPLOYMENT_COMMANDS } from './declarations/deployment-commands.ts';
@@ -17,6 +18,7 @@ import type { CommandDeclaration } from './types.ts';
 export const COMMANDS = {
   ...ROUTINE_COMMANDS,
   ...SESSION_WAKE_COMMANDS,
+  ...SESSION_WAKE_REVIEW_COMMANDS,
   ...AGENT_POLICY_COMMANDS,
   ...EXECUTION_ACCESS_COMMANDS,
   ...CREDENTIAL_COMMANDS,

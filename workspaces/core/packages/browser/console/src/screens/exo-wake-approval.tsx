@@ -5,6 +5,7 @@ import { FormStatus } from '@mechane-ai/elements/forms';
 import { PageSection, ReadingColumn } from '@mechane-ai/elements/layout';
 import type { ConsoleData, ManagedSession } from '@mechane/console-data';
 import { ConsoleTimestamp } from '@mechane/console-views';
+import type { ExoWakeGrantDays } from '@mechane/protocol';
 import { ManagedAgentId, ManagedSessionId } from '@mechane/records';
 import type { RoutineId } from '@mechane/records';
 import { useMemo } from 'react';
@@ -44,10 +45,10 @@ export function ExoWakeApproval({ data, session, agentId, requestId, close }: Ap
     await data.refresh(request);
   }
 
-  function approve(): void {
+  function approve(grantDays: ExoWakeGrantDays): void {
     command.run('approve', async () => {
       try {
-        return await data.routines.approveWakeRequest(target);
+        return await data.routines.approveWakeRequest({ ...target, grantDays });
       } finally {
         await Promise.allSettled([reload()]);
       }
@@ -62,8 +63,8 @@ export function ExoWakeApproval({ data, session, agentId, requestId, close }: Ap
             {(wake) => (
               <Stack>
                 <Muted>
-                  Compare this request ID with the one in the CLI. Approval lets exo wake this exact session for 90
-                  days. Manage or revoke the grant from exo Work access on this session.
+                  Compare this request ID with the one in the CLI. Approval lets exo wake this exact session. Manage or
+                  revoke the grant from exo Work access on this session.
                 </Muted>
                 <Details
                   items={[
@@ -72,11 +73,15 @@ export function ExoWakeApproval({ data, session, agentId, requestId, close }: Ap
                     { label: 'Agent', value: session.agentName },
                     { label: 'Session ID', value: sessionId },
                     { label: 'Request ID', value: requestId },
+                    { label: 'Grant duration', value: `${wake.grantDays} days` },
                     { label: 'Approve before', value: <ConsoleTimestamp value={wake.expiresAt} /> },
                   ]}
                 />
                 {wake.status === 'approved' && (
                   <output>Wake access approved. Return to the CLI to finish configuring the work item.</output>
+                )}
+                {wake.status === 'denied' && (
+                  <output>The owner denied this wake request. Start a new request from the CLI.</output>
                 )}
                 {wake.status === 'expired' && <Muted>This request expired. Start a new request from the CLI.</Muted>}
                 {wake.status === 'pending' && !isLive && (
@@ -86,7 +91,7 @@ export function ExoWakeApproval({ data, session, agentId, requestId, close }: Ap
                 {wake.status === 'pending' && (
                   <Row>
                     <Button
-                      onClick={approve}
+                      onClick={() => approve(wake.grantDays)}
                       variant="solid"
                       disabled={!canApprove}
                       isPending={isPending}

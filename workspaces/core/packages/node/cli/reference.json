@@ -1,7 +1,7 @@
 {
   "schema_version": 4,
   "program": "mechane",
-  "release": "0.33.115",
+  "release": "0.33.116",
   "flags": [
     {
       "name": "origin",
@@ -182,6 +182,12 @@
       ],
       "flags": [
         {
+          "name": "grant-days",
+          "kind": "text",
+          "summary": "wake grant duration in days, 90 (default) or 1095",
+          "required": false
+        },
+        {
           "name": "target-file",
           "kind": "text",
           "summary": "new private file for exo work create --wake-target @file",
@@ -192,6 +198,88 @@
         {
           "name": "session-id",
           "summary": "the managed session to wake"
+        }
+      ]
+    },
+    {
+      "name": "session wake-review-pair",
+      "summary": "pair this chat host with one managed session through browser approval",
+      "shape": "document",
+      "operations": [
+        "listWorkspaces",
+        "startReviewClientPair",
+        "pollReviewClientPair"
+      ],
+      "flags": [
+        {
+          "name": "review-file",
+          "kind": "text",
+          "summary": "private review profile file (defaults to the session profile)",
+          "required": false
+        }
+      ],
+      "arguments": [
+        {
+          "name": "session-id",
+          "summary": "the managed session assigned to this review client"
+        }
+      ]
+    },
+    {
+      "name": "session wake-review",
+      "summary": "read the exact wake request using the paired review profile",
+      "shape": "document",
+      "operations": [
+        "getReviewClientRequest"
+      ],
+      "flags": [
+        {
+          "name": "review-file",
+          "kind": "text",
+          "summary": "private review profile file (defaults to the session profile)",
+          "required": false
+        }
+      ],
+      "arguments": [
+        {
+          "name": "session-id",
+          "summary": "the managed session assigned to this review client"
+        },
+        {
+          "name": "request-id",
+          "summary": "the exact wake authorization request to review"
+        }
+      ]
+    },
+    {
+      "name": "session wake-decide",
+      "summary": "relay the owner’s explicit chat choice for the wake request using its review handle on stdin",
+      "shape": "document",
+      "operations": [
+        "decideReviewClientRequest"
+      ],
+      "flags": [
+        {
+          "name": "review-file",
+          "kind": "text",
+          "summary": "private review profile file (defaults to the session profile)",
+          "required": false
+        },
+        {
+          "name": "decision",
+          "kind": "text",
+          "summary": "the owner’s choice (approve or deny)",
+          "required": true
+        }
+      ],
+      "arguments": [
+        {
+          "name": "session-id",
+          "summary": "the managed session assigned to this review client"
+        },
+        {
+          "name": "request-id",
+          "summary": "the exact wake authorization request to review"
         }
       ]
     },
@@ -802,7 +890,9 @@
     "SavedLoginMissing",
     "VerificationUrlMismatched",
     "ApprovalTimedOut",
+    "WakeApprovalDenied",
     "WakeApprovalExpired",
+    "WakeGrantDurationMismatched",
     "ReleaseStampMissing",
     "TargetUnpublished",
     "BinaryMismatched",

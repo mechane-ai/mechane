@@ -26,3 +26,24 @@ CREATE TRIGGER expire_removed_owner_exo_wake_requests AFTER DELETE ON mechane.me
   FOR EACH ROW WHEN (OLD.role='owner') EXECUTE FUNCTION mechane.expire_exo_wake_requests();
 CREATE TRIGGER expire_demoted_owner_exo_wake_requests AFTER UPDATE OF role ON mechane.memberships
   FOR EACH ROW WHEN (OLD.role='owner' AND NEW.role<>'owner') EXECUTE FUNCTION mechane.expire_exo_wake_requests();`;
+
+// Existing rows take the short term without rewriting stored requests, grants, or expiration times.
+export const exoWakeGrantDaysMigrationSql = `
+ALTER TABLE mechane.exo_wake_requests
+  ADD COLUMN grant_days integer NOT NULL DEFAULT 90 CHECK (grant_days IN (90,1095));
+ALTER TABLE mechane.exo_wake_grants
+  ADD COLUMN grant_days integer NOT NULL DEFAULT 90 CHECK (grant_days IN (90,1095));
+
+-- A previous Worker still inserts the 90-day default. Reject it for a longer request
+-- so its approval transaction rolls back instead of consuming the request at the wrong term.
+CREATE FUNCTION mechane.check_exo_wake_grant_days() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF EXISTS (
+    SELECT 1 FROM mechane.exo_wake_requests r WHERE r.id=NEW.id AND r.grant_days<>NEW.grant_days
+  ) THEN
+    RAISE EXCEPTION 'The wake grant duration must match its approval request';
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER check_exo_wake_grant_days BEFORE INSERT ON mechane.exo_wake_grants
+  FOR EACH ROW EXECUTE FUNCTION mechane.check_exo_wake_grant_days();`;

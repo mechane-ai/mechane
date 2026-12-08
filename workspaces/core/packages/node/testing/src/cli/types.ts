@@ -8,6 +8,7 @@ export type CliInput = {
   readonly account: CliAccount;
   readonly args: ReadonlyArray<string>;
   readonly environment?: Readonly<Record<string, string>>;
+  readonly inputText?: string;
 };
 
 export type CliResult = {

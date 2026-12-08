@@ -1,7 +1,11 @@
+import { ExoWakeGrantDays } from '@mechane/protocol';
 import { ManagedSessionId, renamedWireStruct } from '@mechane/records';
 import { Schema } from 'effect';
 import { CommandShape, FlagKind } from '../../constants.ts';
 import type { CommandDeclaration } from '../../types.ts';
+
+const GrantDaysFromArgument = Schema.NumberFromString.pipe(Schema.decodeTo(ExoWakeGrantDays));
+const OptionalGrantDays = Schema.optionalKey(GrantDaysFromArgument);
 
 export const SESSION_WAKE_COMMANDS = {
   'session wake-authorize': {
@@ -10,11 +14,12 @@ export const SESSION_WAKE_COMMANDS = {
     operations: ['listWorkspaces', 'requestExoWake', 'getExoWakeRequest'],
     arguments: [{ name: 'session-id', summary: 'the managed session to wake' }],
     flags: {
+      'grant-days': { kind: FlagKind.Text, summary: 'wake grant duration in days, 90 (default) or 1095' },
       'target-file': { kind: FlagKind.Text, summary: 'new private file for exo work create --wake-target @file' },
     },
     input: renamedWireStruct({
-      fields: { sessionId: ManagedSessionId, targetFile: Schema.NonEmptyString },
-      renames: { sessionId: 'session-id', targetFile: 'target-file' },
+      fields: { sessionId: ManagedSessionId, targetFile: Schema.NonEmptyString, grantDays: OptionalGrantDays },
+      renames: { sessionId: 'session-id', targetFile: 'target-file', grantDays: 'grant-days' },
     }),
   },
 } as const satisfies Readonly<Record<string, CommandDeclaration>>;

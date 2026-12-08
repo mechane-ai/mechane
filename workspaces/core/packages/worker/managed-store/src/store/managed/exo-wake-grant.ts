@@ -1,13 +1,19 @@
 import { lockWorkspaceAuthority } from '@mechane/authority-store';
 import type { StoreContext, WorkspaceActor } from '@mechane/authority-store';
 import { RequestConflict, RequestInvalid, WorkspaceSuspended } from '@mechane/protocol';
+import type { ExoWakeGrantDays } from '@mechane/protocol';
 import { WorkspaceId } from '@mechane/records';
 import { findSession } from './session-records.ts';
 
 const ACTIVE_WAKE_GRANT_MAX_ROWS = 20;
 
 export type WakeOwnerTarget = WorkspaceActor & { readonly sessionId: string };
-type Grant = WakeOwnerTarget & { readonly grantId: string; readonly tokenHash: string };
+
+type Grant = WakeOwnerTarget & {
+  readonly grantId: string;
+  readonly tokenHash: string;
+  readonly grantDays: ExoWakeGrantDays;
+};
 
 export async function lockWakeOwnerSession(context: StoreContext, input: WakeOwnerTarget) {
   await lockWorkspaceAuthority({ ...input, context, isOwnerRequired: true });
@@ -46,9 +52,10 @@ export async function insertWakeGrant(context: StoreContext, input: Grant) {
   }
 
   const result = await context.client.query<{ readonly expires_at: string }>(
-    `INSERT INTO mechane.exo_wake_grants (workspace_id,id,session_id,issuer_id,token_hash)
-     VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING expires_at::text`,
-    [input.workspaceId, input.grantId, input.sessionId, input.principalId, input.tokenHash],
+    `INSERT INTO mechane.exo_wake_grants (workspace_id,id,session_id,issuer_id,token_hash,grant_days,expires_at)
+     VALUES($1,$2,$3,$4,$5,$6,clock_timestamp()+($6::integer * interval '24 hours'))
+     ON CONFLICT DO NOTHING RETURNING expires_at::text`,
+    [input.workspaceId, input.grantId, input.sessionId, input.principalId, input.tokenHash, input.grantDays],
   );
 
   const row = result.rows[0];

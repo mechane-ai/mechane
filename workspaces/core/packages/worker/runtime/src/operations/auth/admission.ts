@@ -43,7 +43,11 @@ export function isIdentityAllowed(
   return allowed.some((entry) => entry.subject === identity.subject);
 }
 
-async function requireIdentityAdmission({ store, configuration, principalId }: IdentityAdmission): Promise<void> {
+export async function requireIdentityAdmission({
+  store,
+  configuration,
+  principalId,
+}: IdentityAdmission): Promise<void> {
   const identities = await store.auth.principalIdentities({ principalId });
 
   if (!identities.some((identity) => isIdentityAllowed(identity, configuration.allowedIdentities))) {

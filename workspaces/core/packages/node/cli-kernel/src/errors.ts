@@ -145,6 +145,14 @@ export class ApprovalTimedOut extends Schema.TaggedError<ApprovalTimedOut>()('Ap
 
 export class WakeApprovalExpired extends Schema.TaggedError<WakeApprovalExpired>()('WakeApprovalExpired', {}) {}
 
+/** The owner denied this wake request in the paired review client. */
+export class WakeApprovalDenied extends Schema.TaggedError<WakeApprovalDenied>()('WakeApprovalDenied', {}) {}
+
+export class WakeGrantDurationMismatched extends Schema.TaggedError<WakeGrantDurationMismatched>()(
+  'WakeGrantDurationMismatched',
+  { requestedDays: Schema.Int, reportedDays: Schema.Int },
+) {}
+
 /**
  * A step on a private file or folder of the CLI failed at the path it touched. Its reason is the system's text, or the
  * CLI's own for a saved login that does not decode, since the decoder's text could quote its key.

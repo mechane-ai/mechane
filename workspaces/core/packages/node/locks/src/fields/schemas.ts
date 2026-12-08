@@ -20,7 +20,9 @@ export const JsonSchemaNode = Schema.Struct({
   /** Absent, and so empty, unless the node is a union, such as a nullable value or a closed set read tolerantly. */
   anyOf: Schema.Array(Schema.Unknown).pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
   /** Absent, and so empty, unless the node is a literal or a closed set. */
-  enum: Schema.Array(Schema.String).pipe(Schema.withDecodingDefaultKey(Effect.succeed([]))),
+  enum: Schema.Array(Schema.Union([Schema.String, Schema.Number])).pipe(
+    Schema.withDecodingDefaultKey(Effect.succeed([])),
+  ),
   /** Absent for a union or a reference, which has no type of its own. */
   type: Schema.OptionFromOptionalKey(Schema.String),
   /** Absent unless the node is an array. */

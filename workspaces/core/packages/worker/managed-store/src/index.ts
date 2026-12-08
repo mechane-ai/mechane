@@ -21,5 +21,6 @@ export { workerSessionSkills } from './store/managed/skill-mounts.ts';
 export { skillMigrationSql } from './store/managed/skill-schema.ts';
 export { vaultMigrationSql } from './store/managed/vault-migration.ts';
 export { workerMigrationSql } from './store/managed/work-schema.ts';
-export { exoWakeRequestMigrationSql } from './store/managed/exo-wake-request-schema.ts';
+export { exoWakeGrantDaysMigrationSql, exoWakeRequestMigrationSql } from './store/managed/exo-wake-request-schema.ts';
+export { reviewClientMigrationSql } from './store/managed/review-client-schema.ts';
 export { exoWakeMigrationSql } from './store/managed/exo-wake-schema.ts';
