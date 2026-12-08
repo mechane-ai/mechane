@@ -4,12 +4,12 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { ScatterPlot } from '../../../charts/src/cartesian/index.ts';
 import { SparkCell } from '../../../charts/src/cells/index.ts';
+import { ChartGrid } from '../../../charts/src/index.ts';
 import { Metric, MetricGrid } from '../../../collections/src/index.ts';
 import { TextMatch } from '../../../content/src/index.ts';
 import { Stack, Text } from '../../../core/src/index.ts';
 import { fromText, TokenInput } from '../../../forms/src/index.ts';
 import { colors, spacing } from '../../../foundations/src/tokens.stylex.ts';
-import { FigureGrid } from '../../../layout/src/index.ts';
 import { FindingCard } from './finding-card.tsx';
 import { MilestonePath } from './milestone-path.tsx';
 import type { ResearchMilestone } from './milestone-path.tsx';
@@ -199,7 +199,7 @@ function ResearchWorkspaceStory(): ReactNode {
         />
       </MetricGrid>
 
-      <FigureGrid layout="hero-aside">
+      <ChartGrid layout="hero-aside">
         <ScatterPlot
           title="Generalization: dev_fast vs unseen OOS"
           description="Arms above or on the dashed diagonal transfer cleanly to unseen questions."
@@ -218,7 +218,7 @@ function ResearchWorkspaceStory(): ReactNode {
           labeledIds={['starter', 'pmi', 'w1', 'w2']}
         />
         <WorkHeartbeat reports={syntheticWork} locale={LOCALE} />
-      </FigureGrid>
+      </ChartGrid>
 
       <MilestonePath
         title="Research progression & falsified levers"
@@ -243,7 +243,7 @@ function ResearchWorkspaceStory(): ReactNode {
         onFilterChange={setFilter}
       />
 
-      <FigureGrid layout="2-up">
+      <ChartGrid layout="2-up">
         <FindingCard
           title="Partial-Coda de-rotates core loop states"
           index="A"
@@ -294,7 +294,7 @@ function ResearchWorkspaceStory(): ReactNode {
             <TokenInput.Editor aria-label="Board labels" placeholder="Add k=v labels…" />
           </TokenInput.Root>
         </Stack>
-      </FigureGrid>
+      </ChartGrid>
     </div>
   );
 }

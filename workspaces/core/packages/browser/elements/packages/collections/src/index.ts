@@ -1,19 +1,16 @@
-export type { CollectionPageProps, CollectionRead, CollectionSectionProps } from './collection-page.tsx';
+export type {
+  CollectionBack,
+  CollectionPageProps,
+  CollectionRead,
+  CollectionReadInput,
+  CollectionSectionProps,
+} from './collection-page.tsx';
 export { CollectionPage, CollectionSection } from './collection-page.tsx';
 export { tableColumns } from './columns.tsx';
-export type {
-  FilterChip,
-  FilterChipsProps,
-  FilterRemoveDetails,
-  DisplayOption,
-  DisplayOptionsProps,
-  CollectionPaginationProps,
-} from './collection-controls.tsx';
-export { FilterChips, DisplayOptions, CollectionPagination } from './collection-controls.tsx';
 export type { DataTableColumn, DataTableColumnLayout, DataTableColumnRole } from './data-table-layout.tsx';
 export type { DataTableWindow } from './data-table-rows.tsx';
-export type { DataTableTextProps, DataTableTextPlaceholderProps } from './data-table-text.tsx';
-export { DataTableText, DataTableTextPlaceholder } from './data-table-text.tsx';
+export type { DataTableTextProps } from './data-table-text.tsx';
+export { DataTableText } from './data-table-text.tsx';
 export type { DataTableRowAction } from './data-table-trigger.tsx';
 export type { DataTablePlaceholderProps, DataTableProps, StaticTableQuery } from './data-table.tsx';
 export { DataTable, DataTablePlaceholder } from './data-table.tsx';
@@ -26,11 +23,7 @@ export type {
 } from './card-columns-model.ts';
 export type { CardColumnsProps } from './card-columns.tsx';
 export { CardColumns } from './card-columns.tsx';
-export type { CollectionEndProps, CollectionScrollProps } from './collection-scroll.tsx';
-export { CollectionEnd, CollectionScroll } from './collection-scroll.tsx';
-export type { InspectorProps } from './inspector.tsx';
-export { Inspector, Details } from './inspector.tsx';
-export { ListFooter } from './list-footer.tsx';
+export { Details } from './inspector.tsx';
 export { MetricGrid, Metric } from './metrics.tsx';
 export type { MetricChange, MetricGridProps, MetricProps } from './metrics.tsx';
 export type { TimestampProps } from './timestamp.tsx';

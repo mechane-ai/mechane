@@ -12,11 +12,54 @@ import { tutorTools } from '../../../packages/teaching/src/agent/tutor-tools.ts'
 import { answerSources, articleOutline } from '../../../packages/teaching/src/article/article-outline.ts';
 import { CountingCards, countingEssay, countingLesson } from '../../../recipes/counting-cards.tsx';
 
+const styles = stylex.create({
+  page: {
+    boxSizing: 'border-box',
+    maxWidth: 1200,
+    marginInline: 'auto',
+    paddingBlock: spacing.xxl,
+    paddingInline: spacing.lg,
+  },
+  panel: {
+    display: 'grid',
+    gap: spacing.md,
+    maxWidth: 720,
+    marginBlockStart: spacing.xxl,
+    padding: spacing.lg,
+    borderWidth: 1,
+    borderStyle: 'solid',
+    borderColor: colors.line,
+    borderRadius: radii.md,
+    color: colors.ink,
+    fontFamily: typography.fontFamily,
+  },
+  buttons: { display: 'flex', flexWrap: 'wrap', gap: spacing.sm },
+  line: { margin: 0, fontSize: typography.bodySize, lineHeight: typography.bodyLineHeight },
+  output: {
+    margin: 0,
+    padding: spacing.md,
+    maxHeight: 220,
+    overflow: 'auto',
+    backgroundColor: colors.canvas,
+    borderRadius: radii.md,
+    fontSize: typography.captionSize,
+    whiteSpace: 'pre-wrap',
+    overflowWrap: 'anywhere',
+  },
+});
+
 const meta = {
   title: 'Recipes/Counting Cards',
   component: CountingCards,
   tags: ['autodocs', 'manifest'],
   parameters: { layout: 'fullscreen' },
+  decorators: [
+    (Story) => (
+      <main {...stylex.props(styles.page)}>
+        <Story />
+      </main>
+    ),
+  ],
 } satisfies Meta<typeof CountingCards>;
 
 export default meta;
@@ -48,36 +91,6 @@ const tour: LessonTour = [
 
 /** The value each prediction takes its answer from, read from the essay's markup. */
 const answers = answerSources(articleOutline(countingEssay));
-
-const styles = stylex.create({
-  panel: {
-    display: 'grid',
-    gap: spacing.md,
-    maxWidth: 720,
-    marginInline: spacing.lg,
-    marginBlockEnd: spacing.xxl,
-    padding: spacing.lg,
-    borderWidth: 1,
-    borderStyle: 'solid',
-    borderColor: colors.line,
-    borderRadius: radii.md,
-    color: colors.ink,
-    fontFamily: typography.fontFamily,
-  },
-  buttons: { display: 'flex', flexWrap: 'wrap', gap: spacing.sm },
-  line: { margin: 0, fontSize: typography.bodySize, lineHeight: typography.bodyLineHeight },
-  output: {
-    margin: 0,
-    padding: spacing.md,
-    maxHeight: 220,
-    overflow: 'auto',
-    backgroundColor: colors.canvas,
-    borderRadius: radii.md,
-    fontSize: typography.captionSize,
-    whiteSpace: 'pre-wrap',
-    overflowWrap: 'anywhere',
-  },
-});
 
 /** The tool calls a tutor might make here: where the reader is, a param change and a state. */
 const calls = [

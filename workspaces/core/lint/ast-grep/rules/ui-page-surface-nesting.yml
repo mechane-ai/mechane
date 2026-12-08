@@ -7,7 +7,7 @@ utils:
   inset-export:
     regex: ^(PageInset|UnsafePageInset|ReadingColumn)$
   surface-export:
-    regex: ^(WorkspacePage|PageLayout|UnsafePageLayout|PageSection|UnsafePageSection|CollectionLayout|UnsafeCollectionLayout|CollectionPage|CollectionSection|Workbench|AppShell)$
+    regex: ^(WorkspacePage|PageLayout|UnsafePageLayout|PageSection|UnsafePageSection|CollectionLayout|UnsafeCollectionLayout|CollectionPage|CollectionSection|Workbench|WorkbenchPage|FocusPage|AppShell)$
   elements-entry:
     regex: ^['"]@mechane-ai/elements/(layout|collections|unsafe)['"]$
   elements-import:

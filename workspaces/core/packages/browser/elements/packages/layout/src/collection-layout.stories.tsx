@@ -9,7 +9,8 @@ import type { DataTableColumn } from '../../collections/src/index.ts';
 import { TableQueryFrame, useLocalTableQuery } from '../../collections/src/table-query.tsx';
 import { useCollectionControls } from '../../collections/src/use-collection-controls.tsx';
 import { Button } from '../../core/src/index.ts';
-import { AsyncRegion, EmptyState, Meter } from '../../feedback/src/index.ts';
+import { AsyncRegion } from '../../feedback/src/async-region.tsx';
+import { EmptyState, Meter } from '../../feedback/src/index.ts';
 import { CollectionLayout } from './collection-layout.tsx';
 import { PageSection } from './page-layout.tsx';
 

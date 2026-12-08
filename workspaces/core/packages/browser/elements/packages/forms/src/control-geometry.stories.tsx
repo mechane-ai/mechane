@@ -4,7 +4,7 @@ import { ChevronDown, Settings } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { Button, IconButton, Row, Stack } from '../../core/src/index.ts';
 import type { ControlDensity } from '../../core/src/index.ts';
-import { ButtonPlaceholder, FieldPlaceholder } from '../../feedback/src/index.ts';
+import { ButtonPlaceholder, FieldPlaceholder } from '../../feedback/src/control-placeholders.tsx';
 import { spacing } from '../../foundations/src/tokens.stylex.ts';
 import { Combobox } from './combobox.tsx';
 import { FilePicker } from './file-picker.tsx';

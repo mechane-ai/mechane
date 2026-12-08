@@ -1,7 +1,7 @@
 import * as stylex from '@stylexjs/stylex';
 import { Children } from 'react';
 import type { ReactNode } from 'react';
-import { SkeletonText } from '../../feedback/src/index.ts';
+import { SkeletonText } from '../../feedback/src/skeleton.tsx';
 import { tableStyles as styles } from './data-table-styles.ts';
 
 export type DataTableTextProps = {

@@ -2,6 +2,166 @@
 
 Newest first. Each section lists what an application must change, then what it may adopt.
 
+## 0.90.0
+
+Elements consolidates page composition around closed archetypes (`WorkspacePage`, `RecordPage.View`, `WorkbenchPage`,
+`CollectionPage`, `CollectionSection`, `FocusPage`), introduces `Freshness`, `ConfirmDialog`, `LinkCard`, and
+`ActionCallout`, expands `ChartGrid` and `tableColumns`, demotes 24 low-level/compound primitives to
+`@mechane-ai/elements/unsafe`, and upgrades `mechane-elements-check` to an `oxc-parser` AST analyzer with 11 semantic
+rules alongside synchronous `verifyMechaneDocument` for Vitest/JSDOM.
+
+### Breaking changes
+
+- **Demoted 24 low-level/compound exports to `@mechane-ai/elements/unsafe`.** Each JSX component in `/unsafe` requires a
+  concrete `reason` prop (at least 10 characters, non-trivial).
+
+  | Previous entry | Removed export                                                                                                                                   | Preferred replacement                                                                                                                             | Escape hatch (`@mechane-ai/elements/unsafe`)                                                                                                                                                          |
+  | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+  | `/layout`      | `RecordPage.Layout`, `Body`, `Content`, `Header`, `Aside`                                                                                        | `RecordPage.View` (`read`, `hero`, `aside`, `actions`, `status`, `freshness`, `tabs`, `route-tabs`)                                               | `UnsafeRecordPage`                                                                                                                                                                                    |
+  | `/layout`      | `FigureGrid`                                                                                                                                     | `ChartGrid` from `/charts` (`layout="auto" \| "2-up" \| "hero-aside" \| "3-up"`, `title`)                                                         | `UnsafeFigureGrid` (`reason`)                                                                                                                                                                         |
+  | `/layout`      | `Resizable`, `ViewStack`                                                                                                                         | `Workbench` / `WorkbenchPage`, `WorkspacePage` `tabs` / `route-tabs`                                                                              | `UnsafeResizable`, `UnsafeViewStack` (`reason`)                                                                                                                                                       |
+  | `/navigation`  | `ContentTabs`                                                                                                                                    | `RecordPage.View` (`tabs` / `route-tabs`) or `WorkspacePage` (`tabs` / `route-tabs`)                                                              | `UnsafeContentTabs` (`reason`)                                                                                                                                                                        |
+  | `/collections` | `Inspector`                                                                                                                                      | `WorkbenchPage` / `Workbench` (`inspector` slot) or full-page `RecordPage.View`                                                                   | `UnsafeInspector` (`reason`)                                                                                                                                                                          |
+  | `/collections` | `CollectionFilterChips`, `DisplayOptions`, `CollectionPagination`, `CollectionScroll`, `CollectionEnd`, `ListFooter`, `DataTableTextPlaceholder` | `CollectionPage` / `CollectionSection` (`pagination`, `endContent`, `window`), `DataTablePlaceholder`                                             | `UnsafeCollectionFilterChips`, `UnsafeDisplayOptions`, `UnsafeCollectionPagination`, `UnsafeCollectionScroll`, `UnsafeCollectionEnd`, `UnsafeListFooter`, `UnsafeDataTableTextPlaceholder` (`reason`) |
+  | `/collections` | `FilterChips` (colliding re-export)                                                                                                              | `FilterChips` from `@mechane-ai/elements` (root)                                                                                                  | —                                                                                                                                                                                                     |
+  | `/feedback`    | `AsyncRegion`, `ContentReveal`, `Skeleton`, `SkeletonText`, `Spinner`, `ButtonPlaceholder`, `FieldPlaceholder`                                   | `ReadView` / `ReadState<T>`, `WorkspacePagePlaceholder`, `ChartPlaceholder`, `DataTablePlaceholder`, `Metric isLoading`, `RecordPage.View` `read` | `UnsafeAsyncRegion`, `UnsafeContentReveal`, `UnsafeSkeleton`, `UnsafeSkeletonText`, `UnsafeSpinner`, `UnsafeButtonPlaceholder`, `UnsafeFieldPlaceholder` (`reason`)                                   |
+  | `.` (root)     | `Columns`, `Prose`, `IconLink`                                                                                                                   | `ChartGrid`, `MetricGrid`, `ReadingColumn`, `LinkCard`, `RouteLink`, `PageAction` (`navigate`)                                                    | `UnsafeColumns`, `UnsafeProse`, `UnsafeIconLink` (`reason`)                                                                                                                                           |
+  | `.` (root)     | `PanelProps`, `SectionHeadingProps` (orphaned types)                                                                                             | `UnsafePanelProps`, `UnsafeSectionHeadingProps` from `/unsafe`                                                                                    | `UnsafePanelProps`, `UnsafeSectionHeadingProps`                                                                                                                                                       |
+  | `/forms`       | `Select`                                                                                                                                         | `SelectControl` (finite strings) or `Combobox` (searchable / large sets)                                                                          | `UnsafeSelect`                                                                                                                                                                                        |
+
+- **Typed `actions` on `CollectionPage` and `CollectionSection`.** Untyped `actions?: ReactNode` was removed. Pass a
+  single `action?: PageAction` or a bounded 1–3 tuple `actions?: PageActions`, plus `status`, `freshness`, and
+  `selectionActions`.
+- **Compile-time `NonRefreshLabel` ban on `PageAction`.** Labels beginning with `Refresh`, `Reload`, or `Refetch` (up to
+  2 words) are now rejected at compile time in addition to runtime assertions and `mechane-elements-check`. Use
+  `Freshness` (`freshness` prop) for live status and stale/offline `Retry`.
+
+### Migration snippets
+
+```tsx
+// Before: RecordPage compound parts + manual AsyncRegion
+import { AsyncRegion } from '@mechane-ai/elements/feedback';
+import { RecordPage } from '@mechane-ai/elements/layout';
+
+<RecordPage.Layout backLabel="Runs" backHref="/runs">
+  <RecordPage.Body>
+    <RecordPage.Content>
+      <RecordPage.Header title={run?.name} isLoading={isPending} />
+      <AsyncRegion state={state} placeholder={placeholder} label="Loading run">
+        {content}
+      </AsyncRegion>
+    </RecordPage.Content>
+    <RecordPage.Aside label="Properties">{aside}</RecordPage.Aside>
+  </RecordPage.Body>
+</RecordPage.Layout>;
+
+// After: RecordPage.View with built-in ReadState, aside, freshness, and bounded actions
+import { RecordPage } from '@mechane-ai/elements/layout';
+
+<RecordPage.View
+  backLabel="Runs"
+  backHref="/runs"
+  read={runRead}
+  placeholder={placeholder}
+  render={(run) => ({
+    title: run.name,
+    freshness: runFreshness,
+    actions: [
+      { kind: 'copy', label: 'Copy ID', value: run.id },
+      {
+        kind: 'destructive',
+        label: 'Delete run',
+        confirmTitle: 'Delete run?',
+        confirmDescription: `This permanently removes ${run.name}.`,
+        requireTypedMatch: run.name,
+        onConfirm: () => deleteRun(run.id),
+      },
+    ],
+    aside: { label: 'Properties', content: aside },
+    body: { kind: 'single', content: content(run) },
+  })}
+/>;
+```
+
+```tsx
+// Before: FigureGrid + ToneScope + ChartLink
+import { ChartLink, ToneScope } from '@mechane-ai/elements/charts';
+import { FigureGrid } from '@mechane-ai/elements/layout';
+
+<ToneScope ids={ids}>
+  <ChartLink>
+    <FigureGrid layout="2-up">{charts}</FigureGrid>
+  </ChartLink>
+</ToneScope>;
+
+// After: ChartGrid owns layout presets, title, ToneScope, and ChartLink
+import { ChartGrid } from '@mechane-ai/elements/charts';
+
+<ChartGrid layout="2-up" title="Training dynamics" ids={ids}>
+  {charts}
+</ChartGrid>;
+```
+
+```tsx
+// Before: untyped CollectionPage actions + manual ReadState adapter
+<CollectionPage
+  title="Runs"
+  actions={<Button onClick={onCreate}>New run</Button>}
+  read={toCollectionRead(runsRead)}
+  {...tableProps}
+/>;
+
+// After: typed PageActions, Freshness, selectionActions, and direct ReadState
+<CollectionPage
+  title="Runs"
+  read={runsRead}
+  freshness={runsFreshness}
+  actions={[{ kind: 'create', label: 'New run', onAction: onCreate }]}
+  selectionActions={[{ kind: 'export', label: 'Export selected', onAction: onExportSelected }]}
+  {...tableProps}
+/>;
+```
+
+### Adopt
+
+- **`WorkspacePage` upgrades** (`@mechane-ai/elements/layout`): bounded 1–3 typed `actions`
+  (`create | navigate | export | copy | menu | action | destructive` with built-in `ConfirmDialog`), `status`,
+  `freshness`, `breadcrumbs`, `scopeControl`, `bleed: 'inset' | 'full' | 'reading'`, `body.kind: 'route-tabs'` (for
+  router `<Outlet />` layout routes), and `WorkspacePagePlaceholder` for zero-CLS cold shells.
+- **`WorkbenchPage` and `WorkbenchScroll bleed="inset"`** (`@mechane-ai/elements/layout`): full-height workbench page
+  shell with standard top toolbar chrome (`title`, `back`, `status`, `freshness`, typed `actions`).
+- **`RecordPage.View` upgrades** (`@mechane-ai/elements/layout`): built-in `read: ReadState<Data>` + `placeholder` +
+  `render`, `hero` media/replay slot, `aside`, `actions` (1–3), `status`, `freshness`, controlled `tabs` (`selectedId` /
+  `onSelectTab`), and `route-tabs`.
+- **`CollectionPage` and `CollectionSection` upgrades** (`@mechane-ai/elements/collections`): `CollectionPage back`,
+  `CollectionSection layout="fill"` (viewport-fill inside tabbed shells), `selectionActions`, `status`, `freshness`, and
+  direct `ReadState<ReadonlyArray<Row>>` support in `read`.
+- **`Freshness` and `FreshnessState`** (`@mechane-ai/elements/feedback`): quiet live-data indicator
+  (`live | syncing | reconnecting | stale(onRetry) | offline(onRetry)`) where `onRetry` is type-impossible while live or
+  syncing.
+- **`ReadView` stale-data failure banner, `mapReadState`, and `combineReadStates`** (`@mechane-ai/elements/feedback`):
+  failed background refreshes surface an inline non-blocking failure banner with `Retry` above retained data instead of
+  dropping the error silently.
+- **`ConfirmDialog`** (`@mechane-ai/elements/overlays`): closed declarative confirmation modal with optional
+  `requireTypedMatch`.
+- **`LinkCard` and `ActionCallout`** (`@mechane-ai/elements`): flat destination card and inline attention/decision strip
+  replacing generic bordered `Panel` containers.
+- **`ChartGrid`** (`@mechane-ai/elements/charts`): `layout="auto" | "2-up" | "hero-aside" | "3-up"`, optional `title` /
+  `description`, and built-in `ToneScope` + `ChartLink`.
+- **`tableColumns` upgrades** (`@mechane-ai/elements/collections`): `timestamp` (`format: 'relative'`, `tooltip`),
+  `status` (`variant: 'status' | 'badge'`) + `badge`, `number` (`format`, `secondary`), `identifier`, per-row
+  `copyLabel` on `copyId`, `shouldTruncate`, and `unsafeCell` (`reason`).
+- **Automatic `QueryFrameContext` reset** inside `Dialog.Popup` and `Popover.Popup` so tables and controls in overlays
+  never collide with an enclosing collection frame.
+- **`oxc-parser` AST `mechane-elements-check`** (11 semantic rules: `no-refresh-button` including `aria-label` / `title`
+  / refresh icons, `max-blocks-per-view`, `no-detached-table-query`, `no-panel-card-bloat` full ancestor walk,
+  `no-unsafe-import`, `no-unsafe-without-reason` >=10 chars + aliased imports, `no-inline-style` including variables,
+  `no-segmented-control-overcrowded`, `no-dual-controlled-props`, `no-nested-page-archetypes`, and
+  `no-ui-sdk-alongside-elements`).
+- **`@mechane-ai/elements/verify` upgrades**: synchronous `verifyMechaneDocument(root?, options?)` for Vitest/JSDOM
+  tests, new checks `table-in-inset-bleed`, `chart-in-full-bleed`, and `segmented-control-overcrowded`, plus fixed
+  nested block counting and `RecordPage` bleed handling.
+
 ## 0.80.0
 
 Elements locks page composition to five closed archetypes (`CollectionPage`, `RecordPage`, `WorkspacePage`, `Workbench`,

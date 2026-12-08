@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { Details, Inspector } from '../../../collections/src/index.ts';
+import { Details } from '../../../collections/src/index.ts';
+import { Inspector } from '../../../collections/src/inspector.tsx';
 import { Button, Stack, Text } from '../../../core/src/index.ts';
 import { FileTree } from './file-tree.tsx';
 

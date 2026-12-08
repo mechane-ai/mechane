@@ -1,7 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { Button, Row } from '../../core/src/index.ts';
 import { EmptyState } from '../../feedback/src/index.ts';
 import { PageLayout } from '../../layout/src/page-layout.tsx';
 import { CollectionPage, CollectionSection } from './collection-page.tsx';
@@ -87,11 +86,11 @@ function RetainedSearchExample(): ReactNode {
       {...table}
       title="Projects"
       read={{ state: isRefreshing ? 'pending' : 'ready', rows: records }}
-      actions={
-        <Row>
-          <Button onClick={() => setRefreshing(!isRefreshing)}>{isRefreshing ? 'Finish refresh' : 'Refresh'}</Button>
-        </Row>
-      }
+      action={{
+        kind: 'action',
+        label: isRefreshing ? 'Finish update' : 'Simulate update',
+        onAction: () => setRefreshing(!isRefreshing),
+      }}
     />
   );
 }

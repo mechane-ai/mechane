@@ -6,21 +6,63 @@
  */
 
 import type { ComponentProps, ReactNode } from 'react';
-import { CollectionToolbar as InternalCollectionToolbar } from '../../collections/src/collection-controls.tsx';
-import type { CollectionToolbarProps } from '../../collections/src/collection-controls.tsx';
+import {
+  FilterChips as InternalCollectionFilterChips,
+  CollectionPagination as InternalCollectionPagination,
+  CollectionToolbar as InternalCollectionToolbar,
+  DisplayOptions as InternalDisplayOptions,
+} from '../../collections/src/collection-controls.tsx';
+import type {
+  FilterChipsProps as CollectionFilterChipsProps,
+  CollectionPaginationProps,
+  CollectionToolbarProps,
+  DisplayOptionsProps,
+} from '../../collections/src/collection-controls.tsx';
+import {
+  CollectionEnd as InternalCollectionEnd,
+  CollectionScroll as InternalCollectionScroll,
+} from '../../collections/src/collection-scroll.tsx';
+import type { CollectionEndProps, CollectionScrollProps } from '../../collections/src/collection-scroll.tsx';
+import { DataTableTextPlaceholder as InternalDataTableTextPlaceholder } from '../../collections/src/data-table-text.tsx';
+import type { DataTableTextPlaceholderProps } from '../../collections/src/data-table-text.tsx';
 import { QueriedDataTable } from '../../collections/src/data-table.tsx';
 import type { QueriedDataTableProps } from '../../collections/src/data-table.tsx';
+import { Inspector as InternalInspector } from '../../collections/src/inspector.tsx';
+import type { InspectorProps } from '../../collections/src/inspector.tsx';
+import { ListFooter as InternalListFooter } from '../../collections/src/list-footer.tsx';
 import { TableQueryFrame as InternalTableQueryFrame } from '../../collections/src/table-query.tsx';
+import { IconLink as InternalIconLink } from '../../core/src/actions.tsx';
 import { SectionHeading as InternalSectionHeading } from '../../core/src/section-heading.tsx';
 import type { SectionHeadingProps } from '../../core/src/section-heading.tsx';
-import { Panel as InternalPanel } from '../../core/src/surfaces.tsx';
+import { Columns as InternalColumns, Panel as InternalPanel } from '../../core/src/surfaces.tsx';
 import type { PanelProps } from '../../core/src/surfaces.tsx';
+import { Prose as InternalProse } from '../../core/src/text.tsx';
+import {
+  AsyncRegion as InternalAsyncRegion,
+  ContentReveal as InternalContentReveal,
+} from '../../feedback/src/async-region.tsx';
+import type { AsyncRegionProps, AsyncRegionState, ContentRevealProps } from '../../feedback/src/async-region.tsx';
+import {
+  ButtonPlaceholder as InternalButtonPlaceholder,
+  FieldPlaceholder as InternalFieldPlaceholder,
+} from '../../feedback/src/control-placeholders.tsx';
+import type { ButtonPlaceholderProps, FieldPlaceholderProps } from '../../feedback/src/control-placeholders.tsx';
+import {
+  Skeleton as InternalSkeleton,
+  SkeletonText as InternalSkeletonText,
+  Spinner as InternalSpinner,
+} from '../../feedback/src/skeleton.tsx';
+import type { SkeletonProps, SkeletonTextProps, SpinnerProps } from '../../feedback/src/skeleton.tsx';
 import { CollectionLayout as InternalCollectionLayout } from '../../layout/src/collection-layout.tsx';
 import type { CollectionLayoutProps } from '../../layout/src/collection-layout.tsx';
+import { FigureGrid as InternalFigureGrid } from '../../layout/src/figure-grid.tsx';
+import type { FigureGridProps } from '../../layout/src/figure-grid.tsx';
 import { PageInset as InternalPageInset } from '../../layout/src/page-inset.tsx';
 import type { PageInsetProps } from '../../layout/src/page-inset.tsx';
 import { PageLayout as InternalPageLayout, PageSection as InternalPageSection } from '../../layout/src/page-layout.tsx';
 import { ToolbarAction as InternalToolbarAction } from '../../layout/src/page-toolbar.tsx';
+import { ContentTabs as InternalContentTabs } from '../../navigation/src/content-tabs.tsx';
+import type { ContentTabsProps } from '../../navigation/src/content-tabs.tsx';
 
 export type UnsafeEscapeProps = {
   /** Concrete justification for stepping outside standard Mechane archetypes. */
@@ -39,7 +81,7 @@ export type UnsafePageLayoutProps<Item extends string = string> = ComponentProps
   UnsafeEscapeProps;
 
 /**
- * Escape hatch over raw `PageLayout`. Prefer `WorkspacePage`, `CollectionPage`, `RecordPage`, `Workbench`, or
+ * Escape hatch over raw `PageLayout`. Prefer `WorkspacePage`, `CollectionPage`, `RecordPage.View`, `WorkbenchPage`, or
  * `FocusPage`.
  */
 export function UnsafePageLayout<Item extends string = string>({
@@ -71,7 +113,7 @@ export function UnsafePageInset({ reason, ...props }: UnsafePageInsetProps): Rea
 
 export type UnsafeCollectionLayoutProps = CollectionLayoutProps & UnsafeEscapeProps;
 
-/** Escape hatch over `CollectionLayout`. Prefer `CollectionPage` or `CollectionSection`. */
+/** Escape hatch over `CollectionLayout`. Prefer `CollectionPage` or `CollectionSection layout="fill"`. */
 export function UnsafeCollectionLayout({ reason, ...props }: UnsafeCollectionLayoutProps): ReactNode {
   assertReason('UnsafeCollectionLayout', reason);
 
@@ -80,7 +122,7 @@ export function UnsafeCollectionLayout({ reason, ...props }: UnsafeCollectionLay
 
 export type UnsafeToolbarActionProps = ComponentProps<typeof InternalToolbarAction> & UnsafeEscapeProps;
 
-/** Escape hatch over `ToolbarAction`. Prefer typed `PageAction` on `WorkspacePage` or `RecordPage.View`. */
+/** Escape hatch over `ToolbarAction`. Prefer typed `PageAction` / `PageActions`. */
 export function UnsafeToolbarAction({ reason, ...props }: UnsafeToolbarActionProps): ReactNode {
   assertReason('UnsafeToolbarAction', reason);
 
@@ -89,11 +131,38 @@ export function UnsafeToolbarAction({ reason, ...props }: UnsafeToolbarActionPro
 
 export type UnsafePanelProps = PanelProps & UnsafeEscapeProps;
 
-/** Escape hatch over bordered `Panel` frames. Never wrap tables, metrics, or charts in `Panel`. */
+/** Escape hatch over bordered `Panel` frames. Prefer `LinkCard`, `ActionCallout`, or flat surfaces. */
 export function UnsafePanel({ reason, ...props }: UnsafePanelProps): ReactNode {
   assertReason('UnsafePanel', reason);
 
   return <InternalPanel {...props} />;
+}
+
+export type UnsafeColumnsProps = ComponentProps<typeof InternalColumns> & UnsafeEscapeProps;
+
+/** Escape hatch over multi-column `Columns`. Prefer `MetricGrid` or `ChartGrid`. */
+export function UnsafeColumns({ reason, ...props }: UnsafeColumnsProps): ReactNode {
+  assertReason('UnsafeColumns', reason);
+
+  return <InternalColumns {...props} />;
+}
+
+export type UnsafeProseProps = ComponentProps<typeof InternalProse> & UnsafeEscapeProps;
+
+/** Escape hatch over preformatted `Prose`. Prefer `Text`, `CodeBlock`, or `Markdown`. */
+export function UnsafeProse({ reason, ...props }: UnsafeProseProps): ReactNode {
+  assertReason('UnsafeProse', reason);
+
+  return <InternalProse {...props} />;
+}
+
+export type UnsafeIconLinkProps = ComponentProps<typeof InternalIconLink> & UnsafeEscapeProps;
+
+/** Escape hatch over `IconLink`. Prefer `RouteLink` or typed `PageAction kind="navigate"`. */
+export function UnsafeIconLink({ reason, ...props }: UnsafeIconLinkProps): ReactNode {
+  assertReason('UnsafeIconLink', reason);
+
+  return <InternalIconLink {...props} />;
 }
 
 export type UnsafeSectionHeadingProps = SectionHeadingProps & UnsafeEscapeProps;
@@ -107,10 +176,7 @@ export function UnsafeSectionHeading({ reason, ...props }: UnsafeSectionHeadingP
 
 export type UnsafeDataTableProps<Row extends object> = QueriedDataTableProps<Row> & UnsafeEscapeProps;
 
-/**
- * Escape hatch over queried `DataTable`. Prefer `CollectionPage` or `CollectionSection` so query controls attach to the
- * header.
- */
+/** Escape hatch over queried `DataTable`. Prefer `CollectionPage` or `CollectionSection`. */
 export function UnsafeDataTable<Row extends object>({ reason, ...props }: UnsafeDataTableProps<Row>): ReactNode {
   assertReason('UnsafeDataTable', reason);
 
@@ -119,24 +185,185 @@ export function UnsafeDataTable<Row extends object>({ reason, ...props }: Unsafe
 
 export type UnsafeCollectionToolbarProps = CollectionToolbarProps & UnsafeEscapeProps;
 
-/** Escape hatch over standalone `CollectionToolbar`. Prefer `CollectionPage` or `CollectionSection`. */
+/** Escape hatch over standalone `CollectionToolbar`. */
 export function UnsafeCollectionToolbar({ reason, ...props }: UnsafeCollectionToolbarProps): ReactNode {
   assertReason('UnsafeCollectionToolbar', reason);
 
   return <InternalCollectionToolbar {...props} />;
 }
 
+export type UnsafeCollectionFilterChipsProps = CollectionFilterChipsProps & UnsafeEscapeProps;
+
+/** Escape hatch over applied collection `FilterChips`. */
+export function UnsafeCollectionFilterChips({ reason, ...props }: UnsafeCollectionFilterChipsProps): ReactNode {
+  assertReason('UnsafeCollectionFilterChips', reason);
+
+  return <InternalCollectionFilterChips {...props} />;
+}
+
+export type UnsafeDisplayOptionsProps = DisplayOptionsProps & UnsafeEscapeProps;
+
+/** Escape hatch over standalone `DisplayOptions`. */
+export function UnsafeDisplayOptions({ reason, ...props }: UnsafeDisplayOptionsProps): ReactNode {
+  assertReason('UnsafeDisplayOptions', reason);
+
+  return <InternalDisplayOptions {...props} />;
+}
+
+export type UnsafeCollectionPaginationProps = CollectionPaginationProps & UnsafeEscapeProps;
+
+/** Escape hatch over standalone `CollectionPagination`. */
+export function UnsafeCollectionPagination({ reason, ...props }: UnsafeCollectionPaginationProps): ReactNode {
+  assertReason('UnsafeCollectionPagination', reason);
+
+  return <InternalCollectionPagination {...props} />;
+}
+
+export type UnsafeCollectionScrollProps = CollectionScrollProps & UnsafeEscapeProps;
+
+/** Escape hatch over standalone `CollectionScroll`. */
+export function UnsafeCollectionScroll({ reason, ...props }: UnsafeCollectionScrollProps): ReactNode {
+  assertReason('UnsafeCollectionScroll', reason);
+
+  return <InternalCollectionScroll {...props} />;
+}
+
+export type UnsafeCollectionEndProps = CollectionEndProps & UnsafeEscapeProps;
+
+/** Escape hatch over standalone `CollectionEnd`. */
+export function UnsafeCollectionEnd({ reason, ...props }: UnsafeCollectionEndProps): ReactNode {
+  assertReason('UnsafeCollectionEnd', reason);
+
+  return <InternalCollectionEnd {...props} />;
+}
+
+export type UnsafeListFooterProps = ComponentProps<typeof InternalListFooter> & UnsafeEscapeProps;
+
+/** Escape hatch over standalone `ListFooter`. */
+export function UnsafeListFooter({ reason, ...props }: UnsafeListFooterProps): ReactNode {
+  assertReason('UnsafeListFooter', reason);
+
+  return <InternalListFooter {...props} />;
+}
+
+export type UnsafeDataTableTextPlaceholderProps = DataTableTextPlaceholderProps & UnsafeEscapeProps;
+
+/** Escape hatch over `DataTableTextPlaceholder`. */
+export function UnsafeDataTableTextPlaceholder({ reason, ...props }: UnsafeDataTableTextPlaceholderProps): ReactNode {
+  assertReason('UnsafeDataTableTextPlaceholder', reason);
+
+  return <InternalDataTableTextPlaceholder {...props} />;
+}
+
+export type UnsafeInspectorProps = InspectorProps & UnsafeEscapeProps;
+
+/** Escape hatch over side-by-side `Inspector`. Prefer `RecordPage.View` or `WorkbenchPage`. */
+export function UnsafeInspector({ reason, ...props }: UnsafeInspectorProps): ReactNode {
+  assertReason('UnsafeInspector', reason);
+
+  return <InternalInspector {...props} />;
+}
+
 export type UnsafeTableQueryFrameProps = ComponentProps<typeof InternalTableQueryFrame> & UnsafeEscapeProps;
 
-/** Escape hatch over `TableQueryFrame`. Prefer `CollectionPage` or `CollectionSection`. */
+/** Escape hatch over `TableQueryFrame`. */
 export function UnsafeTableQueryFrame({ reason, ...props }: UnsafeTableQueryFrameProps): ReactNode {
   assertReason('UnsafeTableQueryFrame', reason);
 
   return <InternalTableQueryFrame {...props} />;
 }
 
+export type UnsafeFigureGridProps = FigureGridProps & UnsafeEscapeProps;
+
+/** Escape hatch over `FigureGrid`. Prefer `ChartGrid` with `layout="2-up" | "hero-aside" | "3-up"`. */
+export function UnsafeFigureGrid({ reason, ...props }: UnsafeFigureGridProps): ReactNode {
+  assertReason('UnsafeFigureGrid', reason);
+
+  return <InternalFigureGrid {...props} />;
+}
+
+export type UnsafeContentTabsProps<TabId extends string = string> = ContentTabsProps<TabId> & UnsafeEscapeProps;
+
+/** Escape hatch over standalone `ContentTabs`. Prefer `WorkspacePage` or `RecordPage.View` tabs. */
+export function UnsafeContentTabs<TabId extends string = string>({
+  reason,
+  ...props
+}: UnsafeContentTabsProps<TabId>): ReactNode {
+  assertReason('UnsafeContentTabs', reason);
+
+  return <InternalContentTabs {...props} />;
+}
+
+export type UnsafeAsyncRegionState = AsyncRegionState;
+export type UnsafeAsyncRegionProps = AsyncRegionProps & UnsafeEscapeProps;
+
+/** Escape hatch over `AsyncRegion`. Prefer `ReadView`. */
+export function UnsafeAsyncRegion({ reason, ...props }: UnsafeAsyncRegionProps): ReactNode {
+  assertReason('UnsafeAsyncRegion', reason);
+
+  return <InternalAsyncRegion {...props} />;
+}
+
+export type UnsafeContentRevealProps = ContentRevealProps & UnsafeEscapeProps;
+
+/** Escape hatch over `ContentReveal`. Prefer `ReadView`. */
+export function UnsafeContentReveal({ reason, ...props }: UnsafeContentRevealProps): ReactNode {
+  assertReason('UnsafeContentReveal', reason);
+
+  return <InternalContentReveal {...props} />;
+}
+
+export type UnsafeSkeletonProps = SkeletonProps & UnsafeEscapeProps;
+
+/** Escape hatch over `Skeleton`. Prefer archetype, chart, or table placeholders. */
+export function UnsafeSkeleton({ reason, ...props }: UnsafeSkeletonProps): ReactNode {
+  assertReason('UnsafeSkeleton', reason);
+
+  return <InternalSkeleton {...props} />;
+}
+
+export type UnsafeSkeletonTextProps = SkeletonTextProps & UnsafeEscapeProps;
+
+/** Escape hatch over raw `SkeletonText`. Prefer `WorkspacePagePlaceholder` or `RecordPage.View` `read`. */
+export function UnsafeSkeletonText({ reason, ...props }: UnsafeSkeletonTextProps): ReactNode {
+  assertReason('UnsafeSkeletonText', reason);
+
+  return <InternalSkeletonText {...props} />;
+}
+
+export type UnsafeSpinnerProps = SpinnerProps & UnsafeEscapeProps;
+
+/** Escape hatch over raw `Spinner`. Prefer geometry-preserving placeholders via `ReadView`. */
+export function UnsafeSpinner({ reason, ...props }: UnsafeSpinnerProps): ReactNode {
+  assertReason('UnsafeSpinner', reason);
+
+  return <InternalSpinner {...props} />;
+}
+
+export type UnsafeButtonPlaceholderProps = ButtonPlaceholderProps & UnsafeEscapeProps;
+
+/** Escape hatch over `ButtonPlaceholder`. */
+export function UnsafeButtonPlaceholder({ reason, ...props }: UnsafeButtonPlaceholderProps): ReactNode {
+  assertReason('UnsafeButtonPlaceholder', reason);
+
+  return <InternalButtonPlaceholder {...props} />;
+}
+
+export type UnsafeFieldPlaceholderProps = FieldPlaceholderProps & UnsafeEscapeProps;
+
+/** Escape hatch over `FieldPlaceholder`. */
+export function UnsafeFieldPlaceholder({ reason, ...props }: UnsafeFieldPlaceholderProps): ReactNode {
+  assertReason('UnsafeFieldPlaceholder', reason);
+
+  return <InternalFieldPlaceholder {...props} />;
+}
+
 export { CollectionFilters as UnsafeCollectionFilters } from '../../collections/src/collection-filters.tsx';
 export { useLocalTableQuery as useUnsafeLocalTableQuery } from '../../collections/src/table-query.tsx';
 export { useCollectionControls as useUnsafeCollectionControls } from '../../collections/src/use-collection-controls.tsx';
+export { Select as UnsafeSelect } from '../../forms/src/select.tsx';
+export { RecordPageParts as UnsafeRecordPage } from '../../layout/src/record-page.tsx';
+export { Resizable as UnsafeResizable } from '../../layout/src/resizable.tsx';
+export { ViewStack as UnsafeViewStack } from '../../layout/src/view-stack.tsx';
 export { Tabs as UnsafeTabs } from '../../navigation/src/tabs.tsx';
 export { Drawer as UnsafeDrawer } from '../../overlays/src/drawer.tsx';

@@ -5,10 +5,13 @@ application owns requests, URL state, permissions and saved preferences.
 
 ## Header-fused queries: `CollectionPage` and `CollectionSection`
 
-Every searchable or filterable list MUST use `CollectionPage` (for a full-width primary route) or `CollectionSection`
-(inside a record or a `WorkspacePage` tab). Both attach search and filter controls directly to the title header, own
-pending geometry and focus, and expose scoped Find shortcuts automatically. Start with the installed catalog's
-`searchable-collection` recipe.
+Every searchable or filterable list MUST use `CollectionPage` (for a full-width primary route, with optional `back`
+link) or `CollectionSection` (inside a record or a `WorkspacePage` tab; set `layout="fill"` to fill remaining viewport
+height inside tabbed shells). Both attach search and filter controls directly to the title header, accept typed `action`
+/ `actions` (1–3 `PageAction` items), `status`, `freshness`, and `selectionActions`, own pending geometry and focus, and
+expose scoped Find shortcuts automatically. `read` accepts `ReadState<ReadonlyArray<Row>>` directly (with optional
+`errorTitle` / `retryLabel`) or `CollectionRead<Row>`. Start with the installed catalog's `searchable-collection`
+recipe.
 
 ```tsx
 import { CollectionPage, tableColumns } from '@mechane-ai/elements/collections';
@@ -16,14 +19,23 @@ import { CollectionPage, tableColumns } from '@mechane-ai/elements/collections';
 const columns = [
   tableColumns.primary({ id: 'name', label: 'Project', text: (p: Project) => p.name }),
   tableColumns.status({ id: 'status', label: 'Status', value: (p: Project) => p.status, tone: (p: Project) => p.tone }),
-  tableColumns.timestamp({ id: 'updated', label: 'Updated', ms: (p: Project) => p.updatedAtMs }),
+  tableColumns.timestamp({
+    id: 'updated',
+    label: 'Updated',
+    ms: (p: Project) => p.updatedAtMs,
+    format: 'relative',
+    tooltip: true,
+  }),
 ];
 
 <CollectionPage
   title="Projects"
   columns={columns}
   getRowId={(project) => project.id}
-  read={{ state: 'ready', rows: projects }}
+  read={projectsRead}
+  freshness={projectsFreshness}
+  actions={[{ kind: 'create', label: 'New project', onAction: onCreate }]}
+  selectionActions={[{ kind: 'export', label: 'Export selected', onAction: onExport }]}
   empty="No projects."
   query={{
     mode: 'local',
@@ -54,12 +66,19 @@ controls never render as a detached toolbar.
 
 ## Columns and `tableColumns`
 
-Prefer the declarative `tableColumns` factories from `/collections` (`primary`, `text`, `status`, `copyId`, `number`,
-`timestamp`, `link`). They enforce single-line truncation, tabular numerals, right-aligned numbers and timestamps, and
-non-wrapping copyable IDs.
+Prefer the declarative `tableColumns` factories from `/collections`:
 
-For custom cells or sortable columns, define `DataTableColumn<Row>` entries with a semantic `role` (`primary`, `text`,
-`status`, `number`, `timestamp`, or `actions`) and check the array with `satisfies`:
+- `primary` / `text` — single-line record identity and prose with optional `secondary` subtext and `shouldTruncate`.
+- `status` — semantic `<Status>` dot by default (`variant: 'status' | 'badge'`), plus `badge` for `<Badge>` pills.
+- `identifier` / `copyId` — monospace identifiers and non-wrapping copyable IDs with optional per-row `copyLabel`.
+- `number` — right-aligned tabular numerals with `format` (`Intl.NumberFormatOptions` or formatter) and optional
+  `secondary` line.
+- `timestamp` — right-aligned timestamps with `format: 'short' | 'relative'` (or custom formatter) and `tooltip`.
+- `link` — inline `TextLink` cell (`isExternal` supported).
+- `unsafeCell` — explicit escape hatch requiring a non-empty `reason` when no standard factory fits.
+
+For custom sortable columns, define `DataTableColumn<Row>` entries with a semantic `role` (`primary`, `text`, `status`,
+`number`, `timestamp`, or `actions`) and check the array with `satisfies`:
 
 ```tsx
 const columns = [
@@ -78,22 +97,29 @@ An explicit type annotation widens the columns and requires controlled sort prop
 
 ## Opening, selecting, paging and refreshing
 
-- `rowAction` makes a record openable. Full-page `RecordPage` drill-down is mandatory for collection lists: supply
+- `rowAction` makes a record openable. Full-page `RecordPage.View` drill-down is mandatory for collection lists: supply
   `href` for a real link to the record's route so users can copy the URL, open another tab, and return to their place.
   Do not open a right-edge slide-out drawer or pop-out inspector panel over a `CollectionPage`. Other cell controls keep
   their own actions. `activeRowId` marks the active record without changing selection.
-- Selection needs `selectedIds`, `onSelectionChange` and a label for each row's checkbox. Shift and a click select a
-  range, and the header checkbox selects every supplied row.
-- `CollectionPagination` takes the position text and explicit previous and next availability. Never infer another page
-  from the row count.
-- `window` limits the mounted rows of a long page. It does not fetch. Use `CollectionEnd` for loading more, with its
-  ready, loading, retry and complete states.
-- **No manual Refresh buttons.** Live reads update quietly while keeping authorized rows in place
-  (`read.state === 'pending'` with `rows`). Expose `Retry` only inside inline failure states
-  (`read={{ state: 'failed', failure, rows }}` renders an inline failure on cold load or a header failure popover when
-  retaining rows). Clear rows when switching destination, workspace or viewer.
+- Selection needs `selectedIds`, `onSelectionChange` and a label for each row's checkbox. Pass `selectionActions` to
+  swap header actions automatically when one or more rows are selected. Shift and a click select a range, and the header
+  checkbox selects every supplied row.
+- Pass `pagination` on `CollectionPage`, `CollectionSection`, or `DataTable` with the position text and explicit
+  previous and next availability. Never infer another page from the row count.
+- `window` limits the mounted rows of a long page. It does not fetch. Use `endContent` (or `onEndReached`) for loading
+  more with ready, loading, retry, and silent complete states. (Legacy standalone `UnsafeCollectionPagination`,
+  `UnsafeCollectionEnd`, `UnsafeListFooter`, `UnsafeCollectionFilterChips`, `UnsafeDisplayOptions`,
+  `UnsafeCollectionScroll`, and `UnsafeDataTableTextPlaceholder` live in `@mechane-ai/elements/unsafe`; standalone
+  `FilterChips` is exported from `@mechane-ai/elements` root.)
+- **No manual Refresh buttons.** Live reads update quietly while keeping authorized rows in place (`read` with
+  `status: 'pending'` and `data`, or `state: 'pending'` with `rows`). Surface live/syncing/stale status with the
+  `freshness` prop (`FreshnessState`). Expose `Retry` only inside inline failure states (`read` in `'failed'` state
+  renders an inline failure on cold load or a header failure popover when retaining rows). Clear rows when switching
+  destination, workspace or viewer.
 - **1–2 blocks per view.** Keep each primary collection on its own route; when a workspace combines a summary and a
-  breakdown or multiple collections, use `WorkspacePage` (`summary-and-surface` or `tabs`).
+  breakdown or multiple collections, use `WorkspacePage` (`summary-and-surface`, `tabs`, or `route-tabs`).
+- **Overlay isolation.** `Dialog.Popup` and `Popover.Popup` automatically reset `QueryFrameContext`, so a table inside
+  an overlay stays independent of any enclosing collection header.
 
 ## What the keyboard does
 
@@ -145,11 +171,11 @@ Use `CardColumns` for records grouped by a state the reader moves them between, 
 
 ## A selected record
 
-Full-page `RecordPage` drill-down is the default destination for every collection row click-through. Do not attach
+Full-page `RecordPage.View` drill-down is the default destination for every collection row click-through. Do not attach
 right-edge slide-out drawers or pop-out side panels to a `CollectionPage`, and keep full collection lists on their own
-route separate from KPI/chart dashboards. Reserve `Workbench` or `Inspector` strictly for specialized
-simultaneous-context tasks (such as inspecting a span while scrubbing a trace timeline), where `Inspector` puts the list
-in `master` and the selected record in `detail` and updates `revealKey` on selection change. `Details` renders labeled
-fields. `Metric` and `MetricGrid` summarize a record or a period; always pass `isLoading` while pending to reserve their
-height without flashing `0` or `"None"`. `Timestamp` takes an ISO datetime and a label the app formatted with an
-explicit locale and time zone.
+route separate from KPI/chart dashboards. Reserve `WorkbenchPage` / `Workbench` (with its `inspector` slot) strictly for
+specialized simultaneous-context tasks (such as inspecting a span while scrubbing a trace timeline); legacy
+`UnsafeInspector` lives only in `@mechane-ai/elements/unsafe`. `Details` renders labeled fields. `Metric` and
+`MetricGrid` summarize a record or a period; always pass `isLoading` while pending to reserve their height without
+flashing `0` or `"None"`. `Timestamp` takes an ISO datetime and a label the app formatted with an explicit locale and
+time zone.

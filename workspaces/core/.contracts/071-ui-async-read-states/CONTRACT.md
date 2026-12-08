@@ -54,26 +54,32 @@ the failure explanation visible while that recovery is pending. Do not turn a te
 skeleton or rebuild the data runtime to recover one read.
 
 Live reads refresh quietly in the background without manual Refresh, Reload, or Refetch buttons in page toolbars or
-headers. `ReadView` and `AsyncRegion` expose `isRefreshing` on ready content while keeping usable rows, drafts, and
-focus mounted. Only inline failure states — an initial failed read, a failed refresh popover/banner beside retained
-content, or pagination failure beside its controls — expose a `Retry` action. A long list must not put the only recovery
-affordance above the reader's visible region.
+headers. Surface live/syncing/reconnecting/stale/offline subscription health through `Freshness` (`FreshnessState`),
+which exposes `Retry` only when `stale` or `offline`. `ReadView` (and internal `AsyncRegion`) keeps usable rows, drafts,
+and focus mounted during quiet refreshes, and renders a non-blocking stale-data failure banner with inline `Retry` when
+a refresh fails over retained content. Use `mapReadState` and `combineReadStates` to derive or pair reads without
+dropping pending or failure metadata. Only inline failure states — an initial failed read, a stale-data failure banner
+or popover beside retained content, or pagination failure beside its controls — expose a `Retry` action. A long list
+must not put the only recovery affordance above the reader's visible region.
 
 Sidebar navigation label enrichment is the narrow exception to refresh-failure presentation: a transient refresh
 failure may keep the usable native link and its last-known name without a separate error or retry control. An initial
 failure shows an unavailable label. Denied or deleted records still clear the protected label and shortcut. This
 exception does not apply to the opened record, activity, usage, or other result surfaces.
 
-Elements owns loading visibility and reveal motion in `feedback/src/async-region.tsx` and the higher-level `ReadView` /
-`ReadState<T>` wrapper in `feedback/src/read-view.tsx`. Use the shared `loading.delaySeconds`,
-`loading.placeholderMs`, and `loading.revealMs` definitions. Reserve the pending layout immediately and
-keep its decoration invisible until the delay expires. A result ends pending presentation as soon as it is available;
-neither the delay nor an unfinished placeholder fade imposes a minimum dwell. Failed reads and action feedback appear
-immediately. Cached ready content starts fully visible.
+Elements owns loading visibility and reveal motion in `feedback/src/async-region.tsx` and exposes the primary
+`ReadView` / `ReadState<T>` (plus `mapReadState`, `combineReadStates`, and `Freshness`) API from
+`@mechane-ai/elements/feedback`; low-level primitives (`UnsafeAsyncRegion`, `UnsafeContentReveal`, `UnsafeSkeleton`,
+`UnsafeSkeletonText`, `UnsafeSpinner`, `UnsafeButtonPlaceholder`, `UnsafeFieldPlaceholder`) live in
+`@mechane-ai/elements/unsafe`. Use the shared `loading.delaySeconds`, `loading.placeholderMs`, and `loading.revealMs`
+definitions. Reserve the pending layout immediately and keep its decoration invisible until the delay expires. A result
+ends pending presentation as soon as it is available; neither the delay nor an unfinished placeholder fade imposes a
+minimum dwell. Failed reads and action feedback appear immediately. Cached ready content starts fully visible.
 
-`AsyncRegion presentation="image"` is the image-loading exception. Show its decorative placeholder immediately and
-reveal a newly ready image using `loading.imageRevealMs`. The delayed loading announcement still follows the shared
-deadline. Ready-at-mount and failed images remain immediate, and reduced motion disables the fade.
+`UnsafeAsyncRegion presentation="image"` (backed by `feedback/src/async-region.tsx`) is the image-loading exception.
+Show its decorative placeholder immediately and reveal a newly ready image using `loading.imageRevealMs`. The delayed
+loading announcement still follows the shared deadline. Ready-at-mount and failed images remain immediate, and reduced
+motion disables the fade.
 
 The Console route owns `LoadingScope` identity. Its initial page reads share one elapsed clock instead of restarting
 the delay as each dependent read mounts. The application coordinates the heading, resource actions, and selected

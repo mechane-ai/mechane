@@ -30,13 +30,15 @@ Hold a slow read, fail one, and return an empty result.
 - Try an immediate result, then hold a slow first read and release it while the placeholder fades in. Only the slow read
   needs a visible placeholder. Check for one delayed loading announcement, stable focus and a smooth reveal. Never flash
   `"None"`, `0`, or `EmptyState` while async data is pending; size every placeholder to match the final rendered height
-  (`ChartPlaceholder`, `DataTablePlaceholder`, `Metric isLoading`, `RecordPage.Header isLoading`) so the heading,
-  charts, and dividers retain their positions with zero layout shift. Repeat a background reconnect with a row under the
-  pointer.
-- A refresh keeps the last result, its focus and any draft on screen, with progress or the failure beside it.
+  (`WorkspacePagePlaceholder`, `ChartPlaceholder`, `DataTablePlaceholder`, `Metric isLoading`, `RecordPage.View` `read`
+  - `placeholder`) so the heading, charts, and dividers retain their positions with zero layout shift. Repeat a
+    background reconnect with a row under the pointer.
+- A refresh keeps the last result, its focus and any draft on screen, with quiet status (`Freshness`) or an inline
+  failure banner with `Retry` (`ReadView`) beside it.
 - A failed first read shows an `EmptyState` with Retry in place. A successful empty result shows an `EmptyState`.
-- A failed refresh keeps usable content in place. For a collection, open the header's failure control and reach the
-  recovery action. Check that the same failure is reported once.
+- A failed refresh keeps usable content in place. In `ReadView`, confirm the non-blocking stale-data failure banner
+  renders with an inline `Retry`. For a collection, open the header's failure control and reach the recovery action.
+  Check that the same failure is reported once.
 - Hold a destination read or route module open. Activate its link, then try Back and Forward. On the first rendered
   frame the old heading, rows and record actions have left the changing region, and the shell stays usable. Release
   responses out of order and confirm only the current destination can appear. Repeat for a record selected by URL.
@@ -136,31 +138,39 @@ and its readout.
 
 ## 9. Editorial restraint & layout defaults
 
-- **Automated gates first.** Run `pnpm exec mechane-elements-check src` (flags `no-refresh-button`,
-  `max-blocks-per-view`, `no-detached-table-query`, `no-panel-card-bloat`, `no-unsafe-without-reason`,
-  `no-inline-style`, and unapproved `/unsafe` imports). In browser tests, assert live DOM geometry with
-  `verifyMechanePage(page)` and `formatVerifyReport(report)` from `@mechane-ai/elements/verify`.
-- **Zero manual Refresh buttons.** Reject any `Refresh`, `Reload`, or `Refetch` button or toolbar action. Live reads
-  update quietly while keeping authorized content mounted; only inline failure states (`ReadView`, `EmptyState`, or a
-  collection header failure popover) expose `Retry`.
+- **Automated gates first.** Run `pnpm exec mechane-elements-check src` (`oxc-parser` AST check covering 11 rules:
+  `no-refresh-button` including `aria-label` / `title` / refresh icons, `max-blocks-per-view`,
+  `no-detached-table-query`, `no-panel-card-bloat`, `no-unsafe-import`, `no-unsafe-without-reason` >=10 chars + aliased
+  imports, `no-inline-style`, `no-segmented-control-overcrowded`, `no-dual-controlled-props`,
+  `no-nested-page-archetypes`, and `no-ui-sdk-alongside-elements`). Assert structural DOM invariants synchronously in
+  Vitest/JSDOM with `verifyMechaneDocument(root?, options?)` and live browser geometry in Playwright with
+  `verifyMechanePage(page, options?)` and `formatVerifyReport(report)` from `@mechane-ai/elements/verify` (including
+  `table-in-inset-bleed`, `chart-in-full-bleed`, and `segmented-control-overcrowded`).
+- **Zero manual Refresh buttons.** Reject any `Refresh`, `Reload`, or `Refetch` button, icon-only refresh trigger, or
+  toolbar action. Live reads update quietly while keeping authorized content mounted; show live/syncing/reconnecting
+  state with `Freshness` (which only renders `Retry` when `stale` or `offline`), and expose `Retry` only inside inline
+  failure states (`ReadView`, `EmptyState`, or a collection header failure popover).
 - **`<= 2` blocks per view.** Each screen or active tab renders at most 1 primary surface (optionally paired with 1
-  summary strip). Require `WorkspacePage` `body={{ kind: 'tabs', ... }}` (`>= 2` tabs) or separate sidebar routes
-  whenever a view would otherwise stack 3+ sections.
+  summary strip). Require `WorkspacePage` `body={{ kind: 'tabs' | 'route-tabs', ... }}` (`>= 2` tabs) or separate
+  sidebar routes whenever a view would otherwise stack 3+ sections. Never nest page archetypes inside each other.
 - **Header-fused queries.** Searchable or filterable lists must use `CollectionPage` or `CollectionSection` so search
   and filter controls sit inside the title header — never a detached query toolbar above a `DataTable`. Standalone
   `DataTable` is strictly `query={{ mode: 'static', reason }}`.
 - **Intrinsic geometry & zero card bloat.** Metrics use flat `MetricGrid`, lists use full-width `CollectionPage` /
-  `CollectionSection` / `DataTable`, and prose renders inside `RecordPage.Body` or `ReadingColumn` — never wrap tables,
-  metrics, or charts in bordered `UnsafePanel` cards or manual `UnsafePageInset` wrappers.
+  `CollectionSection` / `DataTable` (`bleed="full"`), charts sit in `WorkspacePage` `bleed="inset"` or `ChartGrid`,
+  destination cards use `LinkCard`, inline decision strips use `ActionCallout`, and prose/forms render inside
+  `RecordPage.View`, `WorkspacePage` `bleed="reading"`, or `ReadingColumn` — never wrap tables, metrics, or charts in
+  bordered `UnsafePanel` cards or manual `UnsafePageInset` wrappers.
 - **Zero floating clutter on hover.** Hovering table rows must not pop tooltips over adjacent rows, and hovering charts
   must use inline readouts that never obscure curves or clip at container edges.
 - **Read the first screen.** Remove explanatory rows that repeat labels or narrate ordinary interaction. Separate
   dashboards (KPIs and charts in `WorkspacePage`) from full collection lists (`CollectionPage`) so each route owns one
-  job. Full-page `RecordPage` drill-down is mandatory for collection rows: verify a user can open a record, copy its
-  URL, and return to their place. Reject right-edge slide-out inspector drawers and list pop-out panels over
-  collections.
+  job. Full-page `RecordPage.View` drill-down is mandatory for collection rows: verify a user can open a record, copy
+  its URL, and return to their place. Reject right-edge slide-out inspector drawers and list pop-out panels over
+  collections; reserve `WorkbenchPage` / `Workbench` for genuine simultaneous-context workflows.
 - **Bounded scope controls.** Never render unbounded entity lists (worlds, apps, tenants) as `SegmentedControl` pills in
-  a page header; require `Combobox`, `CollectionPage` filters, or `AppShell.sidebarControls` instead.
+  a page header (cap at 2–4 fixed options, no `.map`); require `Combobox`, `SelectControl`, `CollectionPage` filters,
+  `WorkspacePage` `scopeControl`, or `AppShell.sidebarControls` instead.
 - **Pinned shell & area-forking rail.** Scrolling `<main>` keeps the rail and sidebar fixed; rail icons fork top-level
   areas rather than duplicating sidebar links; theme and environment controls live behind `railFooter` Settings.
 

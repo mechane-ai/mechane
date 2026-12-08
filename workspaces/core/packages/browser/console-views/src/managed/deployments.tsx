@@ -1,7 +1,8 @@
 import { Button, Row, Stack, Status, Subheading, TextLink } from '@mechane-ai/elements';
 import { Details } from '@mechane-ai/elements/collections';
-import { EmptyState, Skeleton, SkeletonText } from '@mechane-ai/elements/feedback';
+import { EmptyState } from '@mechane-ai/elements/feedback';
 import { AlertDialog } from '@mechane-ai/elements/overlays';
+import { UnsafeSkeleton, UnsafeSkeletonText } from '@mechane-ai/elements/unsafe';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { ManagedTimestamp } from './timestamp.tsx';
@@ -274,16 +275,19 @@ function ArchiveDeploymentControl({
   );
 }
 
+const deploymentPlaceholderReason = 'Reserves deployment card heading and metadata height during cold load';
+const runsPlaceholderReason = 'Reserves deployment run entry height while run history loads';
+
 export function DeploymentListPlaceholder(): ReactNode {
   return (
     <Stack>
       <Stack isCompact>
-        <Skeleton width={200} height={18} />
-        <SkeletonText lines={3} />
+        <UnsafeSkeleton reason={deploymentPlaceholderReason} width={200} height={18} />
+        <UnsafeSkeletonText reason={deploymentPlaceholderReason} lines={3} />
       </Stack>
       <Stack isCompact>
-        <Skeleton width={160} height={18} />
-        <SkeletonText lines={3} />
+        <UnsafeSkeleton reason={deploymentPlaceholderReason} width={160} height={18} />
+        <UnsafeSkeletonText reason={deploymentPlaceholderReason} lines={3} />
       </Stack>
     </Stack>
   );
@@ -292,8 +296,8 @@ export function DeploymentListPlaceholder(): ReactNode {
 export function DeploymentRunsPlaceholder(): ReactNode {
   return (
     <Stack isCompact>
-      <Skeleton width={180} height={16} />
-      <SkeletonText lines={2} />
+      <UnsafeSkeleton reason={runsPlaceholderReason} width={180} height={16} />
+      <UnsafeSkeletonText reason={runsPlaceholderReason} lines={2} />
     </Stack>
   );
 }

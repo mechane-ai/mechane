@@ -36,13 +36,18 @@ Review changed public components: does the guidance say when to choose each over
 
 Use the public `docs/visual-system.md#composition-decisions` as the shared component-selection guide.
 Colocated guidance names the containing task, its inset and scroll owner, and the nearby alternative that changes behavior.
-Choose one of the five closed page archetypes (`CollectionPage`, `RecordPage`, `WorkspacePage`, `Workbench`, `FocusPage`)
-as the default for every route. Cap each screen or active tab to 1–2 blocks (one primary surface, or one inset summary
-strip paired with one primary surface) and move additional views into `WorkspacePage` `tabs` (`>= 2`) or separate
-sidebar routes. Never wrap tables, metrics, or charts in bordered `Panel` cards (`UnsafePanel` and other legacy
-primitives live in `@mechane-ai/elements/unsafe` and require a non-empty `reason`).
+Choose one of the five closed page archetypes (`CollectionPage`, `RecordPage.View`, `WorkspacePage`,
+`WorkbenchPage` / `Workbench`, `FocusPage`) as the default for every route. Cap each screen or active tab to 1–2 blocks
+(one primary surface, or one inset summary strip paired with one primary surface) and move additional views into
+`WorkspacePage` `tabs` / `route-tabs` (`>= 2`) or separate sidebar routes. Never wrap tables, metrics, or charts in
+bordered `Panel` cards; use flat `LinkCard` for destination links and `ActionCallout` for inline attention strips
+(`UnsafePanel`, `UnsafeRecordPage`, `UnsafeFigureGrid`, `UnsafeContentTabs`, `UnsafeAsyncRegion`, and other demoted
+primitives live in `@mechane-ai/elements/unsafe` and require a concrete `reason`).
 Let the archetypes own intrinsic geometry: full-bleed collections and tables span their containing pane without manual
-insets, while `WorkspacePage` (`bleed="inset"`) and `RecordPage.Body` apply insets automatically.
+insets, while `WorkspacePage` (`bleed="inset" | "full" | "reading"`), `RecordPage.View`, and
+`WorkbenchScroll bleed="inset"` apply insets automatically. Use `WorkspacePagePlaceholder` for zero-CLS cold shells,
+`Freshness` for live/stale header status, `ConfirmDialog` for destructive confirmations, and `ChartGrid`
+(`layout="auto" | "2-up" | "hero-aside" | "3-up"`) for coordinated multi-chart layouts.
 Review the actual composition before adding another surface or layout API. Express a recurring role through a named
 slot when the library owns its behavior. Give exceptional geometry an explicit call such as `ReadingColumn`.
 Review the default call beside the exception. If callers must coordinate unrelated styling flags or remember a
@@ -51,7 +56,8 @@ prose-only prohibition to get the documented result, revise the API and its type
 Make the complete report, primary collection and record examples the starting points for new pages. Their stories
 show the containing task, scoped controls, pending and unavailable states, and the component owning width and scrolling.
 Keep query, authorization and retained-snapshot decisions with the application. Use `SelectControl` for a finite
-single string choice, compound `Select` for custom parts, and `Combobox` when option search is useful.
+single string choice and `Combobox` when option search, rich options, or larger choice sets are useful (`UnsafeSelect`
+lives in `@mechane-ai/elements/unsafe` for rare compound select escape hatches).
 
 The public `docs/visual-system.md#geometry-and-alignment` identifies content edges, local report insets, shell cells
 and growing rows. Colocated layout and control examples show those relationships in one composition, including native
@@ -59,9 +65,9 @@ fields and their placeholders. Guidance names which slot owns an inset and when 
 Use `NavigationSection` to demonstrate navigation groups; supplied sidebar-header content adds no second gutter.
 
 Distinguish workspace views, titled collections, compact chart captions and prose or form subheadings in the shared
-selection guide. Use `CollectionPage` or `CollectionSection` for a titled collection, `WorkspacePage` (and its `tabs`)
-for overview or multi-view workspaces, and `RecordPage` for record detail views. `SectionHeading` is an internal or
-`/unsafe` escape hatch (`UnsafeSectionHeading`), not a default primary building block.
+selection guide. Use `CollectionPage` or `CollectionSection` for a titled collection, `WorkspacePage` (and its `tabs` /
+`route-tabs`) for overview or multi-view workspaces, and `RecordPage.View` for record detail views. `SectionHeading` is
+an internal or `/unsafe` escape hatch (`UnsafeSectionHeading`), not a default primary building block.
 A chart's `report` owns its private compact caption; callers supply scoped actions through `report.actions`.
 Use `Subheading` within prose or forms. Do not reuse a page heading inside a chart caption or add a public heading-size
 choice to erase those roles. An independently scoped collection keeps its standard heading and controls even when nested.
@@ -72,9 +78,11 @@ shared recipe; it does not propagate through the page or report. Keep the captio
 while preserving page insets and full-width table breakdowns. Charts expose exact values through inspection and accessible values without adding default dialog controls.
 
 The chart report examples place summaries inside their explanatory charts or in `WorkspacePage`'s `summary-and-surface`
-body (`bleed="inset"` or `bleed="full"`), while `RecordPage.Body` (and flat `RecordPage.View`) applies its standard
-inset intrinsically. Recipes, use and review skills must demonstrate the same ownership as the default public
-composition. Verify it in the workspace, collection, record and persistent navigation stories at desktop and phone widths.
+body (`bleed="inset"`, `bleed="full"`, or `bleed="reading"`), while `RecordPage.View` applies its standard inset
+intrinsically. Recipes, use and review skills must demonstrate the same ownership as the default public composition.
+Verify it with `mechane-elements-check` (`oxc-parser` AST checks), `verifyMechaneDocument` (Vitest/JSDOM), and
+`verifyMechanePage` (Playwright), as well as in the workspace, collection, record and persistent navigation stories at
+desktop and phone widths.
 The Metric examples in `collections/src/record-details.stories.tsx` document formatted values, qualifications,
 pending geometry and passive trends. Review the populations and time windows in the consuming application.
 

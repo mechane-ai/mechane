@@ -4,5 +4,4 @@ export type { PageNavigationItem, PageNavigationProps, PageNavigationPlaceholder
 export { PageNavigation, PageNavigationPlaceholder } from './page-navigation.tsx';
 export { RouteLink } from '../../core/src/index.ts';
 export { SkipLink } from './skip-link.tsx';
-export { ContentTabs } from './content-tabs.tsx';
-export type { ContentTab, ContentTabsProps } from './content-tabs.tsx';
+export type { ContentTab } from './content-tabs.tsx';

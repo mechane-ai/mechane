@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Stack } from '../../core/src/index.ts';
 import { SectionHeading } from '../../core/src/section-heading.tsx';
-import { AsyncRegion } from '../../feedback/src/index.ts';
+import { AsyncRegion } from '../../feedback/src/async-region.tsx';
 import { SelectControl } from '../../forms/src/index.ts';
 import { BarChart, BarChartPlaceholder } from './cartesian/index.ts';
 import type { BarSeries } from './cartesian/index.ts';

@@ -13,7 +13,7 @@ export type { ChartTone } from '../../foundations/src/chart-tones.ts';
 export { chartToneColors, chartToneOutlines } from '../../foundations/src/chart-tones.ts';
 export type { ChartMarkShape, ChartSeriesMarkerProps } from './chart-series-marker.tsx';
 export { ChartSeriesMarker } from './chart-series-marker.tsx';
-export type { ChartGridProps } from './chart-grid.tsx';
+export type { ChartGridLayout, ChartGridProps } from './chart-grid.tsx';
 export { ChartGrid } from './chart-grid.tsx';
 export type { ChartLinkControl, ChartLinkInspectChange, ChartLinkProps } from './chart-link.tsx';
 export { ChartLink, useChartLinkControl, useLinkedInspection } from './chart-link.tsx';

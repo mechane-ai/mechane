@@ -1,6 +1,6 @@
 import { AgentAvatar } from '@mechane-ai/elements';
-import { Skeleton } from '@mechane-ai/elements/feedback';
 import { Navigation, NavigationLink, NavigationSection } from '@mechane-ai/elements/layout';
+import { UnsafeSkeleton } from '@mechane-ai/elements/unsafe';
 import { canRetainResult } from '@mechane/console-data';
 import type { ConsoleData } from '@mechane/console-data';
 import { createLink } from '@tanstack/react-router';
@@ -122,7 +122,7 @@ function MechShortcut({
       label="Loading agent shortcut"
       placeholder={
         <NavigationLink icon={icon}>
-          <Skeleton width={96} />
+          <UnsafeSkeleton reason="Reserves pinned or recent agent label width in sidebar while loading" width={96} />
         </NavigationLink>
       }
       failure={

@@ -1,8 +1,6 @@
-import { Text } from '@mechane-ai/elements';
-import { CollectionSection } from '@mechane-ai/elements/collections';
+import { CollectionSection, Details } from '@mechane-ai/elements/collections';
 import type { DataTableColumn } from '@mechane-ai/elements/collections';
 import { WorkspacePage } from '@mechane-ai/elements/layout';
-import { ContentTabs } from '@mechane-ai/elements/navigation';
 
 type WorkspaceView = 'overview' | 'activity';
 type WorkspaceEvent = { readonly id: string; readonly description: string };
@@ -23,9 +21,8 @@ const eventColumns = [
 ] satisfies ReadonlyArray<DataTableColumn<WorkspaceEvent>>;
 
 /**
- * Build a tabbed workspace with route-backed WorkspacePage tabs, local ContentTabs inside the overview route, and a
- * header-searchable CollectionSection in the activity route. Keep route selection in the router and use ContentTabs for
- * panels within a route.
+ * Build a tabbed workspace with route-backed WorkspacePage tabs, a reading-width details overview, and a
+ * header-searchable CollectionSection in the activity route. Keep route selection in the router.
  */
 export function TabbedWorkspace({
   project,
@@ -52,12 +49,12 @@ export function TabbedWorkspace({
             href: overviewHref,
             content: {
               kind: 'single',
+              bleed: 'reading',
               surface: (
-                <ContentTabs
-                  label="Project details"
+                <Details
                   items={[
-                    { id: 'summary', label: 'Summary', content: <Text>{summary}</Text> },
-                    { id: 'ownership', label: 'Ownership', content: <Text>{owner}</Text> },
+                    { label: 'Summary', value: summary },
+                    { label: 'Owner', value: owner },
                   ]}
                 />
               ),
@@ -73,7 +70,7 @@ export function TabbedWorkspace({
               surface: (
                 <CollectionSection
                   title="Activity"
-                  read={{ state: 'ready', rows: events }}
+                  read={{ status: 'ready', data: events }}
                   columns={eventColumns}
                   getRowId={(event) => event.id}
                   hideHeaders

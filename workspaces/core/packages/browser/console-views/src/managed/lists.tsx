@@ -1,8 +1,8 @@
 import { AgentAvatar, Button } from '@mechane-ai/elements';
-import { DataTablePlaceholder, DataTableText, ListFooter } from '@mechane-ai/elements/collections';
+import { DataTablePlaceholder, DataTableText } from '@mechane-ai/elements/collections';
 import type { DataTableColumnLayout, TableQuery } from '@mechane-ai/elements/collections';
 import { EmptyState } from '@mechane-ai/elements/feedback';
-import { UnsafeDataTable } from '@mechane-ai/elements/unsafe';
+import { UnsafeDataTable, UnsafeListFooter } from '@mechane-ai/elements/unsafe';
 import type { ReactNode } from 'react';
 import { SessionStatus } from './session-status.tsx';
 import { ManagedTimestamp } from './timestamp.tsx';
@@ -135,7 +135,8 @@ export function SessionPagination({
   }
 
   return (
-    <ListFooter
+    <UnsafeListFooter
+      reason="Cursor-based Previous/Next pagination controls for server-paged managed lists"
       actions={
         <>
           <Button onClick={onPrevious} disabled={onPrevious === undefined}>

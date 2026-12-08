@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Button, Row, Stack, Text } from '../../../core/src/index.ts';
 import { Panel } from '../../../core/src/surfaces.tsx';
-import { AsyncRegion } from '../../../feedback/src/index.ts';
+import { AsyncRegion } from '../../../feedback/src/async-region.tsx';
 import type { BreakdownItem } from '../categorical-values.tsx';
 import { ChartFrame, ChartLegend } from '../chart-frame.tsx';
 import type { ChartRangeValue } from '../chart-range.tsx';

@@ -3,6 +3,7 @@ import * as SDK from '@ui-sdk/react/dialog';
 import type { ComponentProps, ReactNode } from 'react';
 import { layers } from '../../foundations/src/constants.stylex.ts';
 import { overlayStyles } from '../../foundations/src/overlay-styles.ts';
+import { QueryFrameContext } from '../../foundations/src/query-frame-context.ts';
 import { mergeStyles } from '../../foundations/src/style-composition.ts';
 import type { PlacementStyle } from '../../foundations/src/style-composition.ts';
 import { colors, radii, shadows, spacing, typography } from '../../foundations/src/tokens.stylex.ts';
@@ -83,20 +84,22 @@ export function styledDialogParts(parts: {
     readonly motion?: DialogMotion;
   }): ReactNode {
     return (
-      <parts.Content
-        {...props}
-        {...mergeStyles<SDK.DialogContentState>({
-          className,
-          style,
-          styles: stylex.props(
-            overlayStyles.content,
-            overlayStyles.transition,
-            styles.popup,
-            motionStyles[motion],
-            xstyle,
-          ),
-        })}
-      />
+      <QueryFrameContext value={undefined}>
+        <parts.Content
+          {...props}
+          {...mergeStyles<SDK.DialogContentState>({
+            className,
+            style,
+            styles: stylex.props(
+              overlayStyles.content,
+              overlayStyles.transition,
+              styles.popup,
+              motionStyles[motion],
+              xstyle,
+            ),
+          })}
+        />
+      </QueryFrameContext>
     );
   }
 

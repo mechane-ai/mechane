@@ -1,8 +1,9 @@
 import { Button, Muted, Row, Stack, Subheading } from '@mechane-ai/elements';
 import { Details } from '@mechane-ai/elements/collections';
-import { Skeleton, toast } from '@mechane-ai/elements/feedback';
+import { toast } from '@mechane-ai/elements/feedback';
 import { Field, FormStatus, SelectControl } from '@mechane-ai/elements/forms';
-import { ReadingColumn, WorkspacePage } from '@mechane-ai/elements/layout';
+import { WorkspacePage } from '@mechane-ai/elements/layout';
+import { UnsafeSkeleton } from '@mechane-ai/elements/unsafe';
 import type { ConsoleData } from '@mechane/console-data';
 import { MembershipRole, SharingGrantDays } from '@mechane/protocol';
 import { ManagedAgentId, RoutineId } from '@mechane/records';
@@ -32,10 +33,16 @@ export function SharingConsent({ data, requestId, onCancel }: ConsentProps): Rea
       title="Share an agent with exo"
       body={{
         kind: 'single',
-        bleed: 'full',
+        bleed: 'reading',
         surface: (
-          <ReadingColumn>
-            <ResourceView state={preview} label="Verifying sharing request" placeholder={<Skeleton width={196} />}>
+          <>
+            <ResourceView
+              state={preview}
+              label="Verifying sharing request"
+              placeholder={
+                <UnsafeSkeleton reason="Reserves sharing request details height while verifying" width={196} />
+              }
+            >
               {(request, notice) => (
                 <Stack>
                   {notice}
@@ -79,7 +86,7 @@ export function SharingConsent({ data, requestId, onCancel }: ConsentProps): Rea
                 <Button onClick={onCancel}>Close request</Button>
               </Stack>
             )}
-          </ReadingColumn>
+          </>
         ),
       }}
     />

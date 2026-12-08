@@ -1,6 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { SkeletonText } from '../../../feedback/src/index.ts';
+import { SkeletonText } from '../../../feedback/src/skeleton.tsx';
 import { EventMonth } from './event-month.tsx';
 import type { EventMonthItem } from './event-month.tsx';
 

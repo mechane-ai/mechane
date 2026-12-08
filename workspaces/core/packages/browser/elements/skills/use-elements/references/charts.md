@@ -324,8 +324,10 @@ import { CurveChart } from '@mechane-ai/elements/charts/trend';
 ```
 
 - A record's own `tone` wins over the scope. Pin a tone when color carries identity across filters.
-- `ChartGrid` is a `ChartLink` and a `ToneScope` laid out as panels with one title. It takes `ids` and `tones` for the
-  scope and `minPanelWidth` for the panels.
+- `ChartGrid` combines responsive layout presets (`layout="auto" | "2-up" | "hero-aside" | "3-up"`), optional `title`
+  and `description`, `ToneScope` (`ids`, `tones`), and `ChartLink` in one coordinated container (`minPanelWidth` applies
+  when `layout="auto"`). It replaces `FigureGrid` (now `UnsafeFigureGrid` in `/unsafe`). Place charts and `ChartGrid`
+  inside `WorkspacePage` `bleed="inset"` — never directly in `bleed="full"`.
 - Hovering a row in one figure highlights the same id in the others. `CurveChart` and `DotPlot` also draw the series
   with that id at full strength and fade the rest. Their `highlighted` prop overrides the link.
 - `useScopedTone(id)` returns the hue the scope gives an id, or `undefined` outside a scope, so a sentence or a diagram
@@ -341,18 +343,19 @@ import { CurveChart } from '@mechane-ai/elements/charts/trend';
 
 Every figure handles the same states:
 
-- `status="loading"` shows the final geometry before the first read. Keep it inside an `AsyncRegion`.
+- `status="loading"` shows the final geometry before the first read. Wrap async chart reads in `ReadView` from
+  `/feedback` (or pass `read` to `RecordPage.View`).
 - `status="refreshing"` keeps the drawn data while a newer read is under way.
 - Empty input shows `emptyLabel`. Invalid input shows why it cannot be drawn.
 - A figure that draws part of its data states how much beside its title. Set `coverage`.
 
 `ChartPlaceholder` from `@mechane-ai/elements/charts` gives every chart (`FlowDiagram`, `EventStrip`, `RankedBars`,
-`BreakdownBar`, `BarChart`, etc.) a zero-CLS `AsyncRegion` placeholder matching its exact `PlotHeight` (`compact` =
-160px, `regular` = 260px, `tall` = 380px) and optional legend row (`hasLegend`). `LineChart`, `AreaChart`,
-`SmallMultiples` and `BarChart` also have specialized placeholders (`TimeSeriesChartPlaceholder`,
-`SmallMultiplesPlaceholder` and `BarChartPlaceholder`) when known series summaries are rendered during loading. Never
-flash `"None"`, `0`, or `EmptyState` while chart data is pending; pass the same `title`, `report`, and `height` to the
-placeholder as to the loaded chart.
+`BreakdownBar`, `BarChart`, etc.) a zero-CLS `ReadView` placeholder matching its exact `PlotHeight` (`compact` = 160px,
+`regular` = 260px, `tall` = 380px) and optional legend row (`hasLegend`). `LineChart`, `AreaChart`, `SmallMultiples` and
+`BarChart` also have specialized placeholders (`TimeSeriesChartPlaceholder`, `SmallMultiplesPlaceholder` and
+`BarChartPlaceholder`) when known series summaries are rendered during loading. Never flash `"None"`, `0`, or
+`EmptyState` while chart data is pending; pass the same `title`, `report`, and `height` to the placeholder as to the
+loaded chart.
 
 ## Compose a report
 

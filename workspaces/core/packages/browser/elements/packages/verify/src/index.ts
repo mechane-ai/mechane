@@ -1,4 +1,4 @@
-export { formatVerifyReport, verifyMechanePage } from './verify-page.ts';
+export { formatVerifyReport, verifyMechaneDocument, verifyMechanePage } from './verify-page.ts';
 export type {
   VerifyOptions,
   VerifyPageLike,

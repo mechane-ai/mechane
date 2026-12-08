@@ -2,21 +2,11 @@ import { Article, Beat, Figure, Predict } from '@mechane-ai/elements/article';
 import { CurveChart } from '@mechane-ai/elements/charts/trend';
 import { defineLesson, Param, useLesson, Value } from '@mechane-ai/elements/lesson';
 import { Scene, SceneNode, SceneWire } from '@mechane-ai/elements/scene';
-import { spacing } from '@mechane-ai/elements/tokens';
 
 type EssayProps = { readonly title: string; readonly summary: string };
 
 const BATCH_MAX = 256;
 const CURVE_POINTS = 33;
-const PAGE_WIDTH = 1200;
-
-/** The page's own gutter: an article fills what it is given and leaves the edges to the page. */
-const pageStyle = {
-  boxSizing: 'border-box',
-  maxWidth: PAGE_WIDTH,
-  margin: '0 auto',
-  padding: `${spacing.xxl} ${spacing.lg}`,
-} as const;
 
 /** Gradient noise falls with the square root of the batch size. The numbers are synthetic. */
 const lesson = defineLesson({
@@ -129,44 +119,42 @@ function NoiseCurve() {
  */
 export function ExplorableEssay({ title, summary }: EssayProps) {
   return (
-    <main style={pageStyle}>
-      <Article lesson={lesson} locale="en-US" title={title} summary={summary}>
-        <Beat id="estimate">
-          <p>
-            A gradient from <Param name="batch" /> examples is their average, so it is noisy by <Value name="noise" />{' '}
-            of what a single example gives.
-          </p>
-          <Figure
-            id="batch-scene"
-            caption="A batch of examples is averaged into one gradient."
-            description="Two boxes joined by an arrow: the batch of examples and the gradient they average into."
-          >
-            <BatchScene />
-          </Figure>
-        </Beat>
-        <Beat id="noise">
-          <Predict
-            id="quadruple"
-            prompt="Four times the examples: how does the noise change?"
-            options={[
-              { id: 'quarter', label: 'It falls to a quarter' },
-              { id: 'half', label: 'It halves' },
-              { id: 'same', label: 'It stays the same' },
-            ]}
-            answer="half"
-          >
-            <p>Noise falls with the square root of the batch size, so four times the examples halves it.</p>
-          </Predict>
-          <Figure
-            id="noise-curve"
-            caption="Noise at every batch size, with the current one marked."
-            description="A curve falling steeply for small batches and slowly for large ones."
-            reads={['batch']}
-          >
-            <NoiseCurve />
-          </Figure>
-        </Beat>
-      </Article>
-    </main>
+    <Article lesson={lesson} locale="en-US" title={title} summary={summary}>
+      <Beat id="estimate">
+        <p>
+          A gradient from <Param name="batch" /> examples is their average, so it is noisy by <Value name="noise" /> of
+          what a single example gives.
+        </p>
+        <Figure
+          id="batch-scene"
+          caption="A batch of examples is averaged into one gradient."
+          description="Two boxes joined by an arrow: the batch of examples and the gradient they average into."
+        >
+          <BatchScene />
+        </Figure>
+      </Beat>
+      <Beat id="noise">
+        <Predict
+          id="quadruple"
+          prompt="Four times the examples: how does the noise change?"
+          options={[
+            { id: 'quarter', label: 'It falls to a quarter' },
+            { id: 'half', label: 'It halves' },
+            { id: 'same', label: 'It stays the same' },
+          ]}
+          answer="half"
+        >
+          <p>Noise falls with the square root of the batch size, so four times the examples halves it.</p>
+        </Predict>
+        <Figure
+          id="noise-curve"
+          caption="Noise at every batch size, with the current one marked."
+          description="A curve falling steeply for small batches and slowly for large ones."
+          reads={['batch']}
+        >
+          <NoiseCurve />
+        </Figure>
+      </Beat>
+    </Article>
   );
 }

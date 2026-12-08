@@ -1,26 +1,13 @@
 import { Row, Stack, Subheading } from '@mechane-ai/elements';
 import { MediaViewerPlaceholder } from '@mechane-ai/elements/content';
-import { ButtonPlaceholder, SkeletonText } from '@mechane-ai/elements/feedback';
-import { Workbench, WorkbenchScroll } from '@mechane-ai/elements/layout';
-import { UnsafePageInset, UnsafePageLayout } from '@mechane-ai/elements/unsafe';
+import { WorkspacePagePlaceholder } from '@mechane-ai/elements/layout';
+import { UnsafeButtonPlaceholder, UnsafeSkeletonText } from '@mechane-ai/elements/unsafe';
 import type { ReactNode } from 'react';
 
+const detailsReason = 'Reserves evidence artifact heading and metadata geometry while capture details load';
+
 export function EvidencePagePlaceholder(): ReactNode {
-  return (
-    <UnsafePageLayout
-      reason="Placeholder mirrors ListPage header with skeleton title and back-link button"
-      title={<SkeletonText width="20ch" />}
-      leading={<ButtonPlaceholder width="6ch" />}
-    >
-      <Workbench>
-        <WorkbenchScroll label="Evidence">
-          <UnsafePageInset reason="Matches evidence detail inset inside WorkbenchScroll while loading">
-            <EvidenceDetailsPlaceholder />
-          </UnsafePageInset>
-        </WorkbenchScroll>
-      </Workbench>
-    </UnsafePageLayout>
-  );
+  return <WorkspacePagePlaceholder titleWidth="20ch" placeholder={<EvidenceDetailsPlaceholder />} />;
 }
 
 export function EvidenceDetailsPlaceholder(): ReactNode {
@@ -28,12 +15,12 @@ export function EvidenceDetailsPlaceholder(): ReactNode {
     <Stack>
       <Row shouldSpaceBetween>
         <Subheading>
-          <SkeletonText width="24ch" />
+          <UnsafeSkeletonText reason={detailsReason} width="24ch" />
         </Subheading>
-        <ButtonPlaceholder width="8ch" />
+        <UnsafeButtonPlaceholder reason={detailsReason} width="8ch" />
       </Row>
       <MediaViewerPlaceholder />
-      <SkeletonText lines={4} />
+      <UnsafeSkeletonText reason={detailsReason} lines={4} />
     </Stack>
   );
 }

@@ -1,9 +1,8 @@
-import { Button, Muted, Row, Stack } from '@mechane-ai/elements';
+import { Button, Muted, Stack } from '@mechane-ai/elements';
 import { Details } from '@mechane-ai/elements/collections';
-import { Skeleton } from '@mechane-ai/elements/feedback';
 import { FormStatus } from '@mechane-ai/elements/forms';
 import { ReadingColumn } from '@mechane-ai/elements/layout';
-import { UnsafePageSection } from '@mechane-ai/elements/unsafe';
+import { UnsafePageSection, UnsafeSkeleton } from '@mechane-ai/elements/unsafe';
 import type { ConsoleData, ManagedSession } from '@mechane/console-data';
 import { ConsoleTimestamp } from '@mechane/console-views';
 import type { ExoWakeGrantDays } from '@mechane/protocol';
@@ -38,9 +37,7 @@ export function ExoWakeApproval({ data, session, agentId, requestId, close }: Ap
   const isPending = command.pending !== undefined;
   const isLive = session.archivedAt === null && session.status !== 'terminated';
   const isVerified = read.kind === 'ready' && read.refresh.kind === 'idle';
-  const isRefreshing = read.kind === 'ready' && read.refresh.kind === 'pending';
   const canApprove = isLive && isVerified;
-  const canRefresh = !isPending && !isRefreshing;
 
   async function reload(): Promise<void> {
     await data.refresh(request);
@@ -63,7 +60,11 @@ export function ExoWakeApproval({ data, session, agentId, requestId, close }: Ap
     >
       <ReadingColumn>
         <Stack>
-          <ResourceView state={read} label="Verifying wake request" placeholder={<Skeleton width={196} />}>
+          <ResourceView
+            state={read}
+            label="Verifying wake request"
+            placeholder={<UnsafeSkeleton reason="Reserves wake request detail height while verifying" width={196} />}
+          >
             {(wake) => (
               <Stack>
                 <Muted>
@@ -93,7 +94,7 @@ export function ExoWakeApproval({ data, session, agentId, requestId, close }: Ap
                 )}
                 {command.error !== undefined && <FormStatus status="error" message={command.error} />}
                 {wake.status === 'pending' && (
-                  <Row>
+                  <div>
                     <Button
                       onClick={() => approve(wake.grantDays)}
                       variant="solid"
@@ -103,10 +104,7 @@ export function ExoWakeApproval({ data, session, agentId, requestId, close }: Ap
                     >
                       Approve wake access
                     </Button>
-                    <Button onClick={() => Promise.allSettled([reload()])} disabled={!canRefresh}>
-                      Refresh request
-                    </Button>
-                  </Row>
+                  </div>
                 )}
               </Stack>
             )}

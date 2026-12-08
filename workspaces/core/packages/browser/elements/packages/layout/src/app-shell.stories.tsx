@@ -17,7 +17,7 @@ import type { ReactNode } from 'react';
 import { expect, within } from 'storybook/test';
 import { Avatar, Button, Heading, Muted, Stack } from '../../core/src/index.ts';
 import { Panel } from '../../core/src/surfaces.tsx';
-import { Select } from '../../forms/src/index.ts';
+import { Select } from '../../forms/src/select.tsx';
 import { isCurrentPageClick } from '../../navigation/src/index.ts';
 import { Menu } from '../../overlays/src/index.ts';
 import { AppShell } from './app-shell.tsx';

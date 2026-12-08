@@ -1,6 +1,6 @@
 import * as stylex from '@stylexjs/stylex';
 import type { ReactNode } from 'react';
-import { SkeletonText } from '../../feedback/src/index.ts';
+import { SkeletonText } from '../../feedback/src/skeleton.tsx';
 import { CollectionToolbar } from './collection-controls.tsx';
 import type { CollectionFilter } from './collection-filters.tsx';
 import { frameStyles } from './data-table-layout.tsx';

@@ -1,5 +1,5 @@
 import { Button, Heading, Muted, Stack, TextLink } from '@mechane-ai/elements';
-import { AsyncRegion } from '@mechane-ai/elements/feedback';
+import { ReadView } from '@mechane-ai/elements/feedback';
 import { FocusPage } from '@mechane-ai/elements/layout';
 import { signInPath } from '@mechane/protocol';
 import type { ReactNode } from 'react';
@@ -16,7 +16,12 @@ export function ConsoleEntrance({ children }: { readonly children: ReactNode }):
 export function ConsolePending(): ReactNode {
   return (
     <FocusPage>
-      <AsyncRegion state="pending" label="Opening your workspace" placeholder={<Muted>Opening workspace…</Muted>} />
+      <ReadView
+        read={{ status: 'pending' }}
+        label="Opening your workspace"
+        placeholder={<Muted>Opening workspace…</Muted>}
+        render={() => null}
+      />
     </FocusPage>
   );
 }

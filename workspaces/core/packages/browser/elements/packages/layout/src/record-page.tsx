@@ -3,16 +3,20 @@ import { ArrowLeft } from 'lucide-react';
 import { Children } from 'react';
 import type { ComponentProps, ReactNode, Ref } from 'react';
 import { Heading, Muted } from '../../core/src/index.ts';
+import { ReadView } from '../../feedback/src/index.ts';
+import type { FreshnessState, ReadState } from '../../feedback/src/index.ts';
 import { conditions } from '../../foundations/src/constants.stylex.ts';
 import { colors, controls, pageGeometry, radii, spacing, typography } from '../../foundations/src/tokens.stylex.ts';
-import { ContentTabs, RouteLink } from '../../navigation/src/index.ts';
-import type { ContentTab } from '../../navigation/src/index.ts';
+import { ContentTabs } from '../../navigation/src/content-tabs.tsx';
+import type { ContentTab } from '../../navigation/src/content-tabs.tsx';
+import { RouteLink } from '../../navigation/src/index.ts';
+import type { PageNavigationItem } from '../../navigation/src/index.ts';
 import { frame } from './frame.stylex.ts';
 import { PageTitle } from './page-context.tsx';
 import { PageInset } from './page-inset.tsx';
 import { PageLayout } from './page-layout.tsx';
-import { renderPageAction } from './workspace-page.tsx';
-import type { PageAction } from './workspace-page.tsx';
+import { renderPageActions } from './workspace-page.tsx';
+import type { PageAction, PageActions, WorkspaceRouteTab } from './workspace-page.tsx';
 
 const styles = stylex.create({
   body: {
@@ -243,68 +247,274 @@ function RecordPageAside({ children, label = 'Properties' }: RecordPageAsideProp
   );
 }
 
-export type RecordPageViewBody =
+export type RecordPageViewBody<TabId extends string = string> =
   | { readonly kind: 'single'; readonly content: ReactNode }
   | {
       readonly kind: 'tabs';
       readonly label: string;
-      readonly items: readonly [ContentTab, ContentTab, ...ReadonlyArray<ContentTab>];
-      readonly defaultSelectedId?: string | undefined;
+      readonly items: readonly [ContentTab<TabId>, ContentTab<TabId>, ...ReadonlyArray<ContentTab<TabId>>];
+      readonly selectedId?: TabId | undefined;
+      readonly defaultSelectedId?: TabId | undefined;
+      readonly onSelectTab?: ((tabId: TabId) => void) | undefined;
+    }
+  | {
+      readonly kind: 'route-tabs';
+      readonly label: string;
+      readonly tabs: readonly [
+        WorkspaceRouteTab<TabId>,
+        WorkspaceRouteTab<TabId>,
+        ...ReadonlyArray<WorkspaceRouteTab<TabId>>,
+      ];
+      readonly selectedId: TabId;
+      readonly onNavigate?: ((tabId: TabId) => void) | undefined;
+      readonly outlet: ReactNode;
     };
 
-export type RecordPageViewProps = Omit<RecordBackProps, 'actions'> &
-  RecordPageHeaderProps & {
-    readonly action?: PageAction | undefined;
-    readonly metrics?: ReactNode;
-    readonly body: RecordPageViewBody;
-    readonly scrollRestorationId?: string | undefined;
-  };
+export type RecordPageViewAside = { readonly label?: string | undefined; readonly content: ReactNode };
 
-/** Flat single-component record view with built-in inset, optional summary metrics, and single body or `>= 2` tabs. */
-function RecordPageView({
-  backLabel,
-  backHref,
-  onBack,
-  action,
-  scrollRestorationId,
-  metrics,
-  body,
-  ...header
-}: RecordPageViewProps): ReactNode {
+export type RecordPageViewLoaded<TabId extends string = string> = RecordPageHeaderProps & {
+  readonly action?: PageAction | undefined;
+  readonly actions?: PageActions | undefined;
+  readonly status?: ReactNode;
+  readonly freshness?: FreshnessState | undefined;
+  readonly metrics?: ReactNode;
+  /** Optional primary media or replay surface displayed above the record body or tabs. */
+  readonly hero?: ReactNode;
+  readonly aside?: RecordPageViewAside | undefined;
+  readonly body: RecordPageViewBody<TabId>;
+};
+
+export type RecordPageViewProps<Data = never, TabId extends string = string> = Omit<RecordBackProps, 'actions'> & {
+  readonly scrollRestorationId?: string | undefined;
+} & (
+    | (RecordPageViewLoaded<TabId> & { readonly read?: never })
+    | {
+        readonly read: ReadState<Data>;
+        readonly label?: string | undefined;
+        readonly placeholder: ReactNode;
+        readonly errorTitle?: string | undefined;
+        readonly retryLabel?: string | undefined;
+        readonly isCompact?: boolean | undefined;
+        readonly hasDescription?: boolean | undefined;
+        readonly render: (data: Data) => RecordPageViewLoaded<TabId>;
+      }
+  );
+
+function renderRecordBodyContent<TabId extends string>(body: RecordPageViewBody<TabId>): ReactNode {
+  if (body.kind === 'single') {
+    return body.content;
+  }
+
+  if (body.kind === 'route-tabs') {
+    return body.outlet;
+  }
+
+  return (
+    <ContentTabs<TabId>
+      label={body.label}
+      items={body.items}
+      {...(body.selectedId !== undefined && { selectedId: body.selectedId })}
+      {...(body.defaultSelectedId !== undefined && { defaultSelectedId: body.defaultSelectedId })}
+      {...(body.onSelectTab !== undefined && { onSelectTab: body.onSelectTab })}
+    />
+  );
+}
+
+/**
+ * Primary record detail view with built-in inset, optional summary metrics, hero media slot, side properties column,
+ * bounded typed actions, and single / tabbed / route-tabbed body — plus built-in async `read` handling.
+ */
+function RecordPageView<Data = never, TabId extends string = string>(
+  props: RecordPageViewProps<Data, TabId>,
+): ReactNode {
+  const { backLabel, backHref, onBack, scrollRestorationId } = props;
+
+  if (props.read !== undefined) {
+    const read = props.read;
+    const isColdPending = read.data === undefined && read.status === 'pending';
+
+    if (read.data === undefined) {
+      const hasBack = onBack !== undefined;
+      const hasScrollId = scrollRestorationId !== undefined;
+      const compactProp = props.isCompact === undefined ? {} : { isCompact: props.isCompact };
+      const descProp = props.hasDescription === undefined ? {} : { hasDescription: props.hasDescription };
+      const pendingHeader = isColdPending ? <RecordPageHeader isLoading {...compactProp} {...descProp} /> : null;
+      const errorTitleProp = props.errorTitle === undefined ? {} : { errorTitle: props.errorTitle };
+      const retryLabelProp = props.retryLabel === undefined ? {} : { retryLabel: props.retryLabel };
+
+      return (
+        <RecordLayout
+          backLabel={backLabel}
+          backHref={backHref}
+          {...(hasBack && { onBack })}
+          {...(hasScrollId && { scrollRestorationId })}
+        >
+          <RecordPageBody>
+            <RecordPageInset>
+              {pendingHeader}
+              <ReadView
+                label={props.label ?? `Loading ${backLabel}`}
+                read={read}
+                placeholder={props.placeholder}
+                {...errorTitleProp}
+                {...retryLabelProp}
+                render={() => null}
+              />
+            </RecordPageInset>
+          </RecordPageBody>
+        </RecordLayout>
+      );
+    }
+
+    const loaded = props.render(read.data);
+
+    const headerActions = renderPageActions({
+      action: loaded.action,
+      actions: loaded.actions,
+      status: loaded.status,
+      freshness: loaded.freshness,
+    });
+
+    const navigation =
+      loaded.body.kind === 'route-tabs'
+        ? {
+            label: loaded.body.label,
+            items: loaded.body.tabs.map((tab): PageNavigationItem<TabId> => ({
+              id: tab.id,
+              label: tab.label,
+              href: tab.href,
+            })),
+            selectedId: loaded.body.selectedId,
+            onNavigate: (item: PageNavigationItem<TabId>) => {
+              if (loaded.body.kind === 'route-tabs') {
+                loaded.body.onNavigate?.(item.id);
+              }
+            },
+          }
+        : undefined;
+
+    return (
+      <RecordLayout
+        backLabel={backLabel}
+        backHref={backHref}
+        {...(onBack !== undefined && { onBack })}
+        actions={headerActions}
+        {...(navigation !== undefined && { navigation })}
+        {...(scrollRestorationId !== undefined && { scrollRestorationId })}
+      >
+        <RecordPageBody>
+          <RecordPageInset>
+            <RecordPageHeader
+              title={loaded.title}
+              description={loaded.description}
+              meta={loaded.meta}
+              icon={loaded.icon}
+              {...(loaded.titleRef !== undefined && { titleRef: loaded.titleRef })}
+              {...(loaded.isCompact !== undefined && { isCompact: loaded.isCompact })}
+              {...(loaded.isLoading !== undefined && { isLoading: loaded.isLoading })}
+              {...(loaded.hasDescription !== undefined && { hasDescription: loaded.hasDescription })}
+            />
+            {loaded.metrics !== undefined && loaded.metrics !== null && (
+              <div data-mechane-block="summary">{loaded.metrics}</div>
+            )}
+            <div data-mechane-block="surface">
+              <ReadView
+                label={props.label ?? `Loading ${backLabel}`}
+                read={read}
+                placeholder={props.placeholder}
+                {...(props.errorTitle !== undefined && { errorTitle: props.errorTitle })}
+                {...(props.retryLabel !== undefined && { retryLabel: props.retryLabel })}
+                render={() => (
+                  <>
+                    {loaded.hero}
+                    {renderRecordBodyContent(loaded.body)}
+                  </>
+                )}
+              />
+            </div>
+          </RecordPageInset>
+          {loaded.aside !== undefined && (
+            <RecordPageAside {...(loaded.aside.label !== undefined && { label: loaded.aside.label })}>
+              {loaded.aside.content}
+            </RecordPageAside>
+          )}
+        </RecordPageBody>
+      </RecordLayout>
+    );
+  }
+
+  const headerActions = renderPageActions({
+    action: props.action,
+    actions: props.actions,
+    status: props.status,
+    freshness: props.freshness,
+  });
+
+  const navigation =
+    props.body.kind === 'route-tabs'
+      ? {
+          label: props.body.label,
+          items: props.body.tabs.map((tab): PageNavigationItem<TabId> => ({
+            id: tab.id,
+            label: tab.label,
+            href: tab.href,
+          })),
+          selectedId: props.body.selectedId,
+          onNavigate: (item: PageNavigationItem<TabId>) => {
+            if (props.body.kind === 'route-tabs') {
+              props.body.onNavigate?.(item.id);
+            }
+          },
+        }
+      : undefined;
+
   return (
     <RecordLayout
       backLabel={backLabel}
       backHref={backHref}
       {...(onBack !== undefined && { onBack })}
-      actions={renderPageAction(action)}
+      actions={headerActions}
+      {...(navigation !== undefined && { navigation })}
       {...(scrollRestorationId !== undefined && { scrollRestorationId })}
     >
       <RecordPageBody>
         <RecordPageInset>
-          <RecordPageHeader {...header} />
-          {metrics !== undefined && metrics !== null && <div data-mechane-block="summary">{metrics}</div>}
+          <RecordPageHeader
+            title={props.title}
+            description={props.description}
+            meta={props.meta}
+            icon={props.icon}
+            {...(props.titleRef !== undefined && { titleRef: props.titleRef })}
+            {...(props.isCompact !== undefined && { isCompact: props.isCompact })}
+            {...(props.isLoading !== undefined && { isLoading: props.isLoading })}
+            {...(props.hasDescription !== undefined && { hasDescription: props.hasDescription })}
+          />
+          {props.metrics !== undefined && props.metrics !== null && (
+            <div data-mechane-block="summary">{props.metrics}</div>
+          )}
           <div data-mechane-block="surface">
-            {body.kind === 'single' ? (
-              body.content
-            ) : (
-              <ContentTabs
-                label={body.label}
-                items={body.items}
-                {...(body.defaultSelectedId !== undefined && { defaultSelectedId: body.defaultSelectedId })}
-              />
-            )}
+            {props.hero}
+            {renderRecordBodyContent(props.body)}
           </div>
         </RecordPageInset>
+        {props.aside !== undefined && (
+          <RecordPageAside {...(props.aside.label !== undefined && { label: props.aside.label })}>
+            {props.aside.content}
+          </RecordPageAside>
+        )}
       </RecordPageBody>
     </RecordLayout>
   );
 }
 
-export const RecordPage = {
+/** Internal compound parts exported only via `@mechane-ai/elements/unsafe` (`UnsafeRecordPage`). */
+export const RecordPageParts = {
   Layout: RecordLayout,
   Body: RecordPageBody,
   Content: RecordPageInset,
   Header: RecordPageHeader,
   Aside: RecordPageAside,
-  View: RecordPageView,
 };
+
+/** Primary record detail archetype. Use `RecordPage.View` for full-page item inspection. */
+export const RecordPage = { View: RecordPageView };

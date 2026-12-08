@@ -55,18 +55,17 @@ function workerHref(worker: Worker) {
 function WorkersExample() {
   const [query, setQuery] = useState<WorkerQuery>({ text: '', status: '', page: 1, sort: undefined });
   const [result, setResult] = useState<WorkerRead>({ status: 'pending' });
-  const [attempt, setAttempt] = useState(0);
   const route = useStoryLocation();
   const worker = workers.find((record) => workerHref(record) === route);
 
   useEffect(() => {
-    const request = setTimeout(() => setResult({ status: 'ready', page: loadPage(query) }), 250);
+    const request = setTimeout(() => setResult({ status: 'ready', data: loadPage(query) }), 250);
 
     return () => clearTimeout(request);
-  }, [query, attempt]);
+  }, [query]);
 
   function startQuery(next: WorkerQuery) {
-    setResult((previous) => ({ status: 'pending', ...(previous.page !== undefined && { page: previous.page }) }));
+    setResult((previous) => ({ status: 'pending', ...(previous.data !== undefined && { data: previous.data }) }));
     setQuery(next);
   }
 
@@ -81,15 +80,7 @@ function WorkersExample() {
     );
   }
 
-  return (
-    <SearchableCollection
-      query={query}
-      result={result}
-      onQueryChange={startQuery}
-      onRetry={() => setAttempt((previous) => previous + 1)}
-      workerHref={workerHref}
-    />
-  );
+  return <SearchableCollection query={query} result={result} onQueryChange={startQuery} workerHref={workerHref} />;
 }
 
 export const Example: StoryObj = { render: () => <WorkersExample /> };

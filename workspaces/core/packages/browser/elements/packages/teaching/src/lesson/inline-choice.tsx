@@ -4,7 +4,7 @@ import { SelectTrigger, SelectValue } from '@ui-sdk/react/select';
 import type { SelectValueChangeReason } from '@ui-sdk/react/select';
 import { Check, ChevronDown } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { Select } from '../../../forms/src/index.ts';
+import { Select } from '../../../forms/src/select.tsx';
 import { conditions } from '../../../foundations/src/constants.stylex.ts';
 import { colors, controls, radii, spacing, typography } from '../../../foundations/src/tokens.stylex.ts';
 import type { ChoiceParam } from './define-lesson.ts';

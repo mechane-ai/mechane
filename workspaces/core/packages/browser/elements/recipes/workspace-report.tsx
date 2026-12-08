@@ -125,7 +125,7 @@ export function WorkspaceReport({ days, selectedDay, dayHref, reportHref }: Repo
               surface: (
                 <CollectionSection
                   title="Daily timings"
-                  read={{ state: 'ready', rows: days }}
+                  read={{ status: 'ready', data: days }}
                   columns={columns}
                   getRowId={(day) => day.date}
                   query={{

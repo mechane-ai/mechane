@@ -1,7 +1,6 @@
-import { Button } from '@mechane-ai/elements';
 import { CollectionPage, Details } from '@mechane-ai/elements/collections';
-import type { CollectionRead, DataTableColumn } from '@mechane-ai/elements/collections';
-import { EmptyState } from '@mechane-ai/elements/feedback';
+import type { DataTableColumn } from '@mechane-ai/elements/collections';
+import type { ReadState } from '@mechane-ai/elements/feedback';
 import { RecordPage } from '@mechane-ai/elements/layout';
 
 export type WorkspaceFile = {
@@ -34,19 +33,14 @@ const columns = [
   { id: 'uploader', label: 'Uploaded by', role: 'text', cell: (file) => file.uploader },
 ] satisfies ReadonlyArray<DataTableColumn<WorkspaceFile>>;
 
-function fileCollectionRead(read: FileRead): CollectionRead<WorkspaceFile> {
+function fileReadState(read: FileRead): ReadState<ReadonlyArray<WorkspaceFile>> {
   switch (read.status) {
     case 'pending':
-      return { state: 'pending' };
+      return { status: 'pending' };
     case 'failed':
-      return {
-        state: 'failed',
-        failure: (
-          <EmptyState role="alert" title="Files unavailable" action={<Button onClick={read.retry}>Try again</Button>} />
-        ),
-      };
+      return { status: 'failed', message: 'Could not load workspace files.', onRetry: read.retry };
     case 'ready':
-      return { state: 'ready', rows: read.files };
+      return { status: 'ready', data: read.files };
   }
 }
 
@@ -82,7 +76,9 @@ export function WorkspaceFiles({ read, fileHref, folderHref, selectedFile }: Fil
   return (
     <CollectionPage
       title="Files"
-      read={fileCollectionRead(read)}
+      read={fileReadState(read)}
+      errorTitle="Files unavailable"
+      retryLabel="Try again"
       columns={columns}
       getRowId={(file) => file.id}
       query={{

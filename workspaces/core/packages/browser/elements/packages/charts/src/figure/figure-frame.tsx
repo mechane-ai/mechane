@@ -2,7 +2,7 @@ import * as stylex from '@stylexjs/stylex';
 import { formatNumber } from '@ui-sdk/core/number';
 import type { ComponentProps, ReactNode } from 'react';
 import { Badge, Status } from '../../../core/src/index.ts';
-import { Skeleton } from '../../../feedback/src/index.ts';
+import { Skeleton } from '../../../feedback/src/skeleton.tsx';
 import { accessibility } from '../../../foundations/src/accessibility.ts';
 import { conditions } from '../../../foundations/src/constants.stylex.ts';
 import { colors, spacing, typography } from '../../../foundations/src/tokens.stylex.ts';

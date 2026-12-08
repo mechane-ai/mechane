@@ -32,10 +32,12 @@ differently, such as `ReadingColumn`. If modes require mutually exclusive inputs
 family of styling booleans or a warning in the README leaves the decision in every caller.
 
 For a geometry regression, compare the bounds of the simplest shared composition with the consumer at desktop and phone
-widths. For a navigation regression, hold the destination read and observe the first frame after activation. Identify
-the boundary where the behavior first diverges. Exercise that boundary in the existing story or consumer check. Update
-the contract and whichever recipe, application skill or review instruction taught the old pattern. Query the packaged
-catalog with the original task and try its recommended call through the consumer's normal import boundary.
+widths, and verify with `verifyMechaneDocument` (Vitest/JSDOM), `verifyMechanePage` (Playwright), and
+`mechane-elements-check` (`oxc-parser` AST checks). For a navigation regression, hold the destination read and observe
+the first frame after activation. Identify the boundary where the behavior first diverges. Exercise that boundary in the
+existing story or consumer check. Update the contract and whichever recipe, application skill or review instruction
+taught the old pattern. Query the packaged catalog with the original task and try its recommended call through the
+consumer's normal import boundary.
 
 ## A UI SDK component first
 
@@ -175,8 +177,9 @@ axes or colors. If you want to draw an SVG mark, use or request a chart instead.
   public `index.ts` entries.
 - Take `locale` and declared formats. Take the state the application owns as a value with a change callback. Take the
   words as one partial `labels` prop with English defaults.
-- Use one `ToneScope` over the things shown in more than one figure, and one `ChartLink` or `ChartGrid` where figures
-  share ids. Use the table cells from `charts/cells` inside `DataTable` columns.
+- Use one `ToneScope` over the things shown in more than one figure, and one `ChartLink` or `ChartGrid`
+  (`layout="auto" | "2-up" | "hero-aside" | "3-up"`) where figures share ids. Use the table cells from `charts/cells`
+  inside `DataTable` columns.
 - Handle `status`, empty, partial and invalid input. Refuse bad input with a sentence.
 - Compute no statistic. The application supplies means, intervals, ranks and deltas.
 - Write one stories file titled `Kits/<Kit name>` with a story per component, one page that composes them and a `States`

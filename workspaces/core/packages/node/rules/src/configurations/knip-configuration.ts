@@ -101,6 +101,7 @@ function memberWorkspace({ member }: MemberWorkspaceInput): MemberWorkspace {
         'packages/**/*.stories.tsx',
         'src/stories/**/*.stories.tsx',
         'bin/mechane-elements-catalog.mjs!',
+        'bin/mechane-elements-check.mjs!',
       ],
       project: ['packages/**/*.{ts,tsx,mdx}!', 'recipes/*.tsx', 'src/stories/**/*.tsx', 'scripts/*.mts'],
     };

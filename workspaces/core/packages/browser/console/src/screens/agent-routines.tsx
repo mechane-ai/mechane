@@ -1,8 +1,8 @@
-import { Button, Muted, Stack } from '@mechane-ai/elements';
-import { FieldPlaceholder, Skeleton, toast } from '@mechane-ai/elements/feedback';
+import { Button, Muted, Row, Stack, Subheading } from '@mechane-ai/elements';
+import { toast } from '@mechane-ai/elements/feedback';
 import { Field, SelectControl } from '@mechane-ai/elements/forms';
 import { Workbench, WorkbenchScroll } from '@mechane-ai/elements/layout';
-import { UnsafePageInset, UnsafePageSection } from '@mechane-ai/elements/unsafe';
+import { UnsafeFieldPlaceholder, UnsafeSkeleton } from '@mechane-ai/elements/unsafe';
 import type { ConsoleData } from '@mechane/console-data';
 import { RoutineForm, RoutineList, SessionPagination } from '@mechane/console-views';
 import type { Routine } from '@mechane/protocol';
@@ -66,61 +66,59 @@ export function AgentRoutines({ data, agentId, sessionHref }: AgentRoutinesProps
   }
 
   return (
-    <Workbench>
-      <WorkbenchScroll label="Routines">
+    <Workbench
+      header={
+        <Row shouldSpaceBetween>
+          <Subheading>{routineId === undefined ? 'Routines' : 'New routine'}</Subheading>
+          {routineId === undefined && (
+            <Button variant="solid" onClick={create}>
+              New routine
+            </Button>
+          )}
+        </Row>
+      }
+    >
+      <WorkbenchScroll label="Routines" bleed="inset">
         {routineId === undefined ? (
-          <UnsafePageSection
-            reason="Sub-view section inside AgentScreen ListPage workbench with sticky header and create action"
-            title="Routines"
-            actions={
-              <Button variant="solid" onClick={create}>
-                New routine
-              </Button>
-            }
+          <ResourceView
+            state={routines}
+            label="Loading routines"
+            placeholder={<UnsafeSkeleton reason="Reserves routine list height while routines load" width={176} />}
           >
-            <ResourceView state={routines} label="Loading routines" placeholder={<Skeleton width={176} />}>
-              {(page, notice) => {
-                const next = page.next;
-                const goNext = next === null ? undefined : () => setPages([...pages, next]);
+            {(page, notice) => {
+              const next = page.next;
+              const goNext = next === null ? undefined : () => setPages([...pages, next]);
 
-                return (
-                  <>
-                    {notice}
-                    <RoutineList
-                      routines={page.items}
-                      pending={command.pending}
-                      sessionHref={sessionHref}
-                      onRun={run}
-                      onPause={changeSchedule}
-                    />
-                    <SessionPagination
-                      onPrevious={pages.length > 0 ? () => setPages(pages.slice(0, -1)) : undefined}
-                      onNext={goNext}
-                    />
-                  </>
-                );
-              }}
-            </ResourceView>
-          </UnsafePageSection>
+              return (
+                <>
+                  {notice}
+                  <RoutineList
+                    routines={page.items}
+                    pending={command.pending}
+                    sessionHref={sessionHref}
+                    onRun={run}
+                    onPause={changeSchedule}
+                  />
+                  <SessionPagination
+                    onPrevious={pages.length > 0 ? () => setPages(pages.slice(0, -1)) : undefined}
+                    onNext={goNext}
+                  />
+                </>
+              );
+            }}
+          </ResourceView>
         ) : (
-          <UnsafePageSection
-            reason="Sub-view section inside AgentScreen ListPage workbench for routine creation"
-            title="New routine"
-          >
-            <UnsafePageInset reason="Insets routine creation form inside UnsafePageSection">
-              <CreateAgentRoutine
-                data={data}
-                agentId={agentId}
-                routineId={routineId}
-                onCancel={() => setRoutineId(undefined)}
-                onCreated={() => {
-                  setPages([]);
-                  setRoutineId(undefined);
-                  toast.success({ title: 'Routine created' });
-                }}
-              />
-            </UnsafePageInset>
-          </UnsafePageSection>
+          <CreateAgentRoutine
+            data={data}
+            agentId={agentId}
+            routineId={routineId}
+            onCancel={() => setRoutineId(undefined)}
+            onCreated={() => {
+              setPages([]);
+              setRoutineId(undefined);
+              toast.success({ title: 'Routine created' });
+            }}
+          />
         )}
       </WorkbenchScroll>
     </Workbench>
@@ -174,7 +172,12 @@ function CreateAgentRoutine({ data, agentId, routineId, onCreated, onCancel }: C
         <ResourceView
           state={sessions}
           label="Loading target sessions"
-          placeholder={<FieldPlaceholder label="Target session" />}
+          placeholder={
+            <UnsafeFieldPlaceholder
+              reason="Reserves target session select field height while sessions load"
+              label="Target session"
+            />
+          }
         >
           {(page, notice) => {
             const next = page.next;

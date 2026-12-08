@@ -3,7 +3,7 @@ import { dispatch } from '@ui-sdk/core';
 import { useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { TextButton } from '../../../core/src/index.ts';
-import { Skeleton, SkeletonText } from '../../../feedback/src/index.ts';
+import { Skeleton, SkeletonText } from '../../../feedback/src/skeleton.tsx';
 import { colors, spacing, typography } from '../../../foundations/src/tokens.stylex.ts';
 import { ChartCursor } from '../chart-cursor.tsx';
 import { ChartData } from '../chart-data.tsx';

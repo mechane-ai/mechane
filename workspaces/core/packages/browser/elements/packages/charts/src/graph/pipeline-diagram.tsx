@@ -2,7 +2,7 @@ import * as stylex from '@stylexjs/stylex';
 import { useId } from 'react';
 import type { MouseEvent, ReactNode } from 'react';
 import { RouteLink } from '../../../core/src/index.ts';
-import { Skeleton } from '../../../feedback/src/index.ts';
+import { Skeleton } from '../../../feedback/src/skeleton.tsx';
 import { chartToneColors } from '../../../foundations/src/chart-tones.ts';
 import { conditions } from '../../../foundations/src/constants.stylex.ts';
 import { colors, controls, motion, radii, spacing, typography } from '../../../foundations/src/tokens.stylex.ts';

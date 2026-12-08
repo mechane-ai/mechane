@@ -55,49 +55,54 @@ persistence and every asynchronous operation.
 Every screen uses one of five closed page archetypes inside `AppShell`. Pick the archetype first, then pick a domain kit
 or surface to place inside it.
 
-| The screen needs                                               | Use                                                                                 | Read                                     |
-| -------------------------------------------------------------- | ----------------------------------------------------------------------------------- | ---------------------------------------- |
-| A primary searchable/filterable list (drill down to a record)  | `CollectionPage` from `/collections` (`rowAction={{ href }}` -> `RecordPage`)       | [collections](references/collections.md) |
-| One record's detail view with a shareable URL and back link    | `RecordPage.View` (or `RecordPage.Layout` + `RecordPage.Body`) from `/layout`       | [workspace](references/workspace.md)     |
-| An overview, analytics, or multi-view workspace (`1–2` blocks) | `WorkspacePage` from `/layout` (`body`: `single`, `summary-and-surface`, or `tabs`) | [workspace](references/workspace.md)     |
-| Simultaneous context while scrubbing a trace or timeline       | `Workbench` + `Inspector` / `Details` from `/layout` & `/collections`               | [workspace](references/workspace.md)     |
-| A single focused task (sign-in, onboarding, confirmation)      | `FocusPage` from `/layout`                                                          | [workspace](references/workspace.md)     |
+| The screen needs                                               | Use                                                                                                     | Read                                     |
+| -------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| A primary searchable/filterable list (drill down to a record)  | `CollectionPage` from `/collections` (`rowAction={{ href }}` -> `RecordPage.View`)                      | [collections](references/collections.md) |
+| One record's detail view with a shareable URL and back link    | `RecordPage.View` from `/layout` (`read`, `hero`, `aside`, `actions`, `freshness`, `tabs`/`route-tabs`) | [workspace](references/workspace.md)     |
+| An overview, analytics, or multi-view workspace (`1–2` blocks) | `WorkspacePage` from `/layout` (`body`: `single`, `summary-and-surface`, `tabs`, or `route-tabs`)       | [workspace](references/workspace.md)     |
+| Simultaneous context while scrubbing a trace or timeline       | `WorkbenchPage` / `Workbench` + `Details` from `/layout` & `/collections`                               | [workspace](references/workspace.md)     |
+| A single focused task (sign-in, onboarding, confirmation)      | `FocusPage` from `/layout`                                                                              | [workspace](references/workspace.md)     |
 
 **Non-negotiable layout & interaction defaults:**
 
-- **No manual Refresh buttons.** Live reads update quietly; expose `Retry` only inside inline failure states
-  (`ReadView`, `EmptyState`, or a collection header failure popover). `WorkspacePage` and `RecordPage.View` `PageAction`
-  reject `Refresh` / `Reload` / `Refetch` labels.
+- **No manual Refresh buttons.** Live reads update quietly; surface live/syncing/stale status with `Freshness` from
+  `/feedback` (which exposes `Retry` only when `stale` or `offline`) and handle read failures inline in `ReadView`,
+  `EmptyState`, or a collection header failure popover. `PageAction` enforces a compile-time `NonRefreshLabel` ban on
+  `Refresh` / `Reload` / `Refetch`.
 - **1–2 blocks per view.** Cap each screen or tab to 1 primary surface (optionally paired with 1 summary strip). Put
-  additional views in `WorkspacePage` `body={{ kind: 'tabs', ... }}` (`>= 2` tabs) or separate sidebar routes.
+  additional views in `WorkspacePage` `body={{ kind: 'tabs' | 'route-tabs', ... }}` (`>= 2` tabs) or separate sidebar
+  routes.
 - **Intrinsic geometry, zero card bloat.** Never wrap tables, metrics, or charts in bordered cards or manual insets.
-  `CollectionPage` and `CollectionSection` span full width with header-fused search/filters; `RecordPage.Body` applies
-  its own inset; `WorkspacePage` controls `bleed: 'inset' | 'full'`.
-- **Escape hatch:** Legacy low-level primitives (`UnsafePageLayout`, `UnsafePageSection`, `UnsafePageInset`,
-  `UnsafePanel`, `UnsafeDataTable`, `UnsafeSectionHeading`, `UnsafeTabs`, `UnsafeDrawer`, etc.) live exclusively in
-  `@mechane-ai/elements/unsafe` and require a non-empty `reason` prop.
+  `CollectionPage` and `CollectionSection` span full width with header-fused search/filters; `RecordPage.View` applies
+  its own inset; `WorkspacePage` controls `bleed: 'inset' | 'full' | 'reading'`. Use `LinkCard` for destination cards
+  and `ActionCallout` for inline attention strips instead of generic `Panel` wrappers.
+- **Escape hatch:** Demoted low-level and compound primitives (`UnsafePageLayout`, `UnsafePageSection`,
+  `UnsafePageInset`, `UnsafePanel`, `UnsafeRecordPage`, `UnsafeFigureGrid`, `UnsafeDataTable`, `UnsafeAsyncRegion`,
+  `UnsafeSkeleton`, `UnsafeContentTabs`, `UnsafeSelect`, etc.) live exclusively in `@mechane-ai/elements/unsafe` and
+  require a concrete `reason` prop (at least 10 characters).
 
 ## Pick the block or kit
 
-| The page needs                                         | Use                                                                                                             | Read                                                     |
-| ------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
-| A run, evaluation, research, service or feature view   | A kit from `/kits/training`, `/kits/evaluation`, `/kits/research`, `/kits/operations`, `/kits/interpretability` | [kits](references/kits.md)                               |
-| An app frame with pinned rail, sidebar and phone nav   | `AppShell` (`rail`, `sidebar`, `sidebarControls`, `railFooter`, `bottomBar`) from `/layout`                     | [workspace](references/workspace.md)                     |
-| A searchable/filterable list inside a record or tab    | `CollectionSection` from `/collections` (header-attached search & filters)                                      | [collections](references/collections.md)                 |
-| A small static breakdown or reference table            | `DataTable` (`query={{ mode: 'static', reason }}`) and `tableColumns` from `/collections`                       | [collections](references/collections.md)                 |
-| Records as cards in columns by state (a kanban board)  | `CardColumns` with `onMoveCard` from `/collections`                                                             | [collections](references/collections.md)                 |
-| Async pending, empty, failed, and live refresh states  | `ReadView` / `ReadState<T>`, `AsyncRegion`, `LoadingScope`, `EmptyState`, `Toaster` / `toast` from `/feedback`  | [reports](references/reports.md)                         |
-| Fields, choices, dates, files, a save                  | `Field`, the `/forms` controls, `FormActions`, `ConfirmButton`                                                  | [forms](references/forms.md)                             |
-| A trend, comparison, distribution or relationship      | One chart from a `/charts/*` entry (`ChartPlaceholder` while pending)                                           | [charts](references/charts.md)                           |
-| A figure an agent or a server writes as JSON           | `Figure`, `validateFigureSpec`, `describeFigure` and `chartGuide` from `/charts/figure`                         | [figures](references/figures.md)                         |
-| Page focus, zero-card layout, anti-slop copy           | Flat `MetricGrid`, `WorkspacePage` tabs, `CollectionPage`, concise titles                                       | [editorial restraint](references/editorial-restraint.md) |
-| An explorable essay, a lesson, a moving diagram        | `/lesson`, `/scene`, `/article` and `/mdx`, planned with `/lesson/spec`                                         | [teaching](references/teaching.md)                       |
-| A command menu, a decision, an anchored panel          | `Menu`, `AlertDialog`, `Dialog`, `Popover`, `Tooltip` from `/overlays`                                          | the catalog                                              |
-| Route destinations or in-record content tabs           | `PageNavigation` for route links, `ContentTabs` (or `WorkspacePage` `tabs`) for panels                          | [workspace](references/workspace.md)                     |
-| A transcript, a prompt, tool activity, approvals       | `Conversation`, `Message`, `PromptInput`, `Approval`                                                            | [conversations](references/conversations.md)             |
-| Emoji reactions on a message                           | `MessageReactions` in `Message`'s `reactions` slot                                                              | [conversations](references/conversations.md)             |
-| Markdown, source, a diff, a file tree, a log, playback | `/content/markdown`, `/content/code`, `/content/diff`, `/content/tree`, `/content`                              | the catalog                                              |
-| A model or browser agent that reads and acts           | `createAgent` and `registerTools` from `/agent`                                                                 | [agent access](references/agent.md)                      |
+| The page needs                                         | Use                                                                                                                                               | Read                                                     |
+| ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------- |
+| A run, evaluation, research, service or feature view   | A kit from `/kits/training`, `/kits/evaluation`, `/kits/research`, `/kits/operations`, `/kits/interpretability`                                   | [kits](references/kits.md)                               |
+| An app frame with pinned rail, sidebar and phone nav   | `AppShell` (`rail`, `sidebar`, `sidebarControls`, `railFooter`, `bottomBar`) from `/layout`                                                       | [workspace](references/workspace.md)                     |
+| A searchable/filterable list inside a record or tab    | `CollectionSection` from `/collections` (header-attached search & filters)                                                                        | [collections](references/collections.md)                 |
+| A small static breakdown or reference table            | `DataTable` (`query={{ mode: 'static', reason }}`) and `tableColumns` from `/collections`                                                         | [collections](references/collections.md)                 |
+| Records as cards in columns by state (a kanban board)  | `CardColumns` with `onMoveCard` from `/collections`                                                                                               | [collections](references/collections.md)                 |
+| Async pending, empty, failed, and live refresh states  | `ReadView` / `ReadState<T>`, `mapReadState`, `combineReadStates`, `Freshness`, `LoadingScope`, `EmptyState`, `Toaster` / `toast` from `/feedback` | [reports](references/reports.md)                         |
+| Fields, choices, dates, files, a save                  | `Field`, the `/forms` controls (`SelectControl`, `Combobox`, etc.), `FormActions`, `ConfirmButton`                                                | [forms](references/forms.md)                             |
+| A trend, comparison, distribution or relationship      | One chart from a `/charts/*` entry (`ChartGrid` for multi-chart layouts, `ChartPlaceholder` while pending)                                        | [charts](references/charts.md)                           |
+| A figure an agent or a server writes as JSON           | `Figure`, `validateFigureSpec`, `describeFigure` and `chartGuide` from `/charts/figure`                                                           | [figures](references/figures.md)                         |
+| Destination link cards or inline attention strips      | `LinkCard` and `ActionCallout` from `@mechane-ai/elements` (replaces bordered `Panel`)                                                            | [editorial restraint](references/editorial-restraint.md) |
+| Page focus, zero-card layout, anti-slop copy           | Flat `MetricGrid`, `WorkspacePage` tabs, `CollectionPage`, concise titles                                                                         | [editorial restraint](references/editorial-restraint.md) |
+| An explorable essay, a lesson, a moving diagram        | `/lesson`, `/scene`, `/article` and `/mdx`, planned with `/lesson/spec`                                                                           | [teaching](references/teaching.md)                       |
+| A command menu, a confirmation, an anchored panel      | `Menu`, `ConfirmDialog`, `AlertDialog`, `Dialog`, `Popover`, `Tooltip` from `/overlays`                                                           | the catalog                                              |
+| Route destinations or in-page/in-record tabs           | `PageNavigation` for route links; `WorkspacePage` or `RecordPage.View` (`tabs` / `route-tabs`)                                                    | [workspace](references/workspace.md)                     |
+| A transcript, a prompt, tool activity, approvals       | `Conversation`, `Message`, `PromptInput`, `Approval`                                                                                              | [conversations](references/conversations.md)             |
+| Emoji reactions on a message                           | `MessageReactions` in `Message`'s `reactions` slot                                                                                                | [conversations](references/conversations.md)             |
+| Markdown, source, a diff, a file tree, a log, playback | `/content/markdown`, `/content/code`, `/content/diff`, `/content/tree`, `/content`                                                                | the catalog                                              |
+| A model or browser agent that reads and acts           | `createAgent` and `registerTools` from `/agent`                                                                                                   | [agent access](references/agent.md)                      |
 
 ## Start from a recipe
 
@@ -115,11 +120,13 @@ or surface to place inside it.
   right-edge slide-out inspector drawers or list pop-out panels over a collection, and keep full collection lists
   separate from KPI/chart dashboards.
 - **Multi-view workspace.** Mount `AppShell` around the router outlet and put `WorkspacePage` on each overview or
-  analytics route. Use `body={{ kind: 'summary-and-surface', summary, surface, bleed: 'full' | 'inset' }}` for a metric
-  strip above one primary surface, or `body={{ kind: 'tabs', label, tabs }}` (`>= 2` tabs) when a destination holds
-  multiple views. Put the workspace picker in `AppShell.sidebarControls`.
-- **Linked figures.** Give each model, run or series one id. Wrap the figures in `ToneScope` and `ChartLink` so a thing
-  keeps one hue and inspecting it in one figure marks it in the others.
+  analytics route. Use `body={{ kind: 'summary-and-surface', summary, surface, bleed: 'full' | 'inset' | 'reading' }}`
+  for a metric strip above one primary surface, `body={{ kind: 'tabs', label, tabs }}` (`>= 2` tabs) for local/linked
+  views, or `body={{ kind: 'route-tabs', label, tabs, selectedId, outlet }}` for router `<Outlet />` layout routes. Put
+  the workspace picker in `AppShell.sidebarControls` and use `WorkspacePagePlaceholder` while cold routes resolve.
+- **Linked figures.** Give each model, run or series one id. Wrap coordinated charts in `ChartGrid`
+  (`layout="auto" | "2-up" | "hero-aside" | "3-up"`, `ids`, optional `title`) — or `ToneScope` + `ChartLink` directly —
+  so a thing keeps one hue and inspecting it in one figure marks it in the others.
 - **Recorded simulation.** Use the `recorded-motion` recipe and the [research kit](references/kits.md) for a draggable
   spatial replay, named moments and matching stills.
 - **A chart you cannot name.** Read `chartGuide` from `/charts/figure`, or the chooser in
@@ -134,18 +141,21 @@ running Elements Storybook, an MCP client can also discover components and examp
 
 ## Before you finish
 
-1. Run the static guardrail CLI on your app source:
+1. Run the static AST guardrail CLI on your app source:
 
    ```sh
    pnpm exec mechane-elements-check src
    ```
 
-   It checks `no-refresh-button`, `max-blocks-per-view`, `no-detached-table-query`, `no-panel-card-bloat`,
-   `no-unsafe-without-reason`, and `no-inline-style` (plus flags `@mechane-ai/elements/unsafe` imports unless
-   `--allow-unsafe` is passed during migration).
+   Powered by `oxc-parser`, it enforces 11 semantic rules: `no-refresh-button` (including `aria-label`, `title`, and
+   refresh icons), `max-blocks-per-view`, `no-detached-table-query`, `no-panel-card-bloat`, `no-unsafe-import` (pass
+   `--allow-unsafe` during migration), `no-unsafe-without-reason` (`>= 10` chars, including aliased imports),
+   `no-inline-style`, `no-segmented-control-overcrowded`, `no-dual-controlled-props`, `no-nested-page-archetypes`, and
+   `no-ui-sdk-alongside-elements`.
 
-2. Run live DOM geometry verification in Playwright tests with `verifyMechanePage(page)` and
-   `formatVerifyReport(report)` from `@mechane-ai/elements/verify`.
+2. Run automated DOM verification from `@mechane-ai/elements/verify`: `verifyMechaneDocument(root?, options?)`
+   synchronously in Vitest/JSDOM unit tests, and `verifyMechanePage(page, options?)` + `formatVerifyReport(report)` in
+   Playwright browser tests.
 3. Check the page with the `review-elements` skill: keyboard alone, every read state, a phone width, the dark theme, and
    what an agent sees. Check an explorable essay with the `review-explainer` skill too. After a package upgrade, follow
    the `upgrade-elements` skill.

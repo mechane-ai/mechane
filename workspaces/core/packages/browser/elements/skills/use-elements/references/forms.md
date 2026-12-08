@@ -5,20 +5,19 @@ values, labels, validation, permissions and the save.
 
 ## Choose the control
 
-| The reader                                        | Use                                                                |
-| ------------------------------------------------- | ------------------------------------------------------------------ |
-| Types a line or several lines                     | `Input`, `Textarea`                                                |
-| Types a number with steps, or drags a bound       | `NumberField`, `Slider`, both with a `locale`                      |
-| Ticks a choice that a later save submits          | `Checkbox`                                                         |
-| Turns on a setting that applies at once           | `Switch`                                                           |
-| Picks one value in a form                         | `RadioGroup`                                                       |
-| Switches between a few views, one always checked  | `SegmentedControl`                                                 |
-| Presses independent options, such as formatting   | `ToggleGroup`                                                      |
-| Picks one of several labeled strings              | `SelectControl`                                                    |
-| Needs rich options, object values or many choices | compound `Select`                                                  |
-| Searches a finite or remote set of options        | `Combobox`                                                         |
-| Chooses, drops or pastes files                    | `FilePicker`                                                       |
-| Picks a date, a day range, a month or months      | `DatePicker`, `DateRangePicker`, `MonthPicker`, `MonthRangePicker` |
+| The reader                                           | Use                                                                |
+| ---------------------------------------------------- | ------------------------------------------------------------------ |
+| Types a line or several lines                        | `Input`, `Textarea`                                                |
+| Types a number with steps, or drags a bound          | `NumberField`, `Slider`, both with a `locale`                      |
+| Ticks a choice that a later save submits             | `Checkbox`                                                         |
+| Turns on a setting that applies at once              | `Switch`                                                           |
+| Picks one value in a form                            | `RadioGroup`                                                       |
+| Switches between 2–4 fixed views, one always checked | `SegmentedControl` (no dynamic `.map` lists)                       |
+| Presses independent options, such as formatting      | `ToggleGroup`                                                      |
+| Picks one of several labeled strings                 | `SelectControl`                                                    |
+| Searches a finite, rich, or remote set of options    | `Combobox` (compound `UnsafeSelect` lives in `/unsafe`)            |
+| Chooses, drops or pastes files                       | `FilePicker`                                                       |
+| Picks a date, a day range, a month or months         | `DatePicker`, `DateRangePicker`, `MonthPicker`, `MonthRangePicker` |
 
 ```tsx
 <SegmentedControl.Root value={view} onValueChange={setView} aria-label="View">
@@ -53,9 +52,13 @@ beside its field. Use `Fieldset` to name a group of fields, and `InputGroup` for
 Put the submit row in `FormActions`. Pass `isPending` to the button while the request runs; it keeps focus and prevents
 a second activation. Show the outcome with `FormStatus` in its pending, error or success state.
 
-For a change that is hard to undo, use `ConfirmButton` with a `confirmation` sentence that names the record, usually
-inside an `AlertDialog`. Keep the safe action first, keep the dialog open with an inline error until the server
-acknowledges success, and keep the draft when the save fails. The **Consequential form** recipe shows the whole flow.
+For a change that is hard to undo, prefer `ConfirmDialog` from `@mechane-ai/elements/overlays` (with optional
+`requireTypedMatch` for high-impact deletions) or `PageAction` `kind: 'destructive'` on page headers (which opens
+`ConfirmDialog` automatically). Use `ConfirmButton` with a `confirmation` sentence when composing inside a custom
+`AlertDialog`. Keep the safe action first, keep the dialog open with an inline error until the server acknowledges
+success, and keep the draft when the save fails. `Dialog.Popup` and `Popover.Popup` reset `QueryFrameContext`
+automatically so forms and tables inside overlays stay isolated from enclosing collections. The **Consequential form**
+recipe shows the whole flow.
 
 ## Files
 

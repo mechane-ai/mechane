@@ -1,5 +1,4 @@
-import { Avatar, Muted } from '@mechane-ai/elements';
-import { Select } from '@mechane-ai/elements/forms';
+import { Avatar, Button, Muted } from '@mechane-ai/elements';
 import {
   AppShell,
   DevToolsBar,
@@ -8,12 +7,13 @@ import {
   SidebarLabel,
   useDevToolsBar,
 } from '@mechane-ai/elements/layout';
+import { Menu } from '@mechane-ai/elements/overlays';
 import type { Workspace } from '@mechane/protocol';
 import * as stylex from '@stylexjs/stylex';
-import { Check, ChevronDown } from 'lucide-react';
+import { ChevronDown } from 'lucide-react';
 import type { ReactNode } from 'react';
 
-const styles = stylex.create({ workspaceTrigger: { width: '100%' }, workspacePositioner: { minWidth: 224 } });
+const styles = stylex.create({ workspaceTrigger: { width: '100%' } });
 
 type WorkspaceSwitcherProps = {
   readonly workspaces: ReadonlyArray<Workspace>;
@@ -37,43 +37,34 @@ function WorkspaceSwitcher({ workspaces, workspaceId, onWorkspace }: WorkspaceSw
   }));
 
   return (
-    <Select.Root<string>
-      value={workspaceId}
-      items={options}
-      onValueChange={(value: string | null) => {
-        if (value !== null) {
-          onWorkspace(value);
+    <Menu.Root>
+      <Menu.Trigger
+        render={
+          <Button
+            variant="ghost"
+            aria-label={`Workspace: ${selectedLabel}`}
+            title={selectedLabel}
+            xstyle={styles.workspaceTrigger}
+          />
         }
-      }}
-    >
-      <Select.Trigger
-        variant="ghost"
-        aria-label={`Workspace: ${selectedLabel}`}
-        title={selectedLabel}
-        xstyle={styles.workspaceTrigger}
       >
         <Avatar label={selectedLabel} fallback={selectedLabel.slice(0, 1).toUpperCase()} size="sm" />
         <SidebarLabel shouldGrow>
-          <Select.Value />
-          <Select.Icon>
-            <ChevronDown size={16} aria-hidden />
-          </Select.Icon>
+          <span>{selectedLabel}</span>
+          <ChevronDown size={16} aria-hidden />
         </SidebarLabel>
-      </Select.Trigger>
-      <Select.Popup align="start" xstyle={styles.workspacePositioner}>
-        <Select.List>
+      </Menu.Trigger>
+      <Menu.Popup align="start">
+        <Menu.RadioGroup value={workspaceId} onValueChange={onWorkspace}>
           {options.map((option) => (
-            <Select.Item key={option.value} value={option.value}>
-              <Select.ItemText>{option.label}</Select.ItemText>
+            <Menu.RadioItem key={option.value} value={option.value}>
+              <span>{option.label}</span>
               <Muted>{option.description}</Muted>
-              <Select.ItemIndicator>
-                <Check size={16} aria-hidden />
-              </Select.ItemIndicator>
-            </Select.Item>
+            </Menu.RadioItem>
           ))}
-        </Select.List>
-      </Select.Popup>
-    </Select.Root>
+        </Menu.RadioGroup>
+      </Menu.Popup>
+    </Menu.Root>
   );
 }
 

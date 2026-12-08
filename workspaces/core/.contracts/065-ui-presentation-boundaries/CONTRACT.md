@@ -37,29 +37,35 @@ Review changed presentation event handlers and lifecycle code for requests, pers
 
 ## Local adaptations
 
-This contract governs one published package, `@mechane-ai/elements`. Its eleven families live under
+This contract governs one published package, `@mechane-ai/elements`. Its fifteen families live under
 `elements/packages`, with one manifest, version, build, and stylesheet. `console-views` may use Mechane records and
 domain formatting under contract 113. A resource view does not need a duplicate type for each shared API record.
 
 The family graph permits these dependencies:
 
-| Family | Other families it may consume |
-| --- | --- |
-| `foundations` | None |
-| `core` | `foundations` |
-| `overlays` | `foundations` |
-| `forms` | `foundations`, `core`, `overlays` |
-| `feedback` | `foundations`, `core` |
-| `navigation` | `foundations`, `forms`, `overlays` |
-| `layout` | `foundations`, `core`, `overlays`, `navigation` |
-| `collections` | `foundations`, `core`, `forms`, `overlays`, `feedback` |
-| `content` | `foundations`, `core`, `forms` |
-| `ai` | `foundations`, `core`, `forms`, `overlays`, `content`, `feedback` |
-| `charts` | `foundations`, `core`, `forms`, `overlays`, `feedback` |
+| Family        | Other families it may consume                                                                                |
+| ------------- | ------------------------------------------------------------------------------------------------------------ |
+| `foundations` | None                                                                                                         |
+| `core`        | `foundations`                                                                                                |
+| `overlays`    | `foundations`                                                                                                |
+| `forms`       | `foundations`, `core`, `overlays`                                                                            |
+| `feedback`    | `foundations`, `core`                                                                                        |
+| `navigation`  | `foundations`, `core`, `forms`, `overlays`                                                                   |
+| `layout`      | `foundations`, `core`, `overlays`, `navigation`, `feedback`                                                  |
+| `collections` | `foundations`, `core`, `forms`, `overlays`, `feedback`, `layout`                                             |
+| `content`     | `foundations`, `core`, `forms`                                                                               |
+| `ai`          | `foundations`, `core`, `forms`, `overlays`, `content`, `feedback`                                            |
+| `charts`      | `foundations`, `core`, `forms`, `overlays`, `feedback`                                                       |
+| `kits`        | `foundations`, `core`, `forms`, `overlays`, `feedback`, `layout`, `collections`, `content`, `charts`         |
+| `teaching`    | `foundations`, `core`, `forms`, `overlays`, `feedback`, `navigation`, `layout`, `content`, `charts`          |
+| `unsafe`      | `foundations`, `core`, `forms`, `overlays`, `feedback`, `navigation`, `layout`, `collections`                |
+| `verify`      | None                                                                                                         |
 
 Import another family through a declared public entry. The registry explicitly permits shared foundations for
-accessibility, controlled state, control and header styles, style composition, overlay geometry, and popup styles
-without exposing them to npm consumers. Import token definitions directly, as contract 114 requires. Foundations import no other family.
+accessibility, controlled state, control and header styles, style composition, overlay geometry, popup styles, and query
+frame isolation (`query-frame-context.ts`, reset automatically inside `Dialog.Popup` and `Popover.Popup`) without
+exposing them to npm consumers. Import token definitions directly, as contract 114 requires. Foundations and verify
+import no other family.
 Catalog stories may compose public entries together. Applications compose charts, layout, content, and AI without
 adding reverse dependencies. Keep the sidebar context with its layout owner and shared chart geometry with charts.
 Collections and AI use feedback's skeleton primitives to reserve table and composer geometry; feedback does not depend

@@ -8,7 +8,7 @@ import { CollectionToolbar } from '../../collections/src/collection-controls.tsx
 import { DataTable, Metric, MetricGrid } from '../../collections/src/index.ts';
 import { Button } from '../../core/src/index.ts';
 import { SectionHeading } from '../../core/src/section-heading.tsx';
-import { ButtonPlaceholder, FieldPlaceholder } from '../../feedback/src/index.ts';
+import { ButtonPlaceholder, FieldPlaceholder } from '../../feedback/src/control-placeholders.tsx';
 import { Input } from '../../forms/src/index.ts';
 import { colors, pageGeometry } from '../../foundations/src/tokens.stylex.ts';
 import { PageInset } from './page-inset.tsx';

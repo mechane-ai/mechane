@@ -1,6 +1,6 @@
 import { Button, Muted, Row, Stack } from '@mechane-ai/elements';
-import { Skeleton } from '@mechane-ai/elements/feedback';
 import { Checkbox, Field, Fieldset } from '@mechane-ai/elements/forms';
+import { UnsafeSkeleton } from '@mechane-ai/elements/unsafe';
 import type { ConsoleData } from '@mechane/console-data';
 import { SessionPagination } from '@mechane/console-views';
 import { useMemo, useState } from 'react';
@@ -36,7 +36,11 @@ export function ShareAgentPicker({
   const agents = useManagedAgents(data, request);
 
   return (
-    <ResourceView state={agents} label="Loading agents" placeholder={<Skeleton width={176} />}>
+    <ResourceView
+      state={agents}
+      label="Loading agents"
+      placeholder={<UnsafeSkeleton reason="Reserves shareable agents picker height while loading" width={176} />}
+    >
       {(result, notice) => (
         <Stack>
           {notice}
@@ -108,7 +112,11 @@ export function SharedRoutinePicker({ data, agentId, ...props }: PickerProps): R
   const routines = useRoutines(data, request);
 
   return (
-    <ResourceView state={routines} label="Loading routines" placeholder={<Skeleton width={176} />}>
+    <ResourceView
+      state={routines}
+      label="Loading routines"
+      placeholder={<UnsafeSkeleton reason="Reserves shareable routines checklist height while loading" width={176} />}
+    >
       {(result, notice) => (
         <Stack isCompact>
           {notice}
@@ -134,7 +142,13 @@ export function SharedDeploymentPicker({ data, agentId, ...props }: PickerProps)
   const deployments = useManagedDeployments(data, request);
 
   return (
-    <ResourceView state={deployments} label="Loading deployments" placeholder={<Skeleton width={176} />}>
+    <ResourceView
+      state={deployments}
+      label="Loading deployments"
+      placeholder={
+        <UnsafeSkeleton reason="Reserves shareable deployments checklist height while loading" width={176} />
+      }
+    >
       {(result, notice) => (
         <Stack isCompact>
           {notice}

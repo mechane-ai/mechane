@@ -1,5 +1,6 @@
 import type { ComponentProps, ReactElement, ReactNode } from 'react';
-import { IconButton, IconLink } from '../../core/src/index.ts';
+import { IconLink } from '../../core/src/actions.tsx';
+import { IconButton } from '../../core/src/index.ts';
 import { Tooltip } from '../../overlays/src/index.ts';
 
 export type MessageActionProps = { readonly label: string } & (

@@ -182,7 +182,10 @@ export function ChartFrame({
     );
 
     return (
-      <figure {...mergeProps(figure, { 'aria-labelledby': titleId }, stylex.props(styles.frame, styles.report))}>
+      <figure
+        data-mechane-chart=""
+        {...mergeProps(figure, { 'aria-labelledby': titleId }, stylex.props(styles.frame, styles.report))}
+      >
         <figcaption>
           <ChartHeading id={titleId} title={title} meta={report.meta} actions={hasCaptionActions && captionActions} />
         </figcaption>
@@ -196,7 +199,7 @@ export function ChartFrame({
   }
 
   return (
-    <figure {...mergeProps(figure, { 'aria-labelledby': titleId }, stylex.props(styles.frame))}>
+    <figure data-mechane-chart="" {...mergeProps(figure, { 'aria-labelledby': titleId }, stylex.props(styles.frame))}>
       <figcaption {...stylex.props(styles.heading, isHeadingUnprinted && styles.unprinted)}>
         <div {...stylex.props(styles.title)}>
           <p id={titleId} {...stylex.props(styles.caption)}>

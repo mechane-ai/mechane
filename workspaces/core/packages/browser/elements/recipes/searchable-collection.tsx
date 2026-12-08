@@ -1,7 +1,7 @@
-import { Button } from '@mechane-ai/elements';
 import { CollectionPage } from '@mechane-ai/elements/collections';
-import type { CollectionRead, DataTableColumn, DataTableSort } from '@mechane-ai/elements/collections';
-import { EmptyState } from '@mechane-ai/elements/feedback';
+import type { DataTableColumn, DataTableSort } from '@mechane-ai/elements/collections';
+import { mapReadState } from '@mechane-ai/elements/feedback';
+import type { ReadState } from '@mechane-ai/elements/feedback';
 
 export type Worker = { readonly id: string; readonly name: string; readonly status: string };
 
@@ -12,17 +12,14 @@ export type WorkerQuery = {
   readonly sort: DataTableSort | undefined;
 };
 
-type WorkerPage = { readonly rows: ReadonlyArray<Worker>; readonly number: number; readonly hasNext: boolean };
+export type WorkerPage = { readonly rows: ReadonlyArray<Worker>; readonly number: number; readonly hasNext: boolean };
 
-export type WorkerRead =
-  | { readonly status: 'ready'; readonly page: WorkerPage }
-  | { readonly status: 'pending' | 'failed'; readonly page?: WorkerPage };
+export type WorkerRead = ReadState<WorkerPage>;
 
 type CollectionProps = {
   readonly query: WorkerQuery;
   readonly result: WorkerRead;
   readonly onQueryChange: (query: WorkerQuery) => void;
-  readonly onRetry: () => void;
   readonly workerHref: (worker: Worker) => string;
   readonly onOpen?: (worker: Worker) => void;
 };
@@ -32,37 +29,19 @@ const columns = [
   { id: 'status', label: 'Status', role: 'status', cell: (worker) => worker.status },
 ] satisfies ReadonlyArray<DataTableColumn<Worker>>;
 
-function workerRead(result: WorkerRead, onRetry: () => void): CollectionRead<Worker> {
-  const retained = result.page === undefined ? {} : { rows: result.page.rows };
-
-  switch (result.status) {
-    case 'ready':
-      return { state: 'ready', rows: result.page.rows };
-    case 'pending':
-      return { state: 'pending', ...retained };
-    case 'failed':
-      return {
-        state: 'failed',
-        ...retained,
-        failure: (
-          <EmptyState role="alert" title="Could not load workers" action={<Button onClick={onRetry}>Retry</Button>} />
-        ),
-      };
-  }
-}
-
 /**
  * Build a board feed, list, or server-paged collection with search and filters in its title and links to records. The
  * route owns query state. The server authorizes, filters and sorts before paging.
  */
-export function SearchableCollection({ query, result, onQueryChange, onRetry, workerHref, onOpen }: CollectionProps) {
-  const page = result.page;
+export function SearchableCollection({ query, result, onQueryChange, workerHref, onOpen }: CollectionProps) {
+  const page = result.data;
   const isReady = result.status === 'ready';
 
   return (
     <CollectionPage
       title="Workers"
-      read={workerRead(result, onRetry)}
+      read={mapReadState(result, (current) => current.rows)}
+      errorTitle="Could not load workers"
       columns={columns}
       getRowId={(worker) => worker.id}
       query={{

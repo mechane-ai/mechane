@@ -1,7 +1,7 @@
 import * as stylex from '@stylexjs/stylex';
 import type { ReactNode } from 'react';
 import { Status } from '../../core/src/index.ts';
-import { SkeletonText } from '../../feedback/src/index.ts';
+import { SkeletonText } from '../../feedback/src/skeleton.tsx';
 import { colors, spacing, typography } from '../../foundations/src/tokens.stylex.ts';
 import { ChartSeriesMarker } from './chart-series-marker.tsx';
 import type { ChartLegendItem } from './chart-theme.ts';

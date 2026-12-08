@@ -1,7 +1,7 @@
 import * as stylex from '@stylexjs/stylex';
 import { mergeProps } from '@ui-sdk/react/primitive';
 import type { ComponentProps, ReactElement, ReactNode } from 'react';
-import { SkeletonText } from '../../feedback/src/index.ts';
+import { SkeletonText } from '../../feedback/src/skeleton.tsx';
 import { colors, radii, spacing, typography } from '../../foundations/src/tokens.stylex.ts';
 
 const styles = stylex.create({

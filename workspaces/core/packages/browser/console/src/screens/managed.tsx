@@ -1,7 +1,6 @@
-import { Status } from '@mechane-ai/elements';
-import { Skeleton } from '@mechane-ai/elements/feedback';
+import { Button, Status } from '@mechane-ai/elements';
 import { Workbench, WorkbenchScroll } from '@mechane-ai/elements/layout';
-import { UnsafePageInset, UnsafeToolbarAction } from '@mechane-ai/elements/unsafe';
+import { UnsafeSkeleton } from '@mechane-ai/elements/unsafe';
 import type { ConsoleData, ManagedAgent } from '@mechane/console-data';
 import {
   CreateEnvironmentForm,
@@ -66,33 +65,28 @@ function AgentDirectory({ data, location, navigate }: ManagedProps): ReactNode {
       title={isCreating ? 'New agent' : 'Agents'}
       actions={
         !isCreating && (
-          <UnsafeToolbarAction
-            reason="Create agent action paired with ListPage query controls"
-            icon={<Plus size={16} aria-hidden />}
-            onClick={() => setCreating(true)}
-          >
+          <Button variant="solid" density="compact" onClick={() => setCreating(true)}>
+            <Plus size={16} aria-hidden />
             New agent
-          </UnsafeToolbarAction>
+          </Button>
         )
       }
     >
       <Workbench>
-        <WorkbenchScroll label="Agents">
+        <WorkbenchScroll label="Agents" bleed={isCreating ? 'inset' : 'full'}>
           {isCreating ? (
-            <UnsafePageInset reason="Insets agent creation form inside ListPage WorkbenchScroll">
-              <StartAgentForm
-                isPending={command.pending !== undefined}
-                error={command.error}
-                onCancel={() => setCreating(false)}
-                onStart={(input) =>
-                  command.run(
-                    'create',
-                    () => data.managed.createAgent(input),
-                    (agent) => open(agent.id),
-                  )
-                }
-              />
-            </UnsafePageInset>
+            <StartAgentForm
+              isPending={command.pending !== undefined}
+              error={command.error}
+              onCancel={() => setCreating(false)}
+              onStart={(input) =>
+                command.run(
+                  'create',
+                  () => data.managed.createAgent(input),
+                  (agent) => open(agent.id),
+                )
+              }
+            />
           ) : (
             <ResourceView state={agents} label="Loading agents" placeholder={<ManagedListPlaceholder kind="agents" />}>
               {(page, notice) => (
@@ -176,14 +170,10 @@ function AgentScreen({ data, agentId, location, navigate }: ManagedProps & { rea
         },
       }}
       leading={
-        <UnsafeToolbarAction
-          reason="Back navigation control in AgentScreen ListPage header"
-          aria-label="Back to agents"
-          icon={<ArrowLeft size={16} aria-hidden />}
-          onClick={() => navigate({ workspace })}
-        >
+        <Button variant="ghost" density="compact" aria-label="Back to agents" onClick={() => navigate({ workspace })}>
+          <ArrowLeft size={16} aria-hidden />
           Agents
-        </UnsafeToolbarAction>
+        </Button>
       }
       actions={
         typeof agent?.archivedAt === 'string' ? (
@@ -201,13 +191,10 @@ function AgentScreen({ data, agentId, location, navigate }: ManagedProps & { rea
                 name={agent.name}
                 archive={() => data.managed.archiveAgent(agent.id)}
               />
-              <UnsafeToolbarAction
-                reason="Create session action paired with pin, archive, and query controls in ListPage header"
-                icon={<Plus size={16} aria-hidden />}
-                onClick={() => setCreating(true)}
-              >
+              <Button variant="solid" density="compact" onClick={() => setCreating(true)}>
+                <Plus size={16} aria-hidden />
                 New session
-              </UnsafeToolbarAction>
+              </Button>
             </>
           )
         )
@@ -280,11 +267,9 @@ function AgentSessions({
 
   return (
     <Workbench>
-      <WorkbenchScroll label={isCreating ? 'New session' : 'Sessions'}>
+      <WorkbenchScroll label={isCreating ? 'New session' : 'Sessions'} bleed={isCreating ? 'inset' : 'full'}>
         {isCreating ? (
-          <UnsafePageInset reason="Insets session creation form inside ListPage WorkbenchScroll">
-            <SessionCreation data={data} agentId={agent.id} onCancel={onCancel} onCreated={open} />
-          </UnsafePageInset>
+          <SessionCreation data={data} agentId={agent.id} onCancel={onCancel} onCreated={open} />
         ) : (
           <ResourceView
             state={sessions}
@@ -353,7 +338,11 @@ function SessionCreation({
   }
 
   return (
-    <ResourceView state={environments} label="Loading environments" placeholder={<Skeleton width={176} />}>
+    <ResourceView
+      state={environments}
+      label="Loading environments"
+      placeholder={<UnsafeSkeleton reason="Reserves environment form height while environments load" width={176} />}
+    >
       {(page, notice) => (
         <>
           {notice}

@@ -1,8 +1,8 @@
-import { Status, TextButton } from '@mechane-ai/elements';
-import { Skeleton, toast } from '@mechane-ai/elements/feedback';
+import { Button, Status, TextButton } from '@mechane-ai/elements';
+import { toast } from '@mechane-ai/elements/feedback';
 import { FormStatus } from '@mechane-ai/elements/forms';
 import { ReadingColumn, Workbench, WorkbenchFooter } from '@mechane-ai/elements/layout';
-import { UnsafePageLayout, UnsafeToolbarAction } from '@mechane-ai/elements/unsafe';
+import { UnsafePageLayout, UnsafeSkeleton } from '@mechane-ai/elements/unsafe';
 import type { ConsoleData, ManagedSession } from '@mechane/console-data';
 import {
   ConversationPlaceholder,
@@ -70,14 +70,15 @@ export function ManagedSessionScreen(props: SessionScreenProps): ReactNode {
       reason="Conversation workbench requires full-height PageLayout with back action and multi-control session header"
       title={session?.title ?? session?.agentName ?? 'Session'}
       leading={
-        <UnsafeToolbarAction
-          reason="Back navigation control in ManagedSessionScreen header"
+        <Button
+          variant="ghost"
+          density="compact"
           aria-label={`Back to ${agentName} sessions`}
-          icon={<ArrowLeft size={16} aria-hidden />}
           onClick={() => navigate({ workspace, agent: agentId })}
         >
+          <ArrowLeft size={16} aria-hidden />
           {agentName}
-        </UnsafeToolbarAction>
+        </Button>
       }
       actions={session !== undefined && <SessionActions {...props} session={session} />}
     >
@@ -282,7 +283,11 @@ function SessionDetail({
 
   return (
     <Workbench>
-      <ResourceView state={threads} label="Loading session threads" placeholder={<Skeleton width={120} />}>
+      <ResourceView
+        state={threads}
+        label="Loading session threads"
+        placeholder={<UnsafeSkeleton reason="Reserves thread picker strip width while threads load" width={120} />}
+      >
         {(page, notice) => (
           <>
             {notice}

@@ -1,8 +1,8 @@
-import { Button, Muted, Row, Stack } from '@mechane-ai/elements';
-import { FieldPlaceholder, toast } from '@mechane-ai/elements/feedback';
+import { Button, Muted, Row, Stack, Subheading } from '@mechane-ai/elements';
+import { toast } from '@mechane-ai/elements/feedback';
 import { Field, SelectControl } from '@mechane-ai/elements/forms';
-import { Workbench, WorkbenchScroll } from '@mechane-ai/elements/layout';
-import { UnsafePageInset, UnsafePageLayout, UnsafePageSection, UnsafeToolbarAction } from '@mechane-ai/elements/unsafe';
+import { Workbench, WorkbenchPage, WorkbenchScroll } from '@mechane-ai/elements/layout';
+import { UnsafeFieldPlaceholder } from '@mechane-ai/elements/unsafe';
 import type { ConsoleData } from '@mechane/console-data';
 import {
   DeploymentForm,
@@ -99,55 +99,46 @@ export function WorkspaceDeployments({
   }
 
   return (
-    <UnsafePageLayout
-      reason="Workspace deployments header exposes both an archived filter toggle and a create action"
+    <WorkbenchPage
       title={editorTitle(editor)}
       actions={
-        editor.kind === 'closed' && (
-          <>
-            <UnsafeToolbarAction
-              reason="Archived deployments toggle paired with create action in UnsafePageLayout header"
-              onClick={toggleArchived}
-            >
-              {isIncludingArchived ? 'Hide archived' : 'Show archived'}
-            </UnsafeToolbarAction>
-            <UnsafeToolbarAction
-              reason="Create deployment action paired with archived filter toggle in UnsafePageLayout header"
-              icon={<Plus size={16} aria-hidden />}
-              onClick={() => setEditor({ kind: 'create' })}
-            >
-              New deployment
-            </UnsafeToolbarAction>
-          </>
-        )
+        editor.kind === 'closed'
+          ? [
+              {
+                kind: 'action',
+                label: isIncludingArchived ? 'Hide archived' : 'Show archived',
+                onAction: toggleArchived,
+              },
+              {
+                kind: 'create',
+                label: 'New deployment',
+                icon: <Plus size={16} aria-hidden />,
+                onAction: () => setEditor({ kind: 'create' }),
+              },
+            ]
+          : undefined
       }
     >
-      <Workbench>
-        <WorkbenchScroll label="Deployments">
-          <UnsafePageInset reason="Insets deployment list and editor form inside WorkbenchScroll">
-            <DeploymentsContent
-              data={data}
-              isIncludingArchived={isIncludingArchived}
-              pages={pages}
-              onPagesChange={setPages}
-              editor={editor}
-              onEdit={(deployment) => setEditor({ kind: 'edit', deployment })}
-              onCloseEditor={() => setEditor({ kind: 'closed' })}
-              agentHref={(agentId) =>
-                router.buildLocation(managedDestination({ workspace, agent: agentId })).publicHref
-              }
-              agentName={(agentId) => agentNames.get(agentId)}
-              sessionHref={(agentId, sessionId) =>
-                router.buildLocation(managedDestination({ workspace, agent: agentId, session: sessionId })).publicHref
-              }
-              openSession={(agentId, sessionId) => {
-                void router.navigate(managedDestination({ workspace, agent: agentId, session: sessionId }));
-              }}
-            />
-          </UnsafePageInset>
-        </WorkbenchScroll>
-      </Workbench>
-    </UnsafePageLayout>
+      <WorkbenchScroll label="Deployments" bleed="inset">
+        <DeploymentsContent
+          data={data}
+          isIncludingArchived={isIncludingArchived}
+          pages={pages}
+          onPagesChange={setPages}
+          editor={editor}
+          onEdit={(deployment) => setEditor({ kind: 'edit', deployment })}
+          onCloseEditor={() => setEditor({ kind: 'closed' })}
+          agentHref={(agentId) => router.buildLocation(managedDestination({ workspace, agent: agentId })).publicHref}
+          agentName={(agentId) => agentNames.get(agentId)}
+          sessionHref={(agentId, sessionId) =>
+            router.buildLocation(managedDestination({ workspace, agent: agentId, session: sessionId })).publicHref
+          }
+          openSession={(agentId, sessionId) => {
+            void router.navigate(managedDestination({ workspace, agent: agentId, session: sessionId }));
+          }}
+        />
+      </WorkbenchScroll>
+    </WorkbenchPage>
   );
 }
 
@@ -177,40 +168,37 @@ export function AgentDeployments({
   }
 
   return (
-    <Workbench>
-      <WorkbenchScroll label="Deployments">
-        <UnsafePageSection
-          reason="Sub-view section inside AgentScreen ListPage workbench with archived toggle and create action"
-          title={editorTitle(editor)}
-          actions={
-            editor.kind === 'closed' && (
-              <Row>
-                <Button onClick={toggleArchived}>{isIncludingArchived ? 'Hide archived' : 'Show archived'}</Button>
-                <Button variant="solid" onClick={() => setEditor({ kind: 'create' })}>
-                  New deployment
-                </Button>
-              </Row>
-            )
-          }
-        >
-          <UnsafePageInset reason="Insets agent deployment list and editor form inside UnsafePageSection">
-            <DeploymentsContent
-              data={data}
-              agentId={agentId}
-              isIncludingArchived={isIncludingArchived}
-              pages={pages}
-              onPagesChange={setPages}
-              editor={editor}
-              onEdit={(deployment) => setEditor({ kind: 'edit', deployment })}
-              onCloseEditor={() => setEditor({ kind: 'closed' })}
-              agentName={resolvedAgentName === undefined ? undefined : () => resolvedAgentName}
-              sessionHref={(_runAgentId, sessionId) => sessionHref(sessionId)}
-              openSession={(runAgentId, sessionId) => {
-                void router.navigate(managedDestination({ workspace, agent: runAgentId, session: sessionId }));
-              }}
-            />
-          </UnsafePageInset>
-        </UnsafePageSection>
+    <Workbench
+      header={
+        <Row shouldSpaceBetween>
+          <Subheading>{editorTitle(editor)}</Subheading>
+          {editor.kind === 'closed' && (
+            <Row>
+              <Button onClick={toggleArchived}>{isIncludingArchived ? 'Hide archived' : 'Show archived'}</Button>
+              <Button variant="solid" onClick={() => setEditor({ kind: 'create' })}>
+                New deployment
+              </Button>
+            </Row>
+          )}
+        </Row>
+      }
+    >
+      <WorkbenchScroll label="Deployments" bleed="inset">
+        <DeploymentsContent
+          data={data}
+          agentId={agentId}
+          isIncludingArchived={isIncludingArchived}
+          pages={pages}
+          onPagesChange={setPages}
+          editor={editor}
+          onEdit={(deployment) => setEditor({ kind: 'edit', deployment })}
+          onCloseEditor={() => setEditor({ kind: 'closed' })}
+          agentName={resolvedAgentName === undefined ? undefined : () => resolvedAgentName}
+          sessionHref={(_runAgentId, sessionId) => sessionHref(sessionId)}
+          openSession={(runAgentId, sessionId) => {
+            void router.navigate(managedDestination({ workspace, agent: runAgentId, session: sessionId }));
+          }}
+        />
       </WorkbenchScroll>
     </Workbench>
   );
@@ -638,7 +626,13 @@ function PagedSelectField<Item>({
   }, [selectedId, onlyOptionValue, onSelect]);
 
   return (
-    <ResourceView state={state} label={loadingLabel} placeholder={<FieldPlaceholder label={label} />}>
+    <ResourceView
+      state={state}
+      label={loadingLabel}
+      placeholder={
+        <UnsafeFieldPlaceholder reason="Reserves paged select field height while options load" label={label} />
+      }
+    >
       {(page, notice) => {
         const nextCursor = page.next;
         const onNext = nextCursor === null || isPending ? undefined : () => onPagesChange([...pages, nextCursor]);

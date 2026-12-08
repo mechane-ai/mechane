@@ -1,7 +1,7 @@
 import { Button, Muted, Row, Stack, Subheading } from '@mechane-ai/elements';
 import { Details } from '@mechane-ai/elements/collections';
-import { Skeleton } from '@mechane-ai/elements/feedback';
 import { FormStatus } from '@mechane-ai/elements/forms';
+import { UnsafeSkeleton } from '@mechane-ai/elements/unsafe';
 import { problemMessage } from '@mechane/console-data';
 import type { ConsoleData } from '@mechane/console-data';
 import { ConsoleTimestamp } from '@mechane/console-views';
@@ -61,7 +61,7 @@ export function WakeReviewClients({ data, sessionId }: ReviewClientsProps): Reac
     <Stack>
       <Subheading>Paired chat hosts</Subheading>
       {error !== undefined && <FormStatus status="error" message={error} />}
-      {isLoading && <Skeleton width={196} />}
+      {isLoading && <UnsafeSkeleton reason="Reserves paired chat hosts list height while loading" width={196} />}
       {pairings?.length === 0 && <Muted>No active chat hosts for this session.</Muted>}
       {pairings?.map(({ pairId, expiresAt }) => (
         <Row key={pairId}>

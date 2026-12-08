@@ -1,10 +1,18 @@
 import * as stylex from '@stylexjs/stylex';
+import { ArrowLeft } from 'lucide-react';
 import { useId } from 'react';
 import type { ReactNode } from 'react';
+import type { FreshnessState } from '../../feedback/src/index.ts';
+import { conditions } from '../../foundations/src/constants.stylex.ts';
 import { colors, controls, spacing, typography } from '../../foundations/src/tokens.stylex.ts';
 import { useScrollTabIndex } from '../../foundations/src/use-scroll-tab-index.ts';
+import { isCurrentPageClick, RouteLink } from '../../navigation/src/index.ts';
 import { frameConditions } from './frame.stylex.ts';
+import { PageInset } from './page-inset.tsx';
+import { PageLayout } from './page-layout.tsx';
 import { Resizable } from './resizable.tsx';
+import { renderPageActions } from './workspace-page.tsx';
+import type { PageAction, PageActions } from './workspace-page.tsx';
 
 const styles = stylex.create({
   root: {
@@ -62,17 +70,40 @@ const styles = stylex.create({
   compactInspector: { position: { default: 'relative', [frameConditions.workbenchCompact]: 'absolute' }, inset: 0 },
   desktopOnly: { display: { default: 'flex', [frameConditions.workbenchCompact]: 'none' } },
   inspector: { minHeight: 0, minWidth: 0, flex: 1, overflow: 'auto', backgroundColor: colors.surface },
+  back: {
+    'display': 'inline-flex',
+    'alignItems': 'center',
+    'gap': spacing.sm,
+    'minHeight': controls.coarseTarget,
+    'minWidth': 0,
+    'maxWidth': '100%',
+    'color': colors.ink,
+    'textDecorationLine': 'none',
+    ':hover': { textDecorationLine: { [conditions.hoverPointer]: 'underline' } },
+    ':focus-visible': {
+      outlineWidth: controls.focusWidth,
+      outlineStyle: 'solid',
+      outlineColor: colors.focus,
+      outlineOffset: -2,
+    },
+  },
+  backIcon: { flexShrink: 0 },
+  backLabel: { minWidth: 0, overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' },
 });
 
-export function Workbench({
-  header,
-  children,
-  inspector,
-}: {
+export type WorkbenchBack = {
+  readonly label: string;
+  readonly href: string;
+  readonly onBack?: (() => void) | undefined;
+};
+
+export type WorkbenchProps = {
   readonly header?: ReactNode;
   readonly children: ReactNode;
   readonly inspector?: { readonly label: string; readonly content: ReactNode } | undefined;
-}): ReactNode {
+};
+
+export function Workbench({ header, children, inspector }: WorkbenchProps): ReactNode {
   const id = useId();
   const hasInspector = inspector !== undefined;
 
@@ -111,12 +142,79 @@ export function Workbench({
   );
 }
 
+export type WorkbenchPageProps = WorkbenchProps & {
+  readonly title: ReactNode;
+  readonly back?: WorkbenchBack | undefined;
+  readonly status?: ReactNode;
+  readonly freshness?: FreshnessState | undefined;
+  readonly action?: PageAction | undefined;
+  readonly actions?: PageActions | undefined;
+  readonly scrollRestorationId?: string | undefined;
+};
+
+/**
+ * Full-height page shell wrapping `Workbench` with standard top toolbar chrome (`title`, optional `back`, `status`,
+ * `freshness`, and bounded typed `actions`).
+ */
+export function WorkbenchPage({
+  title,
+  back,
+  status,
+  freshness,
+  action,
+  actions,
+  scrollRestorationId,
+  header,
+  inspector,
+  children,
+}: WorkbenchPageProps): ReactNode {
+  const headerActions = renderPageActions({ action, actions, status, freshness });
+
+  const toolbarTitle =
+    back === undefined ? (
+      title
+    ) : (
+      <RouteLink
+        href={back.href}
+        {...stylex.props(styles.back)}
+        onClick={(event) => {
+          if (back.onBack === undefined || event.defaultPrevented || !isCurrentPageClick(event)) {
+            return;
+          }
+
+          event.preventDefault();
+          back.onBack();
+        }}
+      >
+        <ArrowLeft size={16} aria-hidden {...stylex.props(styles.backIcon)} />
+        <span {...stylex.props(styles.backLabel)}>{back.label}</span>
+      </RouteLink>
+    );
+
+  return (
+    <PageLayout
+      title={toolbarTitle}
+      showBreadcrumb={back !== undefined}
+      actions={headerActions}
+      {...(scrollRestorationId !== undefined && { scrollRestorationId })}
+    >
+      <div data-mechane-page="workbench" {...stylex.props(styles.root)}>
+        <Workbench header={header} inspector={inspector}>
+          {children}
+        </Workbench>
+      </div>
+    </PageLayout>
+  );
+}
+
 export function WorkbenchScroll({
   label,
+  bleed = 'full',
   children,
   scrollRestorationId,
 }: {
   readonly label: string;
+  readonly bleed?: 'full' | 'inset' | undefined;
   readonly children: ReactNode;
   readonly scrollRestorationId?: string;
 }): ReactNode {
@@ -131,7 +229,7 @@ export function WorkbenchScroll({
       data-scroll-restoration-id={scrollRestorationId}
       {...stylex.props(styles.scroll)}
     >
-      {children}
+      {bleed === 'inset' ? <PageInset>{children}</PageInset> : children}
     </div>
   );
 }

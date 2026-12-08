@@ -1,8 +1,9 @@
 import { Button, Muted, Row, Stack, Subheading } from '@mechane-ai/elements';
 import { Details } from '@mechane-ai/elements/collections';
-import { Skeleton, toast } from '@mechane-ai/elements/feedback';
+import { toast } from '@mechane-ai/elements/feedback';
 import { FormStatus, SettingsSection } from '@mechane-ai/elements/forms';
 import { AlertDialog } from '@mechane-ai/elements/overlays';
+import { UnsafeSkeleton } from '@mechane-ai/elements/unsafe';
 import type { ConsoleData } from '@mechane/console-data';
 import { ConsoleTimestamp } from '@mechane/console-views';
 import { useState } from 'react';
@@ -16,7 +17,11 @@ export function SharingGrants({ data }: { readonly data: ConsoleData }): ReactNo
 
   return (
     <SettingsSection title="Shared automations">
-      <ResourceView state={grants} label="Loading access grants" placeholder={<Skeleton width={150} />}>
+      <ResourceView
+        state={grants}
+        label="Loading access grants"
+        placeholder={<UnsafeSkeleton reason="Reserves sharing grants list height while grants load" width={150} />}
+      >
         {(result, notice) => (
           <Stack>
             {notice}

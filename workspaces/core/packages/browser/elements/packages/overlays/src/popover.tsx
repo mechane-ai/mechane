@@ -3,6 +3,7 @@ import * as SDK from '@ui-sdk/react/popover';
 import type { ComponentProps, ReactNode } from 'react';
 import { overlayStyles } from '../../foundations/src/overlay-styles.ts';
 import { popupStyles } from '../../foundations/src/popup-styles.ts';
+import { QueryFrameContext } from '../../foundations/src/query-frame-context.ts';
 import { mergeStyles } from '../../foundations/src/style-composition.ts';
 import { withOverlayPortal } from './overlay-root.tsx';
 import type { OpenProps } from './overlay-root.tsx';
@@ -13,15 +14,17 @@ function Root(props: OpenProps<SDK.PopoverProps>): ReactNode {
 
 function Popup({ className, style, sideOffset = 4, ...props }: ComponentProps<typeof SDK.PopoverContent>): ReactNode {
   return (
-    <SDK.PopoverContent
-      {...props}
-      sideOffset={sideOffset}
-      {...mergeStyles<SDK.PopoverContentState>({
-        className,
-        style,
-        styles: stylex.props(popupStyles.positioner, popupStyles.surface, popupStyles.content),
-      })}
-    />
+    <QueryFrameContext value={undefined}>
+      <SDK.PopoverContent
+        {...props}
+        sideOffset={sideOffset}
+        {...mergeStyles<SDK.PopoverContentState>({
+          className,
+          style,
+          styles: stylex.props(popupStyles.positioner, popupStyles.surface, popupStyles.content),
+        })}
+      />
+    </QueryFrameContext>
   );
 }
 

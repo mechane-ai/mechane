@@ -49,10 +49,13 @@ Review changed custom table layouts: do unusual grouped or spanning cells use se
 
 ## Local adaptations
 
-Give a titled collection one owner (`CollectionPage` or `CollectionSection`) for the heading, collapsed query controls,
-pending geometry and full-width rows. Local and server-controlled queries use the same composition through the public
-`/collections` entry. Compare the heading and divider edges with the containing pane at phone and desktop widths.
-Compare their inner text positions separately.
+Give a titled collection one owner (`CollectionPage` or `CollectionSection`, with `layout="fill"` inside tabbed shells)
+for the heading, collapsed query controls, typed header `actions` (`PageActions`), `status`, `freshness`,
+`selectionActions`, pending geometry, and full-width rows. Both accept unified `ReadState<ReadonlyArray<Row>>` or
+`CollectionRead<Row>` in `read`. Local and server-controlled queries use the same composition through the public
+`/collections` entry. `Dialog.Popup` and `Popover.Popup` reset `QueryFrameContext` automatically so tables inside
+overlays stay independent of any enclosing collection header. Compare the heading and divider edges with the containing
+pane at phone and desktop widths. Compare their inner text positions separately.
 
 A `CollectionPage` or `CollectionSection` keeps one visible Find and Filters control for each supplied capability,
 including when the page has route navigation, and opts into scoped Find shortcuts automatically through the UI SDK
@@ -72,9 +75,10 @@ controls and a fill-height viewport. Table cells own their inset within the cont
 to their pane edges, while dialogs, inspectors and structured message Cards supply their own containing width and scroll
 boundary. Keep primary browsing tables outside centered `ReadingColumn` and any manual inset wrapper
 (`UnsafePageInset`). Read-only static reference tables that explain nearby prose, such as argument definitions, can
-remain in `ReadingColumn`. Keep page context above the collection, and use `WorkspacePage` `tabs` or `ContentTabs` when
-choosing one task view at a time is useful. Supply real destinations and controlled selection for shareable tasks. An
-isolated dialog, navigation pane, or inspector owns its own scrolling boundary.
+remain in `ReadingColumn`. Keep page context above the collection, and use `WorkspacePage` (`tabs` / `route-tabs`) or
+`RecordPage.View` (`tabs` / `route-tabs`) when choosing one task view at a time is useful. Supply real destinations and
+controlled selection for shareable tasks. An isolated dialog, navigation pane, or workbench inspector owns its own
+scrolling boundary.
 
 Check real wheel input over rows in both directions with short and overflowing data. A report scrolls through its
 table, and a collection scrolls inside its pane. Does the containing task supply one width and inset owner?
@@ -104,8 +108,10 @@ primary action through `focusRowId`; the application chooses a named fallback wh
 Review the `RowInspection` story with mouse and keyboard, remove an inspected row, and confirm that activation and
 selection remain explicit. Keep the same behavior when virtual rows leave the ordinary rendered window.
 
-Prefer declarative `tableColumns` factories from `/collections` for standard text, status, copyable ID, numeric,
-timestamp, and link columns. For custom or sortable column definitions, check reusable column metadata against
+Prefer declarative `tableColumns` factories from `/collections` (`primary`, `text`, `status` with
+`variant: 'status' | 'badge'`, `badge`, `identifier`, `copyId` with optional per-row `copyLabel`, `number` with
+`format` and `secondary`, `timestamp` with `short` / `relative` format and `tooltip`, `link`, `shouldTruncate`, and
+`unsafeCell` with required `reason`). For custom or sortable column definitions, check reusable column metadata against
 `DataTableColumnLayout` at its definition with an annotation or `satisfies`. Check complete columns against
 `DataTableColumn<Row>` there. A later spread or `Object.values` call must not be the first type check: structural
 assignment can accept stale extra properties and silently lose their behavior.
@@ -142,7 +148,9 @@ The default row is 48px high, with vertically centered content. Use `rowSizing="
 multiline records or controls cannot fit that height. Never crop an interactive control to preserve row geometry.
 The virtualizer's fixed estimate must equal the rendered row height; measure only content-sized rows. Keep row keys,
 keyboard navigation, and focused-row retention stable when scrolling. Inspect a long identifier beside a short one,
-then scroll beyond the initial viewport and return by keyboard. Placeholders render through DataTable with the same column layout, row sizing, caption and footer. Supply the same viewport mode for the pending and ready table; AsyncRegion owns visibility. Do not maintain a second placeholder table renderer in a consumer.
+then scroll beyond the initial viewport and return by keyboard. Placeholders render through DataTable (`DataTablePlaceholder`) with the same column layout, row sizing, caption and
+footer. Supply the same viewport mode for the pending and ready table; `ReadView` (and internal `AsyncRegion`) owns
+visibility. Do not maintain a second placeholder table renderer in a consumer.
 
 Fixed primary and text cells truncate by default; numbers, timestamps, and actions remain readable.
 Compose a primary and secondary text value with `DataTableText`, whose string inputs put ellipsis on the text-bearing
@@ -152,9 +160,10 @@ disclosure. Keep dates, amounts, and comparable numeric values readable with ade
 Inspect a long composed text cell beside these values; neither a clipped glyph nor a hidden control counts as truncation.
 
 Keep leading artwork nonshrinking and text flexible. Use the same artwork size, fallback and record-identity gap
-within a collection and its `DataTableTextPlaceholder`. An absent leading or trailing adornment contributes no empty
-slot or gap. Logos and avatars may differ from ordinary glyphs; reserve a missing slot only for a mixed collection
-whose labels need that alignment. A table's internal text layout does not redefine the page inset.
+within a collection and its `DataTablePlaceholder` (legacy `UnsafeDataTableTextPlaceholder` lives in `/unsafe`). An
+absent leading or trailing adornment contributes no empty slot or gap. Logos and avatars may differ from ordinary
+glyphs; reserve a missing slot only for a mixed collection whose labels need that alignment. A table's internal text
+layout does not redefine the page inset.
 
 Completed collection boundaries are silent by default. An explicit useful summary may remain, but do not show generic
 "End of results" messages or reserve an empty footer block after the last row. Preserve loading, retry, and load-more

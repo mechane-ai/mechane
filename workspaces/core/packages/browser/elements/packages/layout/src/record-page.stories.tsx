@@ -4,13 +4,14 @@ import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Timestamp } from '../../collections/src/index.ts';
 import { Badge, Button, CopyValue, Muted, Stack, Status, Subheading, Text } from '../../core/src/index.ts';
-import { AsyncRegion, SkeletonText } from '../../feedback/src/index.ts';
+import { AsyncRegion } from '../../feedback/src/async-region.tsx';
+import { SkeletonText } from '../../feedback/src/skeleton.tsx';
 import { Input, SettingsRow, SettingsSection, Switch } from '../../forms/src/index.ts';
 import { PageNavigation } from '../../navigation/src/index.ts';
 import { AppShell } from './app-shell.tsx';
 import { ToolbarAction } from './page-toolbar.tsx';
 import { ReadingColumn } from './reading-column.tsx';
-import { RecordPage } from './record-page.tsx';
+import { RecordPageParts as RecordPage } from './record-page.tsx';
 import { Navigation, NavigationLink, SidebarLabel } from './sidebar.tsx';
 
 const meta = {

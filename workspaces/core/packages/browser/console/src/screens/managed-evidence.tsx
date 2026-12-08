@@ -1,7 +1,6 @@
 import { CopyValue } from '@mechane-ai/elements';
 import { EmptyState } from '@mechane-ai/elements/feedback';
 import { Workbench, WorkbenchScroll } from '@mechane-ai/elements/layout';
-import { UnsafePageInset } from '@mechane-ai/elements/unsafe';
 import type { ConsoleData, ManagedSession, ReadRequest } from '@mechane/console-data';
 import {
   EvidenceDetailsPlaceholder,
@@ -91,16 +90,18 @@ export function ManagedSessionEvidence({ data, read, agentId, sessionId, locatio
       >
         {(_session, notice) => (
           <Workbench>
-            <WorkbenchScroll label="Session evidence" scrollRestorationId={reader.id}>
+            <WorkbenchScroll
+              label="Session evidence"
+              scrollRestorationId={reader.id}
+              bleed={request?.kind === 'sessionArtifact' ? 'inset' : 'full'}
+            >
               {notice}
               {request === undefined ? (
                 <EmptyState title="Evidence link unavailable" />
               ) : request.kind === 'sessionEvidence' ? (
                 <SessionCaptures data={data} location={location} scope={scope} request={request} />
               ) : (
-                <UnsafePageInset reason="Insets evidence artifact details inside ListPage WorkbenchScroll">
-                  <SessionCapture key={request.id} data={data} scope={scope} request={request} />
-                </UnsafePageInset>
+                <SessionCapture key={request.id} data={data} scope={scope} request={request} />
               )}
             </WorkbenchScroll>
           </Workbench>

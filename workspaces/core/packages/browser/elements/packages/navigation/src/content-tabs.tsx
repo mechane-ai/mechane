@@ -16,22 +16,39 @@ const styles = stylex.create({
   },
 });
 
-export type ContentTab = { readonly id: string; readonly label: string; readonly content: ReactNode };
-
-export type ContentTabsProps = {
+export type ContentTab<TabId extends string = string> = {
+  readonly id: TabId;
   readonly label: string;
-  readonly items: ReadonlyArray<ContentTab>;
-  readonly defaultSelectedId?: string;
+  readonly content: ReactNode;
 };
 
-export function ContentTabs(props: ContentTabsProps): ReactNode {
-  const [localId, setLocalId] = useState(props.defaultSelectedId ?? props.items[0]?.id);
-  const selected = props.items.find((item) => item.id === localId) ?? props.items[0];
+export type ContentTabsProps<TabId extends string = string> = {
+  readonly label: string;
+  readonly items: ReadonlyArray<ContentTab<TabId>>;
+  readonly selectedId?: TabId | undefined;
+  readonly defaultSelectedId?: TabId | undefined;
+  readonly onSelectTab?: ((tabId: TabId) => void) | undefined;
+};
+
+export function ContentTabs<TabId extends string = string>(props: ContentTabsProps<TabId>): ReactNode {
+  const [localId, setLocalId] = useState<TabId | undefined>(props.defaultSelectedId ?? props.items[0]?.id);
+  const activeId = props.selectedId ?? localId ?? props.items[0]?.id;
+  const selected = props.items.find((item) => item.id === activeId) ?? props.items[0];
 
   return (
-    <Tabs.Root
+    <Tabs.Root<TabId>
       value={selected?.id ?? null}
-      onValueChange={(value) => setLocalId(value ?? undefined)}
+      onValueChange={(value) => {
+        if (value === null) {
+          return;
+        }
+
+        if (props.selectedId === undefined) {
+          setLocalId(value);
+        }
+
+        props.onSelectTab?.(value);
+      }}
       {...stylex.props(styles.root)}
     >
       <Tabs.List aria-label={props.label}>

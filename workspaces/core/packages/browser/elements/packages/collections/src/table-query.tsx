@@ -1,5 +1,6 @@
-import { createContext, useContext, useMemo, useState } from 'react';
+import { useContext, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
+import { QueryFrameContext } from '../../foundations/src/query-frame-context.ts';
 import type { CollectionFilter } from './collection-filters.tsx';
 import type { CollectionSearch } from './query-controls.tsx';
 import type { CollectionControlsProps } from './use-collection-controls.tsx';
@@ -35,7 +36,7 @@ export type TableQuery<Row> =
   | ({ readonly mode: 'static' } & TableQueryException);
 
 type FrameCapability = true | TableQueryException;
-const QueryFrame = createContext<boolean | undefined>(undefined);
+const QueryFrame = QueryFrameContext;
 
 export function checkTableQueryException(exception: TableQueryException) {
   if (exception.reason.trim().length === 0) {

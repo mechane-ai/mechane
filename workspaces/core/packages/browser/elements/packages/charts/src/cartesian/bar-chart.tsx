@@ -1,7 +1,7 @@
 import * as stylex from '@stylexjs/stylex';
 import { useId } from 'react';
 import type { ReactNode } from 'react';
-import { Skeleton } from '../../../feedback/src/index.ts';
+import { Skeleton } from '../../../feedback/src/skeleton.tsx';
 import type { ChartTone } from '../../../foundations/src/chart-tones.ts';
 import { spacing } from '../../../foundations/src/tokens.stylex.ts';
 import { categoricalLimits } from '../categorical-values.tsx';

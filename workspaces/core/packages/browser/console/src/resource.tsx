@@ -1,5 +1,5 @@
-import { Button } from '@mechane-ai/elements';
-import { AsyncRegion, EmptyState, toast } from '@mechane-ai/elements/feedback';
+import { ReadView, toast } from '@mechane-ai/elements/feedback';
+import type { ReadState } from '@mechane-ai/elements/feedback';
 import { problemMessage } from '@mechane/console-data';
 import { useEffect, useId, useRef } from 'react';
 import type { ReactNode } from 'react';
@@ -64,33 +64,25 @@ export function ResourceView<T>({
     [refreshToastId],
   );
 
-  switch (state.kind) {
-    case 'ready':
-      return (
-        <AsyncRegion state="ready" label={label} placeholder={placeholder}>
-          {children(state.value, null)}
-        </AsyncRegion>
-      );
-    case 'failed':
-      return (
-        <AsyncRegion state="failed" label={label} placeholder={placeholder}>
-          {failure ?? (
-            <div role="alert">
-              <EmptyState
-                title="Unable to load"
-                action={
-                  <Button onClick={state.retry} isPending={state.isRetrying} pendingLabel="Trying again…">
-                    Try again
-                  </Button>
-                }
-              >
-                {problemMessage(state.problem)}
-              </EmptyState>
-            </div>
-          )}
-        </AsyncRegion>
-      );
-    case 'pending':
-      return <AsyncRegion state="pending" label={label} placeholder={placeholder} />;
+  if (state.kind === 'failed' && failure !== undefined) {
+    return failure;
   }
+
+  const read: ReadState<T> =
+    state.kind === 'pending'
+      ? { status: 'pending' }
+      : state.kind === 'ready'
+        ? { status: 'ready', data: state.value }
+        : { status: 'failed', message: problemMessage(state.problem), onRetry: state.retry };
+
+  return (
+    <ReadView
+      label={label}
+      read={read}
+      placeholder={placeholder}
+      errorTitle="Unable to load"
+      retryLabel="Try again"
+      render={(value) => children(value, null)}
+    />
+  );
 }

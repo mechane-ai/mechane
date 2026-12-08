@@ -175,3 +175,5 @@ These two texts came from running `describeFigure` on those specs.
 - Set `coverage` when the spec holds a sample or a window.
 - Read the figure back after drawing it. The readout, the exact-value table and the invalid message state what was
   drawn.
+- Render figures inside `WorkspacePage` `bleed="inset"` or `ChartGrid` (never directly in `bleed="full"`), and wrap
+  async figure fetches in `ReadView` with `ChartPlaceholder`.

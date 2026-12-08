@@ -1,4 +1,4 @@
-import { AgentAvatar } from '@mechane-ai/elements';
+import { AgentAvatar, Subheading } from '@mechane-ai/elements';
 import { Toaster } from '@mechane-ai/elements/feedback';
 import {
   Navigation,
@@ -6,10 +6,10 @@ import {
   NavigationSection,
   Workbench,
   WorkbenchFooter,
+  WorkbenchPage,
   WorkbenchScroll,
   WorkspacePage,
 } from '@mechane-ai/elements/layout';
-import { UnsafePageInset, UnsafePageLayout, UnsafePageSection } from '@mechane-ai/elements/unsafe';
 import {
   ConsoleShell,
   ConversationPlaceholder,
@@ -235,39 +235,33 @@ function SessionStory(): ReactNode {
 
   return (
     <StoryShell>
-      <UnsafePageLayout
-        reason="Conversation story mirrors ManagedSessionScreen header status and full-height Workbench"
-        title={releaseReview.title}
-        actions={<SessionStatus status={releaseReview.status} />}
-      >
-        <Workbench>
-          <SessionTranscript events={events} agentName={scout.name} reader={{ id: 'story-release-review' }} />
-          <WorkbenchFooter>
-            <SessionComposer
-              value={draft}
-              onChange={setDraft}
-              isPending={false}
-              onSend={() => {
-                if (draft.trim() === '') {
-                  return;
-                }
+      <WorkbenchPage title={releaseReview.title} status={<SessionStatus status={releaseReview.status} />}>
+        <SessionTranscript events={events} agentName={scout.name} reader={{ id: 'story-release-review' }} />
+        <WorkbenchFooter>
+          <SessionComposer
+            value={draft}
+            onChange={setDraft}
+            isPending={false}
+            onSend={() => {
+              if (draft.trim() === '') {
+                return;
+              }
 
-                setEvents([
-                  ...events,
-                  {
-                    ...eventFields,
-                    id: `sevt_draft_${events.length}`,
-                    type: 'user.message',
-                    text: draft,
-                    processedAt: null,
-                  },
-                ]);
-                setDraft('');
-              }}
-            />
-          </WorkbenchFooter>
-        </Workbench>
-      </UnsafePageLayout>
+              setEvents([
+                ...events,
+                {
+                  ...eventFields,
+                  id: `sevt_draft_${events.length}`,
+                  type: 'user.message',
+                  text: draft,
+                  processedAt: null,
+                },
+              ]);
+              setDraft('');
+            }}
+          />
+        </WorkbenchFooter>
+      </WorkbenchPage>
     </StoryShell>
   );
 }
@@ -341,38 +335,28 @@ function RoutineStory({ isCreating = false }: { readonly isCreating?: boolean })
           kind: 'single',
           bleed: 'full',
           surface: (
-            <Workbench>
-              <WorkbenchScroll label="Routines">
+            <Workbench header={<Subheading>{isCreating ? 'New routine' : 'Routines'}</Subheading>}>
+              <WorkbenchScroll label="Routines" bleed="inset">
                 {isCreating ? (
-                  <UnsafePageSection
-                    reason="Story mirrors AgentRoutines sub-view section for routine creation"
-                    title="New routine"
-                  >
-                    <UnsafePageInset reason="Insets routine form inside UnsafePageSection">
-                      <RoutineForm
-                        sessionId={previewRoutine.sessionId}
-                        sessionPicker={null}
-                        isPending={false}
-                        error={undefined}
-                        onCreate={(draft) => setPrepared(draft.instructions)}
-                        onCancel={() => undefined}
-                      />
-                      {prepared === undefined ? null : <output>{prepared}</output>}
-                    </UnsafePageInset>
-                  </UnsafePageSection>
-                ) : (
-                  <UnsafePageSection
-                    reason="Story mirrors AgentRoutines sub-view section for routine list"
-                    title="Routines"
-                  >
-                    <RoutineList
-                      routines={[routine]}
-                      pending={undefined}
-                      sessionHref={() => '#target-session'}
-                      onRun={() => undefined}
-                      onPause={() => setRoutine({ ...routine, isPaused: !routine.isPaused })}
+                  <>
+                    <RoutineForm
+                      sessionId={previewRoutine.sessionId}
+                      sessionPicker={null}
+                      isPending={false}
+                      error={undefined}
+                      onCreate={(draft) => setPrepared(draft.instructions)}
+                      onCancel={() => undefined}
                     />
-                  </UnsafePageSection>
+                    {prepared === undefined ? null : <output>{prepared}</output>}
+                  </>
+                ) : (
+                  <RoutineList
+                    routines={[routine]}
+                    pending={undefined}
+                    sessionHref={() => '#target-session'}
+                    onRun={() => undefined}
+                    onPause={() => setRoutine({ ...routine, isPaused: !routine.isPaused })}
+                  />
                 )}
               </WorkbenchScroll>
             </Workbench>

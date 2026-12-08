@@ -34,7 +34,6 @@ import {
   SceneWire,
 } from '@mechane-ai/elements/scene';
 import type { CardRank, CardSuit, SceneCellInput } from '@mechane-ai/elements/scene';
-import { spacing } from '@mechane-ai/elements/tokens';
 import type { ReactNode } from 'react';
 
 type Card = { readonly id: string; readonly rank: CardRank; readonly suit: CardSuit };
@@ -73,15 +72,6 @@ const PER_SUIT = faces.length;
 const EVEN = 1 / suits.length;
 const LAST_DEAL = deck.length - 1;
 const LOW_SURPRISE = 0.5;
-const PAGE_WIDTH = 1200;
-
-/** The page's own gutter: an article fills what it is given and leaves the edges to the page. */
-const pageStyle = {
-  boxSizing: 'border-box',
-  maxWidth: PAGE_WIDTH,
-  margin: '0 auto',
-  padding: `${spacing.xxl} ${spacing.lg}`,
-} as const;
 
 const whole = { maximumFractionDigits: 0 } as const;
 const percent = { style: 'percent', maximumFractionDigits: 0 } as const;
@@ -647,10 +637,8 @@ type CountingCardsProps = {
  */
 export function CountingCards({ title, summary, view }: CountingCardsProps) {
   return (
-    <main style={pageStyle}>
-      <Article lesson={countingLesson} locale="en-US" title={title} summary={summary} tones={suitTones} view={view}>
-        {countingEssay}
-      </Article>
-    </main>
+    <Article lesson={countingLesson} locale="en-US" title={title} summary={summary} tones={suitTones} view={view}>
+      {countingEssay}
+    </Article>
   );
 }
