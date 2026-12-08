@@ -2,7 +2,8 @@ import type { ReactNode } from 'react';
 import { formatValue } from '../../../charts/src/index.ts';
 import type { ValueFormat } from '../../../charts/src/index.ts';
 import { Timestamp } from '../../../collections/src/index.ts';
-import { Badge, Collapsible, Identifier, Panel, Row, Stack, Text } from '../../../core/src/index.ts';
+import { Badge, Collapsible, Identifier, Row, Stack, Text } from '../../../core/src/index.ts';
+import { Panel } from '../../../core/src/surfaces.tsx';
 import { Preview } from '../../../overlays/src/index.ts';
 
 export type FindingStatus = 'supported' | 'mixed' | 'falsified' | 'open';

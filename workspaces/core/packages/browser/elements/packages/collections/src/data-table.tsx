@@ -16,9 +16,11 @@ import {
   useFrameTableQuery,
   useLocalTableQuery,
 } from './table-query.tsx';
-import type { LocalTableQuery, TableQuery } from './table-query.tsx';
+import type { LocalTableQuery, TableQuery, TableQueryException } from './table-query.tsx';
 import { useCollectionControls } from './use-collection-controls.tsx';
 import type { CollectionControlsProps } from './use-collection-controls.tsx';
+
+export type StaticTableQuery = { readonly mode: 'static' } & TableQueryException;
 
 export type DataTablePlaceholderProps = Pick<
   DataTableProps<object>,
@@ -58,13 +60,35 @@ export function DataTablePlaceholder({
   );
 }
 
-export type DataTableProps<Row> = TableRowsProps<Row> &
+/**
+ * Props for a static breakdown `DataTable` (no search or filter controls). For searchable or filterable collections,
+ * use `CollectionPage` or `CollectionSection` so query controls attach to the title header.
+ */
+export type DataTableProps<Row> = TableRowsProps<Row> & { readonly query: StaticTableQuery };
+
+/**
+ * Full-width static breakdown table for small finite lists without search or filters. Searchable/filterable lists must
+ * use `CollectionPage` or `CollectionSection`.
+ */
+export function DataTable<Row extends object>({ query, ...table }: DataTableProps<Row>): ReactNode {
+  checkTableQueryException(query);
+
+  return (
+    <TableQueryFrame>
+      <TableRows {...table} />
+    </TableQueryFrame>
+  );
+}
+
+/** Queried DataTable props retained for `@mechane-ai/elements/unsafe` (`UnsafeDataTable`). */
+export type QueriedDataTableProps<Row> = TableRowsProps<Row> &
   (
     | { readonly query: TableQuery<Row>; readonly onEndReached?: never; readonly pagination?: never }
     | { readonly query: Exclude<TableQuery<Row>, LocalTableQuery<Row>> }
   );
 
-export function DataTable<Row extends object>({ query, ...table }: DataTableProps<Row>): ReactNode {
+/** Queried DataTable implementation exported only via `@mechane-ai/elements/unsafe`. */
+export function QueriedDataTable<Row extends object>({ query, ...table }: QueriedDataTableProps<Row>): ReactNode {
   switch (query.mode) {
     case 'local':
       if (table.onEndReached !== undefined || table.pagination !== undefined) {
@@ -144,9 +168,11 @@ function QueriedTable<Row extends object>({
         {...stylex.props(frameStyles[typeof table.window?.height === 'string' ? table.window.height : 'content'])}
       >
         {hasControls && (
-          <CollectionToolbar label={`${table.caption} controls`} actions={queryControls.actions}>
-            {queryControls.chips}
-          </CollectionToolbar>
+          <div data-mechane-collection-controls="">
+            <CollectionToolbar label={`${table.caption} controls`} actions={queryControls.actions}>
+              {queryControls.chips}
+            </CollectionToolbar>
+          </div>
         )}
         <TableRows {...table} empty={isFiltered ? (table.filteredEmpty ?? 'No matching records.') : table.empty} />
       </div>

@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { BreakdownBar } from '../../../charts/src/cartesian/index.ts';
 import type { FigureProps } from '../../../charts/src/index.ts';
-import { DataTable, DataTableText } from '../../../collections/src/index.ts';
+import { CollectionSection, DataTableText } from '../../../collections/src/index.ts';
 import type { DataTableColumn } from '../../../collections/src/index.ts';
 import { TextMatch } from '../../../content/src/index.ts';
 import { Badge, Identifier, Stack, Text } from '../../../core/src/index.ts';
@@ -200,11 +200,10 @@ export function SpecimenDiff({
           {labels.bothFail} ({counts.both_fail})
         </SegmentedControl.Item>
       </SegmentedControl.Root>
-      <DataTable<SpecimenDiffRow>
-        caption={figure.title}
-        hideCaption
+      <CollectionSection<SpecimenDiffRow>
+        title={figure.title}
         columns={columns}
-        rows={visible}
+        read={{ state: 'ready', rows: visible }}
         getRowId={(row) => row.id}
         {...(onSelectRow !== undefined && {
           rowAction: { label: (row) => `Inspect ${row.id}`, onActivate: onSelectRow },

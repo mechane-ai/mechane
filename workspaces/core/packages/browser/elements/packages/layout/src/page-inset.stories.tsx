@@ -4,8 +4,10 @@ import { Download } from 'lucide-react';
 import { useState } from 'react';
 import { expect } from 'storybook/test';
 import { BarChart, BarChartPlaceholder } from '../../charts/src/cartesian/index.ts';
-import { CollectionToolbar, DataTable, Metric, MetricGrid } from '../../collections/src/index.ts';
-import { Button, SectionHeading } from '../../core/src/index.ts';
+import { CollectionToolbar } from '../../collections/src/collection-controls.tsx';
+import { DataTable, Metric, MetricGrid } from '../../collections/src/index.ts';
+import { Button } from '../../core/src/index.ts';
+import { SectionHeading } from '../../core/src/section-heading.tsx';
 import { ButtonPlaceholder, FieldPlaceholder } from '../../feedback/src/index.ts';
 import { Input } from '../../forms/src/index.ts';
 import { colors, pageGeometry } from '../../foundations/src/tokens.stylex.ts';
@@ -67,11 +69,7 @@ export const ReportWithRecords: Story = {
         }
       >
         <DataTable
-          query={{
-            mode: 'local',
-            search: (row) => [row.title, row.owner].join(' '),
-            filters: [{ id: 'owner', label: 'Owner', value: (row) => row.owner }],
-          }}
+          query={{ mode: 'static', reason: 'Two synthetic review rows demonstrate PageSection alignment.' }}
           caption="Pending reviews"
           hideCaption
           rows={[
@@ -167,11 +165,7 @@ function ActivityReport({ isLoading = false }: { readonly isLoading?: boolean })
         </>
       </PageInset>
       <DataTable
-        query={{
-          mode: 'local',
-          search: (row) => row.label,
-          filters: [{ id: 'type', label: 'Type', value: (row) => row.label }],
-        }}
+        query={{ mode: 'static', reason: 'Two synthetic operation categories summarize the chart breakdown.' }}
         caption="Completed operations by type"
         rows={[
           { id: 'build', label: 'Build', count: 360 },

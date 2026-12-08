@@ -1,6 +1,6 @@
 {
   "name": "@mechane-ai/elements",
-  "version": "0.76.0",
+  "version": "0.80.0",
   "description": "Elements by Mechane — React components for applications, AI interfaces, and analytical graphics",
   "license": "Apache-2.0",
   "repository": {
@@ -9,7 +9,8 @@
     "directory": "workspaces/core/packages/browser/elements"
   },
   "bin": {
-    "mechane-elements-catalog": "./dist/mechane-elements-catalog.mjs"
+    "mechane-elements-catalog": "./dist/mechane-elements-catalog.mjs",
+    "mechane-elements-check": "./dist/mechane-elements-check.mjs"
   },
   "files": [
     "dist",
@@ -79,7 +80,9 @@
     "./constants.stylex": "./packages/foundations/src/constants.stylex.ts",
     "./tokens.stylex": "./packages/foundations/src/tokens.stylex.ts",
     "./styles.css": "./packages/foundations/src/styles.css",
-    "./catalog.json": "./dist/catalog.json"
+    "./catalog.json": "./dist/catalog.json",
+    "./unsafe": "./packages/unsafe/src/index.ts",
+    "./verify": "./packages/verify/src/index.ts"
   },
   "publishConfig": {
     "access": "public"

@@ -136,19 +136,33 @@ and its readout.
 
 ## 9. Editorial restraint & layout defaults
 
+- **Automated gates first.** Run `pnpm exec mechane-elements-check src` (flags `no-refresh-button`,
+  `max-blocks-per-view`, `no-detached-table-query`, `no-panel-card-bloat`, `no-unsafe-without-reason`,
+  `no-inline-style`, and unapproved `/unsafe` imports). In browser tests, assert live DOM geometry with
+  `verifyMechanePage(page)` and `formatVerifyReport(report)` from `@mechane-ai/elements/verify`.
+- **Zero manual Refresh buttons.** Reject any `Refresh`, `Reload`, or `Refetch` button or toolbar action. Live reads
+  update quietly while keeping authorized content mounted; only inline failure states (`ReadView`, `EmptyState`, or a
+  collection header failure popover) expose `Retry`.
+- **`<= 2` blocks per view.** Each screen or active tab renders at most 1 primary surface (optionally paired with 1
+  summary strip). Require `WorkspacePage` `body={{ kind: 'tabs', ... }}` (`>= 2` tabs) or separate sidebar routes
+  whenever a view would otherwise stack 3+ sections.
+- **Header-fused queries.** Searchable or filterable lists must use `CollectionPage` or `CollectionSection` so search
+  and filter controls sit inside the title header — never a detached query toolbar above a `DataTable`. Standalone
+  `DataTable` is strictly `query={{ mode: 'static', reason }}`.
+- **Intrinsic geometry & zero card bloat.** Metrics use flat `MetricGrid`, lists use full-width `CollectionPage` /
+  `CollectionSection` / `DataTable`, and prose renders inside `RecordPage.Body` or `ReadingColumn` — never wrap tables,
+  metrics, or charts in bordered `UnsafePanel` cards or manual `UnsafePageInset` wrappers.
 - **Zero floating clutter on hover.** Hovering table rows must not pop tooltips over adjacent rows, and hovering charts
   must use inline readouts that never obscure curves or clip at container edges.
-- **Zero card bloat.** Metrics use flat `MetricGrid`, lists use full-width `CollectionPage` / `DataTable`, and
-  documentation renders flat—not inside stacked bordered `Panel` cards.
 - **Read the first screen.** Remove explanatory rows that repeat labels or narrate ordinary interaction. Separate
-  dashboards (KPIs and charts) from full collection lists so each page owns one job. Full-page `RecordPage` drill-down
-  is mandatory for collection rows: verify a user can open a record, copy its URL, and return to their place. Reject
-  right-edge slide-out inspector drawers and list pop-out panels over collections.
+  dashboards (KPIs and charts in `WorkspacePage`) from full collection lists (`CollectionPage`) so each route owns one
+  job. Full-page `RecordPage` drill-down is mandatory for collection rows: verify a user can open a record, copy its
+  URL, and return to their place. Reject right-edge slide-out inspector drawers and list pop-out panels over
+  collections.
 - **Bounded scope controls.** Never render unbounded entity lists (worlds, apps, tenants) as `SegmentedControl` pills in
-  `PageLayout.actions`; require `Combobox`, `CollectionFilters`, or `AppShell.sidebarControls` instead.
+  a page header; require `Combobox`, `CollectionPage` filters, or `AppShell.sidebarControls` instead.
 - **Pinned shell & area-forking rail.** Scrolling `<main>` keeps the rail and sidebar fixed; rail icons fork top-level
-  areas rather than duplicating sidebar links; theme/environment controls live behind `railFooter` Settings while
-  explicit refresh actions belong to the data they update.
+  areas rather than duplicating sidebar links; theme and environment controls live behind `railFooter` Settings.
 
 Not covered by this review: a real screen reader, a physical touch device and right-to-left text. Say so in the report
 unless you ran them.

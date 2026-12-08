@@ -2,7 +2,8 @@ import { Button, Muted, Row, Stack } from '@mechane-ai/elements';
 import { Details } from '@mechane-ai/elements/collections';
 import { Skeleton } from '@mechane-ai/elements/feedback';
 import { FormStatus } from '@mechane-ai/elements/forms';
-import { PageSection, ReadingColumn } from '@mechane-ai/elements/layout';
+import { ReadingColumn } from '@mechane-ai/elements/layout';
+import { UnsafePageSection } from '@mechane-ai/elements/unsafe';
 import type { ConsoleData, ManagedSession } from '@mechane/console-data';
 import { ConsoleTimestamp } from '@mechane/console-views';
 import type { ExoWakeGrantDays } from '@mechane/protocol';
@@ -56,7 +57,10 @@ export function ExoWakeApproval({ data, session, agentId, requestId, close }: Ap
   }
 
   return (
-    <PageSection title="Approve exo Work access">
+    <UnsafePageSection
+      reason="Inline wake approval section rendered above the session workbench"
+      title="Approve exo Work access"
+    >
       <ReadingColumn>
         <Stack>
           <ResourceView state={read} label="Verifying wake request" placeholder={<Skeleton width={196} />}>
@@ -114,6 +118,6 @@ export function ExoWakeApproval({ data, session, agentId, requestId, close }: Ap
           </div>
         </Stack>
       </ReadingColumn>
-    </PageSection>
+    </UnsafePageSection>
   );
 }

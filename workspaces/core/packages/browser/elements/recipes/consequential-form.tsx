@@ -1,6 +1,6 @@
 import { Button, ConfirmButton, Stack } from '@mechane-ai/elements';
 import { Field, FormActions, FormStatus, Input } from '@mechane-ai/elements/forms';
-import { PageLayout, ReadingColumn } from '@mechane-ai/elements/layout';
+import { ReadingColumn, WorkspacePage } from '@mechane-ai/elements/layout';
 import { AlertDialog } from '@mechane-ai/elements/overlays';
 import { useRef, useState } from 'react';
 import type { SubmitEvent } from 'react';
@@ -66,67 +66,78 @@ function ArchiveProject({ projectId, project, onArchive }: ArchiveProps) {
   }
 
   return (
-    <PageLayout title="Archive project">
-      <ReadingColumn>
-        {status === 'success' ? (
-          <div ref={receipt} tabIndex={-1}>
-            <FormStatus status="success" message={`${project} archived.`} />
-          </div>
-        ) : (
-          <form noValidate onSubmit={review}>
-            <Stack>
-              <Field.Root name="reason" invalid={isInvalid}>
-                <Field.Label>Reason for archiving {project}</Field.Label>
-                <Input
-                  ref={reasonInput}
-                  required
-                  value={reason}
-                  onValueChange={(value) => {
-                    setReason(value);
+    <WorkspacePage
+      title="Archive project"
+      body={{
+        kind: 'single',
+        bleed: 'full',
+        surface: (
+          <ReadingColumn>
+            {status === 'success' ? (
+              <div ref={receipt} tabIndex={-1}>
+                <FormStatus status="success" message={`${project} archived.`} />
+              </div>
+            ) : (
+              <form noValidate onSubmit={review}>
+                <Stack>
+                  <Field.Root name="reason" invalid={isInvalid}>
+                    <Field.Label>Reason for archiving {project}</Field.Label>
+                    <Input
+                      ref={reasonInput}
+                      required
+                      value={reason}
+                      onValueChange={(value) => {
+                        setReason(value);
 
-                    if (value.trim().length > 0) {
-                      setInvalid(false);
-                    }
-                  }}
-                />
-                <Field.Error match={isInvalid}>Enter a reason.</Field.Error>
-              </Field.Root>
-              <FormActions>
-                <Button ref={reviewButton} type="submit">
-                  Review archive
-                </Button>
-              </FormActions>
-            </Stack>
-          </form>
-        )}
-        <AlertDialog.Root
-          open={isOpen}
-          onOpenChange={(open) => {
-            if (!open && !submitting.current) {
-              setOpen(false);
-            }
-          }}
-        >
-          <AlertDialog.Backdrop />
-          <AlertDialog.Popup finalFocus={() => receipt.current ?? reviewButton.current}>
-            <AlertDialog.Title>Archive {project}?</AlertDialog.Title>
-            <AlertDialog.Description>Members will lose write access to this project.</AlertDialog.Description>
-            {status === 'pending' && <FormStatus status="pending" message="Archiving project…" />}
-            {status === 'error' && <FormStatus status="error" message="Could not archive the project. Try again." />}
-            <FormActions>
-              <AlertDialog.Close render={<Button disabled={status === 'pending'} />}>Keep project</AlertDialog.Close>
-              <ConfirmButton
-                tone="danger"
-                confirmation={`Archive ${project}?`}
-                isPending={status === 'pending'}
-                onClick={archive}
-              >
-                Archive project
-              </ConfirmButton>
-            </FormActions>
-          </AlertDialog.Popup>
-        </AlertDialog.Root>
-      </ReadingColumn>
-    </PageLayout>
+                        if (value.trim().length > 0) {
+                          setInvalid(false);
+                        }
+                      }}
+                    />
+                    <Field.Error match={isInvalid}>Enter a reason.</Field.Error>
+                  </Field.Root>
+                  <FormActions>
+                    <Button ref={reviewButton} type="submit">
+                      Review archive
+                    </Button>
+                  </FormActions>
+                </Stack>
+              </form>
+            )}
+            <AlertDialog.Root
+              open={isOpen}
+              onOpenChange={(open) => {
+                if (!open && !submitting.current) {
+                  setOpen(false);
+                }
+              }}
+            >
+              <AlertDialog.Backdrop />
+              <AlertDialog.Popup finalFocus={() => receipt.current ?? reviewButton.current}>
+                <AlertDialog.Title>Archive {project}?</AlertDialog.Title>
+                <AlertDialog.Description>Members will lose write access to this project.</AlertDialog.Description>
+                {status === 'pending' && <FormStatus status="pending" message="Archiving project…" />}
+                {status === 'error' && (
+                  <FormStatus status="error" message="Could not archive the project. Try again." />
+                )}
+                <FormActions>
+                  <AlertDialog.Close render={<Button disabled={status === 'pending'} />}>
+                    Keep project
+                  </AlertDialog.Close>
+                  <ConfirmButton
+                    tone="danger"
+                    confirmation={`Archive ${project}?`}
+                    isPending={status === 'pending'}
+                    onClick={archive}
+                  >
+                    Archive project
+                  </ConfirmButton>
+                </FormActions>
+              </AlertDialog.Popup>
+            </AlertDialog.Root>
+          </ReadingColumn>
+        ),
+      }}
+    />
   );
 }

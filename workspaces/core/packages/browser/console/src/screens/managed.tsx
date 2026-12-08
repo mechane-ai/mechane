@@ -1,6 +1,7 @@
 import { Status } from '@mechane-ai/elements';
 import { Skeleton } from '@mechane-ai/elements/feedback';
-import { PageInset, ToolbarAction, Workbench, WorkbenchScroll } from '@mechane-ai/elements/layout';
+import { Workbench, WorkbenchScroll } from '@mechane-ai/elements/layout';
+import { UnsafePageInset, UnsafeToolbarAction } from '@mechane-ai/elements/unsafe';
 import type { ConsoleData, ManagedAgent } from '@mechane/console-data';
 import {
   CreateEnvironmentForm,
@@ -65,16 +66,20 @@ function AgentDirectory({ data, location, navigate }: ManagedProps): ReactNode {
       title={isCreating ? 'New agent' : 'Agents'}
       actions={
         !isCreating && (
-          <ToolbarAction icon={<Plus size={16} aria-hidden />} onClick={() => setCreating(true)}>
+          <UnsafeToolbarAction
+            reason="Create agent action paired with ListPage query controls"
+            icon={<Plus size={16} aria-hidden />}
+            onClick={() => setCreating(true)}
+          >
             New agent
-          </ToolbarAction>
+          </UnsafeToolbarAction>
         )
       }
     >
       <Workbench>
         <WorkbenchScroll label="Agents">
           {isCreating ? (
-            <PageInset>
+            <UnsafePageInset reason="Insets agent creation form inside ListPage WorkbenchScroll">
               <StartAgentForm
                 isPending={command.pending !== undefined}
                 error={command.error}
@@ -87,7 +92,7 @@ function AgentDirectory({ data, location, navigate }: ManagedProps): ReactNode {
                   )
                 }
               />
-            </PageInset>
+            </UnsafePageInset>
           ) : (
             <ResourceView state={agents} label="Loading agents" placeholder={<ManagedListPlaceholder kind="agents" />}>
               {(page, notice) => (
@@ -171,13 +176,14 @@ function AgentScreen({ data, agentId, location, navigate }: ManagedProps & { rea
         },
       }}
       leading={
-        <ToolbarAction
+        <UnsafeToolbarAction
+          reason="Back navigation control in AgentScreen ListPage header"
           aria-label="Back to agents"
           icon={<ArrowLeft size={16} aria-hidden />}
           onClick={() => navigate({ workspace })}
         >
           Agents
-        </ToolbarAction>
+        </UnsafeToolbarAction>
       }
       actions={
         typeof agent?.archivedAt === 'string' ? (
@@ -195,9 +201,13 @@ function AgentScreen({ data, agentId, location, navigate }: ManagedProps & { rea
                 name={agent.name}
                 archive={() => data.managed.archiveAgent(agent.id)}
               />
-              <ToolbarAction icon={<Plus size={16} aria-hidden />} onClick={() => setCreating(true)}>
+              <UnsafeToolbarAction
+                reason="Create session action paired with pin, archive, and query controls in ListPage header"
+                icon={<Plus size={16} aria-hidden />}
+                onClick={() => setCreating(true)}
+              >
                 New session
-              </ToolbarAction>
+              </UnsafeToolbarAction>
             </>
           )
         )
@@ -272,9 +282,9 @@ function AgentSessions({
     <Workbench>
       <WorkbenchScroll label={isCreating ? 'New session' : 'Sessions'}>
         {isCreating ? (
-          <PageInset>
+          <UnsafePageInset reason="Insets session creation form inside ListPage WorkbenchScroll">
             <SessionCreation data={data} agentId={agent.id} onCancel={onCancel} onCreated={open} />
-          </PageInset>
+          </UnsafePageInset>
         ) : (
           <ResourceView
             state={sessions}

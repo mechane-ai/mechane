@@ -5,10 +5,14 @@ import type { ComponentProps, ReactNode, Ref } from 'react';
 import { Heading, Muted } from '../../core/src/index.ts';
 import { conditions } from '../../foundations/src/constants.stylex.ts';
 import { colors, controls, pageGeometry, radii, spacing, typography } from '../../foundations/src/tokens.stylex.ts';
-import { RouteLink } from '../../navigation/src/index.ts';
+import { ContentTabs, RouteLink } from '../../navigation/src/index.ts';
+import type { ContentTab } from '../../navigation/src/index.ts';
 import { frame } from './frame.stylex.ts';
 import { PageTitle } from './page-context.tsx';
+import { PageInset } from './page-inset.tsx';
 import { PageLayout } from './page-layout.tsx';
+import { renderPageAction } from './workspace-page.tsx';
+import type { PageAction } from './workspace-page.tsx';
 
 const styles = stylex.create({
   body: {
@@ -157,13 +161,17 @@ function RecordLayout<Item extends string>({
       navigation={navigation}
       {...(scrollRestorationId !== undefined && { scrollRestorationId })}
     >
-      {children}
+      <div data-mechane-page="record">{children}</div>
     </PageLayout>
   );
 }
 
 function RecordPageBody({ children }: RecordPageBodyProps): ReactNode {
-  return <div {...stylex.props(styles.body)}>{children}</div>;
+  return (
+    <PageInset>
+      <div {...stylex.props(styles.body)}>{children}</div>
+    </PageInset>
+  );
 }
 
 function RecordPageInset({ children }: RecordPageInsetProps): ReactNode {
@@ -235,10 +243,68 @@ function RecordPageAside({ children, label = 'Properties' }: RecordPageAsideProp
   );
 }
 
+export type RecordPageViewBody =
+  | { readonly kind: 'single'; readonly content: ReactNode }
+  | {
+      readonly kind: 'tabs';
+      readonly label: string;
+      readonly items: readonly [ContentTab, ContentTab, ...ReadonlyArray<ContentTab>];
+      readonly defaultSelectedId?: string | undefined;
+    };
+
+export type RecordPageViewProps = Omit<RecordBackProps, 'actions'> &
+  RecordPageHeaderProps & {
+    readonly action?: PageAction | undefined;
+    readonly metrics?: ReactNode;
+    readonly body: RecordPageViewBody;
+    readonly scrollRestorationId?: string | undefined;
+  };
+
+/** Flat single-component record view with built-in inset, optional summary metrics, and single body or `>= 2` tabs. */
+function RecordPageView({
+  backLabel,
+  backHref,
+  onBack,
+  action,
+  scrollRestorationId,
+  metrics,
+  body,
+  ...header
+}: RecordPageViewProps): ReactNode {
+  return (
+    <RecordLayout
+      backLabel={backLabel}
+      backHref={backHref}
+      {...(onBack !== undefined && { onBack })}
+      actions={renderPageAction(action)}
+      {...(scrollRestorationId !== undefined && { scrollRestorationId })}
+    >
+      <RecordPageBody>
+        <RecordPageInset>
+          <RecordPageHeader {...header} />
+          {metrics !== undefined && metrics !== null && <div data-mechane-block="summary">{metrics}</div>}
+          <div data-mechane-block="surface">
+            {body.kind === 'single' ? (
+              body.content
+            ) : (
+              <ContentTabs
+                label={body.label}
+                items={body.items}
+                {...(body.defaultSelectedId !== undefined && { defaultSelectedId: body.defaultSelectedId })}
+              />
+            )}
+          </div>
+        </RecordPageInset>
+      </RecordPageBody>
+    </RecordLayout>
+  );
+}
+
 export const RecordPage = {
   Layout: RecordLayout,
   Body: RecordPageBody,
   Content: RecordPageInset,
   Header: RecordPageHeader,
   Aside: RecordPageAside,
+  View: RecordPageView,
 };

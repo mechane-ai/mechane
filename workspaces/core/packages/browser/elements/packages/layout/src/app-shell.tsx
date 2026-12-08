@@ -3,7 +3,7 @@ import { useEffect, useId, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { headerStyles } from '../../foundations/src/header-styles.ts';
 import { colors, pageGeometry, typography } from '../../foundations/src/tokens.stylex.ts';
-import { Drawer } from '../../overlays/src/index.ts';
+import { Drawer } from '../../overlays/src/drawer.tsx';
 import { frame, frameConditions } from './frame.stylex.ts';
 import { NavigationRailMenu } from './navigation-rail-menu.tsx';
 import type { NavigationRailMenuProps } from './navigation-rail-menu.tsx';

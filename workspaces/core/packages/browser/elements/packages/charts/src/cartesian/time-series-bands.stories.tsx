@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { Panel, Stack } from '../../../core/src/index.ts';
+import { Stack } from '../../../core/src/index.ts';
+import { Panel } from '../../../core/src/surfaces.tsx';
 import type { TimeSeriesBand, TimeSeriesCrossing } from './time-series-bands.ts';
 import type { TimeSeries, TimeSeriesMarker } from './time-series-data.ts';
 import { LineChart } from './time-series.tsx';

@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { Panel, Stack } from '../../../core/src/index.ts';
+import { Stack } from '../../../core/src/index.ts';
+import { Panel } from '../../../core/src/surfaces.tsx';
 import { BridgeChart } from './bridge-chart.tsx';
 import type { BridgeStep } from './bridge-chart.tsx';
 

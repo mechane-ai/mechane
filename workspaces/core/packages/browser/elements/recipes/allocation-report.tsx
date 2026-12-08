@@ -1,11 +1,11 @@
-import { Stack, Text } from '@mechane-ai/elements';
+import { Text } from '@mechane-ai/elements';
 import { formatValue } from '@mechane-ai/elements/charts';
 import type { ChartTone, ValueFormat } from '@mechane-ai/elements/charts';
 import { BreakdownBar, BridgeChart } from '@mechane-ai/elements/charts/cartesian';
 import type { BridgeStep, ChartReferenceLine } from '@mechane-ai/elements/charts/cartesian';
 import { FlowDiagram } from '@mechane-ai/elements/charts/graph';
 import type { FlowLink, FlowNode } from '@mechane-ai/elements/charts/graph';
-import { PageInset, PageLayout } from '@mechane-ai/elements/layout';
+import { WorkspacePage } from '@mechane-ai/elements/layout';
 
 type AllocationPart = { readonly id: string; readonly label: string; readonly amount: number };
 
@@ -84,9 +84,11 @@ export function AllocationReport({
   ];
 
   return (
-    <PageLayout title={title}>
-      <PageInset>
-        <Stack>
+    <WorkspacePage
+      title={title}
+      body={{
+        kind: 'summary-and-surface',
+        summary: (
           <BreakdownBar
             title={`${totalLabel}: ${formatValue({ value: total, locale, format: valueFormat })}`}
             locale={locale}
@@ -97,7 +99,9 @@ export function AllocationReport({
             total={total}
             valueFormat={valueFormat}
           />
-          {explanation === 'bridge' ? (
+        ),
+        surface:
+          explanation === 'bridge' ? (
             <BridgeChart
               title={`From ${totalLabel.toLowerCase()} to ${remainderLabel.toLowerCase()}`}
               locale={locale}
@@ -115,9 +119,8 @@ export function AllocationReport({
               links={links}
               valueFormat={valueFormat}
             />
-          )}
-        </Stack>
-      </PageInset>
-    </PageLayout>
+          ),
+      }}
+    />
   );
 }

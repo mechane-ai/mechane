@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { Button, Row, Stack, Status } from '../../core/src/index.ts';
 import { createAgent } from '../../foundations/src/agent/index.ts';
 import type { DataTableColumn } from './data-table-layout.tsx';
-import { DataTable } from './data-table.tsx';
+import { QueriedDataTable } from './data-table.tsx';
 
 const queryActions: ReadonlySet<string> = new Set(['setQuery', 'setFilter']);
 
@@ -93,7 +93,7 @@ function ProjectSearch(): ReactNode {
           Opened {opened}
         </Status>
       )}
-      <DataTable
+      <QueriedDataTable
         caption="Projects"
         columns={columns}
         rows={projects}

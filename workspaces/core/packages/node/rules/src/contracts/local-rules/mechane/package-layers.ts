@@ -92,6 +92,8 @@ const VALUES = {
       './tokens.stylex': './packages/foundations/src/tokens.stylex.ts',
       './catalog.json': './dist/catalog.json',
       './styles.css': './packages/foundations/src/styles.css',
+      './unsafe': './packages/unsafe/src/index.ts',
+      './verify': './packages/verify/src/index.ts',
     },
   },
 } as const;

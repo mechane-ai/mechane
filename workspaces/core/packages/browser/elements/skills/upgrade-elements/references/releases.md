@@ -2,6 +2,155 @@
 
 Newest first. Each section lists what an application must change, then what it may adopt.
 
+## 0.80.0
+
+Elements locks page composition to five closed archetypes (`CollectionPage`, `RecordPage`, `WorkspacePage`, `Workbench`,
+`FocusPage`), makes `DataTable` strictly static, moves legacy low-level layout and query primitives to
+`@mechane-ai/elements/unsafe` (with a required `reason` prop), bans manual Refresh buttons, and ships executable static
+and Playwright verification gates.
+
+### Breaking changes
+
+- **Closed 5 page archetypes & removed low-level primary exports.** Low-level layout, card, tab, drawer, and standalone
+  collection-query exports were removed from primary entry points and moved to `@mechane-ai/elements/unsafe` with
+  `Unsafe*` prefixes (and a mandatory non-empty `reason` prop on every JSX component).
+
+  | Previous entry | Removed export          | Preferred replacement                                                                   | Escape hatch (`@mechane-ai/elements/unsafe`) |
+  | -------------- | ----------------------- | --------------------------------------------------------------------------------------- | -------------------------------------------- |
+  | `/layout`      | `PageLayout`            | `WorkspacePage`, `CollectionPage`, `RecordPage`, `Workbench`, or `FocusPage`            | `UnsafePageLayout` (`reason`)                |
+  | `/layout`      | `PageSection`           | `WorkspacePage` (`single`, `summary-and-surface`, or `tabs`) / `CollectionSection`      | `UnsafePageSection` (`reason`)               |
+  | `/layout`      | `PageInset`             | Intrinsic insets (`WorkspacePage` `bleed="inset"`, `RecordPage.Body`, `ReadingColumn`)  | `UnsafePageInset` (`reason`)                 |
+  | `/layout`      | `CollectionLayout`      | `CollectionPage` or `CollectionSection`                                                 | `UnsafeCollectionLayout` (`reason`)          |
+  | `/layout`      | `ToolbarAction`         | Typed `action` (`PageAction`) on `WorkspacePage` / `RecordPage.View` / `CollectionPage` | `UnsafeToolbarAction` (`reason`)             |
+  | `.` (root)     | `Panel`                 | Flat `MetricGrid`, `WorkspacePage`, `CollectionPage`, or `RecordPage`                   | `UnsafePanel` (`reason`)                     |
+  | `.` (root)     | `SectionHeading`        | `CollectionSection`, `WorkspacePage`, or `Subheading`                                   | `UnsafeSectionHeading` (`reason`)            |
+  | `/overlays`    | `Drawer`                | `AppShell` (owns phone nav drawer) or full-page `RecordPage`                            | `UnsafeDrawer`                               |
+  | `/navigation`  | `Tabs`                  | `WorkspacePage` `body={{ kind: 'tabs', ... }}` or `ContentTabs`                         | `UnsafeTabs`                                 |
+  | `/collections` | `CollectionToolbar`     | `CollectionPage` or `CollectionSection`                                                 | `UnsafeCollectionToolbar` (`reason`)         |
+  | `/collections` | `TableQueryFrame`       | `CollectionPage` or `CollectionSection`                                                 | `UnsafeTableQueryFrame` (`reason`)           |
+  | `/collections` | `CollectionFilters`     | `CollectionPage` / `CollectionSection` `query.filters`                                  | `UnsafeCollectionFilters`                    |
+  | `/collections` | `useCollectionControls` | `CollectionPage` or `CollectionSection`                                                 | `useUnsafeCollectionControls`                |
+  | `/collections` | `useLocalTableQuery`    | `CollectionPage` / `CollectionSection` `query={{ mode: 'local', ... }}`                 | `useUnsafeLocalTableQuery`                   |
+
+- **`DataTable` is strictly static.** `DataTable` from `@mechane-ai/elements/collections` now accepts only
+  `query={{ mode: 'static', reason }}`. Passing `mode: 'local'`, `'controlled'`, or `'frame'` is a type error — move
+  searchable or filterable tables to `CollectionPage` or `CollectionSection` so search and filters attach directly to
+  the title header. (Legacy queried tables remain available only as `UnsafeDataTable` from `/unsafe` with `reason`.)
+- **`RecordPage.Body` owns its page inset.** Remove outer `PageInset` wrappers inside `RecordPage.Body` to avoid double
+  padding. Keep `ReadingColumn` only when prose or forms need a bounded line measure.
+- **No manual Refresh actions.** `PageAction` (`'create' | 'navigate' | 'export' | 'action'`) throws at runtime if
+  `label` matches `Refresh`, `Reload`, or `Refetch`. Live reads update quietly; expose `Retry` only inside inline
+  failure states (`ReadView`, `EmptyState`, or a collection header failure popover).
+
+### Migration snippets
+
+```tsx
+// Before: stacked PageLayout + PageSection + PageInset
+import { PageInset, PageLayout, PageSection } from '@mechane-ai/elements/layout';
+
+<PageLayout title="Overview">
+  <PageSection title="Summary" summary={<MetricGrid metrics={metrics} />}>
+    <PageInset>
+      <RunsChart {...chartProps} />
+    </PageInset>
+  </PageSection>
+  <PageSection title="Breakdown">
+    <DataTable rows={rows} columns={columns} query={{ mode: 'local', search: (r) => r.name }} />
+  </PageSection>
+</PageLayout>;
+
+// After: WorkspacePage with tabs (>= 2) and CollectionSection (header-fused query)
+import { CollectionSection, MetricGrid, tableColumns } from '@mechane-ai/elements/collections';
+import { WorkspacePage } from '@mechane-ai/elements/layout';
+
+<WorkspacePage
+  title="Overview"
+  body={{
+    kind: 'tabs',
+    label: 'Overview views',
+    tabs: [
+      {
+        id: 'trends',
+        label: 'Trends',
+        content: {
+          kind: 'summary-and-surface',
+          summary: <MetricGrid metrics={metrics} />,
+          surface: <RunsChart {...chartProps} />,
+          bleed: 'inset',
+        },
+      },
+      {
+        id: 'breakdown',
+        label: 'Breakdown',
+        content: {
+          kind: 'single',
+          bleed: 'full',
+          surface: (
+            <CollectionSection
+              title="Breakdown"
+              columns={[tableColumns.primary({ id: 'name', label: 'Name', text: (r) => r.name })]}
+              getRowId={(r) => r.id}
+              read={{ state: 'ready', rows }}
+              empty="No records."
+              query={{ mode: 'local', search: (r) => r.name, filters: { reason: 'No facets.' } }}
+            />
+          ),
+        },
+      },
+    ],
+  }}
+/>;
+```
+
+```tsx
+// Before: RecordPage.Layout + manual PageInset
+import { PageInset, RecordPage } from '@mechane-ai/elements/layout';
+<RecordPage.Layout backLabel="Runs" backHref="/runs">
+  <RecordPage.Body>
+    <PageInset>
+      <RecordPage.Header title={run.name} />
+      {body}
+    </PageInset>
+  </RecordPage.Body>
+</RecordPage.Layout>;
+
+// After: flat RecordPage.View (or RecordPage.Body, which now applies inset automatically)
+import { RecordPage } from '@mechane-ai/elements/layout';
+<RecordPage.View
+  backLabel="Runs"
+  backHref="/runs"
+  title={run.name}
+  metrics={<MetricGrid metrics={metrics} />}
+  body={{ kind: 'single', content: body }}
+/>;
+```
+
+```tsx
+// Temporary escape hatch during migration (requires a concrete reason)
+import { UnsafePageLayout } from '@mechane-ai/elements/unsafe';
+<UnsafePageLayout reason="Custom multi-pane canvas pending migration to Workbench" title="Canvas">
+  {children}
+</UnsafePageLayout>;
+```
+
+### Adopt
+
+- **`WorkspacePage` and typed `PageAction`** from `@mechane-ai/elements/layout` — caps each view to `single`,
+  `summary-and-surface`, or `tabs` (`>= 2`, route-backed via `href` or local).
+- **`RecordPage.View`** from `@mechane-ai/elements/layout` — single-component flat record page with built-in inset,
+  optional `metrics`, typed `action`, and `single` or `tabs` (`>= 2`) body.
+- **`tableColumns`** from `@mechane-ai/elements/collections` — declarative `primary`, `text`, `status`, `copyId`,
+  `number`, `timestamp`, and `link` column factories with built-in single-line truncation and alignment.
+- **`ReadState<T>` and `ReadView`** from `@mechane-ai/elements/feedback` — canonical async read wrapper preserving
+  loading placeholder geometry, showing inline `EmptyState` with `Retry` on failure, and retaining usable data quietly
+  during background refreshes.
+- **`pnpm exec mechane-elements-check [dir]`** — static guardrail CLI checking `no-refresh-button`,
+  `max-blocks-per-view`, `no-detached-table-query`, `no-panel-card-bloat`, `no-unsafe-without-reason`,
+  `no-inline-style`, and unapproved `/unsafe` imports (`--allow-unsafe` during incremental migrations).
+- **`@mechane-ai/elements/verify`** — Playwright-compatible `verifyMechanePage(page, options)` and
+  `formatVerifyReport(report)` checking `full-bleed-alignment`, `detached-query-controls`, `refresh-button-in-toolbar`,
+  `too-many-blocks`, `table-cell-overflow`, and `horizontal-overflow`.
+
 ## 0.76.0
 
 No change is required. `PipelineDiagram` and `PipelineDiagramPlaceholder` are added for left-to-right stage topology and

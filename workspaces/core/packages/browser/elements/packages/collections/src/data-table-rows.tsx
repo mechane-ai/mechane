@@ -518,6 +518,7 @@ export function TableRows<Row extends object>({
     'aria-label': caption,
     'aria-busy': resultStatus === 'pending' || undefined,
     'aria-rowcount': window === undefined ? undefined : Math.max(1, rows.length) + 1,
+    'data-mechane-table': '',
     ...stylex.props(styles.table, styles.fixed, styles.minimumWidth(minimumWidth, compactWidth)),
     'children': content(results),
   }));

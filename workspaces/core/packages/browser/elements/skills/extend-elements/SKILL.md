@@ -28,8 +28,8 @@ maintained callers and remove the workaround together. Keep product-specific rou
 owning application.
 
 Use a named slot for a recurring role such as a workspace selector. Put the unusual appearance behind a call that reads
-differently, such as `PageInset` or `ReadingColumn`. If modes require mutually exclusive inputs, express that constraint
-in the type. A family of styling booleans or a warning in the README leaves the decision in every caller.
+differently, such as `ReadingColumn`. If modes require mutually exclusive inputs, express that constraint in the type. A
+family of styling booleans or a warning in the README leaves the decision in every caller.
 
 For a geometry regression, compare the bounds of the simplest shared composition with the consumer at desktop and phone
 widths. For a navigation regression, hold the destination read and observe the first frame after activation. Identify

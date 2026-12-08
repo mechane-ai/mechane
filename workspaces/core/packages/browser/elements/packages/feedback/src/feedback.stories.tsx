@@ -4,7 +4,8 @@ import { RefreshCw } from 'lucide-react';
 import { useState } from 'react';
 import { DataTable, DataTablePlaceholder } from '../../collections/src/index.ts';
 import type { DataTableColumn } from '../../collections/src/index.ts';
-import { Avatar, Button, Columns, IconButton, Muted, Panel, Row, Stack, Text } from '../../core/src/index.ts';
+import { Avatar, Button, Columns, IconButton, Muted, Row, Stack, Text } from '../../core/src/index.ts';
+import { Panel } from '../../core/src/surfaces.tsx';
 import { colors, spacing, typography } from '../../foundations/src/tokens.stylex.ts';
 import { AsyncRegion, ContentReveal, LoadingScope } from './async-region.tsx';
 import type { AsyncRegionState } from './async-region.tsx';
@@ -114,13 +115,7 @@ export const InlineMeasurements: Story = {
           ),
         },
       ]}
-      query={{
-        mode: 'local',
-        search: (record) => [record.label, record.valueLabel].join(' '),
-        filters: [
-          { id: 'reading', label: 'Reading', value: (record) => (record.value === null ? 'Unavailable' : 'Reported') },
-        ],
-      }}
+      query={{ mode: 'static', reason: 'Four synthetic measurements demonstrate inline meter formatting.' }}
       rowSizing="content"
       getRowId={(record) => record.id}
       caption="Supplied measurement shares"
@@ -310,11 +305,7 @@ function ReadExample({
                 caption="Synthetic records"
                 hideCaption
                 rows={records}
-                query={{
-                  mode: 'local',
-                  search: (record) => [record.name, record.state, record.owner].join(' '),
-                  filters: [{ id: 'state', label: 'State', value: (record) => record.state }],
-                }}
+                query={{ mode: 'static', reason: 'Three synthetic records demonstrate AsyncRegion loading states.' }}
                 columns={recordColumns}
                 getRowId={(record) => record.name}
                 empty="No records"

@@ -13,7 +13,7 @@ Treat an open connection or subscription as pending until its first snapshot arr
 Show a failed initial read as an actionable failure with a retry, never as an empty result.
 
 Keep usable results visible while the same resource refreshes or reconnects for the same viewer.
-Show refresh progress, and a refresh failure with its retry, beside the retained results.
+Keep live refreshes visually quiet without manual Refresh buttons, and show any refresh failure with its retry beside the retained results.
 Preserve focus and scroll position through pending, failed, and successful refreshes.
 Show a newly selected resource as pending until its own result arrives, rather than keeping the previous resource's results on screen.
 
@@ -53,18 +53,19 @@ retry refreshes the admitted read and reloads failed queries through their publi
 the failure explanation visible while that recovery is pending. Do not turn a terminal query failure into an endless
 skeleton or rebuild the data runtime to recover one read.
 
-The upstream instruction to show refresh progress applies visibly to an explicit refresh action: its control exposes
-the pending state immediately. Periodic background reads may stay visually quiet while retaining refresh state for
-their consumers. Both paths keep usable content mounted and report a refresh failure with its retry beside that content.
-Keep pagination failure and retry state beside their controls, including during a retry. A long list must not put the
-only recovery affordance above the reader's visible region.
+Live reads refresh quietly in the background without manual Refresh, Reload, or Refetch buttons in page toolbars or
+headers. `ReadView` and `AsyncRegion` expose `isRefreshing` on ready content while keeping usable rows, drafts, and
+focus mounted. Only inline failure states — an initial failed read, a failed refresh popover/banner beside retained
+content, or pagination failure beside its controls — expose a `Retry` action. A long list must not put the only recovery
+affordance above the reader's visible region.
 
 Sidebar navigation label enrichment is the narrow exception to refresh-failure presentation: a transient refresh
 failure may keep the usable native link and its last-known name without a separate error or retry control. An initial
 failure shows an unavailable label. Denied or deleted records still clear the protected label and shortcut. This
 exception does not apply to the opened record, activity, usage, or other result surfaces.
 
-Elements owns loading visibility and reveal motion in `feedback/src/async-region.tsx`. Use the shared `loading.delaySeconds`,
+Elements owns loading visibility and reveal motion in `feedback/src/async-region.tsx` and the higher-level `ReadView` /
+`ReadState<T>` wrapper in `feedback/src/read-view.tsx`. Use the shared `loading.delaySeconds`,
 `loading.placeholderMs`, and `loading.revealMs` definitions. Reserve the pending layout immediately and
 keep its decoration invisible until the delay expires. A result ends pending presentation as soon as it is available;
 neither the delay nor an unfinished placeholder fade imposes a minimum dwell. Failed reads and action feedback appear

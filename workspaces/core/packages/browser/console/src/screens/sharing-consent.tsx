@@ -2,7 +2,7 @@ import { Button, Muted, Row, Stack, Subheading } from '@mechane-ai/elements';
 import { Details } from '@mechane-ai/elements/collections';
 import { Skeleton, toast } from '@mechane-ai/elements/feedback';
 import { Field, FormStatus, SelectControl } from '@mechane-ai/elements/forms';
-import { PageLayout, ReadingColumn } from '@mechane-ai/elements/layout';
+import { ReadingColumn, WorkspacePage } from '@mechane-ai/elements/layout';
 import type { ConsoleData } from '@mechane/console-data';
 import { MembershipRole, SharingGrantDays } from '@mechane/protocol';
 import { ManagedAgentId, RoutineId } from '@mechane/records';
@@ -28,54 +28,61 @@ export function SharingConsent({ data, requestId, onCancel }: ConsentProps): Rea
   const [selected, select] = useState<AgentChoice>();
 
   return (
-    <PageLayout title="Share an agent with exo">
-      <ReadingColumn>
-        <ResourceView state={preview} label="Verifying sharing request" placeholder={<Skeleton width={196} />}>
-          {(request, notice) => (
-            <Stack>
-              {notice}
-              <Details
-                items={[
-                  { label: 'Application', value: new URL(request.redirectUri).origin },
-                  { label: 'exo workspace', value: request.exoWorkspaceId },
-                  { label: 'Mechane workspace', value: data.workspace.name },
-                ]}
-              />
-              {data.workspace.role === MembershipRole.Owner ? (
-                selected === undefined ? (
-                  <Stack>
-                    <Subheading>Select an agent</Subheading>
-                    <ShareAgentPicker data={data} select={select} />
-                    <Button onClick={onCancel}>Cancel</Button>
-                  </Stack>
-                ) : (
-                  <ApproveSelection
-                    key={selected.id}
-                    data={data}
-                    requestId={requestId}
-                    onCancel={onCancel}
-                    selected={selected}
-                    redirectUri={request.redirectUri}
-                    changeAgent={() => select(undefined)}
-                  />
-                )
-              ) : (
+    <WorkspacePage
+      title="Share an agent with exo"
+      body={{
+        kind: 'single',
+        bleed: 'full',
+        surface: (
+          <ReadingColumn>
+            <ResourceView state={preview} label="Verifying sharing request" placeholder={<Skeleton width={196} />}>
+              {(request, notice) => (
                 <Stack>
-                  <Muted>Choose a Mechane workspace you own to share an agent.</Muted>
-                  <Button onClick={onCancel}>Cancel</Button>
+                  {notice}
+                  <Details
+                    items={[
+                      { label: 'Application', value: new URL(request.redirectUri).origin },
+                      { label: 'exo workspace', value: request.exoWorkspaceId },
+                      { label: 'Mechane workspace', value: data.workspace.name },
+                    ]}
+                  />
+                  {data.workspace.role === MembershipRole.Owner ? (
+                    selected === undefined ? (
+                      <Stack>
+                        <Subheading>Select an agent</Subheading>
+                        <ShareAgentPicker data={data} select={select} />
+                        <Button onClick={onCancel}>Cancel</Button>
+                      </Stack>
+                    ) : (
+                      <ApproveSelection
+                        key={selected.id}
+                        data={data}
+                        requestId={requestId}
+                        onCancel={onCancel}
+                        selected={selected}
+                        redirectUri={request.redirectUri}
+                        changeAgent={() => select(undefined)}
+                      />
+                    )
+                  ) : (
+                    <Stack>
+                      <Muted>Choose a Mechane workspace you own to share an agent.</Muted>
+                      <Button onClick={onCancel}>Cancel</Button>
+                    </Stack>
+                  )}
                 </Stack>
               )}
-            </Stack>
-          )}
-        </ResourceView>
-        {preview.kind === 'failed' && (
-          <Stack>
-            <Muted>For an expired or already used request, start a new connection from exo.</Muted>
-            <Button onClick={onCancel}>Close request</Button>
-          </Stack>
-        )}
-      </ReadingColumn>
-    </PageLayout>
+            </ResourceView>
+            {preview.kind === 'failed' && (
+              <Stack>
+                <Muted>For an expired or already used request, start a new connection from exo.</Muted>
+                <Button onClick={onCancel}>Close request</Button>
+              </Stack>
+            )}
+          </ReadingColumn>
+        ),
+      }}
+    />
   );
 }
 

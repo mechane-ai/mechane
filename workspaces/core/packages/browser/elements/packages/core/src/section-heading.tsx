@@ -31,7 +31,7 @@ export function SectionHeading({ title, id, meta, actions }: SectionHeadingProps
   const controlActions = hasActions && <div {...stylex.props(headerStyles.actions)}>{actions}</div>;
 
   return (
-    <div {...stylex.props(headerStyles.row, headerStyles.blockEnd, styles.root)}>
+    <div data-mechane-collection-header="" {...stylex.props(headerStyles.row, headerStyles.blockEnd, styles.root)}>
       <h2 id={id} {...stylex.props(headerStyles.title, styles.title)}>
         {title}
       </h2>

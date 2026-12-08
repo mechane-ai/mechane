@@ -21,10 +21,8 @@ function WorkspaceExample() {
       summary="Changes included in the next release."
       owner="Documentation team"
       currentView={view}
-      views={[
-        { id: 'overview', label: 'Overview', href: '#project-overview' },
-        { id: 'activity', label: 'Activity', href: '#project-activity' },
-      ]}
+      overviewHref="#project-overview"
+      activityHref="#project-activity"
       events={[
         { id: 'review', description: 'Maya requested a review.' },
         { id: 'approve', description: 'Lee approved the notes.' },

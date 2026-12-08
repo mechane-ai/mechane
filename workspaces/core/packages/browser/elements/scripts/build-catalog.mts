@@ -3,6 +3,7 @@ import { existsSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { loadCsf } from 'storybook/internal/csf-tools';
 import type { Catalog } from '../bin/catalog.d.mts';
+import { checkElementsPaths } from '../bin/mechane-elements-check.mjs';
 import manifest from '../package.json' with { type: 'json' };
 import { parseSource, publicEntries, readSource } from './catalog-source.mts';
 
@@ -35,6 +36,11 @@ function recipe(file: string, entries: ReturnType<typeof publicEntries>) {
     .filter((statement) => statement.moduleRequest.value !== 'react')
     .map((statement) => {
       const specifier = statement.moduleRequest.value;
+      assert.notEqual(
+        specifier,
+        '@mechane-ai/elements/unsafe',
+        `Recipes must use primary archetypes, never @mechane-ai/elements/unsafe: ${path}`,
+      );
       const members = entries[specifier];
       assert.ok(members !== undefined, `Use a public Elements import in ${path}: ${specifier}`);
       for (const entry of statement.entries) {
@@ -60,6 +66,12 @@ function main(): void {
   const files = readdirSync(join(root, 'recipes'))
     .filter((file) => file.endsWith('.tsx'))
     .toSorted();
+  const recipeCheck = checkElementsPaths(['recipes'], { cwd: root });
+  assert.equal(
+    recipeCheck.errors.length,
+    0,
+    `Recipes failed mechane-elements-check:\n${recipeCheck.errors.map((err) => `${err.file}:${err.line} ${err.rule}: ${err.message}`).join('\n')}`,
+  );
   const recipes = files.map((file) => recipe(file, entries));
   const catalog = { package: manifest.name, version: manifest.version, recipes, entries } satisfies Catalog;
   writeFileSync(join(root, 'dist/catalog.json'), `${JSON.stringify(catalog, null, 2)}\n`);
@@ -70,6 +82,18 @@ function main(): void {
       "import catalog from './catalog.json' with { type: 'json' };",
       "import { runCatalog } from '../bin/mechane-elements-catalog.mjs';",
       'runCatalog(catalog);',
+      '',
+    ].join('\n'),
+    { mode: 0o755 },
+  );
+  writeFileSync(
+    join(root, 'dist/mechane-elements-check.mjs'),
+    [
+      '#!/usr/bin/env node',
+      "import { runCheckCli } from '../bin/mechane-elements-check.mjs';",
+      'const result = runCheckCli();',
+      '(result.ok ? process.stdout : process.stderr).write(result.output);',
+      'if (!result.ok) { process.exit(1); }',
       '',
     ].join('\n'),
     { mode: 0o755 },

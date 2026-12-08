@@ -87,7 +87,11 @@ export function PageToolbar({ title, actions, showBreadcrumb = false, leading }:
   const Label = showBreadcrumb ? 'div' : 'span';
 
   return (
-    <div {...stylex.props(styles.toolbar, headerStyles.blockEnd)}>
+    <div
+      data-mechane-toolbar=""
+      data-mechane-collection-header=""
+      {...stylex.props(styles.toolbar, headerStyles.blockEnd)}
+    >
       <SidebarToggle />
       {hasLeading && <div {...stylex.props(styles.leading)}>{leading}</div>}
       {hasTitle && (

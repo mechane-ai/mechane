@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { Panel, Stack, Subheading, Text } from '../../core/src/index.ts';
+import { Stack, Subheading, Text } from '../../core/src/index.ts';
+import { Panel } from '../../core/src/surfaces.tsx';
 import { Resizable } from './resizable.tsx';
 
 const meta = {

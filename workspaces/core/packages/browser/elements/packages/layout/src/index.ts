@@ -1,4 +1,12 @@
-export { PageLayout, PageSection } from './page-layout.tsx';
+export { WorkspacePage } from './workspace-page.tsx';
+export type {
+  PageAction,
+  SurfaceBleed,
+  WorkspaceBody,
+  WorkspacePageProps,
+  WorkspaceSurfaceBody,
+  WorkspaceTab,
+} from './workspace-page.tsx';
 export { DevToolsBar, useDevToolsBar } from './devtools-bar.tsx';
 export { AppShell } from './app-shell.tsx';
 export { NavigationRail, NavigationRailPlaceholder } from './navigation-rail.tsx';
@@ -11,16 +19,13 @@ export { FigureGrid } from './figure-grid.tsx';
 export { FocusPage } from './focus-page.tsx';
 export { Workbench, WorkbenchScroll, WorkbenchFooter } from './workbench.tsx';
 export { ViewStack } from './view-stack.tsx';
-export { ToolbarAction } from './page-toolbar.tsx';
-export type { PageInsetProps } from './page-inset.tsx';
-export { PageInset } from './page-inset.tsx';
-export { CollectionLayout } from './collection-layout.tsx';
-export type { CollectionLayoutProps } from './collection-layout.tsx';
 export type {
   RecordPageBodyProps,
   RecordPageHeaderProps,
   RecordPageInsetProps,
   RecordPageAsideProps,
+  RecordPageViewBody,
+  RecordPageViewProps,
 } from './record-page.tsx';
 export { RecordPage } from './record-page.tsx';
 export type { ResizableRootProps, ResizablePaneProps, ResizableHandleProps } from './resizable.tsx';

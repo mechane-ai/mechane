@@ -1,7 +1,8 @@
 import { Button, Muted, Stack } from '@mechane-ai/elements';
 import { FieldPlaceholder, Skeleton, toast } from '@mechane-ai/elements/feedback';
 import { Field, SelectControl } from '@mechane-ai/elements/forms';
-import { PageInset, PageSection, Workbench, WorkbenchScroll } from '@mechane-ai/elements/layout';
+import { Workbench, WorkbenchScroll } from '@mechane-ai/elements/layout';
+import { UnsafePageInset, UnsafePageSection } from '@mechane-ai/elements/unsafe';
 import type { ConsoleData } from '@mechane/console-data';
 import { RoutineForm, RoutineList, SessionPagination } from '@mechane/console-views';
 import type { Routine } from '@mechane/protocol';
@@ -68,7 +69,8 @@ export function AgentRoutines({ data, agentId, sessionHref }: AgentRoutinesProps
     <Workbench>
       <WorkbenchScroll label="Routines">
         {routineId === undefined ? (
-          <PageSection
+          <UnsafePageSection
+            reason="Sub-view section inside AgentScreen ListPage workbench with sticky header and create action"
             title="Routines"
             actions={
               <Button variant="solid" onClick={create}>
@@ -99,10 +101,13 @@ export function AgentRoutines({ data, agentId, sessionHref }: AgentRoutinesProps
                 );
               }}
             </ResourceView>
-          </PageSection>
+          </UnsafePageSection>
         ) : (
-          <PageSection title="New routine">
-            <PageInset>
+          <UnsafePageSection
+            reason="Sub-view section inside AgentScreen ListPage workbench for routine creation"
+            title="New routine"
+          >
+            <UnsafePageInset reason="Insets routine creation form inside UnsafePageSection">
               <CreateAgentRoutine
                 data={data}
                 agentId={agentId}
@@ -114,8 +119,8 @@ export function AgentRoutines({ data, agentId, sessionHref }: AgentRoutinesProps
                   toast.success({ title: 'Routine created' });
                 }}
               />
-            </PageInset>
-          </PageSection>
+            </UnsafePageInset>
+          </UnsafePageSection>
         )}
       </WorkbenchScroll>
     </Workbench>

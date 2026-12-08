@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { SectionHeading, Stack } from '../../core/src/index.ts';
+import { Stack } from '../../core/src/index.ts';
+import { SectionHeading } from '../../core/src/section-heading.tsx';
 import { AsyncRegion } from '../../feedback/src/index.ts';
 import { SelectControl } from '../../forms/src/index.ts';
 import { BarChart, BarChartPlaceholder } from './cartesian/index.ts';

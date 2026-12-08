@@ -4,13 +4,12 @@ import {
   Navigation,
   NavigationLink,
   NavigationSection,
-  PageInset,
-  PageLayout,
-  PageSection,
   Workbench,
   WorkbenchFooter,
   WorkbenchScroll,
+  WorkspacePage,
 } from '@mechane-ai/elements/layout';
+import { UnsafePageInset, UnsafePageLayout, UnsafePageSection } from '@mechane-ai/elements/unsafe';
 import {
   ConsoleShell,
   ConversationPlaceholder,
@@ -136,22 +135,29 @@ function StoryShell({
 function DirectoryStory({ isEmpty = false }: { readonly isEmpty?: boolean }): ReactNode {
   return (
     <StoryShell>
-      <PageLayout title="Agents">
-        <Workbench>
-          <WorkbenchScroll label="Agents">
-            <ManagedAgentList
-              query={{
-                mode: 'local',
-                search: (agent) => [agent.name, agent.id, agent.model].join(' '),
-                filters: [{ id: 'model', label: 'Model', value: (agent) => agent.model }],
-              }}
-              agents={isEmpty ? [] : agents}
-              href={(id) => `#${id}`}
-              onOpen={() => undefined}
-            />
-          </WorkbenchScroll>
-        </Workbench>
-      </PageLayout>
+      <WorkspacePage
+        title="Agents"
+        body={{
+          kind: 'single',
+          bleed: 'full',
+          surface: (
+            <Workbench>
+              <WorkbenchScroll label="Agents">
+                <ManagedAgentList
+                  query={{
+                    mode: 'local',
+                    search: (agent) => [agent.name, agent.id, agent.model].join(' '),
+                    filters: [{ id: 'model', label: 'Model', value: (agent) => agent.model }],
+                  }}
+                  agents={isEmpty ? [] : agents}
+                  href={(id) => `#${id}`}
+                  onOpen={() => undefined}
+                />
+              </WorkbenchScroll>
+            </Workbench>
+          ),
+        }}
+      />
     </StoryShell>
   );
 }
@@ -229,7 +235,11 @@ function SessionStory(): ReactNode {
 
   return (
     <StoryShell>
-      <PageLayout title={releaseReview.title} actions={<SessionStatus status={releaseReview.status} />}>
+      <UnsafePageLayout
+        reason="Conversation story mirrors ManagedSessionScreen header status and full-height Workbench"
+        title={releaseReview.title}
+        actions={<SessionStatus status={releaseReview.status} />}
+      >
         <Workbench>
           <SessionTranscript events={events} agentName={scout.name} reader={{ id: 'story-release-review' }} />
           <WorkbenchFooter>
@@ -257,7 +267,7 @@ function SessionStory(): ReactNode {
             />
           </WorkbenchFooter>
         </Workbench>
-      </PageLayout>
+      </UnsafePageLayout>
     </StoryShell>
   );
 }
@@ -265,23 +275,30 @@ function SessionStory(): ReactNode {
 export const Sessions: Story = {
   render: () => (
     <StoryShell>
-      <PageLayout title={scout.name}>
-        <Workbench>
-          <WorkbenchScroll label="Sessions">
-            <ManagedSessionList
-              query={{
-                mode: 'local',
-                search: (session) => [session.title, session.id].join(' '),
-                filters: [{ id: 'status', label: 'Status', value: (session) => session.status }],
-              }}
-              sessions={[dependencyUpdate, releaseReview]}
-              activeSessionId={dependencyUpdate.id}
-              href={(id) => `#${id}`}
-              onOpen={() => undefined}
-            />
-          </WorkbenchScroll>
-        </Workbench>
-      </PageLayout>
+      <WorkspacePage
+        title={scout.name}
+        body={{
+          kind: 'single',
+          bleed: 'full',
+          surface: (
+            <Workbench>
+              <WorkbenchScroll label="Sessions">
+                <ManagedSessionList
+                  query={{
+                    mode: 'local',
+                    search: (session) => [session.title, session.id].join(' '),
+                    filters: [{ id: 'status', label: 'Status', value: (session) => session.status }],
+                  }}
+                  sessions={[dependencyUpdate, releaseReview]}
+                  activeSessionId={dependencyUpdate.id}
+                  href={(id) => `#${id}`}
+                  onOpen={() => undefined}
+                />
+              </WorkbenchScroll>
+            </Workbench>
+          ),
+        }}
+      />
     </StoryShell>
   ),
 };
@@ -318,37 +335,50 @@ function RoutineStory({ isCreating = false }: { readonly isCreating?: boolean })
 
   return (
     <StoryShell>
-      <PageLayout title="Repository scout">
-        <Workbench>
-          <WorkbenchScroll label="Routines">
-            {isCreating ? (
-              <PageSection title="New routine">
-                <PageInset>
-                  <RoutineForm
-                    sessionId={previewRoutine.sessionId}
-                    sessionPicker={null}
-                    isPending={false}
-                    error={undefined}
-                    onCreate={(draft) => setPrepared(draft.instructions)}
-                    onCancel={() => undefined}
-                  />
-                  {prepared === undefined ? null : <output>{prepared}</output>}
-                </PageInset>
-              </PageSection>
-            ) : (
-              <PageSection title="Routines">
-                <RoutineList
-                  routines={[routine]}
-                  pending={undefined}
-                  sessionHref={() => '#target-session'}
-                  onRun={() => undefined}
-                  onPause={() => setRoutine({ ...routine, isPaused: !routine.isPaused })}
-                />
-              </PageSection>
-            )}
-          </WorkbenchScroll>
-        </Workbench>
-      </PageLayout>
+      <WorkspacePage
+        title="Repository scout"
+        body={{
+          kind: 'single',
+          bleed: 'full',
+          surface: (
+            <Workbench>
+              <WorkbenchScroll label="Routines">
+                {isCreating ? (
+                  <UnsafePageSection
+                    reason="Story mirrors AgentRoutines sub-view section for routine creation"
+                    title="New routine"
+                  >
+                    <UnsafePageInset reason="Insets routine form inside UnsafePageSection">
+                      <RoutineForm
+                        sessionId={previewRoutine.sessionId}
+                        sessionPicker={null}
+                        isPending={false}
+                        error={undefined}
+                        onCreate={(draft) => setPrepared(draft.instructions)}
+                        onCancel={() => undefined}
+                      />
+                      {prepared === undefined ? null : <output>{prepared}</output>}
+                    </UnsafePageInset>
+                  </UnsafePageSection>
+                ) : (
+                  <UnsafePageSection
+                    reason="Story mirrors AgentRoutines sub-view section for routine list"
+                    title="Routines"
+                  >
+                    <RoutineList
+                      routines={[routine]}
+                      pending={undefined}
+                      sessionHref={() => '#target-session'}
+                      onRun={() => undefined}
+                      onPause={() => setRoutine({ ...routine, isPaused: !routine.isPaused })}
+                    />
+                  </UnsafePageSection>
+                )}
+              </WorkbenchScroll>
+            </Workbench>
+          ),
+        }}
+      />
     </StoryShell>
   );
 }
@@ -432,53 +462,54 @@ function DeploymentsStory(): ReactNode {
 
   return (
     <StoryShell>
-      <PageLayout title="Deployments">
-        <Workbench>
-          <WorkbenchScroll label="Deployments">
-            <PageInset>
-              <DeploymentList
-                deployments={items}
-                pending={undefined}
-                selectedRunsDeploymentId={selectedRunsId}
-                agentHref={(id) => `#${id}`}
-                agentName={(id) => agents.find((agent) => agent.id === id)?.name}
-                onRun={() => undefined}
-                onEdit={() => undefined}
-                onTogglePause={(deployment) => {
-                  setItems((current) =>
-                    current.map((item) =>
-                      item.id === deployment.id
-                        ? {
-                            ...item,
-                            status: item.status === 'paused' ? 'active' : 'paused',
-                            pausedReason: item.status === 'paused' ? null : { type: 'manual' },
-                          }
-                        : item,
-                    ),
-                  );
-                }}
-                onArchive={(deployment, close) => {
-                  setItems((current) =>
-                    current.map((item) =>
-                      item.id === deployment.id ? { ...item, archivedAt: '2026-11-25T18:00:00Z' } : item,
-                    ),
-                  );
-                  close();
-                }}
-                onToggleRuns={(deployment) => {
-                  setSelectedRunsId((current) => (current === deployment.id ? undefined : deployment.id));
-                }}
-                renderRuns={(deployment) => (
-                  <DeploymentRunList
-                    runs={deployment.id === 'dep_weekday_briefing' ? previewDeploymentRuns : []}
-                    sessionHref={(_agentId, sessionId) => `#${sessionId}`}
-                  />
-                )}
-              />
-            </PageInset>
-          </WorkbenchScroll>
-        </Workbench>
-      </PageLayout>
+      <WorkspacePage
+        title="Deployments"
+        body={{
+          kind: 'single',
+          bleed: 'inset',
+          surface: (
+            <DeploymentList
+              deployments={items}
+              pending={undefined}
+              selectedRunsDeploymentId={selectedRunsId}
+              agentHref={(id) => `#${id}`}
+              agentName={(id) => agents.find((agent) => agent.id === id)?.name}
+              onRun={() => undefined}
+              onEdit={() => undefined}
+              onTogglePause={(deployment) => {
+                setItems((current) =>
+                  current.map((item) =>
+                    item.id === deployment.id
+                      ? {
+                          ...item,
+                          status: item.status === 'paused' ? 'active' : 'paused',
+                          pausedReason: item.status === 'paused' ? null : { type: 'manual' },
+                        }
+                      : item,
+                  ),
+                );
+              }}
+              onArchive={(deployment, close) => {
+                setItems((current) =>
+                  current.map((item) =>
+                    item.id === deployment.id ? { ...item, archivedAt: '2026-11-25T18:00:00Z' } : item,
+                  ),
+                );
+                close();
+              }}
+              onToggleRuns={(deployment) => {
+                setSelectedRunsId((current) => (current === deployment.id ? undefined : deployment.id));
+              }}
+              renderRuns={(deployment) => (
+                <DeploymentRunList
+                  runs={deployment.id === 'dep_weekday_briefing' ? previewDeploymentRuns : []}
+                  sessionHref={(_agentId, sessionId) => `#${sessionId}`}
+                />
+              )}
+            />
+          ),
+        }}
+      />
     </StoryShell>
   );
 }
@@ -488,10 +519,13 @@ function DeploymentCreationStory(): ReactNode {
 
   return (
     <StoryShell>
-      <PageLayout title="New deployment">
-        <Workbench>
-          <WorkbenchScroll label="New deployment">
-            <PageInset>
+      <WorkspacePage
+        title="New deployment"
+        body={{
+          kind: 'single',
+          bleed: 'inset',
+          surface: (
+            <>
               <DeploymentForm
                 agentId={scout.id}
                 environmentId="env_primary"
@@ -502,10 +536,10 @@ function DeploymentCreationStory(): ReactNode {
                 onCancel={() => undefined}
               />
               {prepared === undefined ? null : <output>{prepared}</output>}
-            </PageInset>
-          </WorkbenchScroll>
-        </Workbench>
-      </PageLayout>
+            </>
+          ),
+        }}
+      />
     </StoryShell>
   );
 }

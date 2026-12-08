@@ -1,14 +1,8 @@
 import { Button, Muted, Row, Stack } from '@mechane-ai/elements';
 import { FieldPlaceholder, toast } from '@mechane-ai/elements/feedback';
 import { Field, SelectControl } from '@mechane-ai/elements/forms';
-import {
-  PageInset,
-  PageLayout,
-  PageSection,
-  ToolbarAction,
-  Workbench,
-  WorkbenchScroll,
-} from '@mechane-ai/elements/layout';
+import { Workbench, WorkbenchScroll } from '@mechane-ai/elements/layout';
+import { UnsafePageInset, UnsafePageLayout, UnsafePageSection, UnsafeToolbarAction } from '@mechane-ai/elements/unsafe';
 import type { ConsoleData } from '@mechane/console-data';
 import {
   DeploymentForm,
@@ -105,24 +99,32 @@ export function WorkspaceDeployments({
   }
 
   return (
-    <PageLayout
+    <UnsafePageLayout
+      reason="Workspace deployments header exposes both an archived filter toggle and a create action"
       title={editorTitle(editor)}
       actions={
         editor.kind === 'closed' && (
           <>
-            <ToolbarAction onClick={toggleArchived}>
+            <UnsafeToolbarAction
+              reason="Archived deployments toggle paired with create action in UnsafePageLayout header"
+              onClick={toggleArchived}
+            >
               {isIncludingArchived ? 'Hide archived' : 'Show archived'}
-            </ToolbarAction>
-            <ToolbarAction icon={<Plus size={16} aria-hidden />} onClick={() => setEditor({ kind: 'create' })}>
+            </UnsafeToolbarAction>
+            <UnsafeToolbarAction
+              reason="Create deployment action paired with archived filter toggle in UnsafePageLayout header"
+              icon={<Plus size={16} aria-hidden />}
+              onClick={() => setEditor({ kind: 'create' })}
+            >
               New deployment
-            </ToolbarAction>
+            </UnsafeToolbarAction>
           </>
         )
       }
     >
       <Workbench>
         <WorkbenchScroll label="Deployments">
-          <PageInset>
+          <UnsafePageInset reason="Insets deployment list and editor form inside WorkbenchScroll">
             <DeploymentsContent
               data={data}
               isIncludingArchived={isIncludingArchived}
@@ -142,10 +144,10 @@ export function WorkspaceDeployments({
                 void router.navigate(managedDestination({ workspace, agent: agentId, session: sessionId }));
               }}
             />
-          </PageInset>
+          </UnsafePageInset>
         </WorkbenchScroll>
       </Workbench>
-    </PageLayout>
+    </UnsafePageLayout>
   );
 }
 
@@ -177,7 +179,8 @@ export function AgentDeployments({
   return (
     <Workbench>
       <WorkbenchScroll label="Deployments">
-        <PageSection
+        <UnsafePageSection
+          reason="Sub-view section inside AgentScreen ListPage workbench with archived toggle and create action"
           title={editorTitle(editor)}
           actions={
             editor.kind === 'closed' && (
@@ -190,7 +193,7 @@ export function AgentDeployments({
             )
           }
         >
-          <PageInset>
+          <UnsafePageInset reason="Insets agent deployment list and editor form inside UnsafePageSection">
             <DeploymentsContent
               data={data}
               agentId={agentId}
@@ -206,8 +209,8 @@ export function AgentDeployments({
                 void router.navigate(managedDestination({ workspace, agent: runAgentId, session: sessionId }));
               }}
             />
-          </PageInset>
-        </PageSection>
+          </UnsafePageInset>
+        </UnsafePageSection>
       </WorkbenchScroll>
     </Workbench>
   );

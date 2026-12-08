@@ -1,20 +1,25 @@
 import { Row, Stack, Subheading } from '@mechane-ai/elements';
 import { MediaViewerPlaceholder } from '@mechane-ai/elements/content';
 import { ButtonPlaceholder, SkeletonText } from '@mechane-ai/elements/feedback';
-import { PageInset, PageLayout, Workbench, WorkbenchScroll } from '@mechane-ai/elements/layout';
+import { Workbench, WorkbenchScroll } from '@mechane-ai/elements/layout';
+import { UnsafePageInset, UnsafePageLayout } from '@mechane-ai/elements/unsafe';
 import type { ReactNode } from 'react';
 
 export function EvidencePagePlaceholder(): ReactNode {
   return (
-    <PageLayout title={<SkeletonText width="20ch" />} leading={<ButtonPlaceholder width="6ch" />}>
+    <UnsafePageLayout
+      reason="Placeholder mirrors ListPage header with skeleton title and back-link button"
+      title={<SkeletonText width="20ch" />}
+      leading={<ButtonPlaceholder width="6ch" />}
+    >
       <Workbench>
         <WorkbenchScroll label="Evidence">
-          <PageInset>
+          <UnsafePageInset reason="Matches evidence detail inset inside WorkbenchScroll while loading">
             <EvidenceDetailsPlaceholder />
-          </PageInset>
+          </UnsafePageInset>
         </WorkbenchScroll>
       </Workbench>
-    </PageLayout>
+    </UnsafePageLayout>
   );
 }
 

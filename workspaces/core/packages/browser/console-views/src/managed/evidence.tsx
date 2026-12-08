@@ -1,7 +1,8 @@
 import { CopyValue, Muted, Row, Stack, Subheading } from '@mechane-ai/elements';
-import { DataTable, DataTablePlaceholder, DataTableText, Details } from '@mechane-ai/elements/collections';
+import { DataTablePlaceholder, DataTableText, Details } from '@mechane-ai/elements/collections';
 import type { DataTableColumnLayout } from '@mechane-ai/elements/collections';
 import { EmptyState } from '@mechane-ai/elements/feedback';
+import { UnsafeDataTable } from '@mechane-ai/elements/unsafe';
 import type { ConsoleSessionEvidenceArtifact } from '@mechane/protocol';
 import { Option } from 'effect';
 import type { ReactNode } from 'react';
@@ -32,7 +33,8 @@ export function ManagedEvidenceList({
   readonly focusRowId?: string | undefined;
 }): ReactNode {
   return (
-    <DataTable
+    <UnsafeDataTable
+      reason="Server-paged session evidence reads query state from ListPage TableQueryFrame"
       query={{ mode: 'frame' }}
       caption="Session evidence"
       hideCaption

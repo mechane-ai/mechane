@@ -6,7 +6,7 @@ import { Badge, Button, Stack, Text } from '../../core/src/index.ts';
 import { CollectionPagination, CollectionToolbar, DisplayOptions, FilterChips } from './collection-controls.tsx';
 import type { DataTableColumn } from './data-table-layout.tsx';
 import { DataTableText, DataTableTextPlaceholder } from './data-table-text.tsx';
-import { DataTable, DataTablePlaceholder } from './data-table.tsx';
+import { DataTable, DataTablePlaceholder, QueriedDataTable } from './data-table.tsx';
 import { ListFooter } from './list-footer.tsx';
 import { TableQueryFrame, useLocalTableQuery } from './table-query.tsx';
 import type { LocalTableQuery } from './table-query.tsx';
@@ -102,7 +102,7 @@ function PreparedRows() {
       <CollectionToolbar label="Run controls" actions={controls.actions}>
         {controls.chips}
       </CollectionToolbar>
-      <DataTable
+      <QueriedDataTable
         query={{ mode: 'frame' }}
         rows={rows}
         columns={columns.filter((column) => visible.has(column.id))}
@@ -177,7 +177,7 @@ function LinkedInspection() {
           Return to inspected row
         </Button>
       )}
-      <DataTable
+      <QueriedDataTable
         query={runQuery}
         rows={runs}
         columns={displayColumns}
@@ -204,7 +204,7 @@ export const RowInspection: Story = { render: () => <LinkedInspection /> };
 
 export const ColumnRoles: Story = {
   render: () => (
-    <DataTable
+    <QueriedDataTable
       query={runQuery}
       rows={[
         {
@@ -248,7 +248,7 @@ export const Empty: Story = {
     },
   },
   render: () => (
-    <DataTable
+    <QueriedDataTable
       query={runQuery}
       rows={[]}
       columns={emptyColumns}
@@ -262,7 +262,7 @@ export const Empty: Story = {
 export const EmptyFill: Story = {
   render: () => (
     <div {...stylex.props(styles.fillFrame)}>
-      <DataTable
+      <QueriedDataTable
         query={runQuery}
         rows={[]}
         columns={emptyColumns}
@@ -282,7 +282,7 @@ export const EmptyFill: Story = {
 
 export const Windowed: Story = {
   render: () => (
-    <DataTable
+    <QueriedDataTable
       query={runQuery}
       rows={Array.from({ length: 1000 }, (_, index) => ({
         id: `sample-${index}`,
@@ -302,7 +302,7 @@ export const Windowed: Story = {
 
 export const LongLabels: Story = {
   render: () => (
-    <DataTable
+    <QueriedDataTable
       query={runQuery}
       rows={[
         {
@@ -348,7 +348,7 @@ export const Narrow: Story = { ...LongLabels, globals: { viewport: { value: 'nar
 
 export const OperationalDetails: Story = {
   render: () => (
-    <DataTable
+    <QueriedDataTable
       query={{
         mode: 'local',
         search: (row) => `${row.name} ${row.detail}`,

@@ -10,7 +10,7 @@ import { headerStyles } from '../../foundations/src/header-styles.ts';
 import { mergeStyles } from '../../foundations/src/style-composition.ts';
 import { colors, controls, pageGeometry, radii, spacing, typography } from '../../foundations/src/tokens.stylex.ts';
 import { isCurrentPageClick, RouteLink } from '../../navigation/src/index.ts';
-import { Drawer } from '../../overlays/src/index.ts';
+import { Drawer } from '../../overlays/src/drawer.tsx';
 import { frame, frameConditions } from './frame.stylex.ts';
 
 type SidebarState = {

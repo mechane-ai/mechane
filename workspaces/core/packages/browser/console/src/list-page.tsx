@@ -1,5 +1,4 @@
-import { TableQueryFrame, useCollectionControls } from '@mechane-ai/elements/collections';
-import { PageLayout } from '@mechane-ai/elements/layout';
+import { UnsafePageLayout, UnsafeTableQueryFrame, useUnsafeCollectionControls } from '@mechane-ai/elements/unsafe';
 import { listFilters, listQuery } from '@mechane/console-data';
 import type { ListKind, ListQuery } from '@mechane/console-data';
 import { useNavigate } from '@tanstack/react-router';
@@ -11,7 +10,7 @@ const listLabels = { agents: 'agents', sessions: 'sessions', sessionEvidence: 'c
   string
 >;
 
-type ListPageProps<Item extends string> = ComponentProps<typeof PageLayout<Item>> & {
+type ListPageProps<Item extends string> = Omit<ComponentProps<typeof UnsafePageLayout<Item>>, 'reason'> & {
   readonly kind: ListKind;
   readonly location: ConsoleLocation;
   readonly showQuery?: boolean;
@@ -53,7 +52,7 @@ export function ListPage<Item extends string>({
     });
   }
 
-  const controls = useCollectionControls({
+  const controls = useUnsafeCollectionControls({
     label: `Search and filter ${listLabels[kind]}`,
     isReady: true,
     search: {
@@ -78,17 +77,28 @@ export function ListPage<Item extends string>({
 
   if (!showQuery) {
     return (
-      <PageLayout {...layout} actions={actions} navigation={navigation}>
+      <UnsafePageLayout
+        reason="Console list pages compose custom back links, route tabs, and query controls"
+        {...layout}
+        actions={actions}
+        navigation={navigation}
+      >
         {children}
-      </PageLayout>
+      </UnsafePageLayout>
     );
   }
 
   const isFiltered = Boolean(location.search?.trim()) || (filter ?? defaultValue) !== defaultValue;
 
   return (
-    <TableQueryFrame search filters isFiltered={isFiltered}>
-      <PageLayout
+    <UnsafeTableQueryFrame
+      reason="Coordinates URL-backed search and status filter state across Console list views"
+      search
+      filters
+      isFiltered={isFiltered}
+    >
+      <UnsafePageLayout
+        reason="Console list pages compose server-paged TableQueryFrame controls, custom back links, and route tabs"
         {...layout}
         actions={
           <>
@@ -100,7 +110,7 @@ export function ListPage<Item extends string>({
       >
         {controls.chips}
         {children}
-      </PageLayout>
-    </TableQueryFrame>
+      </UnsafePageLayout>
+    </UnsafeTableQueryFrame>
   );
 }

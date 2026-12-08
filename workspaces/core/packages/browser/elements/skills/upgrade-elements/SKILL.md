@@ -30,7 +30,10 @@ is large.
    assumptions in tests, and CSS that targets Elements internals. After 0.47, also search for `MAX_` limit constants,
    `selection={` and `ChartSelection`, `@visx` imports your app relied on Elements to install, chart `height` numbers,
    and `format` function props or missing `locale` props passed through spread objects.
-6. Query the installed catalog using the task that prompted the upgrade. Exercise its recommended composition through
+6. Run `pnpm exec mechane-elements-check src` (pass `--allow-unsafe` temporarily if migrating off
+   `@mechane-ai/elements/unsafe` incrementally) and verify live DOM geometry in browser tests with `verifyMechanePage` /
+   `formatVerifyReport` from `@mechane-ai/elements/verify`.
+7. Query the installed catalog using the task that prompted the upgrade. Exercise its recommended composition through
    the app's regular import boundary. Remove local wrappers that duplicate a behavior the new package owns. Review the
    rendered page using the version-matched `review-elements` skill.
 

@@ -1,5 +1,5 @@
-import { Text, TextLink } from '@mechane-ai/elements';
-import { PageInset, PageLayout } from '@mechane-ai/elements/layout';
+import { Text } from '@mechane-ai/elements';
+import { RecordPage } from '@mechane-ai/elements/layout';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect, useState } from 'react';
 import { SearchableCollection } from '../../../recipes/searchable-collection.tsx';
@@ -72,12 +72,12 @@ function WorkersExample() {
 
   if (worker !== undefined) {
     return (
-      <PageLayout title={worker.name}>
-        <PageInset>
-          <Text>{worker.status}</Text>
-          <TextLink href="#workers">Back to workers</TextLink>
-        </PageInset>
-      </PageLayout>
+      <RecordPage.View
+        backLabel="Workers"
+        backHref="#workers"
+        title={worker.name}
+        body={{ kind: 'single', content: <Text>{worker.status}</Text> }}
+      />
     );
   }
 

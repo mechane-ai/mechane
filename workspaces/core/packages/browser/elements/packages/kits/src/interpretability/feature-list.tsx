@@ -2,7 +2,7 @@ import type { ReactNode } from 'react';
 import { BarCell, SparkCell } from '../../../charts/src/cells/index.ts';
 import { formatValue } from '../../../charts/src/index.ts';
 import type { FigureStatus, NumericDomain, ValueFormat } from '../../../charts/src/index.ts';
-import { DataTable, DataTablePlaceholder, DataTableText } from '../../../collections/src/index.ts';
+import { CollectionSection, DataTableText } from '../../../collections/src/index.ts';
 import type { DataTableColumn, DataTableSort } from '../../../collections/src/index.ts';
 import { Status } from '../../../core/src/index.ts';
 import { featureLimits, matchesQuery, repeatedFeatureId, useFeatureHighlight } from './features.ts';
@@ -203,12 +203,11 @@ export function FeatureList({
       : []),
   ];
 
-  if (status === 'loading') {
-    return <DataTablePlaceholder caption={title} columns={columns} rows={6} />;
-  }
-
   return (
-    <DataTable
+    <CollectionSection
+      title={title}
+      read={status === 'loading' ? { state: 'pending' } : { state: 'ready', rows }}
+      placeholderRows={6}
       query={{
         mode: 'controlled',
         search: {
@@ -219,8 +218,6 @@ export function FeatureList({
         },
         filters: { reason: 'Features are found by search; the application pages large dictionaries.' },
       }}
-      caption={title}
-      rows={rows}
       columns={columns}
       getRowId={(feature) => feature.id}
       empty={labels.empty}

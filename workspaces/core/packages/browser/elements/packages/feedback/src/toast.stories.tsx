@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useEffect, useId, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Button, Panel, Row, Stack, Text } from '../../core/src/index.ts';
+import { Button, Row, Stack, Text } from '../../core/src/index.ts';
+import { Panel } from '../../core/src/surfaces.tsx';
 import { toast } from './notifications.ts';
 import { Toaster } from './toast.tsx';
 

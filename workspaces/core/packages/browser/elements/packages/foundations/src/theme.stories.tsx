@@ -1,5 +1,6 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { Button, Panel, Row, Stack, Status, Text } from '../../core/src/index.ts';
+import { Button, Row, Stack, Status, Text } from '../../core/src/index.ts';
+import { Panel } from '../../core/src/surfaces.tsx';
 import { Checkbox, Field, Input } from '../../forms/src/index.ts';
 import { themeProps } from './theme.ts';
 

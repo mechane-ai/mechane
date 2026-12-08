@@ -3,15 +3,22 @@
 Import from `@mechane-ai/elements/collections`. The components render supplied records and report intent. The
 application owns requests, URL state, permissions and saved preferences.
 
-## Declare the query
+## Header-fused queries: `CollectionPage` and `CollectionSection`
 
-Use `CollectionPage` or `CollectionSection` for a titled collection. Supply its read state and a local or controlled
-query. The composition places the search and filter controls in its title row and renders the table and its matching
-placeholder. Start with the installed catalog's `searchable-collection` recipe.
-
-For example, a finite project list supplies its rows and search fields together.
+Every searchable or filterable list MUST use `CollectionPage` (for a full-width primary route) or `CollectionSection`
+(inside a record or a `WorkspacePage` tab). Both attach search and filter controls directly to the title header, own
+pending geometry and focus, and expose scoped Find shortcuts automatically. Start with the installed catalog's
+`searchable-collection` recipe.
 
 ```tsx
+import { CollectionPage, tableColumns } from '@mechane-ai/elements/collections';
+
+const columns = [
+  tableColumns.primary({ id: 'name', label: 'Project', text: (p: Project) => p.name }),
+  tableColumns.status({ id: 'status', label: 'Status', value: (p: Project) => p.status, tone: (p: Project) => p.tone }),
+  tableColumns.timestamp({ id: 'updated', label: 'Updated', ms: (p: Project) => p.updatedAtMs }),
+];
+
 <CollectionPage
   title="Projects"
   columns={columns}
@@ -24,43 +31,52 @@ For example, a finite project list supplies its rows and search fields together.
     filters: [{ id: 'status', label: 'Status', value: (project) => project.status }],
   }}
   rowAction={{ href: (project) => projectHref(project.id) }}
-/>
+/>;
 ```
 
-A lower-level `DataTable` can also present rows inside a custom report. It takes a stable `getRowId`, a `caption`, an
-`empty` state and a `query`.
+Choose the query mode on `CollectionPage` or `CollectionSection`:
 
-| Query mode   | Use it when                                                                                             |
-| ------------ | ------------------------------------------------------------------------------------------------------- |
-| `local`      | The app holds every row. Supply a search accessor and filter dimensions; the table filters and windows. |
-| `controlled` | A server pages the rows. Supply search and filter values with callbacks, and reset the page on change.  |
-| `frame`      | An explicit custom report owns a shared query frame for several representations of the same result.     |
-| `static`     | The table is a fixed reference. Give a concrete `reason`.                                               |
+| Query mode   | Use it when                                                                                            |
+| ------------ | ------------------------------------------------------------------------------------------------------ |
+| `local`      | The app holds every authorized row. Supply a search accessor and filter dimensions; the view filters.  |
+| `controlled` | A server pages the rows. Supply search and filter values with callbacks, and reset the page on change. |
 
-To leave out only search or only filters, replace that capability with `{ reason: '…' }`. For a paged source, apply
-search, filters and sort to the whole result before the server takes a page, with a unique key as the last sort field.
+To leave out only search or only filters on a collection, replace that capability with `{ reason: '…' }`. For a paged
+source, apply search, filters and sort to the whole result before the server takes a page, with a unique key as the last
+sort field.
 
-## Columns
+## Static breakdowns: `DataTable`
 
-Each column declares a `role`: `primary`, `text`, `status`, `number`, `timestamp` or `actions`. The role owns alignment
-and minimum width, and the primary column takes the remaining space. Check the array with `satisfies`:
+Standalone `DataTable` is strictly static (`query={{ mode: 'static', reason: '…' }}`) for small finite breakdown or
+reference tables that do not need search or filters. Passing `local` or `controlled` queries to `DataTable` is a type
+error and is rejected by `mechane-elements-check` — use `CollectionPage` or `CollectionSection` instead so query
+controls never render as a detached toolbar.
+
+## Columns and `tableColumns`
+
+Prefer the declarative `tableColumns` factories from `/collections` (`primary`, `text`, `status`, `copyId`, `number`,
+`timestamp`, `link`). They enforce single-line truncation, tabular numerals, right-aligned numbers and timestamps, and
+non-wrapping copyable IDs.
+
+For custom cells or sortable columns, define `DataTableColumn<Row>` entries with a semantic `role` (`primary`, `text`,
+`status`, `number`, `timestamp`, or `actions`) and check the array with `satisfies`:
 
 ```tsx
 const columns = [
-  { id: 'name', label: 'Name', role: 'primary', cell: (item: Item) => item.name },
+  { id: 'name', label: 'Name', role: 'primary', canSort: true, cell: (item: Item) => item.name },
 ] satisfies ReadonlyArray<DataTableColumn<Item>>;
 ```
 
-An explicit type annotation widens the columns and then requires the controlled sort props. A column with
-`canSort: true` needs the `sort` and `onSortChange` pair, and the app sorts the rows.
+An explicit type annotation widens the columns and requires controlled sort props. A column with `canSort: true` needs
+`sort` and `onSortChange`, and the app sorts the rows.
 
 - Rows are 48px and text truncates. Set `rowSizing="content"` for records that need several lines.
 - Use `DataTableText` for a primary string with an optional second line.
 - Mark a column `isSecondary` to hide it at the compact breakpoint.
-- The table owns its cell insets. Place it directly inside the page or section. Wrap an adjacent form or prose block in
-  `PageInset` when it needs an inset.
+- **Intrinsic geometry:** The table owns its cell insets and spans edge-to-edge. Never wrap a table or collection in a
+  bordered card (`UnsafePanel`) or a manual inset (`UnsafePageInset`).
 
-## Opening, selecting and paging
+## Opening, selecting, paging and refreshing
 
 - `rowAction` makes a record openable. Full-page `RecordPage` drill-down is mandatory for collection lists: supply
   `href` for a real link to the record's route so users can copy the URL, open another tab, and return to their place.
@@ -72,25 +88,17 @@ An explicit type annotation widens the columns and then requires the controlled 
   from the row count.
 - `window` limits the mounted rows of a long page. It does not fetch. Use `CollectionEnd` for loading more, with its
   ready, loading, retry and complete states.
-- Pass `resultStatus` while a read is pending or failed. Keep rows during a refresh of the same collection. Clear them
-  when switching destination, workspace or viewer.
-
-## The control row
-
-A local or controlled query renders its own search and filters. For a custom header, call `useCollectionControls` with
-the current values and callbacks. It returns `actions`, `chips`, `onKeyDown` and `openSearch`. Put the actions in the
-page or section header and the chips below them in a `CollectionToolbar`.
-
-A `CollectionPage` exposes its search and filters even beside route navigation. In a custom collection using
-`useCollectionControls`, spread `controls.findRegion` on the element enclosing the results and controls to enable its
-scoped Find shortcuts. A menu or editor keeps its own keys.
-
-The control row is one toolbar. Tab enters it once, and the arrow keys move between chips, find, filters and display
-options. The search field releases the arrows only from the end of its text. Do not add a second Tab stop or a custom
-key handler around it.
+- **No manual Refresh buttons.** Live reads update quietly while keeping authorized rows in place
+  (`read.state === 'pending'` with `rows`). Expose `Retry` only inside inline failure states
+  (`read={{ state: 'failed', failure, rows }}` renders an inline failure on cold load or a header failure popover when
+  retaining rows). Clear rows when switching destination, workspace or viewer.
+- **1–2 blocks per view.** Keep each primary collection on its own route; when a workspace combines a summary and a
+  breakdown or multiple collections, use `WorkspacePage` (`summary-and-surface` or `tabs`).
 
 ## What the keyboard does
 
+- The title-row search and filter controls form one toolbar: Tab enters it once, and arrow keys move between chips,
+  find, filters and display options. Do not add a second Tab stop or a custom key handler around it.
 - The row actions of a table share one Tab stop. Arrow keys move by a row, Page Up and Page Down by ten, and Home and
   End reach the first and last supplied row.
 - `Timeline` events share one Tab stop, and arrow keys move between them. Links inside an event keep their own stops.
@@ -99,8 +107,8 @@ key handler around it.
 
 ## Cards in columns
 
-Use `CardColumns` for records grouped by a state the reader moves them between, such as tasks. Use `DataTable` when
-records are compared across shared columns, and `Timeline` for events in time order.
+Use `CardColumns` for records grouped by a state the reader moves them between, such as tasks. Use `CollectionPage` or
+`DataTable` when records are compared across shared columns, and `Timeline` for events in time order.
 
 ```tsx
 <CardColumns

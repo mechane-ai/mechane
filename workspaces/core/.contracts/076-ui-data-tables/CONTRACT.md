@@ -6,8 +6,13 @@ message: Render application-prepared rows as given, and report sorting and pagin
 
 ## Rules
 
-Declare how each table supports search and filters with its required `query` prop. Use `local` with a complete finite set of authorized rows. Supply searchable text and meaningful filter dimensions. Use `controlled` for remote or paged collections, or `frame` when the enclosing collection already owns the controls. The application applies access rules, search, filters and stable order before taking a page.
-Supply a concrete reason for a static table or a capability that does not apply. Never treat a partial page as the complete local dataset. See `ui-presentation-state`.
+Use `CollectionPage` or `CollectionSection` for every searchable or filterable collection so search and filter controls
+attach directly to the title header. Use `local` with a complete finite set of authorized rows, supplying searchable
+text and meaningful filter dimensions, or `controlled` for remote or paged collections. The application applies access
+rules, search, filters and stable order before taking a page.
+Reserve standalone `DataTable` strictly for static breakdown or reference tables (`query: { mode: 'static', reason }`)
+with a concrete reason and no search or filter toolbar. Supply a concrete reason for any capability that does not apply.
+Never treat a partial page as the complete local dataset. See `ui-presentation-state`.
 Use an internal table engine, when there is one, only for its row and column model, and enable none of its sorting, filtering, grouping, or pagination processing.
 Define rows, columns, sort values, and pagination values with the table's own presentation types, never with data-access types or the internal table engine's types.
 
@@ -28,7 +33,10 @@ Show the empty-state message in place of rows when the supplied rows are empty, 
 Use a data table to compare several records across shared columns, not to lay out one record's labels and values or to arrange a page.
 Build unusual grouped or spanning table structures with semantic HTML instead of adding options for them to the data table.
 
-Use `useCollectionControls` for reusable search disclosure, filter picking, applied chips and focus restoration. Applications own queries, URL state, view composition and keyboard-command eligibility. The hook registers no document listener.
+`CollectionPage` and `CollectionSection` own search disclosure, filter picking, applied chips, scoped Find shortcuts,
+and focus restoration internally without registering a global document listener. Applications own queries, URL state,
+view composition, and keyboard-command eligibility. Legacy standalone query primitives (`useUnsafeCollectionControls`,
+`UnsafeCollectionToolbar`, `UnsafeDataTable`) live only in `@mechane-ai/elements/unsafe`.
 
 ## Checks
 
@@ -41,16 +49,15 @@ Review changed custom table layouts: do unusual grouped or spanning cells use se
 
 ## Local adaptations
 
-Give a titled collection one owner for the heading, collapsed query controls, pending geometry and full-width rows.
-Local and server-controlled queries use the same composition. Exercise both through the public `/collections`
-entry. Compare the heading and divider edges with the containing pane at phone and desktop widths. Compare their
-inner text positions separately. Reserve custom frames for reports whose controls govern several views.
+Give a titled collection one owner (`CollectionPage` or `CollectionSection`) for the heading, collapsed query controls,
+pending geometry and full-width rows. Local and server-controlled queries use the same composition through the public
+`/collections` entry. Compare the heading and divider edges with the containing pane at phone and desktop widths.
+Compare their inner text positions separately.
 
-A collection page keeps one visible Find and Filters control for each supplied capability, including when the page
-has route navigation. A collection opts into scoped Find shortcuts by spreading `useCollectionControls().findRegion`
-on its enclosing region. That region owns eligibility through the UI SDK shortcut registry. Leave native Find and
-text entry alone in other editors, menus and dialogs. In the tabbed collection story, open its filter menu, invoke
-Find, close the menu, then search by the visible Find button and check the rows.
+A `CollectionPage` or `CollectionSection` keeps one visible Find and Filters control for each supplied capability,
+including when the page has route navigation, and opts into scoped Find shortcuts automatically through the UI SDK
+shortcut registry. Leave native Find and text entry alone in other editors, menus and dialogs. In the tabbed collection
+story, open its filter menu, invoke Find, close the menu, then search by the visible Find button and check the rows.
 
 Allow native vertical scroll chaining through every table viewport, including tables with no vertical overflow.
 Use content sizing for a finite report breakdown. A primary virtualized collection fills its containing pane.
@@ -59,15 +66,15 @@ on another collection forms a distinct task. Related forms, finite breakdowns an
 Different measurement populations require clear scope, and can share a page.
 Keep pagination, retry, and load-more controls with their collection.
 
-Use `PageSection` for an optional inset summary followed by a finite full-width breakdown.
-Use `CollectionLayout` for a header above a primary collection viewport filling the available height.
-Table cells own their inset within the containing task region. Page tables extend to their section edges, while
-dialogs, inspectors and structured message Cards supply their own containing width and scroll boundary.
-Keep primary browsing tables outside centered reading columns and padded `PageInset`.
-Read-only reference tables that explain nearby prose, such as argument definitions, can remain in the reading column.
-Keep page context above the collection. Use `ContentTabs` when choosing one task view at a time is useful.
-Supply real destinations and controlled selection for shareable tasks. An isolated dialog, navigation pane, or
-inspector owns its own scrolling boundary.
+Use `WorkspacePage` (`body={{ kind: 'summary-and-surface', bleed: 'full', ... }}`) for an inset summary followed by a
+full-width breakdown, and `CollectionPage` (or `CollectionSection`) for a titled collection with header-attached query
+controls and a fill-height viewport. Table cells own their inset within the containing task region. Page tables extend
+to their pane edges, while dialogs, inspectors and structured message Cards supply their own containing width and scroll
+boundary. Keep primary browsing tables outside centered `ReadingColumn` and any manual inset wrapper
+(`UnsafePageInset`). Read-only static reference tables that explain nearby prose, such as argument definitions, can
+remain in `ReadingColumn`. Keep page context above the collection, and use `WorkspacePage` `tabs` or `ContentTabs` when
+choosing one task view at a time is useful. Supply real destinations and controlled selection for shareable tasks. An
+isolated dialog, navigation pane, or inspector owns its own scrolling boundary.
 
 Check real wheel input over rows in both directions with short and overflowing data. A report scrolls through its
 table, and a collection scrolls inside its pane. Does the containing task supply one width and inset owner?
@@ -97,9 +104,11 @@ primary action through `focusRowId`; the application chooses a named fallback wh
 Review the `RowInspection` story with mouse and keyboard, remove an inspected row, and confirm that activation and
 selection remain explicit. Keep the same behavior when virtual rows leave the ordinary rendered window.
 
-Check reusable column metadata against `DataTableColumnLayout` at its definition with an annotation or `satisfies`.
-Check complete columns against `DataTableColumn<Row>` there. A later spread or `Object.values` call must not be the
-first type check: structural assignment can accept stale extra properties and silently lose their behavior.
+Prefer declarative `tableColumns` factories from `/collections` for standard text, status, copyable ID, numeric,
+timestamp, and link columns. For custom or sortable column definitions, check reusable column metadata against
+`DataTableColumnLayout` at its definition with an annotation or `satisfies`. Check complete columns against
+`DataTableColumn<Row>` there. A later spread or `Object.values` call must not be the first type check: structural
+assignment can accept stale extra properties and silently lose their behavior.
 TanStack Table supplies the row model; the UI SDK virtualizer may window DOM rows without changing the supplied records.
 Neither engine owns the application's query, search, sort, grouping, or page boundaries.
 The `collection-results` primitive owns row focus, selection gestures and the actions an agent can use.

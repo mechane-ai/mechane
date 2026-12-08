@@ -2,7 +2,7 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import * as stylex from '@stylexjs/stylex';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { SectionHeading } from '../../../core/src/index.ts';
+import { SectionHeading } from '../../../core/src/section-heading.tsx';
 import { spacing } from '../../../foundations/src/tokens.stylex.ts';
 import { RunDashboard } from './run-dashboard.tsx';
 import type { MetricSeries, RunMetric } from './run-dashboard.tsx';

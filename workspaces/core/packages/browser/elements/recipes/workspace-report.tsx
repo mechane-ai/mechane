@@ -1,7 +1,7 @@
 import { SmallMultiples } from '@mechane-ai/elements/charts/cartesian';
-import { DataTable, Details, Metric, MetricGrid } from '@mechane-ai/elements/collections';
+import { CollectionSection, Details, Metric, MetricGrid } from '@mechane-ai/elements/collections';
 import type { DataTableColumn } from '@mechane-ai/elements/collections';
-import { PageLayout, PageSection, ReadingColumn, RecordPage } from '@mechane-ai/elements/layout';
+import { RecordPage, WorkspacePage } from '@mechane-ai/elements/layout';
 
 export type ReportDay = {
   readonly date: string;
@@ -39,29 +39,31 @@ const seconds = { style: 'unit', unit: 'second', maximumFractionDigits: 1 } as c
 const formatDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
 
 /**
- * Build a workspace dashboard with linked charts, metrics and a drill-down table. The sidebar and workspace picker
- * persist across destinations, and missing observations stay unknown.
+ * Build a workspace dashboard with charts and data tables, linked metrics, and a drill-down record view. The sidebar
+ * and workspace picker persist across destinations, and missing observations stay unknown.
  */
 export function WorkspaceReport({ days, selectedDay, dayHref, reportHref }: ReportProps) {
   if (selectedDay !== undefined) {
     return (
-      <RecordPage.Layout backLabel="Deployment timings" backHref={reportHref}>
-        <ReadingColumn>
-          <RecordPage.Body>
-            <RecordPage.Content>
-              <RecordPage.Header title={selectedDay.date} description="Deployment timings · UTC" />
-              <Details
-                items={[
-                  { label: 'Completed runs', value: selectedDay.runs },
-                  { label: 'Failed runs', value: selectedDay.failed },
-                  { label: 'Median queue', value: duration(selectedDay.queueSeconds) },
-                  { label: 'Median execution', value: duration(selectedDay.executionSeconds) },
-                ]}
-              />
-            </RecordPage.Content>
-          </RecordPage.Body>
-        </ReadingColumn>
-      </RecordPage.Layout>
+      <RecordPage.View
+        backLabel="Deployment timings"
+        backHref={reportHref}
+        title={selectedDay.date}
+        description="Deployment timings · UTC"
+        body={{
+          kind: 'single',
+          content: (
+            <Details
+              items={[
+                { label: 'Completed runs', value: selectedDay.runs },
+                { label: 'Failed runs', value: selectedDay.failed },
+                { label: 'Median queue', value: duration(selectedDay.queueSeconds) },
+                { label: 'Median execution', value: duration(selectedDay.executionSeconds) },
+              ]}
+            />
+          ),
+        }}
+      />
     );
   }
 
@@ -80,53 +82,72 @@ export function WorkspaceReport({ days, selectedDay, dayHref, reportHref }: Repo
   }));
 
   return (
-    <PageLayout title="Deployment timings">
-      <PageSection
-        title="Run history"
-        summary={
-          <MetricGrid layout="columns">
-            <Metric
-              label="Completed runs"
-              value={days.reduce((sum, day) => sum + day.runs, 0).toLocaleString('en-US')}
-            />
-            <Metric
-              label="Failed runs"
-              value={days.reduce((sum, day) => sum + day.failed, 0).toLocaleString('en-US')}
-            />
-          </MetricGrid>
-        }
-      >
-        <SmallMultiples
-          charts={charts}
-          timestampUnit="milliseconds"
-          timeFormat={(time) => formatDate.format(time)}
-          height="compact"
-          locale="en-US"
-        />
-      </PageSection>
-      <PageSection title="Daily timings">
-        <DataTable
-          rows={days}
-          columns={columns}
-          getRowId={(day) => day.date}
-          caption="Daily timings"
-          hideCaption
-          query={{
-            mode: 'local',
-            search: (day) => day.date,
-            filters: [
-              {
-                id: 'timing',
-                label: 'Timing samples',
-                value: (day) => (day.queueSeconds === null ? 'Missing' : 'Measured'),
-              },
-            ],
-          }}
-          empty="No deployments in this workspace."
-          filteredEmpty="No days match this search."
-          rowAction={{ href: dayHref, label: (day) => `Open timings for ${day.date}` }}
-        />
-      </PageSection>
-    </PageLayout>
+    <WorkspacePage
+      title="Deployment timings"
+      body={{
+        kind: 'tabs',
+        label: 'Deployment views',
+        tabs: [
+          {
+            id: 'overview',
+            label: 'Overview',
+            content: {
+              kind: 'summary-and-surface',
+              summary: (
+                <MetricGrid layout="columns">
+                  <Metric
+                    label="Completed runs"
+                    value={days.reduce((sum, day) => sum + day.runs, 0).toLocaleString('en-US')}
+                  />
+                  <Metric
+                    label="Failed runs"
+                    value={days.reduce((sum, day) => sum + day.failed, 0).toLocaleString('en-US')}
+                  />
+                </MetricGrid>
+              ),
+              surface: (
+                <SmallMultiples
+                  charts={charts}
+                  timestampUnit="milliseconds"
+                  timeFormat={(time) => formatDate.format(time)}
+                  height="compact"
+                  locale="en-US"
+                />
+              ),
+            },
+          },
+          {
+            id: 'timings',
+            label: 'Daily timings',
+            content: {
+              kind: 'single',
+              bleed: 'full',
+              surface: (
+                <CollectionSection
+                  title="Daily timings"
+                  read={{ state: 'ready', rows: days }}
+                  columns={columns}
+                  getRowId={(day) => day.date}
+                  query={{
+                    mode: 'local',
+                    search: (day) => day.date,
+                    filters: [
+                      {
+                        id: 'timing',
+                        label: 'Timing samples',
+                        value: (day) => (day.queueSeconds === null ? 'Missing' : 'Measured'),
+                      },
+                    ],
+                  }}
+                  empty="No deployments in this workspace."
+                  filteredEmpty="No days match this search."
+                  rowAction={{ href: dayHref, label: (day) => `Open timings for ${day.date}` }}
+                />
+              ),
+            },
+          },
+        ],
+      }}
+    />
   );
 }

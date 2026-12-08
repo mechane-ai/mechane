@@ -35,7 +35,24 @@ const FOUNDATION_ENTRIES = [
   'popup-styles.ts',
 ].map((name) => posix.join('packages/foundations/src', name));
 
-const entryPatterns = [...uniqueEntries, ...FOUNDATION_ENTRIES].map(entryPattern);
+const INTERNAL_ELEMENTS_ENTRIES = [
+  'packages/core/src/section-heading.tsx',
+  'packages/core/src/surfaces.tsx',
+  'packages/overlays/src/drawer.tsx',
+  'packages/navigation/src/tabs.tsx',
+  'packages/layout/src/collection-layout.tsx',
+  'packages/layout/src/page-inset.tsx',
+  'packages/layout/src/page-layout.tsx',
+  'packages/layout/src/page-toolbar.tsx',
+  'packages/layout/src/workspace-page.tsx',
+  'packages/collections/src/collection-controls.tsx',
+  'packages/collections/src/collection-filters.tsx',
+  'packages/collections/src/data-table.tsx',
+  'packages/collections/src/table-query.tsx',
+  'packages/collections/src/use-collection-controls.tsx',
+] as const;
+
+const entryPatterns = [...uniqueEntries, ...FOUNDATION_ENTRIES, ...INTERNAL_ELEMENTS_ENTRIES].map(entryPattern);
 const SHARED_TARGETS = `^(?:${entryPatterns.join('|')})$`;
 
 const MODULES: ReadonlyArray<ModuleBoundary> = [
@@ -68,6 +85,11 @@ const MODULES: ReadonlyArray<ModuleBoundary> = [
     name: 'teaching',
     dependencies: ['foundations', 'core', 'forms', 'overlays', 'feedback', 'navigation', 'layout', 'content', 'charts'],
   },
+  {
+    name: 'unsafe',
+    dependencies: ['foundations', 'core', 'forms', 'overlays', 'feedback', 'navigation', 'layout', 'collections'],
+  },
+  { name: 'verify', dependencies: [] },
 ];
 
 const VENDORS = [

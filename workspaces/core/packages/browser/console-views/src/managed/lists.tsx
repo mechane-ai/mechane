@@ -1,7 +1,8 @@
 import { AgentAvatar, Button } from '@mechane-ai/elements';
-import { DataTable, DataTablePlaceholder, DataTableText, ListFooter } from '@mechane-ai/elements/collections';
+import { DataTablePlaceholder, DataTableText, ListFooter } from '@mechane-ai/elements/collections';
 import type { DataTableColumnLayout, TableQuery } from '@mechane-ai/elements/collections';
 import { EmptyState } from '@mechane-ai/elements/feedback';
+import { UnsafeDataTable } from '@mechane-ai/elements/unsafe';
 import type { ReactNode } from 'react';
 import { SessionStatus } from './session-status.tsx';
 import { ManagedTimestamp } from './timestamp.tsx';
@@ -45,7 +46,8 @@ export function ManagedAgentList({
   onOpen,
 }: RowNavigation & { readonly query: TableQuery<Agent>; readonly agents: ReadonlyArray<Agent> }): ReactNode {
   return (
-    <DataTable
+    <UnsafeDataTable
+      reason="Server-paged agent list reads query state from ListPage TableQueryFrame or story query"
       query={query}
       caption="Agents"
       hideCaption
@@ -85,7 +87,8 @@ export function ManagedSessionList({
   readonly queuedSessionIds?: ReadonlyArray<string> | undefined;
 }): ReactNode {
   return (
-    <DataTable
+    <UnsafeDataTable
+      reason="Server-paged session list reads query state from ListPage TableQueryFrame or story query"
       query={query}
       caption="Sessions"
       hideCaption

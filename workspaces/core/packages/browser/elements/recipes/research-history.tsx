@@ -1,6 +1,6 @@
 import { StreamTimeline } from '@mechane-ai/elements/charts/timeline';
 import type { StreamTimelineProps } from '@mechane-ai/elements/charts/timeline';
-import { PageLayout } from '@mechane-ai/elements/layout';
+import { WorkspacePage } from '@mechane-ai/elements/layout';
 
 type ResearchHistoryProps = Omit<StreamTimelineProps, 'label'> & { readonly title: string };
 
@@ -10,8 +10,9 @@ type ResearchHistoryProps = Omit<StreamTimelineProps, 'label'> & { readonly titl
  */
 export function ResearchHistory({ title, ...timeline }: ResearchHistoryProps) {
   return (
-    <PageLayout title={title}>
-      <StreamTimeline label={title} {...timeline} />
-    </PageLayout>
+    <WorkspacePage
+      title={title}
+      body={{ kind: 'single', bleed: 'full', surface: <StreamTimeline label={title} {...timeline} /> }}
+    />
   );
 }

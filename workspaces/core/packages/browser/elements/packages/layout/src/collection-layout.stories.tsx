@@ -3,16 +3,11 @@ import * as stylex from '@stylexjs/stylex';
 import { useState } from 'react';
 import { BarChart, BarChartPlaceholder } from '../../charts/src/cartesian/index.ts';
 import { ChartSeriesMarker } from '../../charts/src/index.ts';
-import {
-  CollectionPage,
-  DataTable,
-  DataTablePlaceholder,
-  DataTableText,
-  TableQueryFrame,
-  useCollectionControls,
-  useLocalTableQuery,
-} from '../../collections/src/index.ts';
+import { QueriedDataTable } from '../../collections/src/data-table.tsx';
+import { CollectionPage, DataTablePlaceholder, DataTableText } from '../../collections/src/index.ts';
 import type { DataTableColumn } from '../../collections/src/index.ts';
+import { TableQueryFrame, useLocalTableQuery } from '../../collections/src/table-query.tsx';
+import { useCollectionControls } from '../../collections/src/use-collection-controls.tsx';
 import { Button } from '../../core/src/index.ts';
 import { AsyncRegion, EmptyState, Meter } from '../../feedback/src/index.ts';
 import { CollectionLayout } from './collection-layout.tsx';
@@ -190,7 +185,7 @@ function RecordReport({
         {isPending ? (
           <DataTablePlaceholder caption="Records" columns={reportColumns} />
         ) : (
-          <DataTable
+          <QueriedDataTable
             query={{ mode: 'frame' }}
             rows={rows}
             columns={reportColumns}

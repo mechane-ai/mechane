@@ -1,7 +1,8 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { Columns, Panel, Stack } from '../../../core/src/index.ts';
+import { Columns, Stack } from '../../../core/src/index.ts';
+import { Panel } from '../../../core/src/surfaces.tsx';
 import { ECDF } from './ecdf.tsx';
 import { Histogram } from './histogram.tsx';
 import type { HistogramBin } from './histogram.tsx';

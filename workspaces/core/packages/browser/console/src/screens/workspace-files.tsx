@@ -1,9 +1,8 @@
 import { toast } from '@mechane-ai/elements/feedback';
-import { PageInset, PageLayout, ToolbarAction, Workbench, WorkbenchScroll } from '@mechane-ai/elements/layout';
+import { Workbench, WorkbenchScroll, WorkspacePage } from '@mechane-ai/elements/layout';
 import { problemMessage } from '@mechane/console-data';
 import type { ConsoleData, ManagedFile } from '@mechane/console-data';
 import { ManagedFileList, ManagedFileListPlaceholder, SessionPagination, UploadFileForm } from '@mechane/console-views';
-import { Upload } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useManagedCommand } from '../managed-command.ts';
@@ -75,56 +74,59 @@ export function WorkspaceFiles({
   }
 
   return (
-    <PageLayout
+    <WorkspacePage
       title={isUploading ? 'Upload file' : 'Files'}
-      actions={
-        !isUploading && (
-          <ToolbarAction icon={<Upload size={16} aria-hidden />} onClick={() => setUploading(true)}>
-            Upload file
-          </ToolbarAction>
-        )
+      action={isUploading ? undefined : { kind: 'create', label: 'Upload file', onAction: () => setUploading(true) }}
+      body={
+        isUploading
+          ? {
+              kind: 'single',
+              bleed: 'inset',
+              surface: (
+                <UploadFileForm
+                  isPending={uploadCommand.pending !== undefined}
+                  error={uploadCommand.error}
+                  onCancel={() => setUploading(false)}
+                  onUpload={(file) =>
+                    uploadCommand.run(
+                      'upload-file',
+                      () => data.managed.uploadFile({ file }),
+                      () => {
+                        setUploading(false);
+                        toast.success({ title: `Uploaded ${file.name}` });
+                      },
+                    )
+                  }
+                />
+              ),
+            }
+          : {
+              kind: 'single',
+              bleed: 'full',
+              surface: (
+                <Workbench>
+                  <WorkbenchScroll label="Files">
+                    <ResourceView state={files} label="Loading files" placeholder={<ManagedFileListPlaceholder />}>
+                      {(page, notice) => (
+                        <>
+                          {notice}
+                          <ManagedFileList
+                            files={page.items}
+                            downloadingId={downloadingId}
+                            deletingId={deleteCommand.pending === undefined ? undefined : deletingId}
+                            deleteError={deleteCommand.error}
+                            onDownload={downloadFile}
+                            onDelete={deleteFile}
+                          />
+                          <SessionPagination onPrevious={paging.previous} onNext={paging.next(page.next)} />
+                        </>
+                      )}
+                    </ResourceView>
+                  </WorkbenchScroll>
+                </Workbench>
+              ),
+            }
       }
-    >
-      <Workbench>
-        <WorkbenchScroll label="Files">
-          {isUploading ? (
-            <PageInset>
-              <UploadFileForm
-                isPending={uploadCommand.pending !== undefined}
-                error={uploadCommand.error}
-                onCancel={() => setUploading(false)}
-                onUpload={(file) =>
-                  uploadCommand.run(
-                    'upload-file',
-                    () => data.managed.uploadFile({ file }),
-                    () => {
-                      setUploading(false);
-                      toast.success({ title: `Uploaded ${file.name}` });
-                    },
-                  )
-                }
-              />
-            </PageInset>
-          ) : (
-            <ResourceView state={files} label="Loading files" placeholder={<ManagedFileListPlaceholder />}>
-              {(page, notice) => (
-                <>
-                  {notice}
-                  <ManagedFileList
-                    files={page.items}
-                    downloadingId={downloadingId}
-                    deletingId={deleteCommand.pending === undefined ? undefined : deletingId}
-                    deleteError={deleteCommand.error}
-                    onDownload={downloadFile}
-                    onDelete={deleteFile}
-                  />
-                  <SessionPagination onPrevious={paging.previous} onNext={paging.next(page.next)} />
-                </>
-              )}
-            </ResourceView>
-          )}
-        </WorkbenchScroll>
-      </Workbench>
-    </PageLayout>
+    />
   );
 }

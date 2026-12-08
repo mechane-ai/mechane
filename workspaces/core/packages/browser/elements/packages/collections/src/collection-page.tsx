@@ -1,9 +1,13 @@
 import * as stylex from '@stylexjs/stylex';
 import { CircleAlert } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
-import { IconButton, SectionHeading } from '../../core/src/index.ts';
+import { IconButton } from '../../core/src/index.ts';
+import { SectionHeading } from '../../core/src/section-heading.tsx';
 import { AsyncRegion } from '../../feedback/src/index.ts';
-import { CollectionLayout, PageLayout } from '../../layout/src/index.ts';
+import { CollectionLayout } from '../../layout/src/collection-layout.tsx';
+import { PageLayout } from '../../layout/src/page-layout.tsx';
+import { renderPageAction } from '../../layout/src/workspace-page.tsx';
+import type { PageAction } from '../../layout/src/workspace-page.tsx';
 import { Popover } from '../../overlays/src/index.ts';
 import { CollectionToolbar } from './collection-controls.tsx';
 import type { CollectionFilter } from './collection-filters.tsx';
@@ -52,6 +56,7 @@ type CollectionProps<Row> = SortProperties<Row> &
     readonly title: string;
     readonly caption?: string;
     readonly read: CollectionRead<Row>;
+    readonly action?: PageAction | undefined;
     readonly actions?: ReactNode;
     /** Approximate the initial page size when reserving the cold read's row geometry. */
     readonly placeholderRows?: number;
@@ -128,6 +133,7 @@ function CollectionFrame<Row extends object>({
     title,
     caption = title,
     read,
+    action,
     actions,
     placeholderRows,
     empty,
@@ -153,7 +159,8 @@ function CollectionFrame<Row extends object>({
 
   const headerActions = (
     <>
-      {controls.actions}
+      <span data-mechane-collection-controls="">{controls.actions}</span>
+      {renderPageAction(action)}
       {actions}
       {hasRows && read.state === 'failed' && (
         <Popover.Root>
@@ -211,7 +218,13 @@ function CollectionFrame<Row extends object>({
 
   if (surface.kind === 'page') {
     return (
-      <div {...controls.findRegion} {...stylex.props(styles.page)}>
+      <div
+        data-mechane-page="collection"
+        data-mechane-bleed="full"
+        data-mechane-block="collection"
+        {...controls.findRegion}
+        {...stylex.props(styles.page)}
+      >
         <PageLayout title={title} actions={headerActions} navigation={surface.navigation}>
           <CollectionLayout header={chips}>{body}</CollectionLayout>
         </PageLayout>
@@ -220,7 +233,12 @@ function CollectionFrame<Row extends object>({
   }
 
   return (
-    <div {...controls.findRegion} {...stylex.props(styles.section)}>
+    <div
+      data-mechane-bleed="full"
+      data-mechane-block="collection"
+      {...controls.findRegion}
+      {...stylex.props(styles.section)}
+    >
       <SectionHeading id={surface.id} title={title} meta={surface.meta} actions={headerActions} />
       {chips}
       {body}

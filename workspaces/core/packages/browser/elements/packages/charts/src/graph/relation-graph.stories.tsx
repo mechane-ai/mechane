@@ -1,7 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { Panel } from '../../../core/src/index.ts';
+import { Panel } from '../../../core/src/surfaces.tsx';
 import { RelationGraph } from './relation-graph.tsx';
 import type { RelationEdge, RelationGroup, RelationNode } from './relation-graph.tsx';
 

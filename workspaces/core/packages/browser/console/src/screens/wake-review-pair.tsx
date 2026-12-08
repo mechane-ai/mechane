@@ -2,7 +2,8 @@ import { Button, Muted, Stack } from '@mechane-ai/elements';
 import { Details } from '@mechane-ai/elements/collections';
 import { Skeleton } from '@mechane-ai/elements/feedback';
 import { FormStatus } from '@mechane-ai/elements/forms';
-import { PageSection, ReadingColumn } from '@mechane-ai/elements/layout';
+import { ReadingColumn } from '@mechane-ai/elements/layout';
+import { UnsafePageSection } from '@mechane-ai/elements/unsafe';
 import { problemMessage } from '@mechane/console-data';
 import type { ConsoleData, ManagedSession } from '@mechane/console-data';
 import { ConsoleTimestamp } from '@mechane/console-views';
@@ -96,7 +97,10 @@ export function WakeReviewPair({ data, session, pairId, close }: PairProps): Rea
   };
 
   return (
-    <PageSection title="Pair a chat host for wake reviews">
+    <UnsafePageSection
+      reason="Inline chat-host pairing section rendered above the session workbench"
+      title="Pair a chat host for wake reviews"
+    >
       <ReadingColumn>
         <Stack>
           {errorMessage !== undefined && <FormStatus status="error" message={errorMessage} />}
@@ -150,6 +154,6 @@ export function WakeReviewPair({ data, session, pairId, close }: PairProps): Rea
           </div>
         </Stack>
       </ReadingColumn>
-    </PageSection>
+    </UnsafePageSection>
   );
 }

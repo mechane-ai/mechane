@@ -1,6 +1,7 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
-import { Button, Panel, Stack, Status } from '../../core/src/index.ts';
+import { Button, Stack, Status } from '../../core/src/index.ts';
+import { Panel } from '../../core/src/surfaces.tsx';
 import { EmptyState } from './feedback.tsx';
 
 const meta = {

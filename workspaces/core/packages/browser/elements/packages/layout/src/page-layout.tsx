@@ -1,8 +1,8 @@
 import * as stylex from '@stylexjs/stylex';
 import { useId } from 'react';
 import type { ReactNode, Ref } from 'react';
-import { SectionHeading } from '../../core/src/index.ts';
-import type { SectionHeadingProps } from '../../core/src/index.ts';
+import { SectionHeading } from '../../core/src/section-heading.tsx';
+import type { SectionHeadingProps } from '../../core/src/section-heading.tsx';
 import { layers } from '../../foundations/src/constants.stylex.ts';
 import { pageGeometry } from '../../foundations/src/tokens.stylex.ts';
 import { useScrollTabIndex } from '../../foundations/src/use-scroll-tab-index.ts';

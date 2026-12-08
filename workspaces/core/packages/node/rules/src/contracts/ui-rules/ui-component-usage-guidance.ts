@@ -11,15 +11,17 @@ export const uiComponentUsageGuidance = {
       name: 'ui-page-surface-nesting',
       standard: '074',
       violation: [
-        "import { PageInset, PageSection } from '@mechane-ai/elements/layout'; const page = <PageInset><PageSection title='Rows'>{rows}</PageSection></PageInset>;",
+        "import { UnsafePageInset, UnsafePageSection } from '@mechane-ai/elements/unsafe'; const page = <UnsafePageInset reason='custom'><UnsafePageSection reason='custom' title='Rows'>{rows}</UnsafePageSection></UnsafePageInset>;",
         "import { ReadingColumn as Column } from '@mechane-ai/elements/layout'; import { CollectionPage as Records } from '@mechane-ai/elements/collections'; const page = <Column><Records {...query} /></Column>;",
-        "import * as Layout from '@mechane-ai/elements/layout'; const page = <Layout.PageInset><Layout.Workbench>{rows}</Layout.Workbench></Layout.PageInset>;",
+        "import * as Layout from '@mechane-ai/elements/layout'; const page = <Layout.ReadingColumn><Layout.WorkspacePage title='Overview' body={body} /></Layout.ReadingColumn>;",
+        "import * as Unsafe from '@mechane-ai/elements/unsafe'; import { CollectionSection } from '@mechane-ai/elements/collections'; const page = <Unsafe.UnsafePageInset reason='custom'><CollectionSection {...section} /></Unsafe.UnsafePageInset>;",
       ],
       allowed: [
-        "import { PageInset, PageSection } from '@mechane-ai/elements/layout'; const page = <PageSection title='Profile'><PageInset>{form}</PageInset></PageSection>;",
+        "import { UnsafePageInset, UnsafePageSection } from '@mechane-ai/elements/unsafe'; const page = <UnsafePageSection reason='custom' title='Profile'><UnsafePageInset reason='custom'>{form}</UnsafePageInset></UnsafePageSection>;",
+        "import { ReadingColumn, WorkspacePage } from '@mechane-ai/elements/layout'; const page = <WorkspacePage title='Profile' body={{ kind: 'single', surface: <ReadingColumn>{form}</ReadingColumn> }} />;",
         "import { ReadingColumn } from '@mechane-ai/elements/layout'; import { DataTable } from '@mechane-ai/elements/collections'; const article = <ReadingColumn>{prose}<DataTable {...reference} /></ReadingColumn>;",
-        "import { PageInset } from './local'; import { PageLayout } from '@mechane-ai/elements/layout'; const fixture = <PageInset><PageLayout {...args} /></PageInset>;",
-        "import { PageInset, PageSection as Band } from '@mechane-ai/elements/layout'; import { PageSection } from './local'; const inset = <PageInset><PageSection /></PageInset>;",
+        "import { UnsafePageInset } from './local'; import { UnsafePageLayout } from '@mechane-ai/elements/unsafe'; const fixture = <UnsafePageInset reason='test'><UnsafePageLayout reason='test' {...args} /></UnsafePageInset>;",
+        "import { UnsafePageInset, UnsafePageSection as Band } from '@mechane-ai/elements/unsafe'; import { UnsafePageSection } from './local'; const inset = <UnsafePageInset reason='custom'><UnsafePageSection /></UnsafePageInset>;",
       ],
     },
     {

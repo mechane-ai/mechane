@@ -1,7 +1,8 @@
+import { Text } from '@mechane-ai/elements';
 import { Waterfall } from '@mechane-ai/elements/charts/timeline';
 import type { WaterfallItem } from '@mechane-ai/elements/charts/timeline';
 import { Details } from '@mechane-ai/elements/collections';
-import { PageLayout, PageSection } from '@mechane-ai/elements/layout';
+import { WorkspacePage } from '@mechane-ai/elements/layout';
 import { useId, useState } from 'react';
 
 type SessionProps = {
@@ -22,38 +23,42 @@ export function SessionTimeline({ title, steps, durationMs }: SessionProps) {
   const selected = steps.find((step) => step.id === selectedId);
 
   return (
-    <PageLayout title={title}>
-      <PageSection title="Execution">
-        <Waterfall
-          title="Session timeline"
-          items={steps.map((step) => ({ ...step, controls: detailsId }))}
-          start={0}
-          end={durationMs}
-          locale="en-US"
-          rowLabel="Step"
-          summaryLabel="Duration"
-          emptyLabel="No recorded activity."
-          offsetFormat={milliseconds}
-          selected={selectedId}
-          onSelectedChange={select}
-          onClearSelection={() => select(null)}
-        />
-      </PageSection>
-      <div id={detailsId}>
-        {selected !== undefined && (
-          <PageSection
-            title={selected.label}
-            summary={
+    <WorkspacePage
+      title={title}
+      body={{
+        kind: 'summary-and-surface',
+        summary: (
+          <div id={detailsId}>
+            {selected === undefined ? (
+              <Text tone="muted">Select a step to inspect its recorded result.</Text>
+            ) : (
               <Details
                 items={[
+                  { label: 'Step', value: selected.label },
                   { label: 'Result', value: selected.detail },
                   { label: 'Duration', value: selected.summary },
                 ]}
               />
-            }
+            )}
+          </div>
+        ),
+        surface: (
+          <Waterfall
+            title="Session timeline"
+            items={steps.map((step) => ({ ...step, controls: detailsId }))}
+            start={0}
+            end={durationMs}
+            locale="en-US"
+            rowLabel="Step"
+            summaryLabel="Duration"
+            emptyLabel="No recorded activity."
+            offsetFormat={milliseconds}
+            selected={selectedId}
+            onSelectedChange={select}
+            onClearSelection={() => select(null)}
           />
-        )}
-      </div>
-    </PageLayout>
+        ),
+      }}
+    />
   );
 }

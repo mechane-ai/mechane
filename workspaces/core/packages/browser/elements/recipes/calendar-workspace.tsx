@@ -1,11 +1,11 @@
-import { Text } from '@mechane-ai/elements';
+import { Stack, Subheading, Text } from '@mechane-ai/elements';
 import { EventMonth, serializeCalendarDate } from '@mechane-ai/elements/forms/dates';
 import type { EventMonthProps } from '@mechane-ai/elements/forms/dates';
-import { PageInset, PageLayout, PageSection } from '@mechane-ai/elements/layout';
+import { WorkspacePage } from '@mechane-ai/elements/layout';
 
 /**
- * Keep a month grid flush with the workspace edges as a PageSection child, then show the selected day's full event
- * names in an inset sibling section. The caller supplies the events and controls the selected civil date.
+ * Keep a month grid flush with the workspace edges as a full-bleed WorkspacePage surface, paired with an inset summary
+ * showing the selected day's full event names. The caller supplies the events and controls the selected civil date.
  */
 export function CalendarWorkspace(calendar: EventMonthProps) {
   const date = serializeCalendarDate(calendar.selected);
@@ -25,19 +25,23 @@ export function CalendarWorkspace(calendar: EventMonthProps) {
   const events = calendar.itemsByDate.get(date) ?? [];
 
   return (
-    <PageLayout title="Calendar">
-      <PageSection title={month}>
-        <EventMonth {...calendar} />
-      </PageSection>
-      <PageSection title={day}>
-        <PageInset>
-          {events.length === 0 ? (
-            <Text tone="muted">No events on this day.</Text>
-          ) : (
-            events.map((event) => <Text key={event.id}>{event.label}</Text>)
-          )}
-        </PageInset>
-      </PageSection>
-    </PageLayout>
+    <WorkspacePage
+      title={`Calendar · ${month}`}
+      body={{
+        kind: 'summary-and-surface',
+        bleed: 'full',
+        summary: (
+          <Stack isCompact>
+            <Subheading>{day}</Subheading>
+            {events.length === 0 ? (
+              <Text tone="muted">No events on this day.</Text>
+            ) : (
+              events.map((event) => <Text key={event.id}>{event.label}</Text>)
+            )}
+          </Stack>
+        ),
+        surface: <EventMonth {...calendar} />,
+      }}
+    />
   );
 }

@@ -3,7 +3,7 @@ import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { Button, Row } from '../../core/src/index.ts';
 import { EmptyState } from '../../feedback/src/index.ts';
-import { PageLayout } from '../../layout/src/index.ts';
+import { PageLayout } from '../../layout/src/page-layout.tsx';
 import { CollectionPage, CollectionSection } from './collection-page.tsx';
 import type { CollectionRead } from './collection-page.tsx';
 import type { DataTableColumn } from './data-table-layout.tsx';

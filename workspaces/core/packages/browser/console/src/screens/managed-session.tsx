@@ -1,7 +1,8 @@
 import { Status, TextButton } from '@mechane-ai/elements';
 import { Skeleton, toast } from '@mechane-ai/elements/feedback';
 import { FormStatus } from '@mechane-ai/elements/forms';
-import { PageLayout, ReadingColumn, ToolbarAction, Workbench, WorkbenchFooter } from '@mechane-ai/elements/layout';
+import { ReadingColumn, Workbench, WorkbenchFooter } from '@mechane-ai/elements/layout';
+import { UnsafePageLayout, UnsafeToolbarAction } from '@mechane-ai/elements/unsafe';
 import type { ConsoleData, ManagedSession } from '@mechane/console-data';
 import {
   ConversationPlaceholder,
@@ -65,16 +66,18 @@ export function ManagedSessionScreen(props: SessionScreenProps): ReactNode {
   const canReviewWake = wakeRequest !== undefined && isOwner;
 
   return (
-    <PageLayout
+    <UnsafePageLayout
+      reason="Conversation workbench requires full-height PageLayout with back action and multi-control session header"
       title={session?.title ?? session?.agentName ?? 'Session'}
       leading={
-        <ToolbarAction
+        <UnsafeToolbarAction
+          reason="Back navigation control in ManagedSessionScreen header"
           aria-label={`Back to ${agentName} sessions`}
           icon={<ArrowLeft size={16} aria-hidden />}
           onClick={() => navigate({ workspace, agent: agentId })}
         >
           {agentName}
-        </ToolbarAction>
+        </UnsafeToolbarAction>
       }
       actions={session !== undefined && <SessionActions {...props} session={session} />}
     >
@@ -115,7 +118,7 @@ export function ManagedSessionScreen(props: SessionScreenProps): ReactNode {
           </>
         )}
       </ResourceView>
-    </PageLayout>
+    </UnsafePageLayout>
   );
 }
 

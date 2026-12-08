@@ -36,8 +36,13 @@ Review changed public components: does the guidance say when to choose each over
 
 Use the public `docs/visual-system.md#composition-decisions` as the shared component-selection guide.
 Colocated guidance names the containing task, its inset and scroll owner, and the nearby alternative that changes behavior.
-Use ordinary stacked sections as the default for related page content. A Panel or report frame needs a bounded unit.
-Show full-width tables within their containing task region and inset chart content in the existing layout examples.
+Choose one of the five closed page archetypes (`CollectionPage`, `RecordPage`, `WorkspacePage`, `Workbench`, `FocusPage`)
+as the default for every route. Cap each screen or active tab to 1–2 blocks (one primary surface, or one inset summary
+strip paired with one primary surface) and move additional views into `WorkspacePage` `tabs` (`>= 2`) or separate
+sidebar routes. Never wrap tables, metrics, or charts in bordered `Panel` cards (`UnsafePanel` and other legacy
+primitives live in `@mechane-ai/elements/unsafe` and require a non-empty `reason`).
+Let the archetypes own intrinsic geometry: full-bleed collections and tables span their containing pane without manual
+insets, while `WorkspacePage` (`bleed="inset"`) and `RecordPage.Body` apply insets automatically.
 Review the actual composition before adding another surface or layout API. Express a recurring role through a named
 slot when the library owns its behavior. Give exceptional geometry an explicit call such as `ReadingColumn`.
 Review the default call beside the exception. If callers must coordinate unrelated styling flags or remember a
@@ -53,8 +58,10 @@ and growing rows. Colocated layout and control examples show those relationships
 fields and their placeholders. Guidance names which slot owns an inset and when wrapped content can change height.
 Use `NavigationSection` to demonstrate navigation groups; supplied sidebar-header content adds no second gutter.
 
-Distinguish page sections, compact chart captions and prose or form subheadings in the shared selection guide.
-Use the collection composition for a titled collection and `SectionHeading` for independent page sections.
+Distinguish workspace views, titled collections, compact chart captions and prose or form subheadings in the shared
+selection guide. Use `CollectionPage` or `CollectionSection` for a titled collection, `WorkspacePage` (and its `tabs`)
+for overview or multi-view workspaces, and `RecordPage` for record detail views. `SectionHeading` is an internal or
+`/unsafe` escape hatch (`UnsafeSectionHeading`), not a default primary building block.
 A chart's `report` owns its private compact caption; callers supply scoped actions through `report.actions`.
 Use `Subheading` within prose or forms. Do not reuse a page heading inside a chart caption or add a public heading-size
 choice to erase those roles. An independently scoped collection keeps its standard heading and controls even when nested.
@@ -64,11 +71,10 @@ contents. Show wrapping and coarse-pointer targets beside the default compositio
 shared recipe; it does not propagate through the page or report. Keep the caption quiet inside its one subtle frame,
 while preserving page insets and full-width table breakdowns. Charts expose exact values through inspection and accessible values without adding default dialog controls.
 
-The chart report examples in `layout/src/page-inset.stories.tsx` place summaries inside their explanatory charts.
-The PageSection examples in `layout/src/collection-layout.stories.tsx` document one inset summary followed by rows.
-Show full-width rows through ordinary children, including in a section without a summary. Pass inset summary content
-directly to the summary slot. Recipes, use and review skills must demonstrate the same ownership as the default
-public composition. Verify it in the report and persistent navigation stories at desktop and phone widths.
+The chart report examples place summaries inside their explanatory charts or in `WorkspacePage`'s `summary-and-surface`
+body (`bleed="inset"` or `bleed="full"`), while `RecordPage.Body` (and flat `RecordPage.View`) applies its standard
+inset intrinsically. Recipes, use and review skills must demonstrate the same ownership as the default public
+composition. Verify it in the workspace, collection, record and persistent navigation stories at desktop and phone widths.
 The Metric examples in `collections/src/record-details.stories.tsx` document formatted values, qualifications,
 pending geometry and passive trends. Review the populations and time windows in the consuming application.
 
