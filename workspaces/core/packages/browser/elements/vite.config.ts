@@ -17,6 +17,7 @@ const runtimeDependencies: ReadonlySet<string> = new Set([
 export default defineConfig({
   plugins: [stylexPlugin, react()],
   build: {
+    emptyOutDir: false,
     lib: {
       entry: { ...entries, styles: `${manifest.exports['./styles.css']}?url` },
       formats: ['es'],

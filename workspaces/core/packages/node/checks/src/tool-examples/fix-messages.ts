@@ -13,6 +13,7 @@ import type { AstGrepRule } from '@mechane/rule-shapes';
 import { REGISTERED_RULES } from '@mechane/rules';
 import { Array, Effect } from 'effect';
 import type { Scope } from 'effect';
+import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
 import { examplesFolder } from './examples-folder.ts';
 import { fixMessage } from './fix-message.ts';
@@ -88,8 +89,10 @@ export const fixMessages = Effect.fn('fixMessages')(function* ({
 
   yield* writeTextFile({ path: join(folder, AST_GREP_CONFIGURATION), text: configuration.join('\n') });
 
+  const parallelism = availableParallelism();
+
   const messages = yield* Effect.forEach(rules, (rule) => ruleFixMessages({ rule, folder, inherited }), {
-    concurrency: 1,
+    concurrency: parallelism,
   });
 
   return messages.flat();

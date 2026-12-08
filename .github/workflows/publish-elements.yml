@@ -22,5 +22,10 @@ jobs:
         with:
           persist-credentials: false
       - uses: ./.github/actions/setup
+        with:
+          tools: node pnpm
+          install-packages: 'false'
+      - name: Install locked packages for Elements
+        run: mise exec -- pnpm --dir workspaces/core --filter @mechane-ai/elements... install --frozen-lockfile
       - name: Rebuild the reviewed archive and publish through npm trust
         run: mise exec -- node .config/elements-npm.mts "$RUNNER_TEMP/mechane-elements"

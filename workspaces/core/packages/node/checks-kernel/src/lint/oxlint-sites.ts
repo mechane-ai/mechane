@@ -1,4 +1,5 @@
 import { Array, Effect, Option, Schema } from 'effect';
+import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
 import { LINT_TIMEOUT, OXLINT, WORKSPACE_FOLDER } from '../constants.ts';
 import { InputUnreadable } from '../errors.ts';
@@ -22,7 +23,19 @@ export const oxlintSites = Effect.fn('oxlintSites')(function* ({
   inherited,
 }: ToolSitesInput): Effect.fn.Return<ReadonlyArray<Site>, InputUnreadable> {
   const configuration = join(WORKSPACE_FOLDER, LINT_CONFIGURATION);
-  const args = ['-c', configuration, '--threads=2', '-f', 'json', '--no-error-on-unmatched-pattern', ...targets];
+  const parallelism = availableParallelism();
+  const threads = String(parallelism);
+
+  const args = [
+    '-c',
+    configuration,
+    `--threads=${threads}`,
+    '-f',
+    'json',
+    '--no-error-on-unmatched-pattern',
+    ...targets,
+  ];
+
   const { stdout, stderr } = yield* toolOutput({ command: OXLINT, args, inherited, timeout: LINT_TIMEOUT });
 
   /** A report that does not decode, with what oxlint wrote to standard error, which says why it wrote none. */

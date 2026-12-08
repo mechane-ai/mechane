@@ -38,7 +38,9 @@ const printed = Effect.fn('printed')(function* ({
  * fingerprint or the changed set, finds nothing.
  */
 const COMMAND_RUNS: Readonly<Record<ChecksCommand, CommandRun>> = {
-  [ChecksCommand.Check]: ({ baseBranch, inherited }) => runChecks({ baseBranch, inherited }),
+  [ChecksCommand.Check]: ({ baseBranch, inherited }) => runChecks({ baseBranch, inherited, includeExamples: true }),
+  [ChecksCommand.CheckBrowser]: ({ baseBranch, inherited }) =>
+    runChecks({ baseBranch, inherited, includeExamples: false }),
   [ChecksCommand.Lint]: ({ paths, inherited }) => runLint({ paths, inherited }),
   [ChecksCommand.Tighten]: ({ baseBranch, inherited }) => tightenBaselines({ baseBranch, inherited }),
   [ChecksCommand.Merge]: ({ paths }) => mergeBaselines({ paths }),

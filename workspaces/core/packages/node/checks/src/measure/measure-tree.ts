@@ -15,6 +15,7 @@ import { CONTRACTS } from '@mechane/rules';
 import { Effect, Schema } from 'effect';
 import type { Scope } from 'effect';
 import { writeFile } from 'node:fs/promises';
+import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
 import type { Measurement } from './types.ts';
 
@@ -97,9 +98,11 @@ export const measureTree = Effect.fn('measureTree')(function* ({
   );
 
   const known = yield* runOxlint({ args: ['--rules', '-f', 'json'], schema: RuleList, inherited });
+  const parallelism = availableParallelism();
+  const threads = String(parallelism);
 
   const report = yield* runOxlint({
-    args: ['--threads=2', '-f', 'json', WORKSPACE_FOLDER],
+    args: [`--threads=${threads}`, '-f', 'json', WORKSPACE_FOLDER],
     schema: OxlintReport,
     inherited,
   });

@@ -30,14 +30,41 @@ const STRAY_BASELINE_MESSAGE =
 /** One owned check: it reads its inputs and returns every violation it finds. */
 type Check = (input: CheckInput) => Effect.Effect<ReadonlyArray<Finding>, ChecksFailure>;
 
-/** The branch whose merge base caps every ratchet's baseline, and the variables the checks' children inherit. */
-type RunChecksInput = { readonly baseBranch: string; readonly inherited: Readonly<Record<string, string>> };
+/**
+ * The branch whose merge base caps every ratchet's baseline, the variables the checks' children inherit, and whether
+ * rule examples run.
+ */
+type RunChecksInput = {
+  readonly baseBranch: string;
+  readonly inherited: Readonly<Record<string, string>>;
+  readonly includeExamples: boolean;
+};
 
 /** The members, and every parsed file of theirs. */
 type OwnedFindingsInput = { readonly members: ReadonlyArray<Member>; readonly sources: ReadonlyArray<ParsedSource> };
 
 /** The rule tools whose ratchet findings come from the owned and normalizer runs. */
 const OWNED_RATCHET_TOOLS: ReadonlySet<RuleTool> = new Set([RuleTool.Owned, RuleTool.Normalizer]);
+
+/** The members, inherited variables, and whether rule examples run in this check. */
+type SelectedExampleFindingsInput = {
+  readonly includeExamples: boolean;
+  readonly members: ReadonlyArray<Member>;
+  readonly inherited: Readonly<Record<string, string>>;
+};
+
+/** Runs rule example checks when requested, skipping them for browser-only runs where no rules changed. */
+const selectedExampleFindings = Effect.fn('selectedExampleFindings')(function* ({
+  includeExamples,
+  members,
+  inherited,
+}: SelectedExampleFindingsInput): Effect.fn.Return<ReadonlyArray<Finding>, ChecksFailure> {
+  if (!includeExamples) {
+    return [];
+  }
+
+  return yield* exampleFindings({ members, inherited });
+});
 
 /** Every owned check; each enforces declared values that no installed tool checks. */
 const CHECKS: ReadonlyArray<Check> = [checkBoundaries, checkDocuments, checkPins];
@@ -67,6 +94,7 @@ const ownedFindings = Effect.fn('ownedFindings')(function* ({
 export const runChecks = Effect.fn('runChecks')(function* ({
   baseBranch,
   inherited,
+  includeExamples,
 }: RunChecksInput): Effect.fn.Return<ReadonlyArray<Finding>, ChecksFailure> {
   const members = yield* workspaceMembers();
   const files = yield* trackedFiles({ inherited });
@@ -81,7 +109,7 @@ export const runChecks = Effect.fn('runChecks')(function* ({
   const held = yield* ownedFindings({ members, sources });
   const raised = yield* raisedCounts({ ratchets, baseBranch, inherited });
   const strays = yield* strayBaselines({ ratchets });
-  const examples = yield* exampleFindings({ members, inherited });
+  const examples = yield* selectedExampleFindings({ includeExamples, members, inherited });
   const checked = [...groups.flat(), ...locks, ...orphanFindings({ members, files }), ...checkSource({ sources })];
 
   /** A check's finding, its message ended with its rule's standard. */

@@ -76,11 +76,17 @@ depends = [
 
 [tasks."check:browser"]
 description = "Check browser source and its importer closure without building the runtime"
-depends = ["format:check", "typecheck:browser", "lint:browser", "checks", "rules:check"]
+depends = ["format:check", "typecheck:browser", "lint:browser", "checks:browser", "rules:check"]
+
+[tasks."checks:browser"]
+description = "Run owned and boundary checks for browser source without re-running unchanged rule examples"
+depends = ["routes:generate"]
+wait_for = ["build:server", "build:cli", "build:guest"]
+run = "node packages/node/checks/src/main.ts check-browser"
 
 [tasks."lint:browser"]
-description = "Lint changed browser source after CI verifies any Elements manifest change is version-only"
-depends = ["checks"]
+description = "Lint changed browser source after CI verifies any Elements manifest change is metadata-only"
+depends = ["checks:browser"]
 run = "node packages/node/checks/src/main.ts lint-affected packages/browser/elements/package.json"
 
 [tasks."lint:affected"]
@@ -138,7 +144,7 @@ wait_for = ["build:server", "build:cli", "build:guest"]
 run = "oxfmt --check ."
 
 # Each lane's program checks every member of the lane once, under the lane's runtime types, as dependencies.json
-# assigns them. Two checkers per program leave CPUs to the other builders of a shared host.
+# assigns them. Leaving `--checkers` unset lets TypeScript scale checkers to the host CPU count.
 [tasks.typecheck]
 description = "Type-check each lane's program: the shared lane, the worker lane, the node lane and the browser lane in parallel"
 depends = ["typecheck:shared", "typecheck:worker", "typecheck:node", "typecheck:browser"]
@@ -147,32 +153,32 @@ depends = ["typecheck:shared", "typecheck:worker", "typecheck:node", "typecheck:
 description = "Type-check each lane's program as typecheck does, reusing each program's build information from its last run"
 depends = ["routes:generate"]
 run = [
-  "tsc -p tsconfig.shared.json --checkers 2 --incremental --tsBuildInfoFile node_modules/.cache/tsc/shared.tsbuildinfo",
-  "tsc -p tsconfig.worker.json --checkers 2 --incremental --tsBuildInfoFile node_modules/.cache/tsc/worker.tsbuildinfo",
-  "tsc -p tsconfig.node.json --checkers 2 --incremental --tsBuildInfoFile node_modules/.cache/tsc/node.tsbuildinfo",
-  "tsc -p tsconfig.browser.json --checkers 2 --incremental --tsBuildInfoFile node_modules/.cache/tsc/browser.tsbuildinfo",
+  "tsc -p tsconfig.shared.json --incremental --tsBuildInfoFile node_modules/.cache/tsc/shared.tsbuildinfo",
+  "tsc -p tsconfig.worker.json --incremental --tsBuildInfoFile node_modules/.cache/tsc/worker.tsbuildinfo",
+  "tsc -p tsconfig.node.json --incremental --tsBuildInfoFile node_modules/.cache/tsc/node.tsbuildinfo",
+  "tsc -p tsconfig.browser.json --incremental --tsBuildInfoFile node_modules/.cache/tsc/browser.tsbuildinfo",
 ]
 
 [tasks."typecheck:shared"]
 description = "Type-check only the shared lane"
 wait_for = ["build:server", "build:cli", "build:guest"]
-run = "tsc -p tsconfig.shared.json --checkers 2"
+run = "tsc -p tsconfig.shared.json"
 
 [tasks."typecheck:worker"]
 description = "Type-check only the worker lane"
 wait_for = ["build:server", "build:cli", "build:guest"]
-run = "tsc -p tsconfig.worker.json --checkers 2"
+run = "tsc -p tsconfig.worker.json"
 
 [tasks."typecheck:node"]
 description = "Type-check only the node lane"
 wait_for = ["build:server", "build:cli", "build:guest"]
-run = "tsc -p tsconfig.node.json --checkers 2"
+run = "tsc -p tsconfig.node.json"
 
 [tasks."typecheck:browser"]
 description = "Type-check only the browser lane"
 depends = ["routes:generate"]
 wait_for = ["build:server", "build:cli", "build:guest"]
-run = "tsc -p tsconfig.browser.json --checkers 2"
+run = "tsc -p tsconfig.browser.json"
 
 # One oxlint run with type information and one ast-grep run: an enforced rule fails on any finding, and a ratchet fails
 # on a file above or below its count in lint/baseline.

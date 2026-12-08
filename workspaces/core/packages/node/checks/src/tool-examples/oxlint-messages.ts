@@ -5,6 +5,7 @@ import type { OxlintRule } from '@mechane/rule-shapes';
 import { CONTRACTS, REGISTERED_RULES } from '@mechane/rules';
 import { Effect } from 'effect';
 import type { Scope } from 'effect';
+import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
 import { examplesFolder } from './examples-folder.ts';
 import { flaggedFiles } from './flagged-files.ts';
@@ -46,8 +47,9 @@ const ruleMessages = Effect.fn('ruleMessages')(function* ({
   folder,
   inherited,
 }: RuleMessagesInput): Effect.fn.Return<ReadonlyArray<string>, ChecksFailure> {
-  const prefix = join(folder, String(place));
-  const configuration = `${prefix}.json`;
+  const placeName = String(place);
+  const ruleFolder = join(folder, placeName);
+  const configuration = join(ruleFolder, 'oxlint.json');
 
   const language: ExampleLanguage = (() => {
     if (rule.name.startsWith('react/')) {
@@ -62,20 +64,24 @@ const ruleMessages = Effect.fn('ruleMessages')(function* ({
 
   /** A violation example, written to the file its place names. */
   const violationExample: (text: string, index: number) => OxlintExample = (text, index) => ({
-    path: `${prefix}-violation-${String(index)}${language.extension}`,
+    path: join(ruleFolder, `violation-${String(index)}${language.extension}`),
     text,
     isViolation: true,
   });
 
   /** An allowed example, written to the file its place names. */
   const allowedExample: (text: string, index: number) => OxlintExample = (text, index) => ({
-    path: `${prefix}-allowed-${String(index)}${language.extension}`,
+    path: join(ruleFolder, `allowed-${String(index)}${language.extension}`),
     text,
     isViolation: false,
   });
 
   const examples = [...rule.violation.map(violationExample), ...rule.allowed.map(allowedExample)];
 
+  const compilerPath = join(ruleFolder, COMPILER_CONFIGURATION);
+  const compilerText = JSON.stringify(EXAMPLES_PROGRAM);
+
+  yield* writeTextFile({ path: compilerPath, text: compilerText });
   yield* writeTextFile({
     path: configuration,
     text: JSON.stringify({ ...EXAMPLES_SETTINGS, plugins: language.plugins, rules: { [rule.name]: rule.value } }),
@@ -101,15 +107,14 @@ export const oxlintMessages = Effect.fn('oxlintMessages')(function* ({
 
   const folder = yield* examplesFolder();
 
-  yield* writeTextFile({ path: join(folder, COMPILER_CONFIGURATION), text: JSON.stringify(EXAMPLES_PROGRAM) });
-
   /** One rule's messages, its examples' files named for its place among the rules. */
   const placedMessages: (rule: OxlintRule, place: number) => Effect.Effect<ReadonlyArray<string>, ChecksFailure> = (
     rule,
     place,
   ) => ruleMessages({ rule, place, folder, inherited });
 
-  const messages = yield* Effect.forEach(rules, placedMessages, { concurrency: 1 });
+  const parallelism = availableParallelism();
+  const messages = yield* Effect.forEach(rules, placedMessages, { concurrency: parallelism });
 
   return messages.flat();
 }, Effect.scoped);

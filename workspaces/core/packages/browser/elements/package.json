@@ -88,8 +88,10 @@
     "access": "public"
   },
   "scripts": {
-    "build": "vite build && tsc -p tsconfig.build.json && node scripts/build-catalog.mts",
+    "build": "node scripts/build.mts && node scripts/build-catalog.mts",
     "build-storybook": "storybook build",
+    "build:bundle": "vite build",
+    "build:types": "tsc -p tsconfig.build.json",
     "storybook": "storybook dev -p 6006 --no-open"
   },
   "dependencies": {

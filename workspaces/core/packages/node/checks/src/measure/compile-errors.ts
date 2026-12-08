@@ -48,12 +48,7 @@ export const compileErrors = Effect.fn('compileErrors')(function* ({
   const compileMember: (member: Member) => Effect.Effect<ProcessRun, InputUnreadable> = ({ folder }) => {
     const project = join(WORKSPACE_FOLDER, folder);
 
-    return toolOutput({
-      command: TSC,
-      args: ['-p', project, '--checkers', '2', ...flags],
-      inherited,
-      timeout: CHILD_TIMEOUT,
-    });
+    return toolOutput({ command: TSC, args: ['-p', project, ...flags], inherited, timeout: CHILD_TIMEOUT });
   };
 
   const runs = yield* Effect.forEach(members, compileMember, { concurrency: 1 });

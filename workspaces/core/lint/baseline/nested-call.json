@@ -69,7 +69,7 @@
   "packages/node/checks/src/tool-examples/examples-folder.ts": 1,
   "packages/node/checks/src/tool-examples/fix-messages.ts": 4,
   "packages/node/checks/src/tool-examples/flagged-files.ts": 2,
-  "packages/node/checks/src/tool-examples/oxlint-messages.ts": 5,
+  "packages/node/checks/src/tool-examples/oxlint-messages.ts": 4,
   "packages/node/cli-login/src/approve-device.ts": 1,
   "packages/node/cli-login/src/await-approval.ts": 2,
   "packages/node/cli-login/src/run-auth-logout.ts": 1,

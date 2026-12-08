@@ -56,8 +56,10 @@ Mixed guidance and other edits use the complete static graph. Factory checks val
 Hosted deployment shell edits get pinned ShellCheck, and affected provider and OpenTofu inputs get focused source checks. Recognized product edits get types, formatting, rule and
 reference checks, native tests, and type-aware lint of changed files and importers from the newly generated boundary
 graph. A browser-only pull request checks its changed source with the pinned formatter, parser and syntax rules.
-The main push runs browser type checking, the boundary graph and affected type-aware lint before source export. The
-browser path accepts Elements manifest edits only when the release version is the sole change. Complete lint, Knip
+The main push runs browser type checking, the boundary graph, owned browser checks without unchanged rule examples,
+and affected type-aware lint before source export. The browser path accepts deleted browser files, Elements `bin`,
+`scripts`, and `templates` edits, and Elements manifest edits limited to the release version and non-dependency `exports`
+or `bin` entries. Complete lint, Knip
 and duplicate detection remain part of local static checks and the public candidate's parallel source check.
 Elements production builds and complete provider qualification run with their release paths. The Check workflow
 starts no runtime services and uploads no release assets.

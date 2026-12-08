@@ -43,21 +43,23 @@ checked_base() {
 
 # Ambient declarations may affect files outside the import graph.
 has_local_types() {
-  local path=$1 previous='' current
+  local path=$1 previous='' current=''
   local declaration='(^|[^[:alnum:]_$])declare([^[:alnum:]_$]|$)'
   if git cat-file -e "$base:$path" 2>/dev/null; then
     previous=$(git show "$base:$path") || return 1
   fi
-  current=$(cat "$path") || return 1
+  if [[ -f "$path" ]]; then
+    current=$(cat "$path") || return 1
+  fi
   [[ ! "$previous" =~ $declaration && ! "$current" =~ $declaration ]]
 }
 
-# Compare the whole manifest except for the Elements release version.
-only_elements_version_changed() {
+# Compare the whole manifest except for the Elements release version and non-dependency entry metadata.
+only_elements_metadata_changed() {
   local previous current
-  local without_version='select(.version | strings | test("^[0-9]+[.][0-9]+[.][0-9]+$")) | del(.version)'
-  previous=$(git show "$base:$elements_manifest" | jq -ce "$without_version") || return 1
-  current=$(jq -ce "$without_version" "$elements_manifest") || return 1
+  local without_metadata='select(.version | strings | test("^[0-9]+[.][0-9]+[.][0-9]+$")) | del(.version, .exports, .bin)'
+  previous=$(git show "$base:$elements_manifest" | jq -ce "$without_metadata") || return 1
+  current=$(jq -ce "$without_metadata" "$elements_manifest") || return 1
   [[ "$previous" == "$current" ]]
 }
 
@@ -97,9 +99,15 @@ if [[ -n "$base" && "$base" != "$head" ]] && verified=$(checked_base "$base"); t
         selected=full
         continue
       fi
-      if [[ ! "$path" =~ ^[a-zA-Z0-9_./@+-]+$ || ! -f "$path" || -L "$path" ]]; then
+      if [[ ! "$path" =~ ^[a-zA-Z0-9_./@+-]+$ || -L "$path" ]]; then
         selected=full
         continue
+      fi
+      if [[ ! -f "$path" ]]; then
+        if [[ -e "$path" || "$path" != workspaces/core/packages/browser/* ]] || ! git cat-file -e "$base:$path" 2>/dev/null; then
+          selected=full
+          continue
+        fi
       fi
       if [[ "$guidance" == true ]]; then
         selected=guidance
@@ -117,12 +125,26 @@ if [[ -n "$base" && "$base" != "$head" ]] && verified=$(checked_base "$base"); t
           esac
           ;;
         "$elements_manifest")
-          if ! only_elements_version_changed; then
+          if [[ ! -f "$path" ]] || ! only_elements_metadata_changed; then
             selected=full
           elif [[ "$selected" == diff ]]; then
             selected=browser
           elif [[ "$selected" == shell ]]; then
             selected=full
+          fi
+          ;;
+        workspaces/core/packages/browser/elements/bin/*.mjs|workspaces/core/packages/browser/elements/bin/*.d.mts|workspaces/core/packages/browser/elements/templates/*)
+          if [[ "$selected" == shell ]]; then
+            selected=full
+          elif [[ "$selected" == diff ]]; then
+            selected=browser
+          fi
+          ;;
+        workspaces/core/packages/browser/elements/scripts/*.mts)
+          if [[ "$selected" == shell ]] || ! has_local_types "$path"; then
+            selected=full
+          elif [[ "$selected" == diff ]]; then
+            selected=browser
           fi
           ;;
         workspaces/core/packages/browser/elements/packages/*/src/*.ts|workspaces/core/packages/browser/elements/packages/*/src/*.tsx|workspaces/core/packages/browser/elements/packages/*/src/*.css|workspaces/core/packages/browser/elements/recipes/*.tsx|workspaces/core/packages/*/*/src/*.ts|workspaces/core/packages/*/*/src/*.tsx|workspaces/core/packages/browser/*/src/*.css)

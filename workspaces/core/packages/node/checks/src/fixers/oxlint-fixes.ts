@@ -4,6 +4,7 @@ import type { OxlintSettings } from '@mechane/rules';
 import { Effect } from 'effect';
 import type { Scope } from 'effect';
 import { writeFile } from 'node:fs/promises';
+import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
 import { finishedTool } from './finished-tool.ts';
 
@@ -47,13 +48,16 @@ export const oxlintFixes = Effect.fn('oxlintFixes')(function* ({
   /** oxlint's flag that leaves the files a glob matches. */
   const excludedFlag: (glob: string) => string = (glob) => `--ignore-pattern=${glob}`;
 
+  const parallelism = availableParallelism();
+  const threads = String(parallelism);
+
   yield* finishedTool({
     command: OXLINT,
     args: [
       '-c',
       FIX_CONFIGURATION,
       '--fix',
-      '--threads=2',
+      `--threads=${threads}`,
       '--no-error-on-unmatched-pattern',
       ...excluded.map(excludedFlag),
       ...targets,
