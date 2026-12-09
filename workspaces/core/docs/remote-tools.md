@@ -56,6 +56,6 @@ A tool receipt distinguishes a known result from an uncertain request. A lost re
 remote tool again. Failed discovery tells the agent which connection could not be loaded; it must not claim those tools
 are available.
 
-The [MCP integration](../packages/worker/runtime/src/tools/mcp.ts) and its
+The [MCP integration](../packages/worker/runtime/src/managed/mcp/client.ts) and its
 [limits](../packages/worker/runtime/src/tools/constants.ts) own supported transport behavior. Native SDK definitions
 stay upstream; Mechane owns connection policy, credential resolution, attribution, and receipts.

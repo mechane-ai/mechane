@@ -1,7 +1,7 @@
 ---
 name: ui-waterfall-charts
 message: Render interval, point, and unavailable timing evidence without inventing endpoints or hiding its values.
-paths: ["packages/browser/elements/packages/charts/src/timeline/waterfall.tsx","packages/browser/elements/packages/charts/src/timeline/waterfall.stories.tsx"]
+paths: ["packages/browser/console-views/src/{evidence,trace}.tsx","packages/browser/console/src/screens/{evidence,run-evidence,trace}.tsx"]
 ---
 
 ## Rules
@@ -31,7 +31,7 @@ Inspect the Report story and follow a selected row's controls relationship to it
 
 ## Local adaptations
 
-`Waterfall` is the generic renderer. The Mechane request adapter in `console-views` maps recorded timestamps and outcomes
+`Waterfall` is the generic renderer (owned in `mechane-ai/mechane-elements-factory` / `@mechane-ai/elements/charts/timeline`). The Mechane request adapter in `console-views` maps recorded timestamps and outcomes
 onto its inputs. Contract 113 owns the distinction between reservation-to-settlement and inference time.
 Contract 077 owns line and area charts. Their observation model does not replace this interval view's explicit
 interval, point, and unavailable evidence.

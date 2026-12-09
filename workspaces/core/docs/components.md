@@ -1,9 +1,11 @@
 # Elements components
 
-Use the component catalog to choose a maintained component and copy its recommended composition. Run
-`pnpm --filter @mechane-ai/elements storybook` from `workspaces/core`. Elements owns the component catalog;
-`pnpm --filter @mechane/console storybook` serves application screen examples. Both use fixed synthetic data without
-live application services.
+Use the component catalog in [`mechane-ai/elements`](https://github.com/mechane-ai/elements) (developed in
+`mechane-ai/mechane-elements-factory` and consumed here from npm as `@mechane-ai/elements`) to choose a maintained
+component and copy its recommended composition, or query it locally with
+`pnpm --filter @mechane/console exec mechane-elements-catalog`. From `workspaces/core`,
+`pnpm --filter @mechane/console storybook` serves Console application screen examples. Both use fixed synthetic data
+without live application services.
 
 **Supported** means a component belongs to the published `@mechane-ai/elements` API and has maintained behavior, types,
 guidance, and synthetic catalog examples. Console adoption provides additional integration evidence; a generic library
@@ -13,8 +15,8 @@ callable APIs.
 
 One npm package contains fifteen families: foundations, core, forms, overlays, feedback, navigation, layout,
 collections, content, AI, charts, kits, teaching, unsafe, and verify. Its manifest and named entry-point exports define
-the API. Colocated stories explain use; there is no parallel component registry. Mechane compiles those same sources
-into its application release, independently of the Elements version.
+the API. Colocated stories explain use; there is no parallel component registry. Mechane consumes published
+`@mechane-ai/elements` releases from npm into its Console build.
 
 UI SDK is the interaction layer for Elements. Build with public Elements components first. Inside Elements, choose the
 matching UI SDK primitive or compose an existing SDK-backed component. A specialized interaction such as inspecting a
@@ -27,10 +29,11 @@ consume Elements entry points. See the
 Applications can explicitly connect to the SDK runtime through `createAgent` from `@mechane-ai/elements/agent`. Supply
 an `allow` policy for the actions the host intends to offer. The connection can inspect available actions and invoke
 them through the same controls that report intent to the application. Keep authorization at the operation owner. The
-[collection agent example](../packages/browser/elements/packages/collections/src/agent.stories.tsx) shows a scoped
-connection to a real query.
+[collection agent example](https://github.com/mechane-ai/elements/blob/main/packages/collections/src/agent.stories.tsx)
+shows a scoped connection to a real query.
 
-The [package guide](../packages/browser/elements/README.md) covers installing the npm package and its compiled CSS.
+The [package guide](https://github.com/mechane-ai/elements/blob/main/README.md) covers installing the npm package and
+its compiled CSS.
 
 The [visual system](visual-system.md) explains shared geometry and visual roles. Single-line controls default to
 standard density; choose compact explicitly for scoped report actions. The
@@ -63,17 +66,17 @@ fixed region an explicit divider; content must not scroll behind an unseparated 
 
 ## Choose
 
-| Need                                           | Owner and guide                                                                                                                                                                  |
-| ---------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Actions, form fields, and choices              | [Core controls](ui-controls.md): native forms, UI SDK interactions, and controlled values.                                                                                       |
-| Decisions, disclosure, and feedback            | [Feedback](ui-feedback.md): overlays, loading, status, and generic Trace activity.                                                                                               |
-| Application shell and split panes              | [Layout stories](../packages/browser/elements/packages/layout/src/app-shell.stories.tsx) and [resizing](../packages/browser/elements/packages/layout/src/resizable.stories.tsx). |
-| Comparable records, dates, and commands        | [Collections](ui-collections.md): prepared rows, stable selection, and application-owned operations.                                                                             |
-| Source, changes, recorded output, and playback | [Content](ui-content.md): UI SDK file navigation, code and diff views, bounded inspection, and media playback primitives.                                                        |
-| Conversations and agent workflows              | [AI](ui-ai.md): prompt composition, live-edge scrolling, citations, approvals, and recipes.                                                                                      |
-| Trends, distributions, and relationships       | [Charts](ui-charts.md): explicit measurements, values, and linked inspection.                                                                                                    |
-| Explorable explanations and lessons            | [Teaching](ui-teaching.md): one lesson store, diagrams with identity, essays and tutor tools.                                                                                    |
-| Shared visual roles                            | [Token foundations](../packages/browser/elements/packages/foundations/src/tokens.stories.tsx).                                                                                   |
+| Need                                           | Owner and guide                                                                                                                                                                                                          |
+| ---------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Actions, form fields, and choices              | [Core controls](ui-controls.md): native forms, UI SDK interactions, and controlled values.                                                                                                                               |
+| Decisions, disclosure, and feedback            | [Feedback](ui-feedback.md): overlays, loading, status, and generic Trace activity.                                                                                                                                       |
+| Application shell and split panes              | [Layout stories](https://github.com/mechane-ai/elements/blob/main/packages/layout/src/app-shell.stories.tsx) and [resizing](https://github.com/mechane-ai/elements/blob/main/packages/layout/src/resizable.stories.tsx). |
+| Comparable records, dates, and commands        | [Collections](ui-collections.md): prepared rows, stable selection, and application-owned operations.                                                                                                                     |
+| Source, changes, recorded output, and playback | [Content](ui-content.md): UI SDK file navigation, code and diff views, bounded inspection, and media playback primitives.                                                                                                |
+| Conversations and agent workflows              | [AI](ui-ai.md): prompt composition, live-edge scrolling, citations, approvals, and recipes.                                                                                                                              |
+| Trends, distributions, and relationships       | [Charts](ui-charts.md): explicit measurements, values, and linked inspection.                                                                                                                                            |
+| Explorable explanations and lessons            | [Teaching](ui-teaching.md): one lesson store, diagrams with identity, essays and tutor tools.                                                                                                                            |
+| Shared visual roles                            | [Token foundations](https://github.com/mechane-ai/elements/blob/main/packages/foundations/src/tokens.stories.tsx).                                                                                                       |
 
 Each family’s metadata describes its root and public parts, their alternatives, and the decisions the application must
 supply. Components accept presentation values; resource mapping, authorization, routing, and requests stay with their
@@ -136,16 +139,18 @@ to group utility navigation and the account menu cleanly. Demoted low-level wrap
 
 Field associates its label, description, and error with the input. Native input events remain available. Choose a
 controlled value with its change callback or an uncontrolled default value. A read-only value remains selectable; a
-disabled control is unavailable. The [form example](../packages/browser/elements/packages/forms/src/forms.stories.tsx)
-shows native validation and local draft state. Use `FormActions` for the submission row; its parent owns separation from
-the preceding fields. Buttons, inputs, selects, comboboxes, and their grouped forms share the same outer control
-geometry. Named variants express emphasis and intent; there is no consumer size, padding, or radius choice. Multiline
-text entry retains its content height.
+disabled control is unavailable. The
+[form example](https://github.com/mechane-ai/elements/blob/main/packages/forms/src/forms.stories.tsx) shows native
+validation and local draft state. Use `FormActions` for the submission row; its parent owns separation from the
+preceding fields. Buttons, inputs, selects, comboboxes, and their grouped forms share the same outer control geometry.
+Named variants express emphasis and intent; there is no consumer size, padding, or radius choice. Multiline text entry
+retains its content height.
 
 Use the public overlay parts. Compose a trigger through `render` and pass placement to `Popup`. The popup owns its
 portal and positioner. An icon-only trigger needs a label even when it has a tooltip. A rendered link keeps its anchor
-semantics. The [Dialog examples](../packages/browser/elements/packages/overlays/src/dialog.stories.tsx) show trigger
-composition.
+semantics. The
+[Dialog examples](https://github.com/mechane-ai/elements/blob/main/packages/overlays/src/dialog.stories.tsx) show
+trigger composition.
 
 StyleX owns appearance, density and the focus treatment. A part's `xstyle`, where supported, accepts typed placement
 properties such as width or alignment. Forward the supplied ref, handlers, DOM attributes, class and style when
@@ -213,10 +218,11 @@ viewport control reviews the same examples at narrow widths. Open disclosures an
 trigger does not show the panel's layout. Source disclosures use the same Collapsible as activity views. Cartesian Chart
 data actions open the shared Dialog with keyboard focus return.
 
-`pnpm --filter @mechane-ai/elements build-storybook` uses the application’s React and StyleX compiler settings. Stories
-are developer documentation: the preview removes the inherited test tag, and no play assertion runs by default. Add a
-retained interaction check only for a consequential gap under the repository’s test-curation rules. Browser acceptance
-against the packaged Console remains necessary for application wiring and real requests.
+`pnpm --filter @mechane/console build-storybook` uses the application’s React and StyleX compiler settings (Elements’
+own Storybook catalog builds in `mechane-ai/mechane-elements-factory`). Stories are developer documentation: the preview
+removes the inherited test tag, and no play assertion runs by default. Add a retained interaction check only for a
+consequential gap under the repository’s test-curation rules. Browser acceptance against the packaged Console remains
+necessary for application wiring and real requests.
 
 The Collection interactions catalog composes the shared search/filter mechanics with a page title, navigation and a
 table. Review its pending, failed and ready states at the same width. The application retains the query and read state;

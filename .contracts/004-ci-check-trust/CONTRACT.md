@@ -58,14 +58,13 @@ reference checks, native tests, and AST lint (`correctness` and `suspicious` cat
 graph. A browser-only pull request checks its changed source with the pinned formatter, parser and syntax rules.
 The main push runs browser type checking, the boundary graph, owned browser checks without unchanged rule examples,
 and affected AST lint before source export. The browser path accepts any change confined to `workspaces/core/packages/browser/**`
-(including `elements/skills/**`, `elements/tests/**`, `elements/README.md`, `elements/templates/**`, `elements/tsconfig*.json`,
-`elements/bin/**`, `elements/scripts/**`, and deleted browser files) and `workspaces/core/tsconfig.browser.json`, while
-restricting `elements/package.json` edits to release version and non-dependency `exports` or `bin` entries and falling
-back to full static checks for other browser package manifests. Full static checks run single-pass Knip, skip `rules:check`
+(including deleted browser files) and `workspaces/core/tsconfig.browser.json`, while falling back to full static checks
+for browser package manifests (`workspaces/core/packages/browser/*/package.json`). Full static checks run single-pass Knip, skip `rules:check`
 when no rule, lint, contract, or boundary files changed, and keep `jscpd` as an optional manual task (`duplicates`).
 PR CI targets the latency budgets in [verification budget](../010-verification-budget/CONTRACT.md): at most 45 seconds
 for browser checks and at most 90 seconds for full static checks.
-Elements production builds and complete provider qualification run with their release paths. The Check workflow
+Complete provider qualification runs with its release path, while `@mechane-ai/elements` builds and publishes to npm
+from its standalone repository (`mechane-ai/mechane-elements-factory` / `mechane-ai/elements`). The Check workflow
 starts no runtime services and uploads no release assets.
 It grants read-only contents and Actions access, pins third-party actions, and restores no cache.
 Concurrency cancels only superseded pull-request runs. Manual and push runs use distinct groups.
@@ -114,12 +113,9 @@ Bind the selected candidate run and artifact to the draft tag's source commit. A
 artifact name or the earlier exact source-only name, never an unqualified artifact. Verify the qualification, archive
 and final asset digests. The job never publishes a release, replaces assets or uses a publisher key.
 
-The separate `publish-elements.yml` workflow runs only for published UI releases in the public `mechane-ai/mechane` repository.
-Its publication job grants `contents: read` and `id-token: write`, uses a fresh `ubuntu-24.04` runner with no restored cache,
-and authenticates to npm through its package-specific trusted publisher rather than a stored registry token.
-The canonical builder must reproduce the immutable GitHub release asset's digest before publication. Existing npm
-versions must match the same archive. Source pushes, pull requests, and runtime releases cannot publish the UI package;
-the workflow does not deploy services or change installation state.
+`@mechane-ai/elements` publication is owned by its standalone repository (`mechane-ai/mechane-elements-factory` and
+public mirror `mechane-ai/elements`), not by this repository or `mechane-ai/mechane`. This repository consumes published
+`@mechane-ai/elements` versions from npm.
 
 The owned workflow check discovers every workflow and local action under `.github` in either YAML extension. It checks
 pins inside composite actions as

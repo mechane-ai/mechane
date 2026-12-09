@@ -45,14 +45,14 @@ duration, guest image, and admission hold. The environment's compiled hash descr
 apply recompiles it. Application reload is automatic; environment and guest apply are explicit. A same-byte restart
 recovers an owner without claiming that source edits were applied.
 
-Console development uses Vite HMR directly from Console and Elements source. It forwards API requests to the application
-Worker, so startup needs no Console or Elements build. Esbuild watches the Worker's actual import graph, including
-workspace packages. On a changed bundle the supervisor runs the local migrations and grants before replacing the
-application. A failed compile or database setup leaves the current application serving. If a replacement fails
-readiness, the supervisor restores the previous bundle. Guest output, state, and logs stay outside that graph; celld's
-own watcher is off. An application restart does not silently rebuild or replace the retained environment host.
-Disposable smoke stacks compile the application once at startup, so editing source during a recovery test leaves its
-running bundle stable.
+Console development uses Vite HMR directly from Console and Console Views source (consuming published
+`@mechane-ai/elements` from npm). It forwards API requests to the application Worker, so startup needs no Console build.
+Esbuild watches the Worker's actual import graph, including workspace packages. On a changed bundle the supervisor runs
+the local migrations and grants before replacing the application. A failed compile or database setup leaves the current
+application serving. If a replacement fails readiness, the supervisor restores the previous bundle. Guest output, state,
+and logs stay outside that graph; celld's own watcher is off. An application restart does not silently rebuild or
+replace the retained environment host. Disposable smoke stacks compile the application once at startup, so editing
+source during a recovery test leaves its running bundle stable.
 
 Development defaults to deterministic external HTTP fixtures. GitHub sign-in offers owner, member, and rejected outsider
 accounts; scripted model replies need no provider account. Select each provider independently at start, for example

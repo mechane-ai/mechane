@@ -53,7 +53,7 @@ For each suppression of this rule that a change adds, does its reason name the s
 ## Local adaptations
 
 The predicate prefixes and option prefixes are `predicatePrefixes` and `optionPrefixes`; the protocol's `BOOLEAN_PREFIXES` holds the predicate prefixes for the wire too.
-ast-grep `boolean-names` checks TypeScript and `boolean-names-tsx` checks browser TSX, including Elements and stories.
+ast-grep `boolean-names` checks TypeScript and `boolean-names-tsx` checks browser TSX, including Console views and stories.
 They recognize boolean annotations, true/false types, boolean-only unions with null or undefined, boolean initializers,
 comparisons, `Schema.Boolean` keys, scalar parameters defaulting to true or false, and state initialized by `useState(true)` or `useState(false)`.
 The checked declarations are variables, parameters, property signatures, class fields, and fields of declared objects.

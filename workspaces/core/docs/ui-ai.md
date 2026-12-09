@@ -109,4 +109,5 @@ of behavior owners. A recipe composes supported parts rather than introducing an
 
 Stories use synthetic records and explicit local interactions. They make no external requests. Voice capture, workflow
 editing, shell transport, and executable previews are outside this module. The
-[public entry](../packages/browser/elements/packages/ai/src/index.ts) and adjacent prop types define the supported API.
+[public entry](https://github.com/mechane-ai/elements/blob/main/packages/ai/src/index.ts) and adjacent prop types define
+the supported API.

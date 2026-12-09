@@ -1,7 +1,7 @@
 ---
 name: ui-content-rendering
 message: Display supplied text and files safely, preserving their identity, readable fallback, and bounded inspection.
-paths: ["packages/browser/elements/packages/content/**"]
+paths: ["packages/browser/console/src/**","packages/browser/console-views/src/**"]
 ---
 
 ## Rules
@@ -53,7 +53,8 @@ Use the AI Chat catalog to inspect a later streaming reply beside a completed he
 
 ## Local adaptations
 
-CodeBlock infers the language from its supplied filename through Pierre when the caller supplies no language. Applications supply source text and file identity; they do not maintain another language-extension map.
+`@mechane-ai/elements/content` (owned in `mechane-ai/mechane-elements-factory` / `mechane-ai/elements`) implements the
+content viewers; Console and ConsoleViews supply redacted text, file identity, and protocol-safe inputs. CodeBlock infers the language from its supplied filename through Pierre when the caller supplies no language. Applications supply source text and file identity; they do not maintain another language-extension map.
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 

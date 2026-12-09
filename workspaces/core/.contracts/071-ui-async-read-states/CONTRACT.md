@@ -1,6 +1,6 @@
 ---
 name: ui-async-read-states
-paths: ["packages/browser/console/src/**","packages/browser/console-views/src/**","packages/browser/elements/packages/feedback/src/skeleton.tsx","packages/browser/elements/packages/feedback/src/async-region.tsx","packages/browser/elements/packages/collections/src/data-table.tsx","packages/browser/elements/packages/ai/src/prompt-input.tsx","packages/browser/elements/packages/foundations/src/tokens.stylex.ts"]
+paths: ["packages/browser/console/src/**","packages/browser/console-views/src/**"]
 message: Present pending, empty, failed, and refreshing reads truthfully, without false empties, flashing loaders, or displaced content.
 ---
 
@@ -73,7 +73,8 @@ failure may keep the usable native link and its last-known name without a separa
 failure shows an unavailable label. Denied or deleted records still clear the protected label and shortcut. This
 exception does not apply to the opened record, activity, usage, or other result surfaces.
 
-Elements owns loading visibility and reveal motion in `feedback/src/async-region.tsx` and exposes the primary
+`@mechane-ai/elements` (owned in `mechane-ai/mechane-elements-factory` / `mechane-ai/elements`) owns loading visibility
+and reveal motion and exposes the primary
 `ReadView` / `ReadState<T>` (plus `mapReadState`, `combineReadStates`, and `Freshness`) API from
 `@mechane-ai/elements/feedback`; domain placeholders live beside their owners (`WorkspacePagePlaceholder` in `/layout`,
 `DataTablePlaceholder` and `DetailsPlaceholder` in `/collections`, `FieldPlaceholder` in `/feedback`,
@@ -85,7 +86,7 @@ definitions. Reserve the pending layout immediately and keep its decoration invi
 ends pending presentation as soon as it is available; neither the delay nor an unfinished placeholder fade imposes a
 minimum dwell. Failed reads and action feedback appear immediately. Cached ready content starts fully visible.
 
-`UnsafeAsyncRegion presentation="image"` (backed by `feedback/src/async-region.tsx`) is the image-loading exception.
+`UnsafeAsyncRegion presentation="image"` (from `@mechane-ai/elements/unsafe`) is the image-loading exception.
 Show its decorative placeholder immediately and reveal a newly ready image using `loading.imageRevealMs`. The delayed
 loading announcement still follows the shared deadline. Ready-at-mount and failed images remain immediate, and reduced
 motion disables the fade.

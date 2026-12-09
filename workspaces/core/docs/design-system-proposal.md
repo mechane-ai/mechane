@@ -1,8 +1,10 @@
 # Mechane design system proposal
 
-> Historical design record, November 2026. The UI SDK migration supersedes the interaction-library choices, table APIs
-> and ownership guidance below. Use the [Elements component guide](components.md), its family guides, and the
-> [package exports](../packages/browser/elements/package.json) for current implementation guidance.
+> Historical design record, November 2026. The UI SDK migration and the December 8, 2026 split of `@mechane-ai/elements`
+> to [`mechane-ai/mechane-elements-factory`](https://github.com/mechane-ai/mechane-elements-factory) (public mirror
+> [`mechane-ai/elements`](https://github.com/mechane-ai/elements)) supersede the in-repo package layout, release tags,
+> and interaction-library choices below. Use the [Elements component guide](components.md), its family guides, and the
+> [package exports](https://github.com/mechane-ai/elements/blob/main/package.json) for current implementation guidance.
 
 Status: accepted, November 3, 2026. This records the initial design and adoption decisions behind Elements by Mechane
 and its Console consumers. The later [UI expansion](ui-capability-proposal.md) supersedes the source layout and
@@ -32,10 +34,11 @@ integration. Its `layout` and `charts` modules consume tokens and controls witho
 
 The public name is **Elements by Mechane**, installed as `@mechane-ai/elements`. Its root exposes controls; `/layout`,
 `/charts`, `/tokens`, and `/styles.css` expose the other cohesive surfaces. Keep one source package in this repository
-and publish compiled ESM, declarations, and CSS with independent `elements-v` releases. Workspace consumers build the
-same source. Ordinary external React applications need no StyleX compiler. The direct `/tokens.stylex` export supports
-applications that author StyleX themes and placement styles. The
-[package README](../packages/browser/elements/README.md) owns installation and customization guidance.
+and publish compiled ESM, declarations, and CSS with independent npm releases (historically `elements-v` tags in this
+monorepo; now released from `mechane-ai/mechane-elements-factory` / `mechane-ai/elements`). Ordinary external React
+applications need no StyleX compiler. The direct `/tokens.stylex` export supports applications that author StyleX themes
+and placement styles. The [package README](https://github.com/mechane-ai/elements/blob/main/README.md) owns installation
+and customization guidance.
 
 A future `@softmax/design-system` may wrap Elements by Mechane for its own branding and compositions. Softmax
 applications would import only that adapter. This extraction makes no Softmax code or deployment changes.

@@ -1,6 +1,6 @@
 ---
 name: ui-storybook-component-checks
-paths: ["packages/browser/elements/**","packages/browser/catalog/**","packages/browser/console-views/**","packages/browser/console/src/stories/**","packages/browser/console/.storybook/**","packages/browser/console/vite.config.ts"]
+paths: ["packages/browser/catalog/**","packages/browser/console-views/**","packages/browser/console/src/stories/**","packages/browser/console/.storybook/**","packages/browser/console/vite.config.ts"]
 message: Give every public component synthetic stories of its meaningful states and assert only consequential owned interactions.
 ---
 
@@ -34,10 +34,10 @@ Inspect changed stories in every supported theme, at a narrow viewport, and with
 
 ## Local adaptations
 
-Elements owns its component catalog and discovers colocated stories under its internal families. Console owns a
-separate catalog for application screen examples. Both use the same React and StyleX settings as their builds.
-Neither catalog imports the other application or its global stylesheet.
-The private `@mechane/catalog` development package owns their shared runner, theme controls, and StyleX plugin settings.
+`@mechane-ai/elements` owns its component catalog in its standalone repository (`mechane-ai/mechane-elements-factory` /
+`mechane-ai/elements`). Console owns a separate catalog here for application screen examples, using the same React and
+StyleX settings as its build.
+The private `@mechane/catalog` development package owns Console's shared runner, theme controls, and StyleX plugin settings.
 It accepts catalog inputs and imports no Elements or application code. Production modules may not import this package.
 Stories are maintained developer documentation with fixed synthetic inputs. Their fixtures are limited to the states
 they explain; extra browser probes and their fixtures remain disposable development evidence.
@@ -56,7 +56,7 @@ catalog default. A future retained play must be selected explicitly.
 The repository keeps its one runtime smoke suite, no unit suite, and no mocks of Mechane product code.
 For automated UI checks, static AST grammar (`mechane-elements-check`) and synchronous JSDOM verification
 (`verifyMechaneDocument`) are the default local and CI gates under
-[010-verification-budget](../../../.contracts/010-verification-budget/CONTRACT.md). Playwright and Chromium checks
+[010-verification-budget](../../../../.contracts/010-verification-budget/CONTRACT.md). Playwright and Chromium checks
 are strictly optional and manual/release-only, and require justifying why AST and JSDOM verification cannot catch the
 target regression.
 Storybook's accessibility addon supports inspection without making every story a test.

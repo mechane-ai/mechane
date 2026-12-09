@@ -73,7 +73,7 @@ camelCase for ordinary functions and values, and UPPER_CASE for fixed shared con
 names; chart source alone allows `x` and `y` as coordinate bindings. The generic-parameter allowance remains explicit.
 
 React terms such as `props`, `ref`, and `ComponentProps`, and native, StyleX, and chart property names retain their
-established meanings. The server abbreviation blacklist is not expanded into Elements or TSX by this adoption.
+established meanings. The server abbreviation blacklist is not expanded into browser TSX by this adoption.
 The browser checks replace the blanket identifier-length exemption without importing the server's Effect dialect.
 The json-render wire fields `props` and `spec` keep their upstream spelling in the shared presentation catalog.
 

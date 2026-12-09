@@ -1,6 +1,6 @@
 ---
 name: ui-keyboard-shortcuts
-paths: ["packages/browser/elements/packages/navigation/src/commands/**","packages/browser/elements/packages/ai/src/prompt-input*"]
+paths: ["packages/browser/console/src/**","packages/browser/console-views/src/**"]
 message: Register each keyboard command with its action owner, in the narrowest scope, without overriding typing or native keys.
 ---
 
@@ -45,7 +45,8 @@ Review new bindings for scope, activation conditions, repeat handling, conflicts
 
 ## Local adaptations
 
-The shared mechanism is implemented through UI SDK. It rejects editable targets and bindings outside an open overlay before consuming the key. A control inside that overlay keeps its native dismissal and focus behavior. Applications supply commands and own their eligibility;
+The shared command mechanism lives in `@mechane-ai/elements/navigation` (`mechane-ai/mechane-elements-factory` /
+`mechane-ai/elements`) and is implemented through UI SDK. It rejects editable targets and bindings outside an open overlay before consuming the key. A control inside that overlay keeps its native dismissal and focus behavior. Applications supply commands and own their eligibility;
 presentation code may bind those supplied commands but must not define business actions or their permission rules.
 UI SDK and native elements continue to own menu navigation, control activation, and overlay focus.
 

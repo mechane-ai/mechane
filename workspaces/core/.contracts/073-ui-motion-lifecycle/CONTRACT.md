@@ -1,6 +1,6 @@
 ---
 name: ui-motion-lifecycle
-paths: ["packages/browser/elements/packages/**/src/**"]
+paths: ["packages/browser/console/src/**","packages/browser/console-views/src/**"]
 message: Keep animation interruptible, reduced-motion aware, pausable, paused when unseen, and released on removal.
 ---
 
@@ -39,7 +39,8 @@ For a positioned overlay, confirm animation does not change its anchor or collis
 ## Local adaptations
 
 Apply these requirements to implemented components that animate. Static components need no animation machinery.
-Use shared motion tokens and named reduced-motion conditions from `ui/tokens`.
+Use shared motion tokens and named reduced-motion conditions from `@mechane-ai/elements/tokens.stylex` and
+`@mechane-ai/elements/constants.stylex`.
 UI SDK owns overlay positioning and focus; the component owns any decorative transition it adds.
 
 Keep high-frequency controls, tab selection, tooltips, and data refreshes immediate. Dialogs use a short opacity and

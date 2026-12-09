@@ -1,7 +1,7 @@
 ---
 name: ui-teaching-layers
 message: Teach from one lesson store, one clock and the plot kernel; authors describe states, never animations.
-paths: ["packages/browser/elements/packages/teaching/**"]
+paths: ["packages/browser/console-views/src/**","packages/browser/console/src/**"]
 ---
 
 ## Rules
@@ -64,7 +64,9 @@ internal file.
 
 ## Local adaptations
 
-`teaching/src/time/clock.ts` owns the only frame loop. `Playback` and `Scene` read it through `onFrame`.
+`@mechane-ai/elements` teaching layers (`/lesson`, `/scene`, `/article`, `/mdx`) live in
+`mechane-ai/mechane-elements-factory` (`mechane-ai/elements`) and are consumed from npm. Upstream,
+`teaching/src/time/clock.ts` owns the only frame loop, and `Playback` and `Scene` read it through `onFrame`.
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 

@@ -36,26 +36,27 @@ Kits compose these into pages. See [kits](#kits).
 
 The public types and synthetic catalog examples are beside each implementation. Start from a family entry:
 
-- [Cartesian](../packages/browser/elements/packages/charts/src/cartesian/index.ts),
-  [Trend](../packages/browser/elements/packages/charts/src/trend/index.ts),
-  [Comparison](../packages/browser/elements/packages/charts/src/comparison/index.ts) and
-  [Distribution](../packages/browser/elements/packages/charts/src/distribution/index.ts).
-- [Relationship](../packages/browser/elements/packages/charts/src/relationship/index.ts),
-  [Matrix](../packages/browser/elements/packages/charts/src/matrix/index.ts) and
-  [Graph](../packages/browser/elements/packages/charts/src/graph/index.ts).
-- [Hierarchy](../packages/browser/elements/packages/charts/src/hierarchy/index.ts),
-  [Timeline](../packages/browser/elements/packages/charts/src/timeline/index.ts),
-  [Text](../packages/browser/elements/packages/charts/src/text/index.ts),
-  [Image](../packages/browser/elements/packages/charts/src/image/index.ts) and
-  [Cells](../packages/browser/elements/packages/charts/src/cells/index.ts).
-- [Transforms](../packages/browser/elements/packages/charts/src/transforms/index.ts).
+- [Cartesian](https://github.com/mechane-ai/elements/blob/main/packages/charts/src/cartesian/index.ts),
+  [Trend](https://github.com/mechane-ai/elements/blob/main/packages/charts/src/trend/index.ts),
+  [Comparison](https://github.com/mechane-ai/elements/blob/main/packages/charts/src/comparison/index.ts) and
+  [Distribution](https://github.com/mechane-ai/elements/blob/main/packages/charts/src/distribution/index.ts).
+- [Relationship](https://github.com/mechane-ai/elements/blob/main/packages/charts/src/relationship/index.ts),
+  [Matrix](https://github.com/mechane-ai/elements/blob/main/packages/charts/src/matrix/index.ts) and
+  [Graph](https://github.com/mechane-ai/elements/blob/main/packages/charts/src/graph/index.ts).
+- [Hierarchy](https://github.com/mechane-ai/elements/blob/main/packages/charts/src/hierarchy/index.ts),
+  [Timeline](https://github.com/mechane-ai/elements/blob/main/packages/charts/src/timeline/index.ts),
+  [Text](https://github.com/mechane-ai/elements/blob/main/packages/charts/src/text/index.ts),
+  [Image](https://github.com/mechane-ai/elements/blob/main/packages/charts/src/image/index.ts) and
+  [Cells](https://github.com/mechane-ai/elements/blob/main/packages/charts/src/cells/index.ts).
+- [Transforms](https://github.com/mechane-ai/elements/blob/main/packages/charts/src/transforms/index.ts).
 
 ## Choose a chart
 
 This section is the library's own `chartGuide`, written out: one entry per registered chart, 50 in all, grouped by
 family. Each family is the import entry `@mechane-ai/elements/charts/<family>`. The guide's `question` is what the chart
 shows and its `use` is when to choose it. Its `avoid` names the chart to use instead, and the
-[chart guide skill](../packages/browser/elements/skills/use-elements/references/charts.md) lists it too.
+[chart guide skill](https://github.com/mechane-ai/elements/blob/main/skills/use-elements/references/charts.md) lists it
+too.
 
 `chartGuide` is exported from `@mechane-ai/elements/charts/figure`, so an agent can read the same guidance at run time.
 Each entry also carries a small valid `example` figure spec. `figureCharts` lists the registered names and families.
@@ -193,8 +194,8 @@ parts. It does not make another scale, tick, axis or path. Add to the kernel onl
 | `spec/*`                                                                  | `FigureSpec`, the registry of chart names, `validateFigureSpec`, `Figure`, `describeFigure`, the chart guide and the wall story.      |
 
 The kernel is public as `/charts/plot` for a chart the library lacks. `CurveChart` in
-[`trend/curve-chart.tsx`](../packages/browser/elements/packages/charts/src/trend/curve-chart.tsx) is the reference for
-how the parts fit together.
+[`trend/curve-chart.tsx`](https://github.com/mechane-ai/elements/blob/main/packages/charts/src/trend/curve-chart.tsx) is
+the reference for how the parts fit together.
 
 ## Add a chart
 
@@ -252,8 +253,8 @@ period summary stays steady while the inspector shows an individual observation.
 
 Supply scoped controls through `report.actions` with explicit `density="compact"`. Charts add no default data-dialog
 control. Popup options and dialog contents keep standard density. The
-[Report captions examples](../packages/browser/elements/packages/charts/src/chart-frame.stories.tsx) show local
-controls, matching loading geometry, and long labels at narrow widths. The
+[Report captions examples](https://github.com/mechane-ai/elements/blob/main/packages/charts/src/chart-frame.stories.tsx)
+show local controls, matching loading geometry, and long labels at narrow widths. The
 [geometry guide](visual-system.md#geometry-and-alignment) owns caption and control sizing.
 
 Use the ordinary chart inside a region that already owns its grouping, such as an inspector or composed message. Every
@@ -439,8 +440,10 @@ Use a table when precise comparison matters more than shape. No component fetche
 ## Statistics
 
 A chart draws what it is given. Binning, density estimates, quantiles, fits, smoothing, ranking and sampling are named
-functions in [`charts/src/transforms`](../packages/browser/elements/packages/charts/src/transforms/index.ts), public as
-`@mechane-ai/elements/charts/transforms`. The application calls them and names each step in the figure's `transforms`.
+functions in
+[`charts/src/transforms`](https://github.com/mechane-ai/elements/blob/main/packages/charts/src/transforms/index.ts),
+public as `@mechane-ai/elements/charts/transforms`. The application calls them and names each step in the figure's
+`transforms`.
 
 - A transform that can reject its input returns `{ kind: 'ok', ... }` or `{ kind: 'invalid', message }`.
 - Each has a `describe...` function that writes its footnote, such as `describeBoxSummary`, so the method is stated in
@@ -464,8 +467,8 @@ React content. `@mechane-ai/elements/charts/figure` exports:
 - `figureCharts`, the name and family of every registered chart, and `chartGuide`, described in
   [choose a chart](#choose-a-chart).
 
-The [package README](../packages/browser/elements/README.md#describe-a-figure-as-json) shows a spec with the text
-`describeFigure` returns for it. Each chart still checks its own values.
+The [package README](https://github.com/mechane-ai/elements/blob/main/README.md#describe-a-figure-as-json) shows a spec
+with the text `describeFigure` returns for it. Each chart still checks its own values.
 
 ## Kits
 
@@ -493,8 +496,9 @@ Give each thing one hue with a `ToneScope`. A record's own `tone` wins over the 
 identity across filters. Never hard-code a color: use `chartToneColors`, `chartToneOutlines` and the tokens. Use
 `ChartSeriesMarker` beside a label in a legend or related table row. Use `Meter layout="inline"` from `/feedback` for a
 caller-formatted bounded value in a numeric table cell. The
-[marker examples](../packages/browser/elements/packages/charts/src/chart-series-marker.stories.tsx) and
-[measurement examples](../packages/browser/elements/packages/feedback/src/feedback.stories.tsx) show these roles.
+[marker examples](https://github.com/mechane-ai/elements/blob/main/packages/charts/src/chart-series-marker.stories.tsx)
+and [measurement examples](https://github.com/mechane-ai/elements/blob/main/packages/feedback/src/feedback.stories.tsx)
+show these roles.
 
 Charts keep their exact-value alternatives static. Use arrow keys in a plot to inspect observations and Enter to select.
 Matrix and graph alternatives retain cell states and relationships. A visible breakdown table is supplied by the

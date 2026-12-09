@@ -60,11 +60,11 @@ label. Format that label in the application with an explicit locale and time zon
 caller already knows. Trace infers no timing, execution, nesting or causal meaning. Use `Waterfall` for measured
 intervals and a plain list for records without status evidence.
 
-The source families are [overlays](../packages/browser/elements/packages/overlays/src/popover.tsx),
-[disclosure](../packages/browser/elements/packages/core/src/disclosure.tsx),
-[feedback](../packages/browser/elements/packages/feedback/src/progress.tsx), and
-[trace](../packages/browser/elements/packages/content/src/trace.tsx). Storybook builds those same implementations from
-synthetic inputs without application providers or live services.
+The source families are [overlays](https://github.com/mechane-ai/elements/blob/main/packages/overlays/src/popover.tsx),
+[disclosure](https://github.com/mechane-ai/elements/blob/main/packages/core/src/disclosure.tsx),
+[feedback](https://github.com/mechane-ai/elements/blob/main/packages/feedback/src/progress.tsx), and
+[trace](https://github.com/mechane-ai/elements/blob/main/packages/content/src/trace.tsx). Storybook builds those same
+implementations from synthetic inputs without application providers or live services.
 
 Use `toast.error({ title: 'Could not save', id: 'save-record', action: { label: 'Retry', onClick: retry } })` for an
 actionable outcome. The same object form applies to success, info and warning. Loading requires a stable ID; dismiss

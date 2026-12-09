@@ -1,7 +1,7 @@
 ---
 name: ui-stylex-composition
 message: Preserve control composition and token imports through the production StyleX compiler.
-paths: ["packages/browser/elements/**","packages/browser/catalog/src/stylex-*.ts","packages/browser/console/vite.config.ts","packages/browser/console/.storybook/**"]
+paths: ["packages/browser/catalog/src/stylex-*.ts","packages/browser/console/vite.config.ts","packages/browser/console/.storybook/**","packages/browser/console/src/**","packages/browser/console-views/src/**"]
 ---
 
 ## Rules

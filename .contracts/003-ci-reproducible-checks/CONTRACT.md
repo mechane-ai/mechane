@@ -49,8 +49,8 @@ runtime artifacts; `mise run check:fast` selects affected behavior; `mise run ch
 Automatic Check selects the source checks described in
 [Check trust](../004-ci-check-trust/CONTRACT.md). Full local `check:static` and candidate acceptance retain complete
 lint, Knip and duplicate detection. The public candidate checks the exact source in parallel with its build.
-The Elements production build and provider checks run through their local
-commands and release qualification. The separate public candidate workflow builds after
+The provider checks run through their local commands and release qualification; `@mechane-ai/elements` builds and
+releases from its standalone repository (`mechane-ai/mechane-elements-factory` / `mechane-ai/elements`). The separate public candidate workflow builds after
 the checked publisher assigns a runtime version, or when an operator selects a source commit. Runtime publication
 requires the canonical acceptance of the candidate's exact built artifacts.
 The root `mise.toml` pins Node, pnpm, Bun, Go, OpenTofu, celld, Tenet, ev-grep, ShellCheck and actionlint.
@@ -61,7 +61,7 @@ tools with lifecycle scripts disabled. `mise.toml` does not repeat package depen
 Repository-local `activate_aggressive = true` keeps those pinned executables ahead of inherited system tools in task shells and subprocesses. The public exporter preserves and requires that setting; resolving a pinned binary for a direct `mise exec` call alone does not qualify nested commands.
 The pins check of `mise -C workspaces/core run checks` fails when the bootstrap's `mise_version`, the workspace manifest's `packageManager`, the sandbox image's Node release, or the local supervisor's expected celld version differs from `mise.toml`.
 `mise run check` runs contract validation, formatting, actionlint, ShellCheck, type checks, `rules:check` with the registry's files and ast-grep examples, oxlint, ast-grep, Knip in both modes, jscpd, and the owned checks with their dependency-cruiser graph and rule examples.
-The same graph builds the production Worker, Console and Elements assets, the compiled CLI, and the sandbox guest. It checks the command reference, runs Go provider checks and OpenTofu validation, then drives that Worker through the retained smoke suite against celld, verified-TLS local Postgres, real containers, and deterministic external-service fixtures. The application and environment hosts load the same Worker artifact with their declared bindings.
+The same graph builds the production Worker, Console assets (consuming published `@mechane-ai/elements` from npm), the compiled CLI, and the sandbox guest. It checks the command reference, runs Go provider checks and OpenTofu validation, then drives that Worker through the retained smoke suite against celld, verified-TLS local Postgres, real containers, and deterministic external-service fixtures. The application and environment hosts load the same Worker artifact with their declared bindings.
 Its existing `fingerprint` task checks every role's bundle using the Worker's platform modules and resolution conditions.
 `mise run check:fast` is the inner loop and never the publication gate. It runs changed static checks, then selects
 affected smoke and infrastructure targets from each target's successful result. Reuse requires the same target
@@ -79,8 +79,7 @@ The check needs a local container engine and package, tool and fixture-image dow
 
 Runtime candidate acceptance runs full static checks, infrastructure validation, shipped-format checks and the
 required artifact scenarios against exact built bytes. The release profile covers browser and product documentation changes from an
-immutable released ancestor with the same guest inputs. An Elements version bump can use that profile if the rest of
-its manifest is unchanged. Other changes and unknown ancestry also run extended compute scenarios. Full local acceptance and explicit full qualification dispatch run the entire
+immutable released ancestor with the same guest inputs. Other changes and unknown ancestry also run extended compute scenarios. Full local acceptance and explicit full qualification dispatch run the entire
 retained catalog, including browser flows. The qualification binds the coverage profile and executed guarantees to
 the selected source, artifact inventory, installation, inputs, and actual reports. Hosted-only guarantees require
 their declared provider target. The public workflow runs source checks alongside the build and retains the completed

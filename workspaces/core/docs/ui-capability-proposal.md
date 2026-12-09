@@ -1,8 +1,11 @@
 # Elements by Mechane capability proposal
 
-> Historical design record, November 2026. The UI SDK migration supersedes the interaction-library choices, table APIs
-> and ownership guidance below. Use the [Elements component guide](components.md), its family guides, and the
-> [package exports](../packages/browser/elements/package.json) for current implementation guidance.
+> Historical design record, November 2026. The UI SDK migration and the December 8, 2026 split of `@mechane-ai/elements`
+> to `mechane-ai/mechane-elements-factory` (public mirror
+> [`mechane-ai/elements`](https://github.com/mechane-ai/elements)) supersede the interaction-library choices, table
+> APIs, and in-repo ownership guidance below. Use the [Elements component guide](components.md), its family guides, and
+> the [package exports](https://github.com/mechane-ai/elements/blob/main/package.json) for current implementation
+> guidance.
 
 Status: accepted November 3, 2026. Scott requested the full expansion with one published package and internal modules.
 The [component guide](components.md), family guides, and package exports describe the implemented API. This document

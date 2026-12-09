@@ -1,6 +1,6 @@
 ---
 name: ui-presentation-boundaries
-paths: ["packages/browser/elements/**"]
+paths: ["packages/browser/console/**","packages/browser/console-views/**"]
 message: Render supplied data and report intent; leave requests, routing, identity, and domain decisions to applications.
 ---
 
@@ -37,9 +37,11 @@ Review changed presentation event handlers and lifecycle code for requests, pers
 
 ## Local adaptations
 
-This contract governs one published package, `@mechane-ai/elements`. Its fifteen families live under
-`elements/packages`, with one manifest, version, build, and stylesheet. `console-views` may use Mechane records and
-domain formatting under contract 113. A resource view does not need a duplicate type for each shared API record.
+`@mechane-ai/elements` lives in its standalone repository (`mechane-ai/mechane-elements-factory`, public mirror
+`mechane-ai/elements`) and is consumed here from npm. Its fifteen families share one manifest, version, build, and
+stylesheet upstream; `console` and `console-views` compose its public entries instead of importing UI SDK internals
+directly. `console-views` may use Mechane records and domain formatting under contract 113. A resource view does not
+need a duplicate type for each shared API record.
 
 The family graph permits these dependencies:
 

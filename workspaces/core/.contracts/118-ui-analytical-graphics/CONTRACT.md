@@ -1,7 +1,7 @@
 ---
 name: ui-analytical-graphics
 message: Render supplied analytical evidence with explicit units, domains, missing values, and inspectable records.
-paths: ["packages/browser/elements/packages/charts/**"]
+paths: ["packages/browser/console-views/src/**","packages/browser/console/src/**"]
 ---
 
 ## Rules
@@ -93,6 +93,9 @@ TimeSeriesChartPlaceholder accept known labels and dimensions without invented o
 responsive legend and plot footprint aligned with the loaded chart; the enclosing async region owns announcements.
 When bar-series identity is unknown during the initial read, reserve a neutral responsive legend skeleton.
 Keep placeholder slots inert and unlabeled; known series use their actual labels and layout.
+
+The `@mechane-ai/elements/charts` implementation lives in `mechane-ai/mechane-elements-factory` (`mechane-ai/elements`);
+Console and ConsoleViews follow these input and formatting rules when consuming published chart components.
 
 Inspect a spike by pointer, keyboard and touch at desktop and phone widths. Confirm that inspection preserves the
 controlled selection, activation changes the linked breakdown, Escape dismisses details while preserving plot focus, and the accessible alternative retains exact values. Compare the displayed components with the inputs and check that hovering never fetches data.

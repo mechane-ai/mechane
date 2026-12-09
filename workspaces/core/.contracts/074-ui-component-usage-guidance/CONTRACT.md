@@ -1,6 +1,6 @@
 ---
 name: ui-component-usage-guidance
-paths: ["packages/browser/elements/**","packages/browser/console-views/**","packages/browser/console/.storybook/**"]
+paths: ["packages/browser/console/**","packages/browser/console-views/**"]
 message: Document each public component's purpose, use, alternatives, and status beside its source, and generate the catalog from it.
 ---
 
@@ -99,13 +99,10 @@ component owns width, spacing, scrolling and state retention? Document legitimat
 Compare the same composition at narrow and desktop widths with long text, both themes and coarse-pointer targets.
 Keep alignment guides in catalog examples, not a production layout API or a parallel component registry.
 
-The `ui-chart-caption-role` ast-grep rule rejects `SectionHeading` imports and namespace use in the shared chart frame
-and private heading. Its examples cover direct imports, aliases and namespace markup. This narrow syntax check does
-not establish density, inset ownership or rendered wrapping; review those properties in the compositions above.
-
 Colocated stories, source guidance, and package documentation describe implemented public components.
 A component family may document its public parts in one story file. Supported means that the component is part of
-the published `@mechane-ai/elements` API, with reviewed behavior, exported types, examples, and maintained guidance.
+the published `@mechane-ai/elements` API (maintained in `mechane-ai/mechane-elements-factory` / `mechane-ai/elements`),
+with reviewed behavior, exported types, examples, and maintained guidance.
 Console adoption is useful integration evidence, not a prerequisite for supporting a generic library component.
 The current library families inherit the `supported` tag from the Storybook preview; Foundations defines its promise
 once for the package release. Application-only Screens opt out. This inherited source metadata fulfills each family's

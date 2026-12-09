@@ -65,16 +65,14 @@ Use a forward-only cutover when an authorized change replaces an execution owner
 history, pending input, credentials, workspace files, checkpoint failures, and uncertain receipts. An application-only
 update does not require repeating a completed engine migration.
 
-1. Fence affected admission and record current policy. Quiesce actors through the authenticated
-   [maintenance operation](../packages/shared/protocol/src/operations/mechs/maintenance.schemas.ts), then reconcile
-   in-flight effects under their existing identities.
+1. Fence affected admission and record current policy. Quiesce actors through authenticated maintenance controls, then
+   reconcile in-flight effects under their existing identities.
 2. Before physical guest replacement, complete the fresh file drain, provider retirement, and capacity release described
    under [stopping](#stopping). Keep required callbacks serving until retirement is confirmed.
 3. Positively retire superseded writers before a narrowing migration. Preserve the database backup and required key
    versions. Run only the controlled database commands the actual schema requires, with separate migration authority.
-4. Import history only when retained data needs conversion. Use the owning
-   [import guide](../packages/worker/server/src/import/README.md), its reviewed source digest, and retirement evidence.
-   Imported events remain evidence; they cannot replay effects, activate an agent, or clear maintenance holds.
+4. Import history only when retained data needs conversion, recording its reviewed source digest and retirement
+   evidence. Imported events remain evidence; they cannot replay effects, activate an agent, or clear maintenance holds.
 5. Verify migrated and unchanged records through authenticated product reads. Preserve namespace, bucket, database, and
    resource identities. Restore exact saved policies deliberately and activate one execution owner.
 

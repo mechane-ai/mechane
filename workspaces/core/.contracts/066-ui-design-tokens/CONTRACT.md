@@ -47,10 +47,11 @@ Run the repository's lint from the repository root and confirm that it reports a
 
 ## Local adaptations
 
-Shared variable roles live in `packages/browser/elements/packages/foundations/src/tokens.stylex.ts`.
-Literal conditions and constants live beside them in `constants.stylex.ts`; both are defining StyleX modules.
+Shared variable roles are imported from `@mechane-ai/elements/tokens.stylex` (defined in
+`mechane-ai/mechane-elements-factory` / `mechane-ai/elements`).
+Literal conditions and constants live beside them in `@mechane-ai/elements/constants.stylex`; both are defining StyleX modules.
 The foundation's `pageGeometry` owns page insets, toolbar height, and section gaps for layout and collections.
-Keep those families independent; neither imports the other to obtain shared geometry. Other shell measurements belong to `elements/layout`.
+Keep those families independent; neither imports the other to obtain shared geometry. Other shell measurements belong to `@mechane-ai/elements/layout`.
 The supported themes are light and dark. Apply the chosen theme to the document root with `ThemeProvider` or `themeProps`
 from `@mechane-ai/elements/theme` so portaled content inherits it.
 Text uses the declared `textContrast` and `largeTextContrast` ratios against its actual
@@ -92,14 +93,8 @@ The visual-token rules run separately over TypeScript and TSX. In browser StyleX
 they reject raw colors, font sizes and weights, nonzero gaps, padding and margins, radii, shadows, and transition values.
 Keep token definitions outside component style creation. Zero resets and reduced-motion timing remain valid.
 The canonical clipped, one-pixel, absolutely positioned accessibility recipe retains its negative one-pixel margin.
-The TypeScript visual-token matcher and TSX control-geometry matcher each own their generated parser companion.
+The TypeScript visual-token matcher owns its generated parser companion.
 The language-specific style-scope utilities distinguish StyleX calls from JSX inline attributes.
-
-The control-geometry rules reject raw height and block-size values in named ordinary control recipes in actions,
-forms, shared control styles, and placeholders. Chart coordinates, measured widths, viewport sizing, glyphs,
-pseudo-elements, and content-sized textareas retain their geometry. Express related measured dimensions once;
-for example, derive a switch thumb's travel from its track and thumb dimensions. Review opaque expressions and styles
-outside these syntax patterns against the same ownership boundary.
 
 The Console and ConsoleViews control-override rule resolves named Elements imports and aliases. It rejects explicit
 `className`, `style`, and `stylex.props` spreads on the listed controls and control parts. Use supported variants and

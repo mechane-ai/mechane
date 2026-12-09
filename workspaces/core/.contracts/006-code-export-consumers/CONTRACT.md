@@ -37,18 +37,11 @@ Knip's Vite plugin discovers the Console's configuration, while its registered b
 files. It follows their actual imports to check build dependencies; the Worker license dependency is not ignored.
 The helpers remain outside the production application entry set.
 
-Within the published `@mechane-ai/elements` library, each manifest subpath is a public module boundary. Its documented,
-implemented exports are supported APIs for npm consumers. They need not also be used by Mechane's Console.
-This replaces the upstream requirement for a named external consumer on each such entry-point export. It does not
-permit speculative declarations: each supported family needs complete behavior, types, guidance, and synthetic
-catalog examples under contracts 074 and 075. Review the manifest and its named exports as the support commitment.
+`@mechane-ai/elements` lives in its standalone repository (`mechane-ai/mechane-elements-factory`, public mirror
+`mechane-ai/elements`) and is consumed here from npm rather than checked as a workspace package. Every workspace member
+here retains the ordinary consumer requirement.
 
-Knip disables `includeEntryExports` only for `@mechane-ai/elements`. It still checks the package's private exports,
-unreachable files, and unused dependencies. Internal area-to-area imports count as production use but do not justify
-publishing their private helpers. Every other member retains the ordinary consumer requirement.
-
-`mise -C workspaces/core run knip` runs `knip` and then `knip --production` with `includeEntryExports`, except for the
-published UI boundary above. Production files carry `!` in `knip.jsonc`, and every member's files carry it, the smoke's
+`mise -C workspaces/core run knip` runs single-pass `knip` with `includeEntryExports`. Production files carry `!` in `knip.jsonc`, and every member's files carry it, the smoke's
 and its support's among them, so the production run checks them too.
 Knip's Wrangler plugin reads `main` from the single application Worker's Wrangler configuration, and its mise plugin reads the binaries that the tasks in `mise.toml` run.
 The ignore entries, each with its reason in `knip.jsonc`, are `cloudflare`, the Workers runtime's own module; `@swc/core`, which dependency-cruiser loads; and the file `.dependency-cruiser.cjs`, which the checks program loads through dependency-cruiser's API from the root, which holds no source.

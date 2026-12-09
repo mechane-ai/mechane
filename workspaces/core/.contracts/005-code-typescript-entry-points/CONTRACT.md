@@ -46,11 +46,11 @@ The application Worker's `packages/worker/server/src/main.ts` exports its native
 MechObject, SandboxObject, and EgressGateway. Cloudflare loads those exports by their declared binding names.
 Node CLI, local supervisor, build, and controlled database commands retain their executable entries. Runtime-required
 exports do not authorize application initialization in ordinary library modules.
-Deviation (ST-09): an entry point is only a file a package manifest's exports map lists, such as a library's `src/index.ts`
-or Elements by Mechane's `packages/layout/src/index.ts`. Each entry re-exports names from their declaring files. Other folders have no
+Deviation (ST-09): an entry point is only a file a package manifest's exports map lists, such as a library's `src/index.ts`.
+Each entry re-exports names from their declaring files. Other folders have no
 forwarding index. The folders that only live release verification runs keep their `index.ts` until that smoke covers them.
-The StyleX definition module exported as `@mechane-ai/elements/tokens.stylex` uses the compiler-required exception above.
-It declares the tokens in that module and needs no forwarding `index.ts`; contract 114 owns compiler resolution.
+Consumed StyleX definition modules such as `@mechane-ai/elements/tokens.stylex` use the compiler-required exception
+above; contract 114 owns compiler resolution.
 Framework-generated browser files keep the authored-source exception declared in contract 113.
 
 The Worker's listed imports from `licenses/` include only legal comments, preserving the required attribution and license text in every deployed bundle without runtime code.

@@ -8,8 +8,8 @@ paths: [".contracts/**", "workspaces/core/.contracts/**", "workspaces/core/packa
 
 Hold every verification tier to a hard wall-clock latency budget:
 
-- Local inner loop (`mise run check:ui`, `mise run check:quick`): at most 5 seconds. It runs zero Playwright or Chromium processes, zero Docker or celld services, and zero full-repo type-aware linting.
-- Pull request CI: at most 45 seconds for browser-scoped changes and at most 90 seconds for full static checks.
+- Local inner loop (`mise run check:ui`, `mise run check:quick`): at most 5 seconds. `mise run check:ui` runs `oxfmt`, incremental browser `tsc`, AST `oxlint`, and `mechane-elements-check` (installed from the npm `@mechane-ai/elements` package) on `packages/browser/console` and `packages/browser/console-views`. It runs zero Playwright or Chromium processes, zero Docker or celld services, and zero full-repo type-aware linting.
+- Pull request CI: at most 45 seconds for browser-scoped changes and at most 90 seconds for full static checks (`MECHANE_BASE_BRANCH=origin/main mise run check:static` runs in ~12 seconds locally).
 - Heavy runtime and browser-engine qualification (celld, Postgres, containers, Playwright Chromium) belongs only to explicit release or candidate acceptance, never to the inner development loop.
 
 Apply a strict rule admission gate before adding or retaining any automated lint rule:
@@ -21,9 +21,9 @@ Apply a strict rule admission gate before adding or retaining any automated lint
 
 Follow the UI verification pyramid:
 
-- Static AST grammar (`mechane-elements-check`) and synchronous JSDOM verification (`verifyMechaneDocument`) are the default automated UI gates for both local iteration and CI.
+- Static AST grammar (`mechane-elements-check`, provided by the npm `@mechane-ai/elements` package from `mechane-ai/mechane-elements-factory` / `mechane-ai/elements`) and synchronous JSDOM verification (`verifyMechaneDocument`) are the default automated UI gates for both local iteration and CI.
 - Playwright and Chromium tests are strictly optional and release-only. Adding or triggering a Playwright check requires documenting why static AST checks and JSDOM verification cannot detect the target regression.
-- Changes confined to `packages/browser/elements/**` must not trigger Console runtime smoke targets (`smoke:console`) or backend native test suites.
+- Browser-only changes (`packages/browser/**`) must not trigger Console runtime smoke targets (`smoke:console`) or backend native test suites in PR CI. `@mechane-ai/elements` itself lives and verifies in `mechane-ai/mechane-elements-factory` / `mechane-ai/elements`.
 
 Maintain contract restraint:
 

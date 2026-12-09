@@ -20,11 +20,11 @@ replacing the choices never selects a different supplied value.
 <SelectControl label="Dataset" items={datasets} value={dataset} onValueChange={setDataset} />
 ```
 
-The complete [select examples](../packages/browser/elements/packages/forms/src/select.stories.tsx) show labeled forms,
-disabled options, empty selection, changing options and compact density. Use `Combobox` for searchable, rich, or large
-option sets; compound `UnsafeSelect` lives in `@mechane-ai/elements/unsafe` for rare custom-trigger escape hatches.
-Single-line `FieldPlaceholder` is exported from `@mechane-ai/elements/feedback` to reserve field geometry during cold
-reads. Density changes the trigger; popup options retain standard targets.
+The complete [select examples](https://github.com/mechane-ai/elements/blob/main/packages/forms/src/select.stories.tsx)
+show labeled forms, disabled options, empty selection, changing options and compact density. Use `Combobox` for
+searchable, rich, or large option sets; compound `UnsafeSelect` lives in `@mechane-ai/elements/unsafe` for rare
+custom-trigger escape hatches. Single-line `FieldPlaceholder` is exported from `@mechane-ai/elements/feedback` to
+reserve field geometry during cold reads. Density changes the trigger; popup options retain standard targets.
 
 `Combobox` adds search to a finite option domain. Its single and multiple modes keep the selected record type in
 callbacks. Object values need stable identity and label/value conversion. Render options as named `Combobox.Item`
@@ -46,10 +46,11 @@ limits.
 `isSensitive` for credentials or private drafts. These controls keep native editing and omit the private field from SDK
 inspection. Password inputs use this behavior automatically.
 
-The [selection stories](../packages/browser/elements/packages/forms/src/selection.stories.tsx),
-[searchable selection stories](../packages/browser/elements/packages/forms/src/combobox.stories.tsx), and
-[composed form stories](../packages/browser/elements/packages/forms/src/form-controls.stories.tsx) show the maintained
-APIs. They use synthetic values and perform no requests.
+The [selection stories](https://github.com/mechane-ai/elements/blob/main/packages/forms/src/selection.stories.tsx),
+[searchable selection stories](https://github.com/mechane-ai/elements/blob/main/packages/forms/src/combobox.stories.tsx),
+and
+[composed form stories](https://github.com/mechane-ai/elements/blob/main/packages/forms/src/form-controls.stories.tsx)
+show the maintained APIs. They use synthetic values and perform no requests.
 
 ## Dates and reporting periods
 
@@ -82,14 +83,15 @@ The same entry exports `parseCalendarDate`, `parseCalendarMonth`, `serializeCale
 Gregorian years 1–9999. Arithmetic requires integer offsets and returns a new calendar value. Day arithmetic crosses
 calendar boundaries independently of daylight-saving changes; month arithmetic operates on a month without day clamping.
 These helpers read no clock or reporting time zone. The application retains its presets, coverage limits and conversion
-to API timestamps or exclusive bounds. Their [source](../packages/browser/elements/packages/forms/src/dates/civil.ts)
-owns the supported signatures.
+to API timestamps or exclusive bounds. Their
+[source](https://github.com/mechane-ai/elements/blob/main/packages/forms/src/dates/civil.ts) owns the supported
+signatures.
 
 Type values in the labeled fields or choose them from the calendar. Month selection uses a twelve-month grid with arrow
 keys, Home/End and Page Up/Down. Choose compact density only for a scoped report trigger; popup fields, calendar targets
 and actions keep their standard density. The
-[date stories](../packages/browser/elements/packages/forms/src/dates/calendar.stories.tsx) show the family, bounds,
-validation, committed values and required periods.
+[date stories](https://github.com/mechane-ai/elements/blob/main/packages/forms/src/dates/calendar.stories.tsx) show the
+family, bounds, validation, committed values and required periods.
 
 ## Color scheme
 

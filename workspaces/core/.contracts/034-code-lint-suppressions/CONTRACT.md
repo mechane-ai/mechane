@@ -69,13 +69,6 @@ in contract 113. Each directive still names its API constraint and must suppress
 The one `defect-sites` suppression in `console-data/src/records.ts` belongs to `restoreRecord`, the synchronous
 native collection decoder described in contract 024. Other schema boundaries retain their typed failure handling.
 
-One `typescript/no-deprecated` suppression is permitted at the `nativeEvent.keyCode` read in
-`packages/browser/elements/packages/ai/src/prompt-input.tsx`. It recognizes composition-confirming Enter events whose
-`isComposing` flag is already false in affected WebKit versions. The reason cites the browser behavior;
-the registry limits this rule to one suppression and checks TSX directives too. This is not permission to use
-deprecated keyboard fields elsewhere. [WebKit report 324380](https://bugs.webkit.org/show_bug.cgi?id=324380)
-records the affected event ordering.
-
 One `type-predicate` suppression belongs to the runtime's `isInput` guard in
 `packages/worker/runtime/src/operations/validated-operation.ts`. Its reason identifies TypeScript's generic-intersection inference
 limit and its body must check the operation's parameter, query, and body schemas, as contract 017 requires. The

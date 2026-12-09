@@ -1,6 +1,6 @@
 ---
 name: ui-notification-feedback
-paths: ["packages/browser/elements/packages/feedback/**","packages/browser/console/**","packages/browser/console-views/**"]
+paths: ["packages/browser/console/**","packages/browser/console-views/**"]
 message: Present concise application-owned outcomes through the shared notification API and keep failures with their affected task.
 ---
 

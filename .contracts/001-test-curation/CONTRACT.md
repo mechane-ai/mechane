@@ -54,7 +54,7 @@ Worker artifact; compute cases use real containers and the guest execution bound
 checks (`mechane-elements-check`) and synchronous JSDOM checks (`verifyMechaneDocument`) are the default automated
 gates across local iteration and CI (see [verification budget](../010-verification-budget/CONTRACT.md)). Playwright
 Chromium cases (`smoke:console`) are strictly optional and release-only, apply only to `packages/browser/console*`
-changes (never `packages/browser/elements/**`), and require justifying why AST and JSDOM checks cannot detect the
+changes, and require justifying why AST and JSDOM checks cannot detect the
 guarded regression. The smoke's `browser:install` prerequisite installs its matching browser and native dependencies.
 Run it from the factory root with `mise -C workspaces/core run smoke`.
 Warm-reload fixtures establish completion of their initial native read before holding its next HTTP request.

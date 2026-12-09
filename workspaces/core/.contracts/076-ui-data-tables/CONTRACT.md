@@ -1,6 +1,6 @@
 ---
 name: ui-data-tables
-paths: ["packages/browser/elements/packages/collections/src/collection-page*", "packages/browser/elements/packages/collections/src/data-table*", "packages/browser/console-views/src/**/*.tsx"]
+paths: ["packages/browser/console/src/**/*.tsx", "packages/browser/console-views/src/**/*.tsx"]
 message: Render application-prepared rows as given, and report sorting and paging through controlled values and callbacks.
 ---
 

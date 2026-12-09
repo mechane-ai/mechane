@@ -1,7 +1,7 @@
 ---
 name: ui-data-display
 message: Build every figure from one kernel, one set of shared props and one meaning per visual channel.
-paths: ["packages/browser/elements/packages/charts/**"]
+paths: ["packages/browser/console-views/src/**","packages/browser/console/src/**"]
 ---
 
 ## Rules
@@ -71,8 +71,9 @@ Review a new prop against the names other charts use, and a new kernel part agai
 
 ## Local adaptations
 
-Contracts 077, 115 and 118 keep their rules for time series, Waterfall evidence and prepared analytical input. This
-contract governs what the chart families share. Where an older rule names a caller-supplied formatter function, a
+Contracts 077, 115 and 118 keep their rules for time series, Waterfall evidence and prepared analytical input. The
+`@mechane-ai/elements/charts` library lives in `mechane-ai/mechane-elements-factory` (`mechane-ai/elements`) and is
+consumed here from npm. This contract governs what the chart families share. Where an older rule names a caller-supplied formatter function, a
 declared format with the figure's locale satisfies it under contract 072.
 
 The existing time-series and bar placeholders remain the loading state of their charts, because they reserve a legend

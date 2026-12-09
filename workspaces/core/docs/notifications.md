@@ -99,8 +99,10 @@ When acting as the relay in a chat host:
    for the user's explicit selection. When the host lacks a choice tool, direct the user to the Console approval link.
 3. Relay an explicit selection with `mechane session wake-decide "$SESSION_ID" "$REQUEST_ID" --decision "$DECISION"`.
    Pipe the exact `result.request.review_handle` from the review result to standard input. Use `approve` or `deny`
-   according to the owner’s explicit choice. On mobile, show the session, duration and deadline in ordinary chat text. A clear reply to that exact request works when buttons are unavailable. Pairing alone leaves the wake request pending. Denial closes the request. If the form is dismissed or times out, leave the request
-   pending. Keep the saved profile and review handle in the local CLI environment.
+   according to the owner’s explicit choice. On mobile, show the session, duration and deadline in ordinary chat text. A
+   clear reply to that exact request works when buttons are unavailable. Pairing alone leaves the wake request pending.
+   Denial closes the request. If the form is dismissed or times out, leave the request pending. Keep the saved profile
+   and review handle in the local CLI environment.
 
 ## Schedule a routine
 

@@ -14,10 +14,10 @@ This follows Carbon's separation of spacing tokens from parent-owned layout and 
 independent font choices.[^carbon-spacing][^carbon-type] Linear's redesign described aligning chrome, headers, and
 panels while reducing noise. The useful lesson here is coherence across complete screens.[^linear-redesign]
 
-The existing [token source](../packages/browser/elements/packages/foundations/src/tokens.stylex.ts) owns values. A 4px
-structural scale expresses relationships: close metadata, related controls, form groups, and separate page sections.
-Tiny glyph offsets, borders, and optical control padding have different jobs. Forcing every measurement onto that scale
-would damage alignment. Text sizes follow the compact type hierarchy, not the spacing scale.
+The existing [token source](https://github.com/mechane-ai/elements/blob/main/packages/foundations/src/tokens.stylex.ts)
+owns values. A 4px structural scale expresses relationships: close metadata, related controls, form groups, and separate
+page sections. Tiny glyph offsets, borders, and optical control padding have different jobs. Forcing every measurement
+onto that scale would damage alignment. Text sizes follow the compact type hierarchy, not the spacing scale.
 
 Radix's Button and Text Field share a default size, and its Text Field guide recommends matching sizes when composing
 controls.[^radix-button][^radix-text-field] That supports the shared-size approach. The particular geometry here is our
@@ -50,12 +50,12 @@ navigation control; that title does not define the body's left edge. Reading col
 own containing width.
 
 Page and collection header rows share one
-[padding recipe](../packages/browser/elements/packages/foundations/src/header-styles.ts) around standard controls, with
-8px above and below a 32px control or 2px around a 44px target. Their noninteractive separators do not add another
-layout pixel. A report caption uses `reportGeometry.headerHeight` and 28px compact controls; coarse pointers expand its
-header and targets. Titles and action groups may wrap; never clip content to preserve a nominal row height. Shell cells
-centre their controls; text rows align by their line boxes, and adjacent text uses a common baseline. Measured glyph and
-border adjustments stay with the owning component.
+[padding recipe](https://github.com/mechane-ai/elements/blob/main/packages/foundations/src/header-styles.ts) around
+standard controls, with 8px above and below a 32px control or 2px around a 44px target. Their noninteractive separators
+do not add another layout pixel. A report caption uses `reportGeometry.headerHeight` and 28px compact controls; coarse
+pointers expand its header and targets. Titles and action groups may wrap; never clip content to preserve a nominal row
+height. Shell cells centre their controls; text rows align by their line boxes, and adjacent text uses a common
+baseline. Measured glyph and border adjustments stay with the owning component.
 
 The expanded sidebar header owns its inset; supply branding or a selector without another outer gutter. Its collapsed
 rail and phone drawer use their own supported layout. Use `NavigationSection` for group labels and `NavigationLink` or
@@ -112,13 +112,14 @@ surrounding page stays flat without bordered cards around tables, metrics, or ch
 local contexts rather than prescribing a grid of cards for every page.
 
 Start from the complete
-[collection and report examples](../packages/browser/elements/packages/layout/src/collection-layout.stories.tsx) or
-[record example](../packages/browser/elements/packages/layout/src/record-page.stories.tsx). A primary collection keeps
-its named header and controls above a table filling the pane. An analytical report keeps the period summary above its
-plot and finite contributors in full-width rows. Shared row highlighting connects those contributors to series identity
-without committing selection. A record places its identity and commands before one task-navigation row. The examples use
-synthetic application-owned values, including pending, empty and unavailable reads. The application supplies
-authorization, query state and any usable retained snapshot; layout components own geometry.
+[collection and report examples](https://github.com/mechane-ai/elements/blob/main/packages/layout/src/collection-layout.stories.tsx)
+or [record example](https://github.com/mechane-ai/elements/blob/main/packages/layout/src/record-page.stories.tsx). A
+primary collection keeps its named header and controls above a table filling the pane. An analytical report keeps the
+period summary above its plot and finite contributors in full-width rows. Shared row highlighting connects those
+contributors to series identity without committing selection. A record places its identity and commands before one
+task-navigation row. The examples use synthetic application-owned values, including pending, empty and unavailable
+reads. The application supplies authorization, query state and any usable retained snapshot; layout components own
+geometry.
 
 Comparable records use tables. Each column declares a role: primary identity, text, status, number, timestamp, or
 actions. Primary text absorbs available width. Text and status align to the start; numbers, timestamps, and actions

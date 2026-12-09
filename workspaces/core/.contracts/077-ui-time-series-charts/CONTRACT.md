@@ -1,6 +1,6 @@
 ---
 name: ui-time-series-charts
-paths: ["packages/browser/elements/packages/charts/src/cartesian/time-series*", "packages/browser/elements/packages/charts/src/cartesian/sparkline.tsx"]
+paths: ["packages/browser/console-views/src/**/*.tsx", "packages/browser/console/src/**/*.tsx"]
 message: Render application-prepared series faithfully and give pointer, touch, and keyboard users the same inspected values.
 ---
 
@@ -60,7 +60,8 @@ panel geometry, independent value units, and one source-panel inspector with lin
 
 ## Local adaptations
 
-This adoption governs the public time-series family. Contract 115 owns Waterfall intervals and contract 118 owns
+This adoption governs time-series chart consumption here; the `@mechane-ai/elements/charts` implementation lives in
+`mechane-ai/mechane-elements-factory` (`mechane-ai/elements`). Contract 115 owns Waterfall intervals and contract 118 owns
 prepared distributions, matrices, token values, scatter coordinates, and graph relationships.
 Timestamp units and value meaning remain explicit in the public inputs and declared formats.
 

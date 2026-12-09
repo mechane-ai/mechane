@@ -39,10 +39,10 @@ explaining nearby prose can use its reading column. Give an independent browsing
 when that task needs separate search, paging or recovery. Related forms, finite breakdowns and selected-record details
 can share a view.
 
-[`DataTable`](../packages/browser/elements/packages/collections/src/data-table.tsx) is reserved strictly for small
-static breakdown or reference tables (`query={{ mode: 'static', reason }}`) without search or filter toolbars. Use
-`CollectionPage` or `CollectionSection` for every searchable or filterable collection so query controls attach to the
-title header or parent tab bar.
+[`DataTable`](https://github.com/mechane-ai/elements/blob/main/packages/collections/src/data-table.tsx) is reserved
+strictly for small static breakdown or reference tables (`query={{ mode: 'static', reason }}`) without search or filter
+toolbars. Use `CollectionPage` or `CollectionSection` for every searchable or filterable collection so query controls
+attach to the title header or parent tab bar.
 
 | Owner                                  | Query mode   | Use                                                                                                                                                |
 | -------------------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -122,36 +122,36 @@ scroll region; `footer` stays outside it. Supply `onEndReached` only while anoth
 explicit previous/next availability; pagination never guesses whether another page exists from the supplied row count.
 Use `Details` and `DetailsPlaceholder` from `/collections` for key/value record metadata.
 
-The [table stories](../packages/browser/elements/packages/collections/src/data-table.stories.tsx) demonstrate controlled
-selection, application-side sorting, an empty page and a windowed collection.
+The [table stories](https://github.com/mechane-ai/elements/blob/main/packages/collections/src/data-table.stories.tsx)
+demonstrate controlled selection, application-side sorting, an empty page and a windowed collection.
 
 ## Cards in columns
 
-[`CardColumns`](../packages/browser/elements/packages/collections/src/card-columns.tsx) shows records as cards in named
-columns, such as tasks by state. The application supplies the columns, the records in display order and a mapping onto a
-card's title, owner mark, status, metadata and actions. A card moves through a menu that reports `onMoveCard`; the
-application decides which moves its rules allow with `moveTargets`, performs the move and supplies new columns. Pass
-`status` for a pending or failed read so an unloaded column never reads as empty. There is no drag and drop. Use
-`DataTable` to compare records across shared columns.
+[`CardColumns`](https://github.com/mechane-ai/elements/blob/main/packages/collections/src/card-columns.tsx) shows
+records as cards in named columns, such as tasks by state. The application supplies the columns, the records in display
+order and a mapping onto a card's title, owner mark, status, metadata and actions. A card moves through a menu that
+reports `onMoveCard`; the application decides which moves its rules allow with `moveTargets`, performs the move and
+supplies new columns. Pass `status` for a pending or failed read so an unloaded column never reads as empty. There is no
+drag and drop. Use `DataTable` to compare records across shared columns.
 
 ## Dates
 
 Import date controls from `@mechane-ai/elements/forms/dates`.
 
-[`Calendar`](../packages/browser/elements/packages/forms/src/dates/calendar.tsx) uses UI SDK Calendar for selection and
-keyboard navigation. It accepts civil dates as `{ year, month, day }` with one-based months. Supply the locale, time
-zone, today and initial month explicitly. A range with `from` and no `to` is an unfinished selection. The application
-converts inclusive dates to its API's timestamp boundaries.
+[`Calendar`](https://github.com/mechane-ai/elements/blob/main/packages/forms/src/dates/calendar.tsx) uses UI SDK
+Calendar for selection and keyboard navigation. It accepts civil dates as `{ year, month, day }` with one-based months.
+Supply the locale, time zone, today and initial month explicitly. A range with `from` and no `to` is an unfinished
+selection. The application converts inclusive dates to its API's timestamp boundaries.
 
-[`DateRangePicker`](../packages/browser/elements/packages/forms/src/dates/date-range-picker.tsx) composes the shared
-popover, calendar and application-supplied range presets. See
+[`DateRangePicker`](https://github.com/mechane-ai/elements/blob/main/packages/forms/src/dates/date-range-picker.tsx)
+composes the shared popover, calendar and application-supplied range presets. See
 [date controls](ui-controls.md#dates-and-reporting-periods) for the draft, commit and formatting rules.
 
 ## Commands
 
 Import command controls and scoped bindings from `@mechane-ai/elements/navigation/commands`.
 
-[`CommandPalette`, `ShortcutHint` and `useCommandShortcuts`](../packages/browser/elements/packages/navigation/src/commands/command.tsx)
+[`CommandPalette`, `ShortcutHint` and `useCommandShortcuts`](https://github.com/mechane-ai/elements/blob/main/packages/navigation/src/commands/command.tsx)
 use the same application-owned action records. A command supplies its ID, label, eligibility and callback. The palette
 composes the shared dialog and UI SDK Command. It does not register keyboard shortcuts by mounting.
 
@@ -167,8 +167,8 @@ eligible owner in its scope. A handled event stops before an ancestor can act on
 
 Choose bindings that preserve browser and assistive-technology commands. Native typing, list navigation and overlay
 dismissal remain owned by the controls. The
-[command story](../packages/browser/elements/packages/navigation/src/commands/command.stories.tsx) shows a scoped
-palette opener and an unavailable action.
+[command story](https://github.com/mechane-ai/elements/blob/main/packages/navigation/src/commands/command.stories.tsx)
+shows a scoped palette opener and an unavailable action.
 
 ## Split workbenches and collection controls
 
