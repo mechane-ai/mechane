@@ -1,4 +1,5 @@
-import { Effect } from 'effect';
+import { contractLayout } from '@mechane/rule-shapes';
+import { Effect, Option } from 'effect';
 import { basename } from 'node:path';
 import type { FileFailed } from '../errors.ts';
 import { readText } from '../files/read-text.ts';
@@ -10,14 +11,12 @@ import { rewriteText } from './rewrite-text.ts';
 /** A contract's file, whose text above its local adaptations a library pins, so only the adaptations change. */
 const CONTRACT_FILE = 'CONTRACT.md';
 
-/** The heading of a contract's local adaptations, the only part of a contract the string pass rewrites. */
-const ADAPTATIONS_HEADING = '\n### Local adaptations\n';
-
 /** A map's wire strings, and one file of the factory. */
 type RewriteFileInput = { readonly renames: ReadonlyArray<StringRename>; readonly path: string };
 
 /** A file of the factory, and its text. */
 type RewriteRangeInput = { readonly path: string; readonly text: string };
+type RewriteRange = { readonly start: number; readonly end: number };
 
 /** Rewrites the wire strings that apply to one file, and writes it only when its text changes. */
 export const rewriteFile = Effect.fn('rewriteFile')(function* ({
@@ -36,17 +35,12 @@ export const rewriteFile = Effect.fn('rewriteFile')(function* ({
 });
 
 /** The offsets the rename pass may rewrite, before any independent native contract clauses. */
-function rewriteRange({ path, text }: RewriteRangeInput): { readonly start: number; readonly end: number } {
+function rewriteRange({ path, text }: RewriteRangeInput): RewriteRange {
   if (basename(path) !== CONTRACT_FILE) {
     return { start: 0, end: text.length };
   }
 
-  const start = Math.max(text.indexOf(ADAPTATIONS_HEADING), 0);
-  const nextClause = text.indexOf('\n## ', start);
+  const { adaptationsStart, clauseStart } = contractLayout({ text });
 
-  if (nextClause === -1) {
-    return { start, end: text.length };
-  }
-
-  return { start, end: nextClause };
+  return { start: Option.getOrElse(adaptationsStart, () => 0), end: Option.getOrElse(clauseStart, () => text.length) };
 }

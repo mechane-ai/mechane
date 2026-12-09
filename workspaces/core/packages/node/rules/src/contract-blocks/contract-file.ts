@@ -1,4 +1,5 @@
 import type { ContractEnforcement, Rule } from '@mechane/rule-shapes';
+import { ADAPTATIONS_HEADING, ContractBlock, contractLayout } from '@mechane/rule-shapes';
 import { Array, Option, Record, Schema } from 'effect';
 import { CONTRACTS } from '../contracts.ts';
 import type { ContractText, ExitStatus, GeneratedFile } from '../types.ts';
@@ -9,17 +10,8 @@ import { valueSentence } from './value-sentence.ts';
 /** The contract whose block states the CLI's exit statuses, which the generator reads from the command reference. */
 const EXIT_STATUS_CONTRACT = 'cli-output-channels';
 
-/** The heading that starts a contract's local adaptations, at whose end the generated block sits. */
-const ADAPTATIONS_HEADING = '### Local adaptations';
-
-/** The comments that open and close a contract's generated block, which `mise run fix` rewrites whole. */
-const ContractBlock = {
-  Start: '<!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->',
-  End: '<!-- End of the generated block. -->',
-} as const;
-
-/** A generated block that has an opening marker but no closing marker. */
-class ContractBlockUnclosed extends Schema.TaggedError<ContractBlockUnclosed>()('ContractBlockUnclosed', {
+/** A generated block whose markers do not form a single opening and closing pair. */
+class ContractBlockInvalid extends Schema.TaggedError<ContractBlockInvalid>()('ContractBlockInvalid', {
   path: Schema.String,
 }) {}
 
@@ -54,30 +46,37 @@ export function contractFile({ contract, exitStatuses }: ContractFileInput): Rea
 
   const blockFile: (enforcement: ContractEnforcement) => GeneratedFile = (enforcement) => {
     const lines = blockLines({ enforcement, facts });
-    const block = [ContractBlock.Start, '', ...lines, '', ContractBlock.End, ''].join('\n');
-    const start = text.indexOf(ContractBlock.Start);
+    const block = [ContractBlock.Start, '', ...lines, '', ContractBlock.End].join('\n');
+    const { adaptationsStart, blockMarkers, clauseStart } = contractLayout({ text });
 
-    if (start !== -1) {
-      const end = text.indexOf(ContractBlock.End, start);
+    if (blockMarkers.length > 0) {
+      const [start, end, ...extra] = blockMarkers;
 
-      if (end === -1) {
-        throw new ContractBlockUnclosed({ path });
+      if (start?.marker !== ContractBlock.Start || end?.marker !== ContractBlock.End || extra.length > 0) {
+        throw new ContractBlockInvalid({ path });
       }
 
-      const suffix = text.slice(end + ContractBlock.End.length + 1);
+      const suffix = text.slice(end.offset + ContractBlock.End.length);
 
-      return { path, text: `${text.slice(0, start)}${block}${suffix}` };
+      return { path, text: `${text.slice(0, start.offset)}${block}${suffix}` };
     }
 
-    const [prose = ''] = text.split(/\n(?=## )/, 1);
-    const shared = prose.trimEnd();
-    const clauses = text.slice(prose.length);
+    const intro = text.slice(0, Option.getOrUndefined(clauseStart));
+    const sections = [intro.trimEnd()];
 
-    if (shared.includes(ADAPTATIONS_HEADING)) {
-      return { path, text: `${shared}\n\n${block}${clauses}` };
+    if (Option.isNone(adaptationsStart)) {
+      sections.push(ADAPTATIONS_HEADING);
     }
 
-    return { path, text: `${shared}\n\n${ADAPTATIONS_HEADING}\n\n${block}${clauses}` };
+    sections.push(block);
+
+    if (Option.isSome(clauseStart)) {
+      sections.push(text.slice(clauseStart.value));
+
+      return { path, text: sections.join('\n\n') };
+    }
+
+    return { path, text: `${sections.join('\n\n')}\n` };
   };
 
   return Option.toArray(Option.fromNullishOr(entries.get(name))).map(blockFile);

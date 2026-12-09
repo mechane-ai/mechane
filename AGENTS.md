@@ -11,12 +11,13 @@ contract documents, clause presence, and adopted assets.
 
 ## Commands
 
-Run `.config/bootstrap.sh` on a fresh checkout. Use the pinned tools through mise from the repository root:
+Follow the [setup instructions](README.md#start) on a fresh checkout. Use the pinned tools through mise from the
+repository root:
 
 - `mise run setup` installs locked dependencies.
 - `mise run check:static` checks source without runtime builds.
 - `mise run check:fast` runs affected checks and reuses exact successful target results.
-- `mise run check` runs the complete source graph.
+- `mise run check` also builds the runtime and runs smoke checks.
 - `mise run fix` regenerates configuration and applies the repository's fixers.
 - `mise run dev` starts the retained local fixture with source reload.
 - `mise run start` runs a retained local installation from source.

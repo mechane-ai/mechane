@@ -1,17 +1,10 @@
-import { RunOutcome } from '@mechane/cli-kernel';
-import type { CommandRunInput, RunFailure } from '@mechane/cli-kernel';
+import type { CommandRunInput, RunFailure, RunOutcome } from '@mechane/cli-kernel';
 import { PROGRAM } from '@mechane/commands';
-import { createEvalTarget, EvalOutcome, evalRunnerFingerprint, runReplyEval } from '@mechane/eval';
+import { createEvalTarget, evalRunnerFingerprint, runReplyEval } from '@mechane/eval';
 import type { EvalTarget, WriteProgress } from '@mechane/eval';
 import { writeDiagnostic } from '@mechane/program';
 import { Effect, Option } from 'effect';
 import { withWorkspace } from './with-workspace.ts';
-
-/** The outcome of the command by how its eval run ended: an incomplete run fails the command. */
-const EVAL_RUN_OUTCOME: Readonly<Record<EvalOutcome, RunOutcome>> = {
-  [EvalOutcome.Completed]: RunOutcome.Completed,
-  [EvalOutcome.Incomplete]: RunOutcome.Incomplete,
-};
 
 const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(['127.0.0.1', 'localhost', '[::1]']);
 const EMBEDDED_MODULE_PATH_PREFIX = '/$bunfs/';
@@ -65,5 +58,5 @@ export const runEvalRun = Effect.fn('runEvalRun')(function* ({
 
   write({ result: { lines: run.lines, result: run.report } });
 
-  return EVAL_RUN_OUTCOME[run.outcome];
+  return run.outcome;
 });

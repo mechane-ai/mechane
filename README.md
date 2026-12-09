@@ -16,6 +16,7 @@ source checkout:
 
 ```sh
 .config/bootstrap.sh
+export PATH="$HOME/.local/bin:$PATH"
 mise run dev
 ```
 

@@ -1,14 +1,8 @@
 import { Micros } from '@mechane/records';
-import { Effect, Option, Result } from 'effect';
+import { Array, Effect, Exit, Option, Result } from 'effect';
 import type { Scope } from 'effect';
 import { EvalRoleStatus } from './application-schemas.ts';
-import type {
-  CleanupRecord,
-  EvalCaseDefinition,
-  EvalManifest,
-  EvidenceRecord,
-  RoleRecord,
-} from './application-schemas.ts';
+import type { EvalCaseDefinition, EvalManifest, EvidenceRecord, RoleRecord } from './application-schemas.ts';
 import type {
   EvalTarget,
   EvalTrialSnapshot,
@@ -45,12 +39,9 @@ import { runRole } from './trial/run-role.ts';
 import type { EvalRunFailure, WriteProgress } from './types.ts';
 import { validateTargetOrigin } from './validate-target-origin.ts';
 
-type EvalRun = {
-  readonly outcome: EvalOutcome;
-  readonly saved: SavedEval;
-  readonly report: EvalInspection;
-  readonly lines: ReadonlyArray<string>;
-};
+type EvalProjection = { readonly saved: SavedEval; readonly report: EvalInspection };
+
+type EvalRun = EvalProjection & { readonly outcome: EvalOutcome; readonly lines: ReadonlyArray<string> };
 
 type EvalWorkInput = RunApplicationEvalInput & { readonly isResume: boolean };
 
@@ -60,7 +51,7 @@ type RunApplicationTrialInput = {
   readonly context: RoleContext;
 };
 
-type FinishEvalInput = { readonly store: ApplicationStore };
+type EvalProjectionInput = { readonly store: ApplicationStore };
 
 type CleanupEvalInput = {
   readonly target: EvalTarget;
@@ -157,7 +148,7 @@ const evalWork = Effect.fn('evalWork')(function* ({
 
     const records = yield* readEval({ outFolder });
 
-    if (hasFinishedStages({ saved: records })) {
+    if (records.trials.every((snapshot) => hasFinishedTrial({ snapshot }))) {
       return yield* finishEval({ store });
     }
   }
@@ -170,13 +161,19 @@ const evalWork = Effect.fn('evalWork')(function* ({
     line: `Selected ${manifest.trials.length} trials; maximum planned role envelope ${manifest.trials.length * ROLES_PER_TRIAL * suite.definition.bounds.roleCapMicros} micros`,
   });
 
-  // This projection is disposable; every scope exit derives it again from the immutable stage files.
-  yield* Effect.acquireRelease(Effect.void, () => finishEval({ store }).pipe(Effect.orDie));
+  // Interrupted or failed work can leave new stage files beyond the last published projection.
+  yield* Effect.acquireRelease(Effect.void, (_, exit) => {
+    if (Exit.isFailure(exit)) {
+      return saveEvalProjection({ store }).pipe(Effect.orDie);
+    }
+
+    return Effect.void;
+  });
 
   const records = yield* readEval({ outFolder });
   const pendingTrials = records.trials.filter((snapshot) => !hasFinishedTrial({ snapshot }));
 
-  for (const { trial } of pendingTrials) {
+  for (const [index, { trial }] of pendingTrials.entries()) {
     const files = store.trial({ trialId: trial.id });
 
     const context: RoleContext = {
@@ -208,7 +205,9 @@ const evalWork = Effect.fn('evalWork')(function* ({
       writeProgress({ line: `Trial ${trial.id}: incomplete (${result.failure._tag})` });
     }
 
-    yield* finishEval({ store });
+    if (index + 1 < pendingTrials.length) {
+      yield* saveEvalProjection({ store });
+    }
   }
 
   return yield* finishEval({ store });
@@ -361,36 +360,34 @@ const validateSaved = Effect.fn('validateSaved')(function* ({
   }
 });
 
-function hasFinishedStages({ saved }: Pick<EvalRun, 'saved'>): boolean {
-  return saved.trials.every((snapshot) => hasFinishedTrial({ snapshot }));
-}
-
 type HasFinishedTrialInput = { readonly snapshot: EvalTrialSnapshot };
-type IsCleanupCompleteInput = { readonly cleanup: ReadonlyArray<CleanupRecord> };
 
 function hasFinishedTrial({ snapshot }: HasFinishedTrialInput): boolean {
-  return Option.isSome(snapshot.grade) && isCleanupComplete({ cleanup: snapshot.cleanup });
-}
+  const last = Array.last(snapshot.cleanup);
 
-function isCleanupComplete({ cleanup }: IsCleanupCompleteInput): boolean {
-  const previous = cleanup.at(-1);
-  const last = Option.fromUndefinedOr(previous);
-
-  return Option.isSome(last) && last.value.isComplete;
+  return Option.isSome(snapshot.grade) && Option.isSome(last) && last.value.isComplete;
 }
 
 const finishEval = Effect.fn('finishEval')(function* ({
   store,
-}: FinishEvalInput): Effect.fn.Return<EvalRun, EvalRunFailure> {
+}: EvalProjectionInput): Effect.fn.Return<EvalRun, EvalRunFailure> {
+  const projection = yield* saveEvalProjection({ store });
+  const outcome = evalOutcome({ report: projection.report });
+  const lines = inspectionLines({ inspection: projection.report });
+
+  return { ...projection, outcome, lines };
+});
+
+const saveEvalProjection = Effect.fn('saveEvalProjection')(function* ({
+  store,
+}: EvalProjectionInput): Effect.fn.Return<EvalProjection, EvalRunFailure> {
   const saved = yield* readEval({ outFolder: store.outFolder });
 
   const report = evalInspection({ saved, ...DEFAULT_INSPECTION_OPTIONS });
 
   yield* store.saveProjection({ projection: report });
 
-  const outcome = evalOutcome({ report });
-
-  return { outcome, saved, report, lines: inspectionLines({ inspection: report }) };
+  return { saved, report };
 });
 
 function evalOutcome({ report }: Pick<EvalRun, 'report'>): EvalOutcome {
@@ -436,7 +433,7 @@ export const cleanupEval = Effect.fn('cleanupEval')(function* ({
     yield* cleanupTrial({ context });
   }
 
-  const finished = yield* finishEval({ store });
+  const { saved: finished } = yield* saveEvalProjection({ store });
 
-  return finished.saved;
+  return finished;
 }, Effect.scoped);

@@ -1,5 +1,6 @@
 /** SDK callers supply authenticated workspaces and receive typed failures and progress. @public */
 export type { EvalFailure, WorkspaceAccess, WriteProgress } from './types.ts';
+/** Named outcomes for callers inspecting a completed or interrupted evaluation. @public */
 export { EvalOutcome } from './constants.ts';
 /** Runs suites and recovers or cleans their saved work without replacing completed stages. @public */
 export { runEval, resumeEval, runReplyEval, cleanupEval } from './run-eval.ts';
