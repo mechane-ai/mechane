@@ -6,7 +6,6 @@
 /.oxfmtrc.json linguist-generated merge=ours
 /.oxlintrc.json linguist-generated merge=ours
 /knip.jsonc linguist-generated merge=ours
-/lint/ast-grep/rules/ui-control-geometry-typescript.yml linguist-generated merge=ours
 /lint/ast-grep/rules/ui-visual-token-values.yml linguist-generated merge=ours
 /lint/ast-grep/tests/all-concurrency.yml linguist-generated merge=ours
 /lint/ast-grep/tests/all-options-concurrency.yml linguist-generated merge=ours
@@ -100,9 +99,6 @@
 /lint/ast-grep/tests/try-promise-shape.yml linguist-generated merge=ours
 /lint/ast-grep/tests/type-predicate.yml linguist-generated merge=ours
 /lint/ast-grep/tests/types-file-role.yml linguist-generated merge=ours
-/lint/ast-grep/tests/ui-chart-caption-role.yml linguist-generated merge=ours
-/lint/ast-grep/tests/ui-control-geometry-typescript.yml linguist-generated merge=ours
-/lint/ast-grep/tests/ui-control-geometry.yml linguist-generated merge=ours
 /lint/ast-grep/tests/ui-control-style-overrides.yml linguist-generated merge=ours
 /lint/ast-grep/tests/ui-hover-capability.yml linguist-generated merge=ours
 /lint/ast-grep/tests/ui-motion-properties.yml linguist-generated merge=ours
@@ -122,7 +118,6 @@
 /packages/browser/console-data/tsconfig.json linguist-generated merge=ours
 /packages/browser/console-views/tsconfig.json linguist-generated merge=ours
 /packages/browser/console/tsconfig.json linguist-generated merge=ours
-/packages/browser/elements/tsconfig.json linguist-generated merge=ours
 /packages/node/boundaries/tsconfig.json linguist-generated merge=ours
 /packages/node/browser/tsconfig.json linguist-generated merge=ours
 /packages/node/checks-kernel/tsconfig.json linguist-generated merge=ours

@@ -192,8 +192,6 @@ viewport; a passing style or type check does not establish these visual properti
 Values: `textContrast` 4.5; `largeTextContrast` 3.
 - ast-grep `ui-visual-token-values` (066): enforced
 - ast-grep `ui-visual-token-values-typescript` (066): enforced
-- ast-grep `ui-control-geometry` (066): enforced
-- ast-grep `ui-control-geometry-typescript` (066): enforced
 - ast-grep `ui-control-style-overrides` (066): enforced
 
 <!-- End of the generated block. -->

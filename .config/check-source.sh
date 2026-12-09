@@ -5,7 +5,6 @@ base=''
 scope=full
 check_provider=true
 check_tofu=true
-elements_manifest=workspaces/core/packages/browser/elements/package.json
 head=$(git rev-parse HEAD)
 
 case "${GITHUB_EVENT_NAME:-}" in
@@ -52,15 +51,6 @@ has_local_types() {
     current=$(cat "$path") || return 1
   fi
   [[ ! "$previous" =~ $declaration && ! "$current" =~ $declaration ]]
-}
-
-# Compare the whole manifest except for the Elements release version and non-dependency entry metadata.
-only_elements_metadata_changed() {
-  local previous current
-  local without_metadata='select(.version | strings | test("^[0-9]+[.][0-9]+[.][0-9]+$")) | del(.version, .exports, .bin)'
-  previous=$(git show "$base:$elements_manifest" | jq -ce "$without_metadata") || return 1
-  current=$(jq -ce "$without_metadata" "$elements_manifest") || return 1
-  [[ "$previous" == "$current" ]]
 }
 
 if [[ -n "$base" && "$base" != "$head" ]] && verified=$(checked_base "$base"); then
@@ -114,7 +104,7 @@ if [[ -n "$base" && "$base" != "$head" ]] && verified=$(checked_base "$base"); t
         continue
       fi
       case "$path" in
-        .context/*.md|.config/installations/*/README.md|workspaces/core/docs/*.md|workspaces/core/packages/browser/elements/*.md)
+        .context/*.md|.config/installations/*/README.md|workspaces/core/docs/*.md)
           ;;
         workspaces/core/infrastructure/provider/*.go|workspaces/core/infrastructure/modules/*.tf|workspaces/core/infrastructure/examples/*.tf|.config/installations/*/*.tf)
           ;;
@@ -123,15 +113,6 @@ if [[ -n "$base" && "$base" != "$head" ]] && verified=$(checked_base "$base"); t
             diff|shell) selected=shell ;;
             *) selected=full ;;
           esac
-          ;;
-        "$elements_manifest")
-          if [[ ! -f "$path" ]] || ! only_elements_metadata_changed; then
-            selected=full
-          elif [[ "$selected" == diff ]]; then
-            selected=browser
-          elif [[ "$selected" == shell ]]; then
-            selected=full
-          fi
           ;;
         workspaces/core/packages/browser/*/package.json)
           selected=full

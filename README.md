@@ -55,8 +55,7 @@ source. Infrastructure configuration and runtime workspace records have separate
 
 ## Elements
 
-[Elements by Mechane](workspaces/core/packages/browser/elements/README.md) is the reusable React design system behind
-the Console.
+[Elements by Mechane](https://github.com/mechane-ai/elements) is the reusable React design system behind the Console.
 
 ```sh
 pnpm add @mechane-ai/elements react react-dom

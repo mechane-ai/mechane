@@ -183,7 +183,6 @@ export const FileRole = {
   Browser: 'browser',
   NativeRuntime: 'native-runtime',
   NativePresentation: 'native-presentation',
-  NativeCalendar: 'native-calendar',
   NativeSandboxBoundary: 'native-sandbox-boundary',
   NativeLifecycle: 'native-lifecycle',
   SqlMigration: 'sql-migration',

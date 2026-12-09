@@ -58,6 +58,6 @@ entrypoint imports, dependency rules, and source comment width remain independen
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 
-Values: `docSentences` 3; `docSentenceWords` 30; `publicEntrypoints` `packages/node/eval/src/index.ts`, `packages/shared/client/src/index.ts`, `packages/shared/client/src/presentation/index.ts`, `packages/shared/protocol/src/index.ts`, `packages/shared/presentation/src/index.ts`, `packages/shared/releases/src/index.ts`, `packages/shared/managed-protocol/src/index.ts`; `componentFiles` `packages/browser/**/*.tsx`, `packages/browser/elements/packages/**/*.{ts,tsx}`.
+Values: `docSentences` 3; `docSentenceWords` 30; `publicEntrypoints` `packages/node/eval/src/index.ts`, `packages/shared/client/src/index.ts`, `packages/shared/client/src/presentation/index.ts`, `packages/shared/protocol/src/index.ts`, `packages/shared/presentation/src/index.ts`, `packages/shared/releases/src/index.ts`, `packages/shared/managed-protocol/src/index.ts`; `componentFiles` `packages/browser/**/*.tsx`.
 
 <!-- End of the generated block. -->

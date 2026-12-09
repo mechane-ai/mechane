@@ -1,4 +1,0 @@
-{
-  "extends": "../../../tsconfig.browser.json",
-  "include": ["packages", "recipes", "templates", "src", "bin", "scripts", "tests", ".storybook", "vite.config.ts"]
-}

@@ -12,7 +12,6 @@
     "packages/worker/runtime/src/managed/tools/worker-inputs.generated.json",
     "lint/baseline/**",
     "**/*.stories.tsx",
-    "lint/ast-grep/rules/ui-control-geometry-typescript.yml",
     "lint/ast-grep/rules/ui-visual-token-values.yml"
   ],
   "minTokens": 50,

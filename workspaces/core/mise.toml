@@ -31,7 +31,7 @@ depends = [
 run = "node packages/node/checks/src/main.ts record"
 
 [tasks."check:ui"]
-description = "Fast local UI inner-loop check (<= 5s): format, browser types, AST oxlint, mechane-elements-check, and Elements tests"
+description = "Fast local UI inner-loop check (<= 5s): format, browser types, AST oxlint, and mechane-elements-check"
 run = """
 set -eu
 if [ ! -f packages/browser/console/src/routeTree.gen.ts ]; then
@@ -40,10 +40,9 @@ fi
 oxfmt --check packages/browser & p1=$!
 tsc -p tsconfig.browser.json --incremental --tsBuildInfoFile node_modules/.cache/tsc/browser.tsbuildinfo & p2=$!
 oxlint -c .oxlintrc.json packages/browser & p3=$!
-node --input-type=module -e "import { runCheckCli } from './packages/browser/elements/bin/mechane-elements-check.mjs'; const r = runCheckCli(); process.stdout.write(r.output); if (!r.ok) process.exit(1);" -- packages/browser/elements/recipes & p4=$!
-node --test packages/browser/elements/tests/*.test.ts & p5=$!
+pnpm --filter @mechane/console exec mechane-elements-check --max-unsafe=4 ../console/src ../console-views/src & p4=$!
 status=0
-for pid in $p1 $p2 $p3 $p4 $p5; do
+for pid in $p1 $p2 $p3 $p4; do
   wait "$pid" || status=1
 done
 exit "$status"
@@ -122,9 +121,9 @@ wait_for = ["build:server", "build:cli", "build:guest"]
 run = "node packages/node/checks/src/main.ts check-browser"
 
 [tasks."lint:browser"]
-description = "Lint changed browser source after CI verifies any Elements manifest change is metadata-only"
+description = "Lint changed browser source using the module graph from the current check"
 depends = ["checks:browser"]
-run = "node packages/node/checks/src/main.ts lint-affected packages/browser/elements/package.json"
+run = "node packages/node/checks/src/main.ts lint-affected"
 
 [tasks."lint:affected"]
 description = "Lint changed source using the module graph from the current check"
@@ -286,15 +285,9 @@ dir = "{{config_root}}/packages/browser/console"
 run = """node --input-type=module -e 'import { resolveConfig } from "vite"; await resolveConfig({}, "build");'"""
 
 [tasks."build:console"]
-depends = ["build:elements"]
 description = "Build the console assets served by the Worker"
 dir = "{{config_root}}/packages/browser/console"
 run = "node node_modules/vite/bin/vite.js build"
-
-[tasks."build:elements"]
-description = "Build the Elements package and authoring catalog"
-dir = "{{config_root}}/packages/browser/elements"
-run = "pnpm run build"
 
 [tasks."build:guest"]
 description = "Bundle the sandbox guest and installed CLI as portable Node modules in the image's build folder"

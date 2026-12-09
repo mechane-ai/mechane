@@ -127,6 +127,5 @@ Keep component guidance beside its owner; the Console guide explains application
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 
 - ast-grep `ui-page-surface-nesting` (074): enforced
-- ast-grep `ui-chart-caption-role` (074): enforced
 
 <!-- End of the generated block. -->

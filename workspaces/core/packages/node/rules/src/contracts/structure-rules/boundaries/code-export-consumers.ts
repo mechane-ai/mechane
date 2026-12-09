@@ -16,11 +16,7 @@ const VALUES = {
     ignoreBinaries: ['openssl'],
     ignore: ['.dependency-cruiser.cjs'],
     ignoreWorkspaces: ['packages/browser/catalog!'],
-    ignoreIssues: {
-      'packages/browser/*/src/**/*.stories.tsx': ['exports'],
-      'packages/browser/elements/packages/**/*.stories.tsx': ['exports'],
-      'packages/browser/elements/vite.config.ts': ['exports'],
-    },
+    ignoreIssues: { 'packages/browser/*/src/**/*.stories.tsx': ['exports'] },
   },
   knipNotes: [
     {
@@ -69,14 +65,12 @@ const VALUES = {
       path: ['ignoreIssues'],
       lines: [
         'Storybook consumes CSF metadata and story exports through discovery; private production exports remain checked.',
-        'Vite consumes the UI build configuration default export; its source-map plugin is disabled for canonical source analysis.',
       ],
     },
     {
       path: ['workspaces'],
       lines: [
         "Each member's workspace follows from its kind and source roots, so a new member is checked like the others.",
-        'The published @mechane-ai/elements manifest defines its supported external API; its workspace checks private exports, unreachable files, and unused dependencies.',
       ],
     },
     {

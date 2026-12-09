@@ -2,7 +2,7 @@ id: ui-motion-properties
 language: Tsx
 severity: error
 message: 'Name only opacity and transform, such as `transitionProperty: "opacity, transform"` (073)'
-files: ['packages/browser/elements/packages/**/*.ts', 'packages/browser/elements/packages/**/*.tsx']
+files: ['packages/browser/**/*.ts', 'packages/browser/**/*.tsx']
 rule:
   kind: pair
   any:

@@ -6,7 +6,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@mechane-ai/elements": "workspace:*",
+    "@mechane-ai/elements": "0.100.1",
     "@mechane/protocol": "workspace:*",
     "@stylexjs/stylex": "0.19.1",
     "effect": "4.0.7",

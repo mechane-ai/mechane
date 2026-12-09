@@ -3,6 +3,7 @@ import { Details } from '@mechane-ai/elements/collections';
 import { toast } from '@mechane-ai/elements/feedback';
 import { SettingsSection } from '@mechane-ai/elements/forms';
 import { WorkspacePage } from '@mechane-ai/elements/layout';
+import type { WorkspaceTab } from '@mechane-ai/elements/layout';
 import { browserAuthenticationMessage, completeBrowserAuthentication } from '@mechane/console-data';
 import type { ConsoleData, ViewerSession } from '@mechane/console-data';
 import { BrowserAuthenticationPath, MembershipRole } from '@mechane/protocol';
@@ -64,51 +65,75 @@ export function WorkspaceSettings({
     );
   }
 
+  const generalTab: WorkspaceTab = {
+    id: 'general',
+    label: 'General',
+    content: {
+      kind: 'single',
+      bleed: 'reading',
+      surface: (
+        <Stack>
+          <SettingsSection title="Workspace">
+            <Details items={[{ label: 'Name', value: workspace.name }]} />
+            {hasPersistenceError && (
+              <Status tone="negative">This browser could not save your pins and recent agents.</Status>
+            )}
+          </SettingsSection>
+          <SettingsSection title="Account">
+            <Details
+              items={[
+                { label: 'Signed in as', value: session.principal.name },
+                {
+                  label: 'Session',
+                  value: (
+                    <form method={HttpMethod.Post} action={BrowserAuthenticationPath.SignOut} onSubmit={signOut}>
+                      <Button type="submit" isPending={isSigningOut} pendingLabel="Signing out…">
+                        Sign out
+                      </Button>
+                    </form>
+                  ),
+                },
+              ]}
+            />
+          </SettingsSection>
+          <DataStatus data={data} />
+        </Stack>
+      ),
+    },
+  };
+
+  const aboutTab: WorkspaceTab = {
+    id: 'about',
+    label: 'About',
+    content: { kind: 'single', bleed: 'reading', surface: <AboutSettings /> },
+  };
+
+  const tabs: readonly [WorkspaceTab, WorkspaceTab, ...ReadonlyArray<WorkspaceTab>] =
+    workspace.role === MembershipRole.Owner
+      ? [
+          generalTab,
+          {
+            id: 'sharing',
+            label: 'Sharing',
+            content: { kind: 'single', bleed: 'reading', surface: <SharingGrants data={data} /> },
+          },
+          aboutTab,
+        ]
+      : [generalTab, aboutTab];
+
+  return <WorkspacePage title="Settings" body={{ kind: 'tabs', label: 'Settings sections', tabs }} />;
+}
+
+function AboutSettings(): ReactNode {
   return (
-    <WorkspacePage
-      title="Settings"
-      body={{
-        kind: 'single',
-        bleed: 'reading',
-        surface: (
-          <Stack>
-            <SettingsSection title="Workspace">
-              <Details items={[{ label: 'Name', value: workspace.name }]} />
-              {hasPersistenceError && (
-                <Status tone="negative">This browser could not save your pins and recent agents.</Status>
-              )}
-            </SettingsSection>
-            <SettingsSection title="Account">
-              <Details
-                items={[
-                  { label: 'Signed in as', value: session.principal.name },
-                  {
-                    label: 'Session',
-                    value: (
-                      <form method={HttpMethod.Post} action={BrowserAuthenticationPath.SignOut} onSubmit={signOut}>
-                        <Button type="submit" isPending={isSigningOut} pendingLabel="Signing out…">
-                          Sign out
-                        </Button>
-                      </form>
-                    ),
-                  },
-                ]}
-              />
-            </SettingsSection>
-            {workspace.role === MembershipRole.Owner && <SharingGrants data={data} />}
-            <SettingsSection title="About">
-              <Stack isCompact>
-                <TextLink href="https://github.com/mechane-ai/mechane" target="_blank" rel="noreferrer">
-                  Documentation
-                </TextLink>
-                <TextLink href="/console/THIRD_PARTY_LICENSES.txt">Open-source notices</TextLink>
-                <Muted>Mechane</Muted>
-              </Stack>
-            </SettingsSection>
-            <DataStatus data={data} />
-          </Stack>
-        ),
-      }}
-    />
+    <SettingsSection title="About">
+      <Stack isCompact>
+        <TextLink href="https://github.com/mechane-ai/mechane" target="_blank" rel="noreferrer">
+          Documentation
+        </TextLink>
+        <TextLink href="/console/THIRD_PARTY_LICENSES.txt">Open-source notices</TextLink>
+        <Muted>Mechane</Muted>
+      </Stack>
+    </SettingsSection>
   );
 }

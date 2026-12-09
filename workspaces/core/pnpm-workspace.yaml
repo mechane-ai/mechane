@@ -32,6 +32,7 @@ minimumReleaseAgeExclude:
   - '@earendil-works/pi-telemetry@1.5.1'
   - '@ui-sdk/core@0.1.0-beta.13'
   - '@ui-sdk/react@0.1.0-beta.13'
+  - '@mechane-ai/elements@0.100.1'
 
 # These install scripts place each tool's platform binary; swc's binary arrives as an optional package instead, and
 # pi-ai's Google and protobuf dependencies need no script for the one OpenAI-compatible API the Worker loads.

@@ -11,9 +11,6 @@ ignores:
     'packages/shared/client/src/presentation/index.ts',
     '**/node_modules/**',
     'packages/**/src/index.ts',
-    'packages/browser/elements/packages/**/index.ts',
-    packages/browser/elements/packages/content/src/link.ts,
-    packages/browser/elements/packages/foundations/src/tokens.ts,
     packages/worker/sandbox-service/src/main.ts,
   ]
 rule:

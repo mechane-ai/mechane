@@ -34,7 +34,6 @@ const TEST_FOLDER = 'testing';
 /** Every TypeScript file below a source root, each a production file. */
 const PROJECT_FILES = '**/*.{ts,tsx}!';
 
-const ELEMENTS_PACKAGE = '@mechane-ai/elements';
 const VITE_CONFIGURATION = 'vite.config.ts';
 
 /** Development-only build files whose imports still need real dependency consumers. */
@@ -87,23 +86,6 @@ function memberWorkspace({ member }: MemberWorkspaceInput): MemberWorkspace {
       includeEntryExports: false,
       entry: ['src/routes/**/*.tsx!', 'src/auth/main.ts!', '.storybook/*.{ts,tsx}', 'src/stories/**/*.stories.tsx'],
       project: ['src/**/*.{ts,tsx,mdx}!', ...buildFiles],
-    };
-  }
-
-  // Vite's library source mapping merges public entries; the manifest already declares their actual sources.
-  if (member.name === ELEMENTS_PACKAGE) {
-    return {
-      includeEntryExports: false,
-      vite: false,
-      entry: [
-        VITE_CONFIGURATION,
-        '.storybook/*.{ts,tsx}',
-        'packages/**/*.stories.tsx',
-        'src/stories/**/*.stories.tsx',
-        'bin/mechane-elements-catalog.mjs!',
-        'bin/mechane-elements-check.mjs!',
-      ],
-      project: ['packages/**/*.{ts,tsx,mdx}!', 'recipes/*.tsx', 'src/stories/**/*.tsx', 'scripts/*.mts'],
     };
   }
 

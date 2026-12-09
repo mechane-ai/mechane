@@ -81,25 +81,21 @@ export function ExoWakeCredentials({ data, sessionId, isLive }: Props): ReactNod
           )}
           {grants?.length === 0 && <Muted>No active wake credentials.</Muted>}
           {grants?.map((grant) => (
-            <Row key={grant.grantId}>
-              <Details items={[{ label: grant.grantId, value: <ConsoleTimestamp value={grant.expiresAt} /> }]} />
-              <Button
-                tone="danger"
-                disabled={isPending}
-                onClick={() =>
-                  command.run(
-                    'revoke',
-                    () => data.routines.revokeWakeCredential(target, grant.grantId),
-                    () => {
-                      setIssued(undefined);
-                      load();
-                    },
-                  )
-                }
-              >
-                Revoke
-              </Button>
-            </Row>
+            <WakeGrantRow
+              key={grant.grantId}
+              grant={grant}
+              isPending={isPending}
+              onRevoke={() =>
+                command.run(
+                  'revoke',
+                  () => data.routines.revokeWakeCredential(target, grant.grantId),
+                  () => {
+                    setIssued(undefined);
+                    load();
+                  },
+                )
+              }
+            />
           ))}
           <Field.Root name="grantDays" disabled={isPending || !isLive}>
             <Field.Label>Grant duration</Field.Label>
@@ -144,5 +140,24 @@ export function ExoWakeCredentials({ data, sessionId, isLive }: Props): ReactNod
         </Stack>
       </Dialog.Popup>
     </Dialog.Root>
+  );
+}
+
+function WakeGrantRow({
+  grant,
+  isPending,
+  onRevoke,
+}: {
+  readonly grant: Grants[number];
+  readonly isPending: boolean;
+  readonly onRevoke: () => void;
+}): ReactNode {
+  return (
+    <Row>
+      <Details items={[{ label: grant.grantId, value: <ConsoleTimestamp value={grant.expiresAt} /> }]} />
+      <Button tone="danger" disabled={isPending} onClick={onRevoke}>
+        Revoke
+      </Button>
+    </Row>
   );
 }

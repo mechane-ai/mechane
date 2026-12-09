@@ -175,18 +175,6 @@ jobs:
           RELEASE_BASE: ${{ steps.guest.outputs.base_commit }}
         run: |
           set -euo pipefail
-          elements_manifest=workspaces/core/packages/browser/elements/package.json
-          elements_manifest_matches() {
-            {
-              git show "$RELEASE_BASE:$elements_manifest" &&
-                git show "HEAD:$elements_manifest"
-            } | jq -es '
-              length == 2
-              and all(.[]; .version | type == "string" and test("^[0-9]+[.][0-9]+[.][0-9]+$"))
-              and (map(del(.version)) | .[0] == .[1])
-            ' > /dev/null
-          }
-
           COVERAGE=compute
           if [[ "$RUN_FULL" == true ]]; then
             COVERAGE=full
@@ -197,9 +185,7 @@ jobs:
               ':(exclude,glob)workspaces/core/docs/**/*.md' \
               ':(exclude)workspaces/core/packages/shared/releases/src/release.ts' \
               ':(exclude)workspaces/core/packages/node/cli/reference.json' &&
-            git diff --quiet "$RELEASE_BASE" HEAD -- ':(glob)workspaces/core/packages/browser/**/package.json' \
-              ":(exclude)$elements_manifest" &&
-            elements_manifest_matches; then
+            git diff --quiet "$RELEASE_BASE" HEAD -- ':(glob)workspaces/core/packages/browser/**/package.json'; then
             COVERAGE=release
           fi
           export COVERAGE

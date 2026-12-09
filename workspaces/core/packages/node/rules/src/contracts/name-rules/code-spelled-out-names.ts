@@ -10,8 +10,6 @@ import { Option } from 'effect';
 const VALUES = {
   identifierLength: { min: 2, exceptions: ['_'], checkGeneric: false },
   browserProperties: 'never',
-  chartCoordinates: ['x', 'y'],
-  chartFiles: ['packages/browser/elements/packages/charts/**/*.{ts,tsx}'],
   externalNames: [
     'createDir',
     'listDir',

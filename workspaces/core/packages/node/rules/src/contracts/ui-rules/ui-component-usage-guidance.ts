@@ -26,21 +26,5 @@ export const uiComponentUsageGuidance = {
         "import { UnsafePageInset, UnsafePageSection as Band } from '@mechane-ai/elements/unsafe'; import { UnsafePageSection } from './local'; const inset = <UnsafePageInset reason='custom'><UnsafePageSection /></UnsafePageInset>;",
       ],
     },
-    {
-      ...AST_GREP_DEFAULTS,
-      ...ADOPTED,
-      name: 'ui-chart-caption-role',
-      standard: '074',
-      violation: [
-        "import { SectionHeading } from '../../core/src/index.ts';",
-        "import { SectionHeading as Caption } from '../../core/src/index.ts';",
-        'const caption = <Core.SectionHeading title={title} />;',
-      ],
-      allowed: [
-        "import { ChartHeading } from './chart-heading.tsx';",
-        'const caption = <ChartHeading title={title} actions={actions} />;',
-        'const caption = <Core.Subheading>{title}</Core.Subheading>;',
-      ],
-    },
   ],
 } as const satisfies ContractEnforcement;

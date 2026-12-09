@@ -19,14 +19,8 @@
   // The catalog workspace is development tooling. The ordinary run checks its exports and dependencies; production browser imports are forbidden by contract 075.
   "ignoreWorkspaces": ["packages/browser/catalog!"],
   // Storybook consumes CSF metadata and story exports through discovery; private production exports remain checked.
-  // Vite consumes the UI build configuration default export; its source-map plugin is disabled for canonical source analysis.
-  "ignoreIssues": {
-    "packages/browser/*/src/**/*.stories.tsx": ["exports"],
-    "packages/browser/elements/packages/**/*.stories.tsx": ["exports"],
-    "packages/browser/elements/vite.config.ts": ["exports"],
-  },
+  "ignoreIssues": { "packages/browser/*/src/**/*.stories.tsx": ["exports"] },
   // Each member's workspace follows from its kind and source roots, so a new member is checked like the others.
-  // The published @mechane-ai/elements manifest defines its supported external API; its workspace checks private exports, unreachable files, and unused dependencies.
   "workspaces": {
     // build:guest reads these comment-only license assets into the guest and installed CLI bundle banners.
     ".": { "entry": ["licenses/apache-2.0.js!", "licenses/effect.js!"] },
@@ -40,19 +34,6 @@
     "packages/browser/console-cache": { "project": ["src/**/*.{ts,tsx}!"] },
     "packages/browser/console-data": { "project": ["src/**/*.{ts,tsx}!"] },
     "packages/browser/console-views": { "project": ["src/**/*.{ts,tsx}!"] },
-    "packages/browser/elements": {
-      "includeEntryExports": false,
-      "vite": false,
-      "entry": [
-        "vite.config.ts",
-        ".storybook/*.{ts,tsx}",
-        "packages/**/*.stories.tsx",
-        "src/stories/**/*.stories.tsx",
-        "bin/mechane-elements-catalog.mjs!",
-        "bin/mechane-elements-check.mjs!",
-      ],
-      "project": ["packages/**/*.{ts,tsx,mdx}!", "recipes/*.tsx", "src/stories/**/*.tsx", "scripts/*.mts"],
-    },
     "packages/node/boundaries": { "project": ["src/**/*.{ts,tsx}!"] },
     "packages/node/browser": { "project": ["src/**/*.{ts,tsx}!"] },
     // A program exports nothing: its `src/main.ts`, and the `bin` its manifest names, are its entries.

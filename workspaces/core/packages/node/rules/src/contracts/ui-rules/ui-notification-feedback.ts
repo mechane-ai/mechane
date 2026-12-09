@@ -10,7 +10,7 @@ export const uiNotificationFeedback = {
       name: 'ui-toast-vendor-owner',
       comment:
         'Import Elements notifications, such as `import { toast } from "@mechane-ai/elements/feedback"`; UI SDK toast primitives belong to the notification family (133)',
-      from: { path: '^packages/browser/', pathNot: '^packages/browser/elements/packages/feedback/src/' },
+      from: { path: '^packages/browser/' },
       to: { path: 'node_modules/@ui-sdk/(?:react|core)/(?:dist/)?toast(?:/|[.]|$)' },
       standard: '133',
     },

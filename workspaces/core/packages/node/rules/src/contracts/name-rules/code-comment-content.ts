@@ -13,7 +13,7 @@ const VALUES = {
     'packages/shared/releases/src/index.ts',
     'packages/shared/managed-protocol/src/index.ts',
   ],
-  componentFiles: ['packages/browser/**/*.tsx', 'packages/browser/elements/packages/**/*.{ts,tsx}'],
+  componentFiles: ['packages/browser/**/*.tsx'],
 } as const;
 
 /** Comment prose quality is reviewed rather than enforced via micro-style owned scans. */

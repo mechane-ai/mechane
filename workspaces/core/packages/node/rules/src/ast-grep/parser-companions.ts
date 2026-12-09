@@ -15,17 +15,6 @@ export type ParserCompanion = {
 /** ast-grep needs a separate rule for each parser; each pair keeps one authored matcher. */
 export const PARSER_COMPANIONS: ReadonlyArray<ParserCompanion> = [
   {
-    source: posix.join(AST_GREP_RULES, 'ui-control-geometry.yml'),
-    path: posix.join(AST_GREP_RULES, 'ui-control-geometry-typescript.yml'),
-    language: 'TypeScript',
-    files: [
-      'packages/browser/elements/packages/foundations/src/control-styles.ts',
-      'packages/browser/elements/packages/forms/src/field-styles.ts',
-      'packages/browser/elements/packages/forms/src/selection-styles.ts',
-    ],
-    utilities: [],
-  },
-  {
     source: posix.join(AST_GREP_RULES, 'ui-visual-token-values-typescript.yml'),
     path: posix.join(AST_GREP_RULES, 'ui-visual-token-values.yml'),
     language: 'Tsx',

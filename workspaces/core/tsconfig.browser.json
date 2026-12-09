@@ -16,15 +16,6 @@
     "packages/browser/console/worker-licenses.ts",
     "packages/browser/console-cache/src",
     "packages/browser/console-data/src",
-    "packages/browser/console-views/src",
-    "packages/browser/elements/packages",
-    "packages/browser/elements/recipes",
-    "packages/browser/elements/templates",
-    "packages/browser/elements/src",
-    "packages/browser/elements/bin",
-    "packages/browser/elements/scripts",
-    "packages/browser/elements/tests",
-    "packages/browser/elements/.storybook",
-    "packages/browser/elements/vite.config.ts"
+    "packages/browser/console-views/src"
   ]
 }

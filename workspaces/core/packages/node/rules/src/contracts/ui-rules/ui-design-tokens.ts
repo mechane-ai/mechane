@@ -27,32 +27,12 @@ const VISUAL_VALUES = {
   ],
 } as const;
 
-const CONTROL_GEOMETRY = {
-  ...AST_GREP_DEFAULTS,
-  ...ADOPTED,
-  standard: '066',
-  violation: [
-    'stylex.create({ button: { height: 32 } });',
-    "stylex.create({ trigger: { minHeight: { default: '32px' } } });",
-    'stylex.create({ choice: { height: { default: 20 } } });',
-    'stylex.create({ text: { minHeight: 20 } });',
-  ],
-  allowed: [
-    'stylex.create({ button: { minHeight: controls.height } });',
-    "stylex.create({ choice: { height: controls.height, '::before': { height: 16 } } });",
-    "stylex.create({ input: { height: '100%' }, textarea: { minHeight: 144 }, glyph: { height: 3 } });",
-    "stylex.create({ button: { '::before': { height: 3 } } });",
-  ],
-} as const;
-
 /** Contrast and measured rendering geometry still need visual review. */
 export const uiDesignTokens = {
   values: { textContrast: 4.5, largeTextContrast: 3 },
   rules: [
     { ...VISUAL_VALUES, name: 'ui-visual-token-values' },
     { ...VISUAL_VALUES, name: 'ui-visual-token-values-typescript' },
-    { ...CONTROL_GEOMETRY, name: 'ui-control-geometry' },
-    { ...CONTROL_GEOMETRY, name: 'ui-control-geometry-typescript' },
     {
       ...AST_GREP_DEFAULTS,
       ...ADOPTED,

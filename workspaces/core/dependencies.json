@@ -446,25 +446,6 @@
     "criterion": "program",
     "consumers": []
   },
-  "@mechane-ai/elements": {
-    "owns": "Elements by Mechane: product-neutral controls, layout, collections, content, AI presentation and analytical charts through one versioned public package",
-    "layer": 3,
-    "lane": "browser",
-    "dialect": "plain",
-    "kind": "library",
-    "criterion": "closure",
-    "consumers": ["@mechane/console-views", "@mechane/console"],
-    "confines": [
-      "@pierre/diffs",
-      "@pierre/highlights",
-      "@tanstack/react-table",
-      "@ui-sdk/core",
-      "@ui-sdk/react",
-      "oxc-parser",
-      "streamdown",
-      "strip-ansi"
-    ]
-  },
   "@mechane/console-cache": {
     "owns": "The admitted browser cache's scoped generations, native wa-sqlite persistence and coordination, and storage lifecycle",
     "layer": 4,
@@ -511,7 +492,7 @@
     "dialect": "plain",
     "kind": "library",
     "criterion": "reuse",
-    "consumers": ["@mechane-ai/elements", "@mechane/console"]
+    "consumers": ["@mechane/console"]
   },
   "@mechane/agent-slot": {
     "owns": "Isolated per-agent serialized execution slot Durable Object, fencing epochs, lease alarms, and FIFO session queue",

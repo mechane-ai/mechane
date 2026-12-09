@@ -1,8 +1,5 @@
 import { FileRole } from '@mechane/rule-shapes';
 
-/** These Elements catalog modules run in Node during authoring and packaging. */
-export const ELEMENTS_CATALOG_TOOLS = '^packages/browser/elements/(?:bin|scripts|tests|[.]storybook)/';
-
 /** Node runs these Console build files; application modules cannot import them. */
 const BROWSER_BUILD_CONFIGURATION = [
   'packages/browser/console/vite.config.ts',
@@ -24,7 +21,6 @@ export const FILE_ROLES = {
     'packages/worker/sandbox/src/providers/machine-object.ts',
   ],
   [FileRole.NativePresentation]: ['packages/shared/presentation/src/**'],
-  [FileRole.NativeCalendar]: ['packages/browser/elements/packages/forms/src/dates/civil.ts'],
   [FileRole.NativeSandboxBoundary]: [
     'packages/worker/sandbox/src/service/**',
     'packages/worker/sandbox/src/capacity/machine-capacity.ts',
@@ -40,13 +36,10 @@ export const FILE_ROLES = {
   [FileRole.BrowserConfiguration]: [
     'packages/browser/catalog/src/**',
     ...BROWSER_BUILD_CONFIGURATION,
-    'packages/browser/elements/vite.config.ts',
     'packages/browser/console/src/router.tsx',
     'packages/browser/console/src/vite-env.d.ts',
-    'packages/browser/elements/templates/essay/src/mdx.d.ts',
     'packages/browser/*/.storybook/*.ts',
     'packages/browser/*/src/**/*.stories.tsx',
-    'packages/browser/elements/packages/**/*.stories.tsx',
   ],
   [FileRole.BrowserBuildConfiguration]: BROWSER_BUILD_CONFIGURATION,
   [FileRole.BrowserAdapter]: [
@@ -88,7 +81,6 @@ export const FILE_ROLES = {
     'packages/node/rule-generator/src/load-generate-settings.ts',
   ],
   [FileRole.Output]: [
-    'packages/browser/elements/bin/mechane-elements-catalog.mjs',
     'packages/worker/runtime/src/output/write-actor-diagnostic.ts',
     'packages/node/cli/scripts/reference/main.ts',
     'packages/node/program/src/output/**',
@@ -108,13 +100,7 @@ export const FILE_ROLES = {
   ],
   [FileRole.PersistenceCodec]: ['packages/node/eval/src/store/encode-eval-records.ts'],
   [FileRole.WorkerModule]: ['packages/worker/server/src/main.ts'],
-  [FileRole.EntryPoint]: [
-    'packages/**/src/index.ts',
-    'packages/shared/client/src/presentation/index.ts',
-    'packages/browser/elements/packages/**/index.ts',
-    'packages/browser/elements/packages/content/src/link.ts',
-    'packages/browser/elements/packages/foundations/src/tokens.ts',
-  ],
+  [FileRole.EntryPoint]: ['packages/**/src/index.ts', 'packages/shared/client/src/presentation/index.ts'],
   [FileRole.Catalog]: ['packages/node/smoke/src/catalog.ts'],
   [FileRole.ObjectClass]: [
     'packages/worker/agent-slot/src/agent-slot-object.ts',
