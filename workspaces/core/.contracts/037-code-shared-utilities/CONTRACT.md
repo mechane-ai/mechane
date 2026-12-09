@@ -1,10 +1,12 @@
 ---
-name: code-shared-utilities
-message: Keep domain-free helpers in the application's one shared utilities module, one per file, and use the declared utility library first.
-paths: ["**/*.ts", "**/*.tsx"]
+name: 037-code-shared-utilities
+description: "Keep domain-free helpers in the application's one shared utilities module, one per file, and use the declared utility library first."
+governs: ["**/*.ts", "**/*.tsx"]
 ---
 
-## Rules
+# Code shared utilities
+
+### Rules
 
 A utility is a function whose behavior does not depend on its caller's domain, such as clipping text, grouping a list, retrying a call, or formatting a date.
 Declare one shared utilities module for each application, and let every package or component of that application import it.
@@ -20,13 +22,13 @@ A callback written inside the call that uses it, such as `orders.filter((order) 
 Violation: an invoice export module declares `clip({ text })`, which cuts any string to a fixed length and reads nothing about invoices.
 Allowed: the utilities module's `clip-text` file exports a function that takes the text and a maximum length, and the export module passes its own line limit.
 
-## Checks
+### Checks
 
 For each function a change adds outside the utilities module, does its body depend on its module's domain, or is it a utility in the wrong place?
 For each utility a change adds, does the declared utility library already provide it?
 Does the change add a module of domain-free functions, under any name, other than the declared utilities module?
 
-## Local adaptations
+### Local adaptations
 
 The utility library is Effect, through modules such as `Array`, `Record`, `Option` and `Schema`.
 Browser members declared with the `plain` dialect may use native `Object.keys`, `Object.values`, `Object.entries`, and
@@ -46,3 +48,7 @@ entry point declares the public helpers. Keep domain-free helpers there rather t
 - oxlint's restricted members (TD-25): enforced in phase F2: `Object.keys`, `Object.values`, `Object.entries`, `Object.fromEntries`
 
 <!-- End of the generated block. -->
+
+## A shared utility has a domain-independent contract and one owner.
+
+Derived from this contract’s Rules and Local adaptations.

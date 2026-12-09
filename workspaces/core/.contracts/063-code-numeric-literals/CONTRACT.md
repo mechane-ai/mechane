@@ -1,11 +1,12 @@
 ---
-name: code-numeric-literals
-message: Give every number except -1, 0, and 1 a named constant that holds one literal, and build each derived constant from other constants' names.
-requires-tenet: 0.11.0
-paths: ["**/*.ts"]
+name: 063-code-numeric-literals
+description: "Give every number except -1, 0, and 1 a named constant that holds one literal, and build each derived constant from other constants' names."
+governs: ["**/*.ts"]
 ---
 
-## Rules
+# Code numeric literals
+
+### Rules
 
 Give every number in code a named constant and refer to the number by that name, so a reader learns what it means and a change edits one declaration.
 A named constant is a constant binding or read-only field whose whole value is one number, such as `const MAX_ATTEMPTS = 60` or `readonly maxAttempts = 60`.
@@ -34,7 +35,7 @@ Violation: `if (attempt > 60)` and `const UPLOAD_CHUNK_BYTES = 5 * 1024 ** 2` le
 Allowed: `UPLOAD_CHUNK_MEBIBYTES = 5` and `BYTES_PER_KIBIBYTE = 1024` each hold one number, and `BYTES_PER_MEBIBYTE = BYTES_PER_KIBIBYTE * BYTES_PER_KIBIBYTE` and `UPLOAD_CHUNK_BYTES = UPLOAD_CHUNK_MEBIBYTES * BYTES_PER_MEBIBYTE` compose them.
 Allowed: `{ maxAttempts: 60 }` and `type RetryCount = 3 | 5` keep their numbers bare, because the property and the alias name them.
 
-## Checks
+### Checks
 
 Run the repository's lint from the repository root, and confirm that it reports `if (attempt > 60)` in a source file and not in a test file.
 For each constant a change derives from other quantities, is it an expression of named constants rather than arithmetic on numbers that need a name, or its computed value?
@@ -42,7 +43,7 @@ Does a constant that a change adds take its name from what the number means, rat
 Does a change keep a number other than -1, 0, or 1 bare, or widen the test path pattern to files that are not tests?
 Does the change give a named constant to each number the lint misses outside these exemptions, such as a markup child, a parse call's radix, or an object key?
 
-## Local adaptations
+### Local adaptations
 
 The numbers 0 and 1 may stay bare anywhere, and so may -1, which negates 1.
 ast-grep `magic-number` (SC-11) reports every other number outside an object property's value, an array or type index, an enumeration member and a type alias's whole value or union member.
@@ -71,3 +72,7 @@ unit conversions explicit, without requiring Effect Duration construction at SDK
 No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
+
+## A numeric limit has one named declaration where the code standard requires it.
+
+Derived from this contract’s Rules and Local adaptations.

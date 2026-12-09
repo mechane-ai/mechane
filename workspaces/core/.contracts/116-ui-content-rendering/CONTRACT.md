@@ -1,10 +1,12 @@
 ---
-name: ui-content-rendering
-message: Display supplied text and files safely, preserving their identity, readable fallback, and bounded inspection.
-paths: ["packages/browser/console/src/**","packages/browser/console-views/src/**"]
+name: 116-ui-content-rendering
+description: "Display supplied text and files safely, preserving their identity, readable fallback, and bounded inspection."
+governs: ["packages/browser/console/src/**","packages/browser/console-views/src/**"]
 ---
 
-## Rules
+# UI content rendering
+
+### Rules
 
 Treat Markdown, source, patches, structured values, and recorded output as data. Keep raw HTML and executable content
 out of the render path. Admit links through an explicit protocol policy and make remote media loading an intentional
@@ -37,7 +39,7 @@ stdout remains recorded text. Do not render an empty source viewer as pending co
 Use one token-based theme bridge for vendor content, including its Shadow DOM, so light and dark match the surrounding
 Mechane controls. Keep vendor implementation types and worker configuration out of the public component API.
 
-## Checks
+### Checks
 
 Inspect completed and incomplete Markdown, unsafe links and HTML-like text, unsupported code, changed revisions,
 empty output, and declared truncation through the public components. Confirm no supplied text executes or silently
@@ -51,7 +53,7 @@ that every dynamic asset resolves from the packaged build. Inspect vendor conten
 Types, existing dependency checks, and this source/browser review enforce the contract; no new test runner is required.
 Use the AI Chat catalog to inspect a later streaming reply beside a completed heading, including reduced motion and interrupted delivery.
 
-## Local adaptations
+### Local adaptations
 
 `@mechane-ai/elements/content` (owned in `mechane-ai/mechane-elements-factory` / `mechane-ai/elements`) implements the
 content viewers; Console and ConsoleViews supply redacted text, file identity, and protocol-safe inputs. CodeBlock infers the language from its supplied filename through Pierre when the caller supplies no language. Applications supply source text and file identity; they do not maintain another language-extension map.
@@ -61,3 +63,7 @@ content viewers; Console and ConsoleViews supply redacted text, file identity, a
 No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
+
+## Markdown, source, patches, structured values, and recorded output render as data.
+
+Derived from this contract’s Rules and Local adaptations.

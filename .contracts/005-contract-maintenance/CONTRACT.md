@@ -1,10 +1,12 @@
 ---
-name: contract-maintenance
-message: Keep adopted contracts scoped, reviewable, and consistent with their implementation.
-paths: [".contracts/*/CONTRACT.md", ".contracts/index.md", "workspaces/core/.contracts/*/CONTRACT.md", "workspaces/core/.contracts/*/assets/**", "workspaces/core/.contracts/index.md", ".tenet.lock"]
+name: 005-contract-maintenance
+description: "Keep adopted contracts scoped, reviewable, and consistent with their implementation."
+governs: [".contracts/*/CONTRACT.md", ".contracts/index.md", "workspaces/core/.contracts/*/CONTRACT.md", "workspaces/core/.contracts/*/assets/**", "workspaces/core/.contracts/index.md", ".tenet.lock", "tenet.toml"]
 ---
 
-## Rules
+# Contract maintenance
+
+### Rules
 
 Give each contract one reviewable concern, a clear scope, and an identifiable violation.
 State the invariant and the observable condition that distinguishes meaningful cases. Allow equivalent readable local expressions when choosing one form would add syntax taxonomy without protecting that invariant.
@@ -16,7 +18,7 @@ Define shared obligations once; nested contracts inherit their parents and add l
 Keep shared requirements usable without private tooling.
 Keep numbered folders and indexes consistent; do not renumber unrelated rules.
 
-Put local exceptions and additions to an adopted shared contract under a final `## Local adaptations` heading.
+Put local exceptions and additions to an adopted shared contract under **Local adaptations** after its other shared prose.
 Edit an adopted upstream sentence only when a local requirement must replace it, and propose general improvements to the shared source.
 Never overwrite local edits when updating an adopted contract; an upstream revision alone does not authorize changing local rules.
 
@@ -37,7 +39,7 @@ Skills describe how to work; contracts describe adopted requirements.
 Keep tool-usage skills self-contained and separate from private development workflows.
 When repeated review findings justify a curation change, investigate the cause, update authorized requirements and code together, then rerun focused checks.
 
-## Checks
+### Checks
 
 Read each changed contract without following its links, and confirm that its scope, obligations, and exceptions are stated in it.
 Read changed contracts alongside their scoped code.
@@ -47,20 +49,37 @@ Check inherited requirements, exceptions, indexes, and commands for conflicts or
 Validate documents with the repository's contract checks, confirm that each named command exists and runs from its stated working directory, then review actual behavior and run the affected project checks.
 Inspect any obligation left to judgment rather than assuming that passing the mechanical portion closes the contract.
 
-## Local adaptations
+### Local adaptations
 
-Validate the documents with `mise run contracts:check` from the factory root, which runs `tenet validate --root .`.
-Library contracts come from reviewed tenet-contracts revisions through `tenet contracts add`, and `.tenet.lock` records
-each copy and its asset files. The adoption record names the selected revisions and preserved local choices.
-A library contract installed later takes the next free number below 101 with `--number`, and local contracts take numbers from 101 in their scope.
+From the factory root, run `mise run contracts:check` to load and validate the complete contract map through the pinned
+Tenet CLI. Write each verdict-bearing clause as a sentence under a second-level heading with its source line. Supporting
+rules, checks, examples and local adaptations use third-level headings. During curation, use a mechanical check where it
+can distinguish a violation, and retain code review for obligations that require judgment.
+The reviewed tenet-contracts revisions and shipped asset hashes remain recorded in `.tenet.lock`. Its document hashes
+identify the originally adopted sources. Review the source changes and preserve local choices when bringing in a later
+revision. Give it the next free number below 101 and give local contracts numbers from 101 in their scope.
 Each value a tool enforces is held once in the rule registry, in the module of the contract it serves.
 `@mechane/rules` in `workspaces/core/packages/node/rules` gathers those modules from its rule-group members, such as `name-rules`.
 The registry generates every tool's configuration and a block at the end of each contract's local adaptations that states the contract's values and rules; the prose names a value by its key, so no copy can drift.
 `mise run fix` writes the generated files, and `rules:check` in `mise run check` fails on one that differs.
-Model review with `tenet check` needs an OpenRouter key, so it runs when a person asks and never inside `mise run check`.
+Use `mise run contracts:assess` from the factory root for a strict offline assessment. Its unverified clauses stay
+visible until verification is available. Model-assisted keeper and exam commands require explicit operator authorization
+and stay outside `mise run check`.
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 
 No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
+
+## Each contract has one reviewable concern, a clear scope, and an identifiable violation.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## Each contract rule has a reproducible verification path or a concrete review question.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## An adopted contract retains its local adaptations when its source revision changes.
+
+Derived from this contract’s Rules and Local adaptations.

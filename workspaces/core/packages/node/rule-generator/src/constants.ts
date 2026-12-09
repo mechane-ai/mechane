@@ -7,7 +7,13 @@ export const REGISTRY = 'packages/node/rules/src';
  * What the program does: write every generated file, or report each one that differs from what it would write. Or it
  * answers a question: `explain` prints a rule's entry and examples, and `for` the rules of a path.
  */
-export const GenerateCommand = { Write: 'write', Check: 'check', Explain: 'explain', For: 'for' } as const;
+export const GenerateCommand = {
+  Write: 'write',
+  Check: 'check',
+  Contracts: 'contracts',
+  Explain: 'explain',
+  For: 'for',
+} as const;
 
 export type GenerateCommand = (typeof GenerateCommand)[keyof typeof GenerateCommand];
 

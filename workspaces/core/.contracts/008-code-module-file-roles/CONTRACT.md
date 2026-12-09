@@ -1,11 +1,12 @@
 ---
-name: code-module-file-roles
-message: Keep each module cohesive and expose only the operations its callers need.
-requires-tenet: 0.11.0
-paths: ["**/*.ts"]
+name: 008-code-module-file-roles
+description: "Keep each module cohesive and expose only the operations its callers need."
+governs: ["**/*.ts"]
 ---
 
-## Rules
+# Code module file roles
+
+### Rules
 
 Give each module one resource, invariant, or independent behavior. Keep its related operations, schemas, types, constants, and private helpers together when that makes the behavior easier to follow.
 Export only what actual callers use. Related operations may share one module; do not split a file solely to reduce its line count or number of exports.
@@ -14,13 +15,13 @@ Use a dedicated types, constants, schemas, or errors file when those declaration
 Keep migrations in their declared migration files. Preserve the public entry points, SQL ownership, and runtime boundaries established by the owning contracts.
 Name a concept module for its concept; name an operation module for its operation. Keep executable entry points in main.ts.
 
-## Checks
+### Checks
 
 Trace one affected behavior from its public operation through its state changes and recovery. Can the reader understand it without following trivial forwarding helpers?
 For each extraction, identify the independent concept, real reuse, or boundary it creates. For each consolidation, confirm the same authority and transaction boundaries remain visible.
 Run the compiler, import-boundary checks, and stored-format checks. Review module cohesion directly; file and export counts are not correctness checks.
 
-## Local adaptations
+### Local adaptations
 
 The November 2, 2026 cohesion adoption replaces the upstream structural quotas with ownership and readability review.
 Existing special-purpose files remain valid; changing a caller count does not require moving declarations.
@@ -31,3 +32,7 @@ Existing special-purpose files remain valid; changing a caller count does not re
 - ast-grep `types-file-role` (ST-20): enforced
 
 <!-- End of the generated block. -->
+
+## A module keeps the operations and helpers of one coherent concept together.
+
+Derived from this contract’s Rules and Local adaptations.

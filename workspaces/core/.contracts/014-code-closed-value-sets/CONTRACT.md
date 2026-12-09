@@ -1,11 +1,12 @@
 ---
-name: code-closed-value-sets
-message: Declare each closed set of values once, HTTP methods and status codes included, name its members instead of their literal values, and test membership with a module-level set.
-requires-tenet: 0.11.0
-paths: ["**/*.ts"]
+name: 014-code-closed-value-sets
+description: "Declare each closed set of values once, HTTP methods and status codes included, name its members instead of their literal values, and test membership with a module-level set."
+governs: ["**/*.ts"]
 ---
 
-## Rules
+# Code closed value sets
+
+### Rules
 
 A closed set is a fixed list of values that code compares against, branches on, or offers as choices, such as an order's statuses or the kinds of event a parser reads.
 Declare each closed set once, as a named type whose members code refers to by name, such as an enum or a constant object of named members.
@@ -46,7 +47,7 @@ Allowed: `const endedStates: ReadonlySet<SandboxState> = new Set([SandboxState.S
 Allowed: a style definition whose type argument is `Record<Tone, Style>` writes a key for each value of `Tone`, such as `neutral`, because the type checker rejects any other key.
 Allowed: `switch (event.kind)` with one shared case for `EventKind.Opened` and `EventKind.Reopened` and a case for every other member branches on the set, as `code-exhaustive-branches` requires.
 
-## Checks
+### Checks
 
 Run the repository's lint from the repository root, and confirm it reports a method literal and a numeric status property outside the declaring modules and tests, `[A, B].includes(state)`, and `state === A || state === B`.
 Search the change for `case` labels and equality comparisons against string or number literals, and name the closed set each one belongs to.
@@ -56,7 +57,7 @@ Does the change branch on a configured identifier without a declared closed set 
 For each membership test a change adds that the lint passes, such as a local array or a list in another language, does it read a declared module-level set?
 For each style definition a change keys by a closed set's literal values, does its type reject a key outside the set?
 
-## Local adaptations
+### Local adaptations
 
 A closed set is an `as const` object of named members with the union of its values as a type of the same name, such as `ErrorFamily` or `ExitStatus`.
 ast-grep `literal-comparison` rejects comparing with or casing on a string literal, except a type-of result and the empty string.
@@ -94,3 +95,7 @@ Do not wrap them in a second enum or rename an external field. Owned domain clos
 - ast-grep `raw-literal-schema` (TD-19): enforced in phase F2
 
 <!-- End of the generated block. -->
+
+## A closed set shares one declaration with its comparisons and consumers.
+
+Derived from this contract’s Rules and Local adaptations.

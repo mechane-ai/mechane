@@ -1,10 +1,12 @@
 ---
-name: eval-score-accounting
-message: Report every score with its denominator, and never turn failures, unknowns, or missing cost into values.
-paths: ["packages/node/eval/src/**"]
+name: 060-eval-score-accounting
+description: "Report every score with its denominator, and never turn failures, unknowns, or missing cost into values."
+governs: ["packages/node/eval/src/**"]
 ---
 
-## Rules
+# Eval score accounting
+
+### Rules
 
 Keep assessed-system failures, grader failures, cancellations, and low-quality grades distinct in saved results and summaries.
 Let only complete grades contribute to scores, means, and observed ranges.
@@ -32,7 +34,7 @@ Store regrades, audits, and human labels beside the original grade, and never ov
 Never rerun or regrade a case because its result was unfavorable.
 Describe scores from a judgment-based grader, such as a model or a human rater, as grader scores rather than measured accuracy, and score ranges as observed variation rather than statistical confidence.
 
-## Checks
+### Checks
 
 Recompute one summary from saved per-case records and confirm each score's numerator and denominator.
 Inject an assessed-system failure, a grader failure, and a cancellation into a small run, and confirm that each stays distinct and none becomes a score.
@@ -40,7 +42,7 @@ Confirm that missing cost appears as unknown and that grading cost is reported a
 Regrade a saved run and confirm that the original grades and summaries are unchanged.
 Does any average include an unknown, a failure, or an empty denominator?
 
-## Local adaptations
+### Local adaptations
 
 Inspection derives from the manifest and per-trial records. Subject completion/failure/cancellation, evidence
 availability, grade outcome, and cleanup are separate fields. Completed grades remain visible when cleanup fails,
@@ -65,3 +67,11 @@ inspection must not invent new observations, resumability, or cleanup proof for 
 No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
+
+## Saved evaluation results distinguish system failures, grader failures, cancellations, and low grades.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## The report shows the denominator used by each aggregate.
+
+Derived from this contract’s Rules and Local adaptations.

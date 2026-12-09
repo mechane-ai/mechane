@@ -2,7 +2,7 @@
 
 These rules apply throughout the factory. Contracts 001 to 009 are adopted from
 [tenet-contracts](https://github.com/macromackie/tenet-contracts) v11.0.0 and recorded in [.tenet.lock](../.tenet.lock);
-each one's `paths` narrow it to the files it governs, and its `## Local adaptations` hold this repository's values.
+each one's `governs` narrow it to the files it governs, and its **Local adaptations** hold this repository's values.
 The [product contracts](../workspaces/core/.contracts/index.md) add the code, CLI, data and test rules of `workspaces/core`.
 
 ## Tests

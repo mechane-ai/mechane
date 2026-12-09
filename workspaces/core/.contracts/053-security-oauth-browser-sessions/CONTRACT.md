@@ -1,10 +1,12 @@
 ---
-name: security-oauth-browser-sessions
-message: Keep OAuth tokens server-side behind host-only HttpOnly cookies with exact-origin checks.
-paths: ["packages/worker/server/src/auth/**", "packages/worker/server/src/console/**", "packages/worker/server/src/main.ts", "packages/worker/control-store/src/store/api/auth/**", "packages/browser/console-data/src/browser-authentication.ts", "packages/browser/console-data/src/scope-invalidation.ts", "packages/browser/console-data/src/console-data.ts", "packages/browser/console/src/auth/**", "packages/browser/console/src/screens/workspace-settings.tsx", "packages/browser/console/vite.config.ts"]
+name: 053-security-oauth-browser-sessions
+description: "Keep OAuth tokens server-side behind host-only HttpOnly cookies with exact-origin checks."
+governs: ["packages/worker/server/src/auth/**", "packages/worker/server/src/console/**", "packages/worker/server/src/main.ts", "packages/worker/control-store/src/store/api/auth/**", "packages/browser/console-data/src/browser-authentication.ts", "packages/browser/console-data/src/scope-invalidation.ts", "packages/browser/console-data/src/console-data.ts", "packages/browser/console/src/auth/**", "packages/browser/console/src/screens/workspace-settings.tsx", "packages/browser/console/vite.config.ts"]
 ---
 
-## Rules
+# Security oauth browser sessions
+
+### Rules
 
 Keep OAuth access, ID, and refresh tokens out of browser JavaScript, browser storage, HTML, JSON responses, and forwarded cookies.
 Let one server-side component per application own code exchange, PKCE, state and nonce validation, and refresh.
@@ -31,7 +33,7 @@ Serialize session exchanges and logout across same-origin tabs.
 On sign-out, cancel queued session restoration and wait for in-flight session exchanges before clearing the cookie, so a late exchange cannot set it again.
 Expire the application cookie on logout even when the revocation endpoint is unavailable, and end the central session through the discovered logout endpoint.
 
-## Checks
+### Checks
 
 After login and refresh, inspect browser storage, page HTML, JSON responses, and script-readable cookies for tokens.
 Inspect the `Set-Cookie` attributes of the session and transaction cookies.
@@ -39,7 +41,7 @@ Call the session and logout endpoints from a sibling origin, without the custom 
 Try callback and return URLs outside the application origin and confirm rejection.
 Exercise reload, concurrent tabs, account switching, logout during refresh, and an unreachable provider in a real browser.
 
-## Local adaptations
+### Local adaptations
 
 `packages/worker/server/src/auth` owns GitHub sign-in, fixed callback validation, session creation, and sign-out.
 The code exchange reads the configured OAuth secret. The returned GitHub token reads the user's stable provider ID
@@ -78,3 +80,7 @@ upstream request. A provider error neither clears a valid session nor starts an 
 No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
+
+## OAuth access, ID, and refresh tokens remain outside browser-readable state.
+
+Derived from this contract’s Rules and Local adaptations.

@@ -1,11 +1,12 @@
 ---
-name: ui-design-tokens
-paths: ["packages/browser/**/src/**/*.ts","packages/browser/**/src/**/*.tsx","packages/browser/**/src/**/*.css"]
-message: Name shared visual decisions as semantic tokens and expose named variants, not unrestricted style overrides.
-requires-tenet: 0.11.0
+name: 066-ui-design-tokens
+description: "Name shared visual decisions as semantic tokens and expose named variants, not unrestricted style overrides."
+governs: ["packages/browser/**/src/**/*.ts","packages/browser/**/src/**/*.tsx","packages/browser/**/src/**/*.css"]
 ---
 
-## Rules
+# UI design tokens
+
+### Rules
 
 Define shared color, typography, spacing, radius, elevation, layer, control-size, breakpoint, and motion-timing decisions as semantic tokens in one token source.
 Name tokens for their role, such as surface, danger, or control height, not for their raw value.
@@ -36,7 +37,7 @@ Suppress a finding only as `code-lint-suppressions` allows.
 Violation: a badge passes `tone === Tone.Positive && styles.positive` and `tone === Tone.Warning && styles.warning` to its style call.
 Allowed: a badge passes `toneStyles[tone]` from one style definition whose type argument is `Record<Tone, Style>`, keyed `neutral`, `positive`, and `warning`, where `neutral` holds an empty style.
 
-## Checks
+### Checks
 
 Review each new literal in changed styles: is it structural geometry, or a reusable color, spacing, typography, elevation, layer, or motion decision?
 Search changed public component inputs for unrestricted class, style, or style-object parameters.
@@ -45,7 +46,7 @@ Check the contrast of changed color tokens against the surfaces that use them in
 Run the repository's existing style lint for literals and repeated conditions where it exists, and review the rest by hand.
 Run the repository's lint from the repository root and confirm that it reports a variant compared with a member inside a style call.
 
-## Local adaptations
+### Local adaptations
 
 Shared variable roles are imported from `@mechane-ai/elements/tokens.stylex` (defined in
 `mechane-ai/mechane-elements-factory` / `mechane-ai/elements`).
@@ -190,3 +191,7 @@ Values: `textContrast` 4.5; `largeTextContrast` 3.
 - ast-grep `ui-control-style-overrides` (066): enforced
 
 <!-- End of the generated block. -->
+
+## Shared design decisions have one semantic token source.
+
+Derived from this contract’s Rules and Local adaptations.

@@ -1,10 +1,12 @@
 ---
-name: ui-async-read-states
-paths: ["packages/browser/console/src/**","packages/browser/console-views/src/**"]
-message: Present pending, empty, failed, and refreshing reads truthfully, without false empties, flashing loaders, or displaced content.
+name: 071-ui-async-read-states
+description: "Present pending, empty, failed, and refreshing reads truthfully, without false empties, flashing loaders, or displaced content."
+governs: ["packages/browser/console/src/**","packages/browser/console-views/src/**"]
 ---
 
-## Rules
+# UI async read states
+
+### Rules
 
 Present each read as exactly one of pending, failed, or ready, with refresh status attached to ready data.
 Treat a result that has not arrived as pending, never as empty or zero.
@@ -32,7 +34,7 @@ Hide decorative loading visuals from assistive technology and make them noninter
 Mark the pending region busy, and announce loading once, after the shared delay.
 Do not let loading transitions move keyboard focus or delay failure or denial feedback.
 
-## Checks
+### Checks
 
 Hold a read pending beyond the shared delay, then release it, and confirm the placeholder appears only after the delay and the content does not shift surrounding layout.
 Complete a read faster than the delay and confirm no loader appears.
@@ -41,7 +43,7 @@ Reopen a cached populated view and a cached empty view, and confirm both appear 
 Compare held-pending and loaded views at the same viewport for heading, row, and control positions.
 Inspect the pending region in the accessibility tree for its busy state and a single announcement.
 
-## Local adaptations
+### Local adaptations
 
 `packages/browser/console/src/resource.tsx` projects reads into pending, failed, or ready presentation. It owns the
 distinction between initial failure and stale retained data. Screens supply a required placeholder composition with
@@ -138,3 +140,15 @@ usable, then confirm cached populated and empty views still enter without a plac
 - ast-grep `console-loading-scope-typescript` (071): enforced
 
 <!-- End of the generated block. -->
+
+## A resource read has exactly one pending, failed, or ready state.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## A refresh keeps existing ready data mounted for the same authorized viewer and resource.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## A failed native live query stays actionable until it recovers.
+
+Derived from this contract’s Rules and Local adaptations.

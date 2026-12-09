@@ -1,10 +1,12 @@
 ---
-name: ui-component-usage-guidance
-paths: ["packages/browser/console/**","packages/browser/console-views/**"]
-message: Document each public component's purpose, use, alternatives, and status beside its source, and generate the catalog from it.
+name: 074-ui-component-usage-guidance
+description: "Document each public component's purpose, use, alternatives, and status beside its source, and generate the catalog from it."
+governs: ["packages/browser/console/**","packages/browser/console-views/**"]
 ---
 
-## Rules
+# UI component usage guidance
+
+### Rules
 
 Document every public component beside its source with its purpose, when to use it, and a nearby alternative or common misuse.
 State in each component's guidance what the application must supply and decide, such as data, formatting, and permissions.
@@ -24,7 +26,7 @@ Give coding agents the catalog through its supported query interface, and never 
 Keep a component private until its public behavior, types, examples, and guidance are complete.
 Change a component's guidance and examples in the same change as its behavior or interface, so the catalog never describes another version.
 
-## Checks
+### Checks
 
 Build the catalog and confirm every public export appears with its purpose, usage, alternative, and status.
 Compare the catalog's extracted inputs for each changed component with its public interface.
@@ -32,7 +34,7 @@ Query the catalog through its agent interface for a changed component, and confi
 Search for hand-maintained component registries or metadata files, and for product code that reads generated catalog files.
 Review changed public components: does the guidance say when to choose each over its nearby alternative, and what its types cannot express?
 
-## Local adaptations
+### Local adaptations
 
 Use the public `docs/visual-system.md#composition-decisions` as the shared component-selection guide.
 Colocated guidance names the containing task, its inset and scroll owner, and the nearby alternative that changes behavior.
@@ -126,3 +128,7 @@ Keep component guidance beside its owner; the Console guide explains application
 - ast-grep `ui-page-surface-nesting` (074): enforced
 
 <!-- End of the generated block. -->
+
+## Public component usage guidance lives beside the source it explains.
+
+Derived from this contract’s Rules and Local adaptations.

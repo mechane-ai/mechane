@@ -1,10 +1,12 @@
 ---
-name: ui-keyboard-shortcuts
-paths: ["packages/browser/console/src/**","packages/browser/console-views/src/**"]
-message: Register each keyboard command with its action owner, in the narrowest scope, without overriding typing or native keys.
+name: 078-ui-keyboard-shortcuts
+description: "Register each keyboard command with its action owner, in the narrowest scope, without overriding typing or native keys."
+governs: ["packages/browser/console/src/**","packages/browser/console-views/src/**"]
 ---
 
-## Rules
+# UI keyboard shortcuts
+
+### Rules
 
 Register each application keyboard command beside the application code that owns its action, not inside a presentation component.
 Let the shared component library provide the key-binding mechanism, and let the application declare each command, its binding, and its eligibility.
@@ -34,7 +36,7 @@ Write bindings with a platform-neutral primary modifier, and display the key nam
 
 Supply `CommandAction.shouldRun` when eligibility depends on the original keyboard event, such as preserving native find inside document content. Evaluate it before consuming the event. A collection registers commands on its own focus region.
 
-## Checks
+### Checks
 
 Type ordinary text containing each new binding's keys into every text field in the affected view, and confirm only an opted-in editor command runs.
 Open a modal overlay over a view with an active command, press the binding, and confirm the background action does not run.
@@ -43,7 +45,7 @@ Make the visible control ineligible and press the binding, then remove the ownin
 Compare displayed shortcut labels with the binding definitions on each supported platform.
 Review new bindings for scope, activation conditions, repeat handling, conflicts with other bindings, and reserved keys.
 
-## Local adaptations
+### Local adaptations
 
 The shared command mechanism lives in `@mechane-ai/elements/navigation` (`mechane-ai/mechane-elements-factory` /
 `mechane-ai/elements`) and is implemented through UI SDK. It rejects editable targets and bindings outside an open overlay before consuming the key. A control inside that overlay keeps its native dismissal and focus behavior. Applications supply commands and own their eligibility;
@@ -61,3 +63,7 @@ or a test runner solely for this adoption.
 No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
+
+## The application action owner registers its keyboard command.
+
+Derived from this contract’s Rules and Local adaptations.

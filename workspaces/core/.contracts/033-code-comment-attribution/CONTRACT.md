@@ -1,10 +1,12 @@
 ---
-name: code-comment-attribution
-message: Explain source behavior without attributing it to repository contracts or review tools.
-paths: ["**/*.ts"]
+name: 033-code-comment-attribution
+description: "Explain source behavior without attributing it to repository contracts or review tools."
+governs: ["**/*.ts"]
 ---
 
-## Rules
+# Code comment attribution
+
+### Rules
 
 Apply these rules to maintained production code, tests, and examples, including their comments and inline documentation.
 Keep requirements in guidance documents; source comments explain behavior and why it matters to callers.
@@ -21,14 +23,14 @@ Contract authoring, discovery, review, and check tooling may refer to contracts 
 Guidance documents, API or protocol contracts, and ordinary domain uses of the word "contract", such as a comment about the response contract that clients rely on, are outside these rules.
 Generated and copied third-party source follows its own generation or copying policy.
 
-## Checks
+### Checks
 
 Search changed source for common attribution forms, such as a contract number, a contract folder path, or a review tool's name, and inspect each match against the tooling exception.
 Read changed comments directly, because a search misses attributions written in other words.
 Where an attribution was removed, does a behavioral explanation remain wherever the code alone does not make the reason clear?
 Run the affected package checks after editing source.
 
-## Local adaptations
+### Local adaptations
 
 Review checks comments for contract and review-tool attributions.
 
@@ -37,3 +39,7 @@ Review checks comments for contract and review-tool attributions.
 No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
+
+## A retained attribution identifies its source.
+
+Derived from this contract’s Rules and Local adaptations.

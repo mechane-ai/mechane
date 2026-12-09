@@ -11,7 +11,7 @@ pnpm = "12.16.1"
 bun = "1.4.4"
 go = "1.27.3"
 opentofu = "1.13.0"
-"github:macromackie/tenet" = "0.13.0"
+"github:macromackie/tenet" = "0.56.1"
 "github:macromackie/ev-grep" = "0.7.0"
 "aqua:koalaman/shellcheck" = "0.11.0"
 "aqua:rhysd/actionlint" = "1.7.12"
@@ -53,8 +53,12 @@ depends = ["contracts:check", "repository:check"]
 run = "mise -C workspaces/core run check:fast"
 
 [tasks."contracts:check"]
-description = "Validate repository and product contracts"
-run = "tenet validate --root ."
+description = "Validate Tenet documents, require a clause in every contract, and verify adopted assets"
+run = ["tenet --json --private > /dev/null", "node workspaces/core/packages/node/rule-generator/src/main.ts contracts"]
+
+[tasks."contracts:assess"]
+description = "Assess all Tenet clauses offline and fail on violations or unverified clauses"
+run = "tenet check --all --budget 0 --private"
 
 [tasks."repository:check"]
 description = "Check repository formatting, workflow syntax, bootstrap scripts and publication tools"

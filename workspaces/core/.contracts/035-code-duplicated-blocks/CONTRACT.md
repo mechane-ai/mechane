@@ -1,10 +1,12 @@
 ---
-name: code-duplicated-blocks
-message: Fail checks on every copied block that the repository's copy detector reports, and remove the copy by calling one declaration.
-paths: ["**/*.ts", "**/*.yml", "**/*.json", ".jscpd.json"]
+name: 035-code-duplicated-blocks
+description: "Fail checks on every copied block that the repository's copy detector reports, and remove the copy by calling one declaration."
+governs: ["**/*.ts", "**/*.yml", "**/*.json", ".jscpd.json"]
 ---
 
-## Rules
+# Code duplicated blocks
+
+### Rules
 
 Declare one copy detector, its minimum clone size in tokens and in lines, and the path patterns it skips, in one configuration file beside each root check command, including the root check command of an exported product.
 Run the detector over every file in each programming language the repository checks, including tests and scripts, and fail checks when it reports any clone at or above the minimum size.
@@ -21,14 +23,14 @@ Repeated code shorter than the declared minimum size, repeated configuration fil
 Violation: a second smoke script adds a 9-line copy of the first script's worker startup instead of calling it.
 Allowed: both smoke scripts call `startWorker({ log, port })` from the module that declares it.
 
-## Checks
+### Checks
 
 From each directory that holds a root check command, run the copy detector with its configuration, and confirm that it reads files of every length and fails on a single clone.
 From the same directory, run the repository's checks, and confirm that they fail on a start marker without a reason, on markers around a whole file, and on markers around a block that no longer has a copy.
 Does the change add a skip pattern, raise the minimum size, or set any other detector option that narrows which clones the detector reports?
 For each block the change adds, does it repeat the steps of an existing block under renamed identifiers?
 
-## Local adaptations
+### Local adaptations
 
 The detector is jscpd, configured in `.jscpd.json` beside `mise.toml`: `cloneTokens` tokens and `cloneLines` lines, over TypeScript, JavaScript, YAML and JSON in `packages` and `lint`, with no file-length limit.
 It skips `node_modules`, `dist` and the generated `reference.json`.
@@ -47,3 +49,7 @@ The budget is 0, so `rules:check` fails on every start marker, a stale one inclu
 Values: `cloneTokens` 50; `cloneLines` 6; `jscpdSuppressions` 0; `jscpd` `path` [`packages`, `lint`], `format` [`typescript`, `javascript`, `yaml`, `json`], `ignore` [`**/node_modules/**`, `**/dist/**`, `packages/worker/server/.output/**`, `**/.swc/**`, `**/reference.json`, `packages/shared/managed-protocol/src/requests.generated.json`, `packages/shared/managed-protocol/upstream/compatibility-matrix.json`, `packages/worker/runtime/src/managed/tools/worker-inputs.generated.json`, `lint/baseline/**`, `**/*.stories.tsx`, `lint/ast-grep/rules/ui-visual-token-values.yml`], `minTokens` 50, `minLines` 6, `maxLines` 1000000, `maxSize` 100mb, `threshold` 0, `exitCode` 1, `reporters` [`console`], `gitignore` true.
 
 <!-- End of the generated block. -->
+
+## Clone detector scope and limits are declared beside the owning check.
+
+Derived from this contract’s Rules and Local adaptations.

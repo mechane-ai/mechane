@@ -1,11 +1,12 @@
 ---
-name: code-module-structure-and-control-flow
-message: Keep modules focused and named for their behavior, start every lowercase function name with a declared verb, and keep inputs, results, and control flow explicit.
-requires-tenet: 0.11.0
-paths: ["**/*.ts"]
+name: 007-code-module-structure-and-control-flow
+description: "Keep modules focused and named for their behavior, start every lowercase function name with a declared verb, and keep inputs, results, and control flow explicit."
+governs: ["**/*.ts"]
 ---
 
-## Rules
+# Code module structure and control flow
+
+### Rules
 
 Give each module one understandable responsibility.
 Name modules for the behavior or resource they own.
@@ -40,7 +41,7 @@ This contract's `assets/` folder ships a default verb list and lint rules that h
 Violation: `function total({ invoice }: TotalInput)` and `const finishedResults: ReadResults = ({ run }) => ...` name functions for the values they return.
 Allowed: `computeTotal({ invoice })`, `readFinishedResults({ run })`, `isPaid({ invoice })`, `onSubmit`, `useInvoices`, an `InvoiceRow` component, and an accessor `get total()`.
 
-## Checks
+### Checks
 
 Read a representative changed call from entry to result: can its inputs, effects, result, error path, and owner be understood without following a chain of forwarding helpers?
 Compare that call before and after the change and confirm the caller needs no more local context than before.
@@ -50,7 +51,7 @@ Run the repository's lint on changed files, confirm it reports no function off t
 For each generic stored or wire name or value that another system or a released format fixes, does it appear only in the mapping that reads or writes it, while owned code uses a name for its concept?
 Run the repository's formatter, linter, and type checks; they establish layout and types, not readability.
 
-## Local adaptations
+### Local adaptations
 
 oxlint `id-denylist` rejects the generic names of `deniedIdentifiers`.
 Effect is the maintained library for validation, through Schema, and for failures, resources and concurrency.
@@ -93,3 +94,7 @@ Values: `deniedIdentifiers` `common`, `data`, `endpoint`, `handler`, `helpers`, 
 - oxlint's restricted members (EF-17): enforced in phase F5: `Date.now`, `DateTime.now`, `Clock` of `effect`
 
 <!-- End of the generated block. -->
+
+## Each module owns one understandable responsibility.
+
+Derived from this contract’s Rules and Local adaptations.

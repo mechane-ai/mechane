@@ -1,10 +1,12 @@
 ---
-name: code-lint-suppressions
-message: Suppress a lint or check finding only at the one site it reports, with the rule's name and a reason, and fail checks on every suppression that suppresses nothing.
-paths: ["**/*.ts", "**/*.tsx", ".oxlintrc.json", "knip.jsonc", ".jscpd.json", "sgconfig.yml", "lint/**"]
+name: 034-code-lint-suppressions
+description: "Suppress a lint or check finding only at the one site it reports, with the rule's name and a reason, and fail checks on every suppression that suppresses nothing."
+governs: ["**/*.ts", "**/*.tsx", ".oxlintrc.json", "knip.jsonc", ".jscpd.json", "sgconfig.yml", "lint/**"]
 ---
 
-## Rules
+# Code lint suppressions
+
+### Rules
 
 A suppression is any comment, attribute, tag, marker, or configuration entry that makes a lint, a compiler, or a repository check accept a finding that its rule reports.
 Apply these rules to every suppression in source, tests, scripts, and check configuration, whichever tool reads it.
@@ -34,7 +36,7 @@ Configure the lint to reject a suppression that names no rule or gives no reason
 Violation: `// lint-disable-next-line -- legacy` above a long function names no rule, and its reason does not say why that function needs the exception.
 Allowed: a directive above a generated function names the function-length rule and gives the reason ` -- the generator writes one case per status code that the provider documents`.
 
-## Checks
+### Checks
 
 From the repository root, run each lint and check with its unused-suppression setting, and confirm that a stale suppression fails.
 For each suppression a change adds, does it sit at the reported site, name each rule it silences, and give a reason that names the system or source that keeps the site from following the rule?
@@ -42,7 +44,7 @@ For a tool that cannot report a stale suppression, does each suppression that a 
 For each configuration entry or path pattern a change adds or widens, does it name one path with a reason, or scope a rule as a contract declares?
 Does a change turn a rule off without a reason that `code-lint-strictness` lists, lower its severity, or change an option or limit so that one site passes?
 
-## Local adaptations
+### Local adaptations
 
 The native container fixture may suppress `typescript/consistent-type-assertions` and `typescript/no-unsafe-type-assertion`
 on its single in-memory storage adapter. This test boundary does not admit assertions in production container code.
@@ -99,3 +101,7 @@ The generated configurations carry `oxlint`.
 - ast-grep `suppression-form` (AS-02): enforced
 
 <!-- End of the generated block. -->
+
+## Each suppression identifies the rule it permits and remains within the declared budget.
+
+Derived from this contract’s Rules and Local adaptations.

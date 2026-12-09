@@ -1,10 +1,12 @@
 ---
-name: code-dependency-boundaries
-message: Declare which packages each package may depend on once, in configuration that checks enforce, and keep that declaration acyclic and exact.
-paths: ["dependencies.json", "**/package.json", "**/*.ts"]
+name: 002-code-dependency-boundaries
+description: "Declare which packages each package may depend on once, in configuration that checks enforce, and keep that declaration acyclic and exact."
+governs: ["dependencies.json", "**/package.json", "**/*.ts"]
 ---
 
-## Rules
+# Code dependency boundaries
+
+### Rules
 
 An internal dependency is a dependency of one package on another package of the same repository, such as a workspace member or a path dependency.
 Declare the internal dependencies of every package and application once, in one configuration file that the repository's checks read, and name that file in the nearest package contract.
@@ -20,13 +22,13 @@ Allow a new internal dependency only by adding it to the declaration, never by s
 Violation: the `ledger` package adds `invoices` to its manifest to reuse the `Amount` type, while the declaration lists `ledger` as a dependency of `invoices`.
 Allowed: `Amount` moves into `ledger`, which `invoices` already depends on, and the declaration is unchanged.
 
-## Checks
+### Checks
 
 Run the repository's checks from the workspace root, and confirm that they read the declared configuration file and fail on an undeclared internal dependency.
 For each edge a change adds to the declaration, does it point from the composing package to the package it builds on, as the ownership statements say?
 Should the change have moved the shared code into the lower package instead of adding the edge?
 
-## Local adaptations
+### Local adaptations
 
 The declaration is in two places that hold no value twice: `dependencies.json` states each member once, with what it owns, its layer, lane, dialect, kind and criterion, and the members it allows to import it, and each member's `package.json` states its edges, each other member it depends on by `workspace:*`.
 The manifest reader includes runtime, development, and peer dependency entries when checking those edges. Declaring an
@@ -41,3 +43,11 @@ No edge is test-only, and the check honors no suppression.
 - owned check `packages` (ST-06): enforced
 
 <!-- End of the generated block. -->
+
+## Every internal dependency is declared by its consumer.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## Each workspace package belongs to the declared dependency graph.
+
+Derived from this contract’s Rules and Local adaptations.

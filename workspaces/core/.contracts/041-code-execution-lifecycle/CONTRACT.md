@@ -1,10 +1,12 @@
 ---
-name: code-execution-lifecycle
-message: Bound work and preserve authoritative results through failure and interruption.
-paths: ["**/*.ts"]
+name: 041-code-execution-lifecycle
+description: "Bound work and preserve authoritative results through failure and interruption."
+governs: ["**/*.ts"]
 ---
 
-## Rules
+# Code execution lifecycle
+
+### Rules
 
 Give concurrency, deadlines, retries, cancellation, and cleanup explicit owners.
 Bound paid and external work across nested operations; give each request exactly one retry owner so that retry layers cannot multiply the intended budget.
@@ -26,7 +28,7 @@ Derive reports and terminal displays from authoritative execution state.
 Cosmetic progress and optional diagnostics must not decide success.
 Record meaningful transitions and failures at boundaries using consistent identities and bounded, redacted diagnostics; avoid repeated logging through every helper.
 
-## Checks
+### Checks
 
 Trace success, failure, and cancellation through the affected owner.
 Check the total request budget, retained results, and resource cleanup, including delegated work.
@@ -35,7 +37,7 @@ Interrupt an external effect after its intent is recorded and before its outcome
 Submit a reused operation identity with different inputs and confirm that it is rejected.
 Run the existing lifecycle tests; a passing type check does not establish recovery.
 
-## Local adaptations
+### Local adaptations
 
 Pi owns durable tasks, inbox placement, compaction, and recovery in each MechObject. Mechane records immutable
 notifications and effect receipts through Pi transactions. One actor alarm reconciles native work, durable wakes,
@@ -104,3 +106,7 @@ through idempotent redelivery. This exception does not admit another worker sche
 - ast-grep `for-each-options-concurrency` (EF-10): enforced in phase D
 
 <!-- End of the generated block. -->
+
+## Each concurrent operation has explicit cancellation, deadline, and cleanup ownership.
+
+Derived from this contract’s Rules and Local adaptations.

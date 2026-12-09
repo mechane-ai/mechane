@@ -1,10 +1,12 @@
 ---
-name: data-record-identifiers
-message: Give each new record a random UUID, derive an id only where a retry or rebuild must reproduce it, build each derived kind in one named function, and never parse an id.
-paths: ["**/*.ts"]
+name: 044-data-record-identifiers
+description: "Give each new record a random UUID, derive an id only where a retry or rebuild must reproduce it, build each derived kind in one named function, and never parse an id."
+governs: ["**/*.ts"]
 ---
 
-## Rules
+# Data record identifiers
+
+### Rules
 
 Identify each new record, job, or effect by a random UUID, generated where it is created or by the caller that requests it.
 Derive an id where a retry or a rebuild must produce the same id again, such as an effect that a retried job must find by id or a row rebuilt from another system's records, and where equal content must share one id, such as a digest of a request's inputs.
@@ -20,14 +22,14 @@ Compare or look up an id only as a whole value.
 Violation: `const invoice = effectId.split(':')[0]` recovers the invoice from an effect id.
 Allowed: a retried job must find its refund effect by id, so `deriveRefundEffectId({ invoice })` builds that id, and the effect row stores `invoice` in its own field.
 
-## Checks
+### Checks
 
 For each id a change creates, is it a random UUID, or does a named retry, rebuild, or content match need to produce the same id again?
 For each effect that a retry repeats, does every attempt use the same id?
 For each kind of derived id, does exactly one named function build it, and does every record that holds it store its parts in their own fields?
 Search the change for splitting, substrings, pattern matches, and prefix comparisons applied to an id.
 
-## Local adaptations
+### Local adaptations
 
 Product records use random UUIDs or a caller's previously persisted request ID. Native Pi tasks, AI SDK tool calls,
 Chat platform messages, and provider requests retain their upstream identifiers as opaque values. Their documented
@@ -63,3 +65,11 @@ basis, trial identity, and submitted request identities so interrupted evaluatio
 - ast-grep `plain-id-type` (TD-14): enforced in phase F2
 
 <!-- End of the generated block. -->
+
+## A new record, job, or effect has a stable identifier established at creation.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## An identifier keeps the same value through a retried operation.
+
+Derived from this contract’s Rules and Local adaptations.

@@ -1,10 +1,12 @@
 ---
-name: developer-environments
-message: Keep developer tools reproducible, files durable, and execution recovery independent of application-specific workflows.
-paths: ["packages/shared/sandbox-wire/src/{constants,certificate-environment,environment-state,installed-drain,managed-work,restore,schemas}.ts", "packages/node/guest/image/{Dockerfile,mechane,*.sh}", "packages/node/guest/src/{executions,archives,bootstrap,managed-work,workspace}/**", "packages/node/guest/src/{certificate-environment,load-guest-settings,schemas}.ts", "packages/node/stack/**", "packages/worker/server/src/sandboxes/{installed-drain,owners}.ts", "packages/worker/control-store/src/store/managed/installed-drain.ts", "packages/node/testing/src/fixtures/command-gate.ts", "packages/worker/sandbox/src/{checkpoints,executions,maintenance,providers,egress,workspace}/**", "packages/worker/sandbox/src/{constants,sandbox-object}.ts", "packages/worker/sandbox/src/service/managed*.ts", "packages/worker/sandbox-store/src/{maintenance,workspaces}/**", "infrastructure/modules/cloudflare/**", "docs/agent-environments.md"]
+name: 122-developer-environments
+description: "Keep developer tools reproducible, files durable, and execution recovery independent of application-specific workflows."
+governs: ["packages/shared/sandbox-wire/src/{constants,certificate-environment,environment-state,installed-drain,managed-work,restore,schemas}.ts", "packages/node/guest/image/{Dockerfile,mechane,*.sh}", "packages/node/guest/src/{executions,archives,bootstrap,managed-work,workspace}/**", "packages/node/guest/src/{certificate-environment,load-guest-settings,schemas}.ts", "packages/node/stack/**", "packages/worker/server/src/sandboxes/{installed-drain,owners}.ts", "packages/worker/control-store/src/store/managed/installed-drain.ts", "packages/node/testing/src/fixtures/command-gate.ts", "packages/worker/sandbox/src/{checkpoints,executions,maintenance,providers,egress,workspace}/**", "packages/worker/sandbox/src/{constants,sandbox-object}.ts", "packages/worker/sandbox/src/service/managed*.ts", "packages/worker/sandbox-store/src/{maintenance,workspaces}/**", "infrastructure/modules/cloudflare/**", "docs/agent-environments.md"]
 ---
 
-## Rules
+# Developer environments
+
+### Rules
 
 Keep the generic developer image in `node/guest/image`. Pin downloaded tools and verify architecture-specific checksums
 before installing them. Use repository-owned setup for revision-specific dependencies. Company endpoints and agent
@@ -202,7 +204,7 @@ suite. Generic execution cannot establish exactly-once external writes or prove 
 
 Startup timing, early guest status and passive inspection follow [contract 131](../131-environment-startup/CONTRACT.md).
 
-## Checks
+### Checks
 
 Lose the physical worker after a completed turn. Run ordinary recovery and read its historical receipts; verify the
 session still has no replacement allocation. Send new input that needs a shell and verify it obtains a fresh lease,
@@ -279,7 +281,7 @@ Hold native capture past the foreground wait, retire the guest, then finish or r
 remain reusable and a late failure to remain observable without private provider error text. Complete a newer capture
 before an older one and require the newer snapshot and its diagnostic to survive.
 
-## Local adaptations
+### Local adaptations
 
 Before an installation allows routine image upgrades to terminate a busy guest without a final save, qualify the
 installed runtime's acknowledgement and recovery behavior together. Observe a successful file-changing tool result,
@@ -300,3 +302,7 @@ those guests until retirement is confirmed. Publish the stronger user-facing gua
 No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
+
+## The developer image pins downloaded tools and verifies their architecture-specific checksums.
+
+Derived from this contract’s Rules and Local adaptations.

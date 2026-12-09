@@ -1,10 +1,12 @@
 ---
-name: cli-command-reference-generation
-message: Declare each command once in a model that drives both the CLI parser and its published reference.
-paths: ["mise.toml", "packages/node/cli/**"]
+name: 042-cli-command-reference-generation
+description: "Declare each command once in a model that drives both the CLI parser and its published reference."
+governs: ["mise.toml", "packages/node/cli/**"]
 ---
 
-## Rules
+# CLI command reference generation
+
+### Rules
 
 Declare every command, subcommand, argument, option, default value, and help text once, in one command model.
 Build the executable's argument parser from that model.
@@ -24,7 +26,7 @@ Keep reference checks read-only and fail when a committed copy differs from the 
 
 Preserve command names, argument names, defaults, help text, version metadata, and the reference schema when refactoring the model, unless a product change explicitly changes them.
 
-## Checks
+### Checks
 
 Generate the reference and compare it with the program's help and version output for representative commands.
 Review the generator's dependency closure, and confirm it excludes the full program and network, credential, filesystem, and execution libraries.
@@ -33,7 +35,7 @@ After changing the model, diff the generated reference and confirm each changed 
 Run the normal fix workflow after a model or release change, then repeat it and confirm the reference bytes are unchanged.
 Build each reference consumer without the program's build toolchain.
 
-## Local adaptations
+### Local adaptations
 
 Use the installed Anthropic `ant` CLI for portable agent, session, and environment operations. The Mechane command
 model owns operator authentication, installation administration, and inspection of retained records through
@@ -59,3 +61,7 @@ The model declares `ErrorCode`, the code of each failure the CLI reports under i
 - ast-grep `encode-in-runs` (CP-03): enforced in phase F2
 
 <!-- End of the generated block. -->
+
+## One command model supplies the CLI parser and generated reference.
+
+Derived from this contract’s Rules and Local adaptations.

@@ -1,10 +1,12 @@
 ---
-name: ui-presentation-boundaries
-paths: ["packages/browser/console/**","packages/browser/console-views/**"]
-message: Render supplied data and report intent; leave requests, routing, identity, and domain decisions to applications.
+name: 065-ui-presentation-boundaries
+description: "Render supplied data and report intent; leave requests, routing, identity, and domain decisions to applications."
+governs: ["packages/browser/console/**","packages/browser/console-views/**"]
 ---
 
-## Rules
+# UI presentation boundaries
+
+### Rules
 
 Render presentation components from explicit input values and report user intent through callbacks.
 Keep requests, caches, routing, authentication, authorization, persistence, validation policy, analytics, and domain decisions in the application.
@@ -27,7 +29,7 @@ Declare dependencies used only by examples or the component catalog as developme
 
 Keep every presentation component renderable in isolation from synthetic inputs, without application context, live services, network access, or credentials.
 
-## Checks
+### Checks
 
 Inspect changed presentation manifests and imports, including type-only and relative imports, for application, transport, routing, or data-access dependencies.
 Render each changed component in isolation from synthetic inputs with no application context or services.
@@ -35,7 +37,7 @@ Trace one user action from its presentation callback to the application handler:
 Review new shared-library exports: does any export name a product concept, status mapping, or business rule?
 Review changed presentation event handlers and lifecycle code for requests, persistence, or cache work, which an import check cannot see when it arrives through an injected function.
 
-## Local adaptations
+### Local adaptations
 
 `@mechane-ai/elements` lives in its standalone repository (`mechane-ai/mechane-elements-factory`, public mirror
 `mechane-ai/elements`) and is consumed here from npm. Its fifteen families share one manifest, version, build, and
@@ -112,3 +114,11 @@ from synthetic inputs. Lazy loading renderer code and packaged assets is compone
 - dependency-cruiser `ui-sdk-element-owner` (065): enforced: Compose Elements controls, such as `Button` from `@mechane-ai/elements`; the family owns UI SDK behavior
 
 <!-- End of the generated block. -->
+
+## Presentation components render explicit inputs and report intent through callbacks.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## Applications own queries, authorization, and prepared record data.
+
+Derived from this contract’s Rules and Local adaptations.

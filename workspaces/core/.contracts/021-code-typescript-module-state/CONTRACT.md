@@ -1,11 +1,12 @@
 ---
-name: code-typescript-module-state
-message: Keep no TypeScript module state that changes after loading, hold each cache in its owner, end module-level literals with `as const`, and type module-level sets and maps read-only.
-requires-tenet: 0.11.0
-paths: ["**/*.ts"]
+name: 021-code-typescript-module-state
+description: "Keep no TypeScript module state that changes after loading, hold each cache in its owner, end module-level literals with `as const`, and type module-level sets and maps read-only."
+governs: ["**/*.ts"]
 ---
 
-## Rules
+# Code typescript module state
+
+### Rules
 
 Never declare state, at module level or in a static class field, that code changes after the module loads, such as a map that requests fill; `code-typescript-const-bindings` already forbids the `let` and `var` bindings that could hold it.
 Keep a cache in the object or closure whose lifetime it shares, such as a field of the object that serves the cached repository.
@@ -40,7 +41,7 @@ Violation: `export const statusLabels: Record<OrderStatus, string> = { ... }` an
 Allowed: `export const statusLabels = { ... } as const satisfies Record<OrderStatus, string>` and `const endedStates: ReadonlySet<SandboxState> = new Set([SandboxState.Stopped, SandboxState.Failed])` at module level.
 Allowed: `readonly #tokens = new Map<Purpose, Token>()` on the object that uses them.
 
-## Checks
+### Checks
 
 Run the repository's lint from the repository root, and confirm that it reports a module-level literal without `as const`, an annotated module-level literal, and a module-level `Set` without `ReadonlySet`.
 For each module-level value or static class field a change adds that the lint passes, such as a value that a factory returns, can code change it after the module loads?
@@ -48,7 +49,7 @@ For each cache a change adds, which object or closure owns it, and does the cach
 For each wider type a change writes for a module constant's value, is it stated where the value is read rather than on the constant or through an assertion?
 Does a change widen the declared script and test path pattern to cover a file that serves requests?
 
-## Local adaptations
+### Local adaptations
 
 ast-grep `module-mutable-binding` and `module-collection-type` cover every member in `packages`, the programs and the smoke's support among them; the lint exempts only the CLI's generators in `packages/node/cli/scripts` by path.
 ast-grep `set-collection-type` covers every file and fixes its finding: it types as `ReadonlySet` a `Set` under a `ReadonlyArray` type, which oxlint's fix of `unicorn/prefer-set-has` writes when it turns a read-only array into a set, so `mise run fix` leaves code that compiles.
@@ -64,3 +65,7 @@ The shipped assets stay unloaded until that syntax migration has its own registr
 - ast-grep `module-mutable-binding` (ST-33): enforced
 
 <!-- End of the generated block. -->
+
+## Runtime state belongs to its explicit owner and lifetime.
+
+Derived from this contract’s Rules and Local adaptations.

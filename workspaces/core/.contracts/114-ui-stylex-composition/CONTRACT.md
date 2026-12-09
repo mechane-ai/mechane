@@ -1,10 +1,12 @@
 ---
-name: ui-stylex-composition
-message: Preserve control composition and token imports through the production StyleX compiler.
-paths: ["packages/browser/catalog/src/stylex-*.ts","packages/browser/console/vite.config.ts","packages/browser/console/.storybook/**","packages/browser/console/src/**","packages/browser/console-views/src/**"]
+name: 114-ui-stylex-composition
+description: "Preserve control composition and token imports through the production StyleX compiler."
+governs: ["packages/browser/catalog/src/stylex-*.ts","packages/browser/console/vite.config.ts","packages/browser/console/.storybook/**","packages/browser/console/src/**","packages/browser/console-views/src/**"]
 ---
 
-## Rules
+# UI stylex composition
+
+### Rules
 
 Import tokens through their declared `.stylex` definition export, which resolves directly to the defining source file.
 Configure the application and Storybook compilers to resolve that package path. Keep StyleX variable references out of
@@ -22,7 +24,7 @@ change typography, focus, or disabled states.
 Violation: a wrapper spreads incoming props and then overwrites their `className` and `style` with its own StyleX output.
 Allowed: a wrapper merges those inputs with its own styles and preserves the ref and callbacks supplied by a trigger.
 
-## Checks
+### Checks
 
 Build the application and Storybook with their pinned compiler, and inspect a token import from each generic package.
 Compose a styled Button with Tooltip and Dialog triggers in the built browser output. Verify accessible names, keyboard
@@ -30,7 +32,7 @@ activation, focus return, positioning, and the presence of both injected and com
 Inspect the isolated catalog for usable component typography, focus, and visual states without application global styles.
 Run the existing `stylex-longhands` lint rule and its allowed/violation examples.
 
-## Local adaptations
+### Local adaptations
 
 The variable definition export is `@mechane-ai/elements/tokens.stylex`; compile-time constants use
 `@mechane-ai/elements/constants.stylex`. Compiler resolution and the package export map describe the same source.
@@ -57,3 +59,7 @@ emitted layers and selector specificity.
 No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
+
+## A StyleX token import uses the declared definition export and resolves to the defining source.
+
+Derived from this contract’s Rules and Local adaptations.

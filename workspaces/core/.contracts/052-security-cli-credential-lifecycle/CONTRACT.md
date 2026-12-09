@@ -1,10 +1,12 @@
 ---
-name: security-cli-credential-lifecycle
-message: Store CLI credentials owner-only and atomically, bound to their origin, and never print them or accept them as arguments.
-paths: ["packages/node/cli/src/**", "packages/node/cli-login/src/**", "packages/shared/client/src/**"]
+name: 052-security-cli-credential-lifecycle
+description: "Store CLI credentials owner-only and atomically, bound to their origin, and never print them or accept them as arguments."
+governs: ["packages/node/cli/src/**", "packages/node/cli-login/src/**", "packages/shared/client/src/**"]
 ---
 
-## Rules
+# Security CLI credential lifecycle
+
+### Rules
 
 Store only the service's own credential and its metadata, never upstream provider credentials.
 Make credential files readable and writable only by their owner.
@@ -26,7 +28,7 @@ On logout, revoke the credential on the server before deleting it locally.
 Forget a credential locally when the server rejects it as unauthenticated, and retain it after network errors and failed revocations.
 Do not claim remote revocation when the server only rejected authentication or when an import replaced local credentials.
 
-## Checks
+### Checks
 
 Inspect the credential file's permissions, and confirm writes go through a temporary file and an atomic rename.
 Point a saved credential at another origin and at a redirecting endpoint, and confirm the CLI does not send it.
@@ -34,7 +36,7 @@ Run login, key creation, import, and failure paths, and search stdout, stderr, a
 Simulate an unauthenticated response, a network error, and a failed revocation during logout, and inspect what remains on disk and what the CLI reports.
 Does any command define an argument that takes a secret value?
 
-## Local adaptations
+### Local adaptations
 
 The saved login is `$XDG_CONFIG_HOME/mechane/credentials.json`, or `~/.config/mechane/credentials.json`, with the key's token and metadata, the principal and the origin; `packages/node/cli-login/src/store` writes it to a fresh file and renames it, in a 0700 folder with mode 0600.
 A command sends the saved key only to the origin it was saved for, and any key only over HTTPS or over plain HTTP to `127.0.0.1`, `localhost` or `[::1]`; the client answers a redirect as itself and never follows it.
@@ -49,3 +51,31 @@ No command imports a credential or reads another tool's yet.
 No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
+
+## The CLI credential store holds the service credential and its metadata.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## Credential output is confined to its explicitly declared output channel.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## A stored credential is sent only to its issuing origin.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## Authenticated requests reject redirects.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## An authenticated request uses TLS except for a loopback development origin.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## Credential files are replaced atomically with owner-only access.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## Logout revokes the server credential before removing it locally.
+
+Derived from this contract’s Rules and Local adaptations.

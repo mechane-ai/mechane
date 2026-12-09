@@ -1,10 +1,12 @@
 ---
-name: code-script-entry-points
-message: Keep the top level of every file the repository executes directly to declarations and one statement that runs its main program.
-paths: ["**/*.ts"]
+name: 039-code-script-entry-points
+description: "Keep the top level of every file the repository executes directly to declarations and one statement that runs its main program."
+governs: ["**/*.ts"]
 ---
 
-## Rules
+# Code script entry points
+
+### Rules
 
 Apply this contract to every file the repository executes directly, such as automation scripts, smoke and qualification checks, fixture servers started as processes, development tools, and command entry points; `code-function-size` then limits all of their work.
 Hold only imports, type declarations, function and class declarations, constant declarations, and one statement that runs the main program at the top level of an executable file.
@@ -21,14 +23,14 @@ Violation: `check-orders` creates its temporary directory, starts the server, an
 Violation: a command parses its arguments into a top-level constant so that several functions can read the options.
 Allowed: `check-orders` ends with `await main()`, and `main` starts the environment, runs each scenario function, and stops the environment.
 
-## Checks
+### Checks
 
 Run the repository's lint from the repository root and confirm that it reports top-level work in every declared executable file.
 For each call a change adds to the declared calls that may initialize a top-level constant, does it compute its value without an effect?
 For each file a change adds that the repository executes directly, does a declared path pattern cover it?
 For each executable file a change touches, does any other module import from it?
 
-## Local adaptations
+### Local adaptations
 
 Executables: every file named `main.ts` except Storybook’s required `.storybook/main.ts` configuration, and no other file is one; the declared top-level forms are a const bound to `new URL(path, import.meta.url)` and `fileURLToPath` of that const.
 ast-grep `script-top-level`, `script-top-level-constants` and `script-exports` cover `**/main.ts`, so a new executable is covered by its name.
@@ -40,3 +42,7 @@ ast-grep `script-top-level`, `script-top-level-constants` and `script-exports` c
 - ast-grep `script-top-level-constants` (ST-31): enforced
 
 <!-- End of the generated block. -->
+
+## A directly executed file is the entry point for a declared command.
+
+Derived from this contract’s Rules and Local adaptations.

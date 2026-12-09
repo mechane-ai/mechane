@@ -1,10 +1,12 @@
 ---
-name: code-comment-content
-message: Write comments that state what the code cannot show, never what it already says, what it used to do, or a shape that a declaration could carry.
-paths: ["**/*.ts", "**/*.tsx"]
+name: 031-code-comment-content
+description: "Write comments that state what the code cannot show, never what it already says, what it used to do, or a shape that a declaration could carry."
+governs: ["**/*.ts", "**/*.tsx"]
 ---
 
-## Rules
+# Code comment content
+
+### Rules
 
 Apply these rules to comments and doc comments in maintained production code, tests, and scripts.
 `code-comment-attribution` separately governs comments that name contracts or review tools.
@@ -25,13 +27,13 @@ When the field can be either omitted or null, say what each means.
 Violation: `/** JSON {draft, maxFiles, maxBytes}. */` above an environment variable that the `Publication` schema decodes, which repeats the schema in prose that can drift from it.
 Allowed: `// The provider allows ten minutes; the issue time sits a minute back to absorb clock drift.` inside the signing function explains the external limit and the offset.
 
-## Checks
+### Checks
 
 For each comment a change adds or edits, what reason, constraint, invariant, consequence, or caller reliance does it state that the code does not?
 Does any changed comment describe what the code used to do, or a shape that a declaration could carry, outside the stored-format and incident allowances?
 Does each changed doc comment on a field that may hold no value say what absence means, and for one that can be omitted or null, what each means?
 
-## Local adaptations
+### Local adaptations
 
 The `summary` of each command declaration and global flag in `packages/node/commands/src` is interface text that `--help` and the command reference publish.
 The documentation boundary is the supported client and domain protocol, including its structured-presentation entrypoint.
@@ -61,3 +63,7 @@ entrypoint imports, dependency rules, and source comment width remain independen
 Values: `docSentences` 3; `docSentenceWords` 30; `publicEntrypoints` `packages/node/eval/src/index.ts`, `packages/shared/client/src/index.ts`, `packages/shared/client/src/presentation/index.ts`, `packages/shared/protocol/src/index.ts`, `packages/shared/presentation/src/index.ts`, `packages/shared/releases/src/index.ts`, `packages/shared/managed-protocol/src/index.ts`; `componentFiles` `packages/browser/**/*.tsx`.
 
 <!-- End of the generated block. -->
+
+## A retained comment explains a decision, constraint, or convention a reader needs.
+
+Derived from this contract’s Rules and Local adaptations.

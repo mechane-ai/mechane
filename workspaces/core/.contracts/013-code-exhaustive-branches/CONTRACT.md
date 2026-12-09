@@ -1,11 +1,12 @@
 ---
-name: code-exhaustive-branches
-message: Write an `else if` chain of equality tests on one value as a `switch`, and name every member of a declared closed set instead of a default or wildcard.
-requires-tenet: 0.11.0
-paths: ["**/*.ts"]
+name: 013-code-exhaustive-branches
+description: "Write an `else if` chain of equality tests on one value as a `switch`, and name every member of a declared closed set instead of a default or wildcard."
+governs: ["**/*.ts"]
 ---
 
-## Rules
+# Code exhaustive branches
+
+### Rules
 
 Never follow an equality test on a value with an `else if` that tests the same value for equality; write those cases as a `switch` statement.
 The requirement applies only where a `switch` accepts any expression as a case and compares it by strict equality, so the rewrite keeps behavior.
@@ -33,7 +34,7 @@ Where the repository's lint can load the configuration in this contract's `asset
 Violation: `if (order.status === OrderStatus.Draft)` is followed by `else if` tests for `OrderStatus.Paid`, `OrderStatus.Refunded`, and `OrderStatus.Cancelled`, so a new status passes the lint unhandled.
 Allowed: `switch (order.status)` names `OrderStatus.Draft` and `OrderStatus.Paid` in their own cases and `OrderStatus.Refunded` and `OrderStatus.Cancelled` in one shared case, with no default, so a new status fails the lint.
 
-## Checks
+### Checks
 
 Run the repository's lint with type information from the repository root, and confirm that it reports no type configuration error, which makes its exhaustiveness rule skip files.
 Confirm the lint rejects an `else if` chain of equality tests on one value, a missing member, a default or wildcard covering a member, and a default after every member.
@@ -42,7 +43,7 @@ For each final `else` a change adds over a closed set's members, does it follow 
 For each pattern test with an `else` that a change adds over a closed set the repository declares, does the `else` serve every remaining member?
 For each wildcard suppression a change adds, is the set declared outside the repository, and does the reason name it?
 
-## Local adaptations
+### Local adaptations
 
 oxlint runs `typescript/switch-exhaustiveness-check` with type information, with `allowDefaultCaseForExhaustiveSwitch` and `considerDefaultExhaustiveForUnions` off and `requireDefaultForNonUnion` on.
 `Effect.catchTags` and `Match.valueTags` branch on a failure's tag through an object whose keys the compiler requires for every tag.
@@ -69,3 +70,7 @@ This replaces "Where the repository's lint can load the configuration in this co
 - oxlint's restricted members (EF-14): enforced in phase D: `Match.value`, `Match.type`, `Match.tag`, `Match.tags`, `Match.when`, `Match.orElse`
 
 <!-- End of the generated block. -->
+
+## Equality cases on the same value use a switch.
+
+Derived from this contract’s Rules and Local adaptations.

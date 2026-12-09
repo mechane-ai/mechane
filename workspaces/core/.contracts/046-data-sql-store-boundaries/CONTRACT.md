@@ -1,10 +1,12 @@
 ---
-name: data-sql-store-boundaries
-message: Write SQL text and database client calls only in the database owner's store module, each statement once and whole, and never expose the client.
-paths: ["**/*.ts"]
+name: 046-data-sql-store-boundaries
+description: "Write SQL text and database client calls only in the database owner's store module, each statement once and whole, and never expose the client."
+governs: ["**/*.ts"]
 ---
 
-## Rules
+# Data SQL store boundaries
+
+### Rules
 
 This contract extends `data-store-ownership` to databases that code reads and writes with SQL.
 Write SQL text and call the database client only in the store module of the database's owner, including its schema migration steps.
@@ -29,14 +31,14 @@ Suppress a finding only in the form that `code-lint-suppressions` requires.
 Violation: the order driver runs `UPDATE orders SET status = $1 WHERE id = $2` through the store's public client, and the order handler repeats that update with an added status guard.
 Allowed: the driver and the handler both call `cancelOrder({ order })`, the orders store's one function for that update.
 
-## Checks
+### Checks
 
 From the repository root, run the lint, and confirm that its store, migration, and runner paths match the ones the repository declares.
 For each statement a change adds, is its store function the only one that runs it outside schema migration steps, counting copies that differ only in a guard?
 Does each store function that runs several statements serve one change, rather than grouping unrelated statements?
 Does an operation that needs one transaction run its store calls inside the store's transaction function?
 
-## Local adaptations
+### Local adaptations
 
 Product Postgres SQL and pg client calls belong to `packages/worker/control-store`. Sandbox SQL belongs to
 `packages/worker/sandbox-store` and its shared migration kernel. The owning factory keeps the client private and
@@ -85,3 +87,7 @@ well as Sandbox SQLite statements.
 - ast-grep `records-type-inferred` (TD-04): enforced in phase F2
 
 <!-- End of the generated block. -->
+
+## SQL stays in the store that owns the persisted data.
+
+Derived from this contract’s Rules and Local adaptations.

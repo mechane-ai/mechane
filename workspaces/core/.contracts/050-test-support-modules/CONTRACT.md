@@ -1,10 +1,12 @@
 ---
-name: test-support-modules
-message: Declare each test helper and fixture once, in its own file of the package's test support folder, and never copy it into another test file.
-paths: ["packages/node/smoke/src/**", "packages/node/testing/src/**", "packages/node/distribution/testing/**"]
+name: 050-test-support-modules
+description: "Declare each test helper and fixture once, in its own file of the package's test support folder, and never copy it into another test file."
+governs: ["packages/node/smoke/src/**", "packages/node/testing/src/**", "packages/node/distribution/testing/**"]
 ---
 
-## Rules
+# Test support modules
+
+### Rules
 
 Apply this contract to helpers and fixtures that tests, smoke checks, and test scripts use; a test file below is any file that only those checks run.
 Declare one test support folder for each package, such as a `testing` folder beside the package's scripts or a `support` folder inside its tests folder.
@@ -21,13 +23,13 @@ Enforce the copy rule with the copy detector that `code-duplicated-blocks` confi
 Violation: two test files each declare `startProcess({ command })`, and only one of them removes the parent's credentials from the child's environment.
 Allowed: both test files import `startProcess` through the test support folder's entry point, which re-exports it from the `start-process` file.
 
-## Checks
+### Checks
 
 Run the repository's copy detector over its test files and confirm that it reports no block copied between two files.
 For each helper or fixture a change adds to a test file, does the test support folder or another test file already declare the same work under any name, including a copy with some steps changed?
 For each helper a change adds to the test support folder, does it sit in its own file, named for its behavior?
 
-## Local adaptations
+### Local adaptations
 
 `packages/node/testing/src` owns the smoke's reusable client, authentication, notification, trace, and compute
 support operations. The smoke imports them through `@mechane/testing`; internal support files import their owning
@@ -51,3 +53,11 @@ Shared work still has one owner, and jscpd scans the stack, testing, and smoke p
 - dependency-cruiser `tests-outside-production` (050): enforced: Import the smoke and its testing support only from each other, such as `packages/node/testing/src/cli/run-cli.ts` from `packages/node/smoke/src`
 
 <!-- End of the generated block. -->
+
+## A support helper used by several test files has one declaration in the owning support folder or package.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## Production modules have no dependency on test support.
+
+Derived from this contract’s Rules and Local adaptations.

@@ -1,10 +1,13 @@
 ---
-name: sandbox-vendor-boundary
-message: Keep managed agent orchestration and HTTP handlers decoupled from concrete sandbox vendors behind the Managed Agents Worker Protocol.
-paths: ["packages/worker/runtime/src/managed/**", "packages/worker/agent-slot/**", "packages/worker/server/src/managed/**", "packages/shared/sandbox-provider/**"]
+name: 137-sandbox-vendor-boundary
+description: "Keep managed agent orchestration and HTTP handlers decoupled from concrete sandbox vendors behind the Managed Agents Worker Protocol."
+governs: ["packages/worker/runtime/src/managed/**", "packages/worker/agent-slot/**", "packages/worker/server/src/managed/**", "packages/shared/sandbox-provider/**"]
+kind: boundary
 ---
 
-## Rules
+# Sandbox vendor boundary
+
+### Rules
 
 Core managed agent orchestration (`runtime/src/managed`, `session-runtime`, `agent-slot`) and Managed Agents HTTP
 handlers (`server/src/managed`) must remain vendor-blind. They communicate with sandboxes exclusively through the
@@ -17,13 +20,13 @@ providers (`@mechane/sandbox-docker`, `@mechane/sandbox-modal`, `@mechane/sandbo
 `@mechane/sandbox-cloudflare`) live behind the provider boundary so local Docker, production cloud sandboxes, and
 unmodified `ant beta:worker` clients remain interchangeable.
 
-## Checks
+### Checks
 
 Verify via dependency-cruiser that managed runtime and server modules import no concrete sandbox implementation or
 vendor SDK. Qualify unmodified `ant beta:worker` and Mechane's own worker agent against the same environment work
 endpoints.
 
-## Local adaptations
+### Local adaptations
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 
@@ -33,3 +36,7 @@ endpoints.
 - dependency-cruiser `sandbox-docker-isolation` (137): enforced: Keep `@mechane/sandbox-docker` isolated from sibling adapters by importing `@mechane/sandbox-provider`, such as `SandboxProviderAdapter`
 
 <!-- End of the generated block. -->
+
+## Sandbox vendor interactions stay behind the sandbox boundary.
+
+Derived from this contract’s Rules and Local adaptations.

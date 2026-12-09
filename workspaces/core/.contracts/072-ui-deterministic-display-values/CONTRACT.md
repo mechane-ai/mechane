@@ -1,10 +1,12 @@
 ---
-name: ui-deterministic-display-values
-paths: ["packages/browser/**/src/**"]
-message: Render identical display values from identical inputs everywhere, with explicit locale, time zone, zero, and missing values.
+name: 072-ui-deterministic-display-values
+description: "Render identical display values from identical inputs everywhere, with explicit locale, time zone, zero, and missing values."
+governs: ["packages/browser/**/src/**"]
 ---
 
-## Rules
+# UI deterministic display values
+
+### Rules
 
 Identify rendered records by stable record identifiers, never by array position, clock values, or random values; fixed placeholders may use their position.
 Generate element identifiers, such as those that link labels or reference graphic resources, with a mechanism that yields the same unique value in every environment that renders the view, and never use them as record identity.
@@ -22,14 +24,14 @@ Label every displayed total with the period or scope it covers, and keep that la
 Keep each label, its value, and supporting text together in reading order with native semantics.
 Let label and value pairs wrap in narrow containers without clipping a value or its unit.
 
-## Checks
+### Checks
 
 Render a changed view twice with the same inputs and reference time, once in each environment that renders it, such as a server and a client, and confirm the outputs match.
 Exercise zero, missing, unavailable, tied-sort, and fixed-timestamp inputs, and confirm each renders distinctly and stably.
 Review identifier sources, formatter locale and time-zone inputs, and sort ownership in changed code.
 Inspect long labels and values in a narrow container for wrapping and clipping.
 
-## Local adaptations
+### Local adaptations
 
 Mechane display formatting belongs to `packages/browser/console-views/src/format.ts` and the resource adapters.
 Generic value displays receive strings, explicit formatting callbacks, or a declared `Intl` format together with an
@@ -62,3 +64,7 @@ an explicit override, and reset to default in both themes; additions to the pick
 No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
+
+## Rendered records use stable record identifiers.
+
+Derived from this contract’s Rules and Local adaptations.

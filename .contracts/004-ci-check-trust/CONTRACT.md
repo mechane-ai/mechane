@@ -1,10 +1,12 @@
 ---
-name: ci-check-trust
-message: Run complete required checks with explicit trust and no inherited cache or credential authority.
-paths: [".github/**"]
+name: 004-ci-check-trust
+description: "Run complete required checks with explicit trust and no inherited cache or credential authority."
+governs: [".github/**"]
 ---
 
-## Rules
+# CI check trust
+
+### Rules
 
 Run every job on an explicitly declared runner, and do not fall back to a runner with different trust or environment.
 Pin third-party CI steps to immutable identifiers, such as full commit hashes or content digests, not tags or branches.
@@ -31,14 +33,14 @@ Bind any trusted cache or remote execution to this repository's immutable identi
 Fail closed when trusted-cache authorization is missing, and never fall back to a weaker cache.
 Do not inherit another repository's identity-token subject or permissions.
 
-## Checks
+### Checks
 
 Inspect every workflow's triggers, runners, permissions, pinned step references, and required jobs.
 Confirm that a failing, skipped, or canceled required job fails the required aggregate status.
 Confirm that pull-request and manual runs cannot write caches or executable results that default-branch runs consume.
 Confirm that check jobs receive no production credentials and no cache authority the infrastructure owner has not verified.
 
-## Local adaptations
+### Local adaptations
 
 The Check workflow runs one required job on `ubuntu-24.04` in both repositories. The
 [source check selector](../../.config/check-source.sh) compares the checkout with the nearest verified first-parent ancestor of
@@ -128,3 +130,15 @@ Values: `manualWorkflows` `.github/workflows/copy-runtime-guest.yml`.
 - owned check `workflows` (F004): enforced
 
 <!-- End of the generated block. -->
+
+## Every workflow job declares its runner.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## Automatic source checks run with read-only permissions.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## Runtime candidate construction runs only through an explicit workflow dispatch.
+
+Derived from this contract’s Rules and Local adaptations.

@@ -1,10 +1,12 @@
 ---
-name: ui-motion-lifecycle
-paths: ["packages/browser/console/src/**","packages/browser/console-views/src/**"]
-message: Keep animation interruptible, reduced-motion aware, pausable, paused when unseen, and released on removal.
+name: 073-ui-motion-lifecycle
+description: "Keep animation interruptible, reduced-motion aware, pausable, paused when unseen, and released on removal."
+governs: ["packages/browser/console/src/**","packages/browser/console-views/src/**"]
 ---
 
-## Rules
+# UI motion lifecycle
+
+### Rules
 
 Use motion only to show where content came from or that its visibility changed, never to delay use of the interface.
 Apply input, selection, and error state changes immediately.
@@ -27,7 +29,7 @@ Release animation frames, timers, observers, media, and listeners when the anima
 Keep still layers separate from moving elements, so each frame repaints only what moves.
 Use the same authored states for playback, reduced motion, and examples.
 
-## Checks
+### Checks
 
 Toggle the changed component rapidly and confirm motion reverses or retargets without a jump or a stale surface.
 Enable reduced motion before load and again during playback, and confirm decorative movement stops or becomes immediate while every control stays usable.
@@ -36,7 +38,7 @@ Remove the component mid-animation and confirm in a profiler that no frames, tim
 For automatic motion longer than five seconds, pause and stop it by keyboard.
 For a positioned overlay, confirm animation does not change its anchor or collision placement.
 
-## Local adaptations
+### Local adaptations
 
 Apply these requirements to implemented components that animate. Static components need no animation machinery.
 Use shared motion tokens and named reduced-motion conditions from `@mechane-ai/elements/tokens.stylex` and
@@ -64,3 +66,7 @@ requirements apply with that implementation. No separate animation framework or 
 - ast-grep `ui-motion-properties` (073): enforced
 
 <!-- End of the generated block. -->
+
+## Motion communicates origin or visibility without delaying use.
+
+Derived from this contract’s Rules and Local adaptations.

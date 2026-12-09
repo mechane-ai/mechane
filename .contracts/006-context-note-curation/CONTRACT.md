@@ -1,10 +1,12 @@
 ---
-name: context-note-curation
-message: Keep context notes useful beyond a task, with dated, sourced evidence and execution tracking in the task tracker.
-paths: [".context/**"]
+name: 006-context-note-curation
+description: "Keep context notes useful beyond a task, with dated, sourced evidence and execution tracking in the task tracker."
+governs: [".context/**"]
 ---
 
-## Rules
+# Context note curation
+
+### Rules
 
 Place each new context note with the nearest owner whose decisions it informs, and keep repository-wide reasoning and navigation at the repository root.
 Link each owner-local context index from the nearest ancestor's context index, falling back to the root index.
@@ -35,7 +37,7 @@ When curating a mixed note, keep its reusable evidence, move execution tracking 
 Do not archive a removed plan in another context note.
 Delete an empty or redundant note and repair its inbound links.
 
-## Checks
+### Checks
 
 Read each changed note and ask whether its content stays useful after the current task completes.
 Confirm that the nearest owner's index reaches the note and that each idea, goal, and proposal has provenance and a decision status.
@@ -44,7 +46,7 @@ Confirm that generation, observation, and verification dates stay distinguishabl
 Follow links to confirm that requirements, procedures, and execution records live with their actual owners.
 Run the repository's context-note validation, where one exists, for metadata, citations, and links; it does not establish the truth or currency of claims.
 
-## Local adaptations
+### Local adaptations
 
 For a checkout that maintains `.context/` notes, `.context/index.md` is the root context index; `.context/plan.md` holds the accepted decisions and the milestones, and `.context/research/` holds the dated research behind them.
 In that checkout, the plan changes at each milestone retro, with a one-line reason for each decision it drops.
@@ -55,3 +57,11 @@ Task progress lives in GitHub issues and pull requests.
 No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
+
+## A context note lives with the nearest owner whose decisions it informs.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## GitHub issues and pull requests record active task progress.
+
+Derived from this contract’s Rules and Local adaptations.

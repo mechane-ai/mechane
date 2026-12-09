@@ -1,10 +1,12 @@
 ---
-name: package-layers
-message: Keep each package to its layer and lane, declare it once in dependencies.json, and import another only through its entry point.
-paths: ["**/*.ts", "**/*.tsx", "**/package.json", "dependencies.json", ".dependency-cruiser.cjs", "tsconfig.*.json"]
+name: 101-package-layers
+description: "Keep each package to its layer and lane, declare it once in dependencies.json, and import another only through its entry point."
+governs: ["**/*.ts", "**/*.tsx", "**/package.json", "dependencies.json", ".dependency-cruiser.cjs", "tsconfig.*.json"]
 ---
 
-## Rules
+# Package layers
+
+### Rules
 
 The runtime and build programs form one pnpm workspace of private `@mechane` packages and published `@mechane-ai` libraries. The native OpenTofu provider is an independent Go module under `infrastructure/provider`; HCL installation modules live under `infrastructure/modules`. These infrastructure components do not import runtime implementation packages.
 `dependencies.json` declares each member once: what it owns; its `layer`, from 0 for vocabulary through configuration, wire, platform, adapters, domain and surfaces to 7 for entries; its `lane`, `shared` for code that runs in the Worker, in Bun and in Node, `worker` for the Workers runtime, `node` for Node and Bun programs, and `browser` for the Console; its `dialect`, `data`, `plain` or `effect`; its `kind`, the template its package follows; and its `criterion`, the boundary that admits it: `state`, `closure`, `reuse` or `program`.
@@ -37,12 +39,12 @@ Add a package only with its first real code, and add its edge to its `package.js
 Violation: `@mechane/client` imports `node:fs` to read a credential file, which the Worker cannot load.
 Allowed: `@mechane/cli` reads the credential file in its settings module and passes the decoded key to `@mechane/client`.
 
-## Checks
+### Checks
 
 From `workspaces/core`, run `mise run checks`; its boundaries check cruises once with dependency-cruiser, whose rules the registry generates from `dependencies.json`, one `layer:` rule for each member, one `lane:` rule for each lane's runtime modules and one `confine:` rule for each confined package, and it holds each import between members to the importer's `package.json`.
 For each new edge, does the depending package need the dependency's own concept, or does the code belong in the lower package?
 
-## Local adaptations
+### Local adaptations
 
 The `browser` lane owns the Console's React application and generic UI packages. Its ownership and dependency edges
 are declared in `dependencies.json`; contract 113 describes the browser package map.
@@ -63,3 +65,7 @@ The generated configurations carry `definitionExports`.
 - dependency-cruiser family `confine` (ST-04): enforced in phase E: Import a confined package only in a member whose `confines` names it, such as `cookie` in `@mechane/pages`
 
 <!-- End of the generated block. -->
+
+## The dependency graph keeps runtime packages independent of infrastructure implementation.
+
+Derived from this contract’s Rules and Local adaptations.

@@ -1,11 +1,12 @@
 ---
-name: code-comment-form
-message: Write comments as capitalized sentences without task markers, commented-out code, step labels, license notices, or empty doc comments, and declaration comments and file summaries as lint-enforced prose doc comments.
-requires-tenet: 0.11.0
-paths: ["**/*.ts"]
+name: 032-code-comment-form
+description: "Write comments as capitalized sentences without task markers, commented-out code, step labels, license notices, or empty doc comments, and declaration comments and file summaries as lint-enforced prose doc comments."
+governs: ["**/*.ts"]
 ---
 
-## Rules
+# Code comment form
+
+### Rules
 
 Apply these rules to comments and doc comments in maintained production code, tests, scripts, and examples, and not to generated or copied third-party source.
 Never write a task marker, such as `TODO`, `FIXME`, `XXX`, or `HACK`, anywhere in a comment in any case, and record unfinished work in the task tracker.
@@ -49,7 +50,7 @@ Allowed: ``// `retryAfter` is absent on a 429, so the caller waits.``
 Violation: the doc comment above `settleInvoice` ends with `@returns The receipt.` and `@throws InvoiceRefunded`, or a file opens with `// SPDX-License-Identifier: MIT`.
 Allowed: `/** Returns the receipt, and fails with InvoiceRefunded when a refund already closed the invoice. */` above `settleInvoice`, and no notice in any source file.
 
-## Checks
+### Checks
 
 Run the repository's lint from the repository root, and confirm that it rejects each form these rules name wherever a tool decides it, such as a step label.
 Read each changed comment for any form the lint does not reject.
@@ -58,7 +59,7 @@ For each comment a change adds, is it free of disabled code that the lint's patt
 For each file a change adds that the repository executes directly, does its summary say what it does and how to run it?
 Is each comment a change adds whole sentences, and does each one the lint skips open with a backticked identifier, a type annotation, a directive, or a continued sentence?
 
-## Local adaptations
+### Local adaptations
 
 oxlint `no-warning-comments` rejects `todo`, `fixme`, `xxx` and `hack` at any position, and `jsdoc/no-blank-blocks` rejects an empty doc comment.
 The maximum line length is `lineChars` characters, oxfmt's `printWidth`, which the registry writes into `.oxfmtrc.json` with the formatter's other options.
@@ -74,8 +75,12 @@ The existing comment-form checks remain enforced without weakening their marker,
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 
-Values: `lineChars` 120; `formatterIgnores` `packages/worker/server/.output/**`, `**/.swc/**`, `.contracts/**`, `pnpm-lock.yaml`, `packages/node/cli/reference.json`, `lint/wire.json`, `lint/migrations.json`, `lint/baseline/**`; `factoryFormatterIgnores` `.context/**`, `.contracts/**`, `.tenet.lock`.
+Values: `lineChars` 120; `formatterIgnores` `packages/worker/server/.output/**`, `**/.swc/**`, `.contracts/**`, `pnpm-lock.yaml`, `packages/node/cli/reference.json`, `lint/wire.json`, `lint/migrations.json`, `lint/baseline/**`; `factoryFormatterIgnores` `.context/**`, `.contracts/**`, `.tenet.lock`, `.agents/skills/tenet/**`, `.agents/skills/tenet-*/**`.
 The generated configurations carry `formatter`.
 - oxlint `jsdoc/no-blank-blocks` (CD-02): enforced, `"error"`
 
 <!-- End of the generated block. -->
+
+## A maintained comment follows the declared repository comment form.
+
+Derived from this contract’s Rules and Local adaptations.

@@ -1,5 +1,5 @@
 import type { ContractEnforcement, Rule } from '@mechane/rule-shapes';
-import { Array, Option, Record } from 'effect';
+import { Array, Option, Record, Schema } from 'effect';
 import { CONTRACTS } from '../contracts.ts';
 import type { ContractText, ExitStatus, GeneratedFile } from '../types.ts';
 import { isFlatValue } from './is-flat-value.ts';
@@ -10,13 +10,18 @@ import { valueSentence } from './value-sentence.ts';
 const EXIT_STATUS_CONTRACT = 'cli-output-channels';
 
 /** The heading that starts a contract's local adaptations, at whose end the generated block sits. */
-const ADAPTATIONS_HEADING = '## Local adaptations';
+const ADAPTATIONS_HEADING = '### Local adaptations';
 
 /** The comments that open and close a contract's generated block, which `mise run fix` rewrites whole. */
 const ContractBlock = {
   Start: '<!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->',
   End: '<!-- End of the generated block. -->',
 } as const;
+
+/** A generated block that has an opening marker but no closing marker. */
+class ContractBlockUnclosed extends Schema.TaggedError<ContractBlockUnclosed>()('ContractBlockUnclosed', {
+  path: Schema.String,
+}) {}
 
 type ContractFileInput = { readonly contract: ContractText; readonly exitStatuses: ReadonlyArray<ExitStatus> };
 
@@ -53,14 +58,26 @@ export function contractFile({ contract, exitStatuses }: ContractFileInput): Rea
     const start = text.indexOf(ContractBlock.Start);
 
     if (start !== -1) {
-      return { path, text: `${text.slice(0, start)}${block}` };
+      const end = text.indexOf(ContractBlock.End, start);
+
+      if (end === -1) {
+        throw new ContractBlockUnclosed({ path });
+      }
+
+      const suffix = text.slice(end + ContractBlock.End.length + 1);
+
+      return { path, text: `${text.slice(0, start)}${block}${suffix}` };
     }
 
-    if (text.includes(ADAPTATIONS_HEADING)) {
-      return { path, text: `${text}\n${block}` };
+    const [prose = ''] = text.split(/\n(?=## )/, 1);
+    const shared = prose.trimEnd();
+    const clauses = text.slice(prose.length);
+
+    if (shared.includes(ADAPTATIONS_HEADING)) {
+      return { path, text: `${shared}\n\n${block}${clauses}` };
     }
 
-    return { path, text: `${text}\n${ADAPTATIONS_HEADING}\n\n${block}` };
+    return { path, text: `${shared}\n\n${ADAPTATIONS_HEADING}\n\n${block}${clauses}` };
   };
 
   return Option.toArray(Option.fromNullishOr(entries.get(name))).map(blockFile);

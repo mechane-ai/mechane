@@ -1,11 +1,12 @@
 ---
-name: code-typescript-named-types
-message: Name every TypeScript object type with a `type` alias instead of writing it inline, and write `interface` only to augment a dependency's declaration.
-requires-tenet: 0.11.0
-paths: ["**/*.ts"]
+name: 018-code-typescript-named-types
+description: "Name every TypeScript object type with a `type` alias instead of writing it inline, and write `interface` only to augment a dependency's declaration."
+governs: ["**/*.ts"]
 ---
 
-## Rules
+# Code typescript named types
+
+### Rules
 
 Declare every object type as a named `type` alias, such as `type Invoice = { id: string; total: number }`, never as an `interface`.
 This holds for an empty or generic object type and for types in tests, scripts, and hand-written declaration files.
@@ -36,7 +37,7 @@ Allowed: `buildCommand({ model, deadline }: BuildCommandInput): CommandLine` wit
 Violation: `export interface Order extends Audited { id: string }` declares an owned object type with `interface`.
 Allowed: `export type Order = Audited & { id: string }`, and `interface JobData` inside `declare module 'job-queue'` with a suppression that names that dependency.
 
-## Checks
+### Checks
 
 Run the repository's lint from the repository root, and confirm that it rejects an `interface` declaration and accepts a `type` alias.
 From the package directory, run the package's type check after renaming, extracting, or converting types.
@@ -45,7 +46,7 @@ Is each object type literal the search finds an allowed operator, utility, or in
 For each suppression of this rule a change adds, does the interface sit inside `declare module` or `declare global` and merge into a type that the named dependency declares?
 For each path pattern a change adds to exempt files from these rules, does it match only generated files or copied third-party source?
 
-## Local adaptations
+### Local adaptations
 
 ast-grep `named-object-types` rejects an object type literal anywhere except as a `type` alias's whole value, or as the one object literal that joins named types in an intersection that is an alias's value, such as `type ReadInput = PageInput & { readonly line: string }` (TD-03).
 Type syntax has one form each: oxlint `typescript/array-type` with `generic` for both forms writes `Array<T>` and `ReadonlyArray<T>`, `typescript/method-signature-style` with `property` writes a method signature as a property, `import/consistent-type-specifier-style` with `prefer-top-level` gives a type import its own statement, and `typescript/no-namespace` with `allowDeclarations` rejects a namespace but a global augmentation.
@@ -73,3 +74,7 @@ remain derived from their one definition; exported domain models must not duplic
 - oxlint `typescript/no-namespace` (TD-05): enforced in phase A, `["error",{"allowDeclarations":true}]`
 
 <!-- End of the generated block. -->
+
+## A reusable object shape has a named type.
+
+Derived from this contract’s Rules and Local adaptations.

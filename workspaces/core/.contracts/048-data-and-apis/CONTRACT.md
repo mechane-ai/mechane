@@ -1,10 +1,12 @@
 ---
-name: data-and-apis
-message: Keep authoritative facts and explicit outcomes behind small, usable APIs.
-paths: ["**/*.ts"]
+name: 048-data-and-apis
+description: "Keep authoritative facts and explicit outcomes behind small, usable APIs."
+governs: ["**/*.ts"]
 ---
 
-## Rules
+# Data and apis
+
+### Rules
 
 Store authoritative facts and derive dependent values.
 Materialized summaries and caches are useful when their owner defines how they stay consistent; they must not become competing sources of truth.
@@ -25,7 +27,7 @@ Review API changes from actual callers.
 Remove unused parameters, redundant conversions, and obsolete options made unnecessary by the new model.
 Do not add a flag or wrapper to compensate for a representation that should change.
 
-## Checks
+### Checks
 
 Follow one representative input through execution and output.
 Can two fields disagree about the same fact?
@@ -34,7 +36,7 @@ Does a caller repeat validation, reinterpret an error, or repair a result?
 Check serialization and all affected callers when changing a representation.
 Use types for structural guarantees and focused tests for conversions and behavior.
 
-## Local adaptations
+### Local adaptations
 
 Wire JSON keys are their fields in snake_case, as `wireKey` derives them; money is integer `_micros`, wire times are RFC 3339 strings, and stored times are epoch milliseconds under `_ms` names.
 An error body carries its family, its code, the deployment's message and the error's own fields under snake_case keys, so a client tells an error from an empty result and decodes a code its call expects into that error with its fields, as `OperationFailed` holds it, while any other code is an `UnknownFailure` it reads by the family; the CLI's error record carries the same fields.
@@ -63,3 +65,7 @@ it is not a member-domain record.
 - ast-grep `store-boolean-answer` (TD-17): enforced in phase F2
 
 <!-- End of the generated block. -->
+
+## Stores persist authoritative facts and derive dependent values.
+
+Derived from this contract’s Rules and Local adaptations.

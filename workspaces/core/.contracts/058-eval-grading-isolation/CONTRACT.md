@@ -1,10 +1,12 @@
 ---
-name: eval-grading-isolation
-message: Keep expected outcomes from the assessed system, and condition, identity, and prior grades from the grader.
-paths: ["packages/node/eval/src/**", "packages/node/smoke/src/evals/**"]
+name: 058-eval-grading-isolation
+description: "Keep expected outcomes from the assessed system, and condition, identity, and prior grades from the grader."
+governs: ["packages/node/eval/src/**", "packages/node/smoke/src/evals/**"]
 ---
 
-## Rules
+# Eval grading isolation
+
+### Rules
 
 Keep expected outcomes, rubrics, grading notes, and grader settings out of every input, file, manifest, instruction, and environment the assessed system can read.
 Keep a case's expected outcomes, and those of related cases, out of its inputs in any file, format, or wording, including a synthetic case's task description.
@@ -24,7 +26,7 @@ Use a grader that shares no component that produced the assessed output, such as
 Calibrate a new grader against fixed outputs with explicit expected judgments before relying on its scores.
 Keep calibration expectations and their rationale out of the grader's inputs.
 
-## Checks
+### Checks
 
 Inspect the inputs, workspace, version history, and environment of one saved case for expected outcomes, rubrics, grader settings, case names, or split labels.
 Can the assessed system reach grading material through any file, manifest, mount, environment variable, or network route?
@@ -32,7 +34,7 @@ Inspect one saved grader input and confirm that it lacks the condition label, th
 Regrade a saved run and confirm that the grader received the same frozen bundle and grader settings, with no earlier grade.
 Confirm that the grader shares no producing component with the assessed system, or that self-grading is the declared experiment.
 
-## Local adaptations
+### Local adaptations
 
 Give each subject and judge a separate agent, session, and tool set. Pass only the visible input to the subject and
 its application tools. The reply adapter takes its evidence from the subject's `agent.message` events. A session
@@ -53,3 +55,11 @@ freeze their own inputs, and preserve the original evidence and grades.
 No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
+
+## The assessed system has no access to grader settings, rubrics, or expected outcomes.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## The grader receives only the evidence selected for its case.
+
+Derived from this contract’s Rules and Local adaptations.

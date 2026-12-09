@@ -1,10 +1,12 @@
 ---
-name: code-typescript-class-declarations
-message: Declare a TypeScript class only where a runtime or library requires one, write every other unit that holds dependencies or state as a factory function, and give each class field a readonly private name.
-paths: ["**/*.ts"]
+name: 020-code-typescript-class-declarations
+description: "Declare a TypeScript class only where a runtime or library requires one, write every other unit that holds dependencies or state as a factory function, and give each class field a readonly private name."
+governs: ["**/*.ts"]
 ---
 
-## Rules
+# Code typescript class declarations
+
+### Rules
 
 Declare a class only where a runtime or library requires one: a class the runtime instantiates, such as a stateful actor, a container, or a worker entry point; a tagged error class that `code-typescript-effect-errors` requires; a schema class that `code-typescript-effect-schemas` allows; or a service key class with an empty body that an effect or dependency-injection library requires to name a service.
 Write every other unit that holds dependencies or state, such as a store, a client, or a driver, as a factory function that returns named functions that close over them, such as `createInvoiceStore({ sql })` returning `{ settleInvoice }`.
@@ -22,7 +24,7 @@ Enforce the other rules with the repository's lint, and suppress a finding only 
 Violation: `class InvoiceApi { readonly #settings: Settings; constructor({ settings }: InvoiceApiInput) { this.#settings = settings; } }` holds a client's dependencies in an owned class.
 Allowed: `createInvoiceApi({ settings })` returns `{ listInvoices }`, and `class InvoiceObject extends RuntimeObject` is a class the runtime instantiates.
 
-## Checks
+### Checks
 
 Run the repository's lint from the repository root and each package's type check from its package root.
 Does a change remove `erasableSyntaxOnly` or `noImplicitOverride` from a compiler configuration, or a class rule from the lint configuration?
@@ -30,7 +32,7 @@ For each class a change adds, which runtime or library instantiates or requires 
 For each factory a change adds, does its result hold only named functions, with the storage handle and other dependencies left in the closure?
 For each suppression of these rules, does its reason name the runtime or library that requires the exception?
 
-## Local adaptations
+### Local adaptations
 
 The application permits the platform's `DurableObject` and `WorkerEntrypoint` base classes for its bound actors and
 egress entrypoint. Tagged Effect errors and the native boundary errors in contract 024 remain permitted. The Pi model
@@ -46,3 +48,7 @@ Effect service containers remain outside this product's dialect; dependencies tr
 - ast-grep `owned-class` (020): enforced
 
 <!-- End of the generated block. -->
+
+## A class declaration exists where a runtime, library, error, or schema boundary requires it.
+
+Derived from this contract’s Rules and Local adaptations.

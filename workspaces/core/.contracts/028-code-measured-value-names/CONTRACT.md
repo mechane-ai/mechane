@@ -1,10 +1,12 @@
 ---
-name: code-measured-value-names
-message: End the name of every numeric limit, duration, and bound with a declared unit, counted noun, or unitless measure that the repository's lint enforces.
-paths: ["**/*.ts"]
+name: 028-code-measured-value-names
+description: "End the name of every numeric limit, duration, and bound with a declared unit, counted noun, or unitless measure that the repository's lint enforces."
+governs: ["**/*.ts"]
 ---
 
-## Rules
+# Code measured value names
+
+### Rules
 
 Include the unit in the name of a limit or duration whose type does not carry it.
 Declare a list of unit suffixes, such as `Ms`, `Seconds`, `Bytes`, `Chars`, and `Usd`, and spell each one the same way in every language of the repository, changing only its case, such as `timeoutMs` and `timeout_ms`.
@@ -21,7 +23,7 @@ Exempt generated files and copied third-party source from these rules by a decla
 Violation: `const UPLOAD_LIMIT = UPLOAD_LIMIT_MEBIBYTES * BYTES_PER_MEBIBYTE` is compared with a body's byte length, and its name does not say bytes.
 Allowed: `UPLOAD_LIMIT_BYTES`, `timeoutSeconds`, `maxAttempts`, and a `retryDelay` whose type is a duration.
 
-## Checks
+### Checks
 
 Run the repository's lint on the changed files, and confirm it reports no limit, duration, or bound without a listed unit, counted noun, or unitless measure.
 For each numeric limit or duration that the lint cannot see, such as one returned by a call, does its name or its type carry its unit?
@@ -29,7 +31,7 @@ For each value a change converts to another unit, does the new name carry the ne
 Does the change add a list entry that is neither a unit, a counted noun, nor a unitless measure?
 For each suppression of this rule that a change adds, does its reason name the system that fixes the name?
 
-## Local adaptations
+### Local adaptations
 
 The measure words are `measureWords`; the units and the counted nouns are the word lists `units.txt` and `counted-nouns.txt` in the registry's `src/vocabulary`, which any change may extend.
 ast-grep `measured-value-names` rejects a numeric name whose last word is a measure word, or whose first word is `max` or `min`, without a listed unit or counted noun, in a variable, a parameter, a property signature, a class field, or a field of an object a declaration names; it matches the generated utilities `measure-word` and `unit-suffix`.
@@ -51,3 +53,7 @@ Values: `measureWords` `timeout`, `deadline`, `delay`, `interval`, `limit`, `siz
 - ast-grep `raw-time-schema` (TD-16): enforced in phase F5
 
 <!-- End of the generated block. -->
+
+## A measured value names its unit when its type does not carry it.
+
+Derived from this contract’s Rules and Local adaptations.

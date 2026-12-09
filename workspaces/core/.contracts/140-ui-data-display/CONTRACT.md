@@ -1,10 +1,12 @@
 ---
-name: ui-data-display
-message: Build every figure from one kernel, one set of shared props and one meaning per visual channel.
-paths: ["packages/browser/console-views/src/**","packages/browser/console/src/**"]
+name: 140-ui-data-display
+description: "Build every figure from one kernel, one set of shared props and one meaning per visual channel."
+governs: ["packages/browser/console-views/src/**","packages/browser/console/src/**"]
 ---
 
-## Rules
+# UI data display
+
+### Rules
 
 Build a chart from the plot kernel in `charts/src/plot`: its scales, ticks, paths, axes, marks and surface. A chart owns
 its input types, its validation and the arrangement of kernel parts. It does not create another scale, tick, axis or
@@ -61,7 +63,7 @@ canvas or WebGL plot keeps the same inspection, selection, readout and text alte
 Keep every chart describable as data. Props other than callbacks and slots are plain JSON, so the figure spec can name
 any chart, `Figure` can draw it and an agent can emit, validate and read it back.
 
-## Checks
+### Checks
 
 Place a changed chart on the figure wall beside the others, in light and dark themes and at phone width. Compare
 its frame, axes, ticks, legend, readout, footnote and each state with its neighbors.
@@ -69,7 +71,7 @@ Inspect one record by pointer, touch and keyboard and confirm the readout states
 Render the chart from its figure spec and confirm the result matches the direct call.
 Review a new prop against the names other charts use, and a new kernel part against its first two consumers.
 
-## Local adaptations
+### Local adaptations
 
 Contracts 077, 115 and 118 keep their rules for time series, Waterfall evidence and prepared analytical input. The
 `@mechane-ai/elements/charts` library lives in `mechane-ai/mechane-elements-factory` (`mechane-ai/elements`) and is
@@ -85,3 +87,7 @@ compact frame and take the same formats, tones and channel meanings.
 No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
+
+## The plot kernel owns the geometry and surface used to build charts.
+
+Derived from this contract’s Rules and Local adaptations.

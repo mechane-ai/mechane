@@ -1,10 +1,12 @@
 ---
-name: code-ownership-and-boundaries
-message: Give decisions and state one owner, with explicit dependency direction.
-paths: ["**/*.ts", "**/*.tsx", "**/package.json", "dependencies.json"]
+name: 001-code-ownership-and-boundaries
+description: "Give decisions and state one owner, with explicit dependency direction."
+governs: ["**/*.ts", "**/*.tsx", "**/package.json", "dependencies.json"]
 ---
 
-## Rules
+# Code ownership and boundaries
+
+### Rules
 
 Give each operation and durable fact one owner.
 Keep domain decisions separate from provider transport, storage, and terminal rendering.
@@ -25,7 +27,7 @@ Account for stored data and active consumers.
 Remove superseded paths, options, dependencies, fixtures, and guidance when no current need remains.
 Give a necessary temporary path an owner and removal condition.
 
-## Checks
+### Checks
 
 Trace an affected operation from entry point to result.
 Identify the owner of each decision and state transition.
@@ -34,7 +36,7 @@ Confirm that no import resolves to another package's private module, a sibling c
 Can a caller use the operation without knowing its private sequencing or repairing its result?
 Use the owning workspace's existing checks.
 
-## Local adaptations
+### Local adaptations
 
 `dependencies.json` declares package ownership, layer, runtime lane, and consumers. Each package manifest declares
 its dependencies and public exports. A public entry point normally targets `src/index.ts`; native compiler and
@@ -57,3 +59,7 @@ network and operating-system capabilities separately. Production artifacts exclu
 No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
+
+## Each operation and durable fact has one owner.
+
+Derived from this contract’s Rules and Local adaptations.

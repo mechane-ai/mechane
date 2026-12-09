@@ -45,7 +45,13 @@ const VALUES = {
     'lint/migrations.json',
     'lint/baseline/**',
   ],
-  factoryFormatterIgnores: ['.context/**', '.contracts/**', '.tenet.lock'],
+  factoryFormatterIgnores: [
+    '.context/**',
+    '.contracts/**',
+    '.tenet.lock',
+    '.agents/skills/tenet/**',
+    '.agents/skills/tenet-*/**',
+  ],
 } as const;
 
 /** What enforces `code-comment-form`: no empty doc comment; oxfmt owns line wrapping. */

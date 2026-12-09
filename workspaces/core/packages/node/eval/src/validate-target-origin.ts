@@ -14,9 +14,7 @@ export const validateTargetOrigin = Effect.fn('validateTargetOrigin')(function* 
   origin,
   kind,
 }: ValidateTargetOriginInput): Effect.fn.Return<void, EvalAdapterFailed> {
-  const hasCredentials = origin.username !== '' || origin.password !== '';
-  const hasSuffix = origin.search !== '' || origin.hash !== '';
-  const hasOriginShape = origin.pathname === ROOT_PATH && !hasCredentials && !hasSuffix;
+  const hasOriginShape = origin.href === `${origin.origin}${ROOT_PATH}`;
 
   if (!HTTP_PROTOCOLS.has(origin.protocol) || !hasOriginShape) {
     return yield* new EvalAdapterFailed({

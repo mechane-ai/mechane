@@ -1,10 +1,12 @@
 ---
-name: data-stored-and-shipped-formats
-message: Preserve actual stored data and immutable evidence while updating supported consumers through an explicit cutover.
-paths: ["**/*.ts", "packages/worker/sandbox/src/service/**", "lint/wire.json", "lint/migrations.json"]
+name: 047-data-stored-and-shipped-formats
+description: "Preserve actual stored data and immutable evidence while updating supported consumers through an explicit cutover."
+governs: ["**/*.ts", "packages/worker/sandbox/src/service/**", "lint/wire.json", "lint/migrations.json"]
 ---
 
-## Rules
+# Data stored and shipped formats
+
+### Rules
 
 Apply these rules to persisted data, including records in every status, stored documents and snapshots, durable workflow histories, and serialized objects, and to released clients, including published command-line tools, packages, and deployed images.
 Treat as a narrowing any change that makes a reader reject a shape still in storage, such as removing or renaming a field, making a field required, narrowing a literal or enumeration, tightening a bound, forbidding extra keys, changing a default, or adding a rejecting validator.
@@ -37,7 +39,7 @@ Preserve actual stored data, open work, files, credentials, and immutable eviden
 Retiring a protocol does not authorize deleting those records or replaying their effects.
 Keep a reader or converter only while retained data or a supported consumer needs it.
 
-## Checks
+### Checks
 
 Which stores hold the old shape, and which migration rewrites them in every status at production volume?
 Parse every stored instance with the changed reader and merge only with zero failures, because a query for one field misses instances that fail for other reasons.
@@ -46,7 +48,7 @@ Does the diff add a read-time translation without an owner and removal condition
 For a durable workflow payload change, replay recorded histories that carry the changed models.
 Are supported consumers updated together, retired writers fenced, and retained records readable after the cutover?
 
-## Local adaptations
+### Local adaptations
 
 The November 11, 2026 local policy replaces the adopted released-client compatibility requirement with the forward-only
 cutover rules above. Completed migration procedures remain historical evidence, not prerequisites for every release.
@@ -76,3 +78,11 @@ JSON-envelope, command-reference, and eval-plan versions remain the responsibili
 - owned check `record-forms` (047): enforced in phase B
 
 <!-- End of the generated block. -->
+
+## Format changes preserve actual durable data and immutable historical receipts.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## A rollout identifies callers and the supported compatibility window.
+
+Derived from this contract’s Rules and Local adaptations.

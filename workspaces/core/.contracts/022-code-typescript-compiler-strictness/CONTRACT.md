@@ -1,11 +1,12 @@
 ---
-name: code-typescript-compiler-strictness
-message: Type-check every TypeScript package under strict compiler settings that no file relaxes.
-requires-tenet: 0.11.0
-paths: ["**/tsconfig*.json"]
+name: 022-code-typescript-compiler-strictness
+description: "Type-check every TypeScript package under strict compiler settings that no file relaxes."
+governs: ["**/tsconfig*.json"]
 ---
 
-## Rules
+# Code typescript compiler strictness
+
+### Rules
 
 Make every package's compiler configuration extend the one that `code-lint-strictness` ships, directly or through a base it extends, so every option that file sets applies.
 Under `exactOptionalPropertyTypes`, an argument field declared `dueAt?: Date` may be left out, but a caller can never set it to `undefined`.
@@ -24,13 +25,13 @@ Violation: a package's compiler configuration enables `strict` and `noUncheckedI
 Violation: a test folder's configuration disables `exactOptionalPropertyTypes`, which the package's configuration sets.
 Allowed: every package's configuration extends a base that extends the shipped compiler configuration first, and the test leaves out `dueAt` for an invoice with no due date.
 
-## Checks
+### Checks
 
 Run each affected package's type check from its package root.
 For each compiler configuration a change adds or edits, does the compiler's `--showConfig` output set every option that the shipped compiler configuration of `code-lint-strictness` sets?
 Run the repository's lint from the repository root, and confirm that it rejects `@ts-nocheck`, `@ts-ignore`, and `@ts-expect-error` without a reason.
 
-## Local adaptations
+### Local adaptations
 
 `tsconfig.base.json` sets each compiler option the generated block lists, three of them to false and `moduleDetection` to `force`, and the registry generates it with its other options.
 Each lane has one program, `tsconfig.shared.json`, `tsconfig.worker.json`, `tsconfig.node.json` and `tsconfig.browser.json`: it extends the base, selects its runtime settings from `lanePrograms`, names its lane's strict globals, which `code-typescript-effect-schemas` describes, and includes the source roots of every member whose `lane` in `dependencies.json` is its own, never a folder glob.
@@ -78,3 +79,7 @@ The generated configurations carry `lanePrograms`.
 - oxlint `typescript/explicit-module-boundary-types` (TD-09): enforced in phase D, `["error",{"allowedNames":["browserRecords","completionRecords","evidenceRecords","executionRecords","interactiveRuns","machineRecords","processRecords","boundedTurnRecords","connectionRecords","credentialRecords","executionAccessRecords","dispatchEvidenceRecords","fileCheckpointRecords","capacityRecords","findingRecords","policyRecords","sourceGrantRecords","sourceRecords","stopRecords","startupRecords","watchRecords","workspaceRecoveryRecords","workspaceRecords"]}]`
 
 <!-- End of the generated block. -->
+
+## Every TypeScript package inherits the strict compiler options.
+
+Derived from this contract’s Rules and Local adaptations.

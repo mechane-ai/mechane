@@ -1,10 +1,12 @@
 ---
-name: code-environment-settings
-message: Read a program's environment only in its settings module, decode it once there, and pass decoded settings to the code that needs them.
-paths: ["**/*.ts"]
+name: 038-code-environment-settings
+description: "Read a program's environment only in its settings module, decode it once there, and pass decoded settings to the code that needs them."
+governs: ["**/*.ts"]
 ---
 
-## Rules
+# Code environment settings
+
+### Rules
 
 A program's environment is the configuration its runtime or operator hands it rather than the data it processes: environment variables, process arguments, configuration files such as an installation file, and a server runtime's configuration and resource bindings.
 Declare one settings module for each program, such as a server, a command-line tool, an eval runner, or a set of scripts that read one installation file, and read the program's environment only in that module.
@@ -23,14 +25,14 @@ Suppress a finding only as `code-lint-suppressions` allows, such as at the entry
 Violation: `const port = Number(process.env.PORT ?? '8080')` inside a request handler reads a setting and declares its default where the setting is used.
 Allowed: the settings module decodes `PORT` with its default of 8080 into `settings.port`, and the handler receives `settings` as an input.
 
-## Checks
+### Checks
 
 Run the repository's lint from the repository root and confirm that it reports environment reads and raw environment types outside the settings module's declared paths.
 For each function a change adds or edits, does it receive the raw environment or a binding object beside decoded settings?
 Does the change declare a setting's default, or parse a setting's raw text, outside the settings module?
 For each child process a change starts, does it inherit any parent variable that the settings module does not list, including by passing no environment at all?
 
-## Local adaptations
+### Local adaptations
 
 Register each program's settings boundary in `packages/node/rules/src/file-roles.ts`. The runtime's `src/config.ts`
 loads database, model, credential-keyring, and sandbox settings. Server settings own the public origin, GitHub OAuth,
@@ -59,3 +61,7 @@ that the current execution grant authorizes.
 - ast-grep `raw-worker-environment` (ST-31): enforced
 
 <!-- End of the generated block. -->
+
+## An environment setting has a declaration at its owning runtime boundary.
+
+Derived from this contract’s Rules and Local adaptations.

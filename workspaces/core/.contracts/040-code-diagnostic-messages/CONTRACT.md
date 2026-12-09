@@ -1,11 +1,12 @@
 ---
-name: code-diagnostic-messages
-message: Write each diagnostic as one clause that starts with a lowercase word, names the failed operation and its input, quotes every value it interpolates, and ends without a period.
-requires-tenet: 0.11.0
-paths: ["**/*.ts"]
+name: 040-code-diagnostic-messages
+description: "Write each diagnostic as one clause that starts with a lowercase word, names the failed operation and its input, quotes every value it interpolates, and ends without a period."
+governs: ["**/*.ts"]
 ---
 
-## Rules
+# Code diagnostic messages
+
+### Rules
 
 A diagnostic is a line a program writes for a person about its run, such as an error, a refusal, a warning, or a progress line, and the message of any error it raises.
 Prefix each diagnostic line that a command-line program writes once with the program's name and a colon, such as `deploy: `, where its output module writes the line, never inside the error message itself.
@@ -42,7 +43,7 @@ Allowed: `tag "v0.3.1": the working tree has "2" uncommitted files; commit or st
 Allowed: where the output prints no cause chain, `` `read invoice ${JSON.stringify(path)}: ${error.message}` `` prints `read invoice "": no such file`, showing the empty path.
 Allowed: `OrderStore.settle refused invoice "7": the invoice is closed` starts with an identifier spelled as the code spells it.
 
-## Checks
+### Checks
 
 Run the repository's lint from the repository root, and confirm that it rejects a trailing period, a capitalized common first word, and a bare interpolated value.
 For each diagnostic a change adds, does it name the failed operation and its input?
@@ -51,7 +52,7 @@ For each diagnostic a change adds that starts with a capital, is its first word 
 Does any message a change adds also carry the program's prefix that its output module adds?
 For each line a change composes for the output module to write, is every value it interpolates quoted?
 
-## Local adaptations
+### Local adaptations
 
 Program prefixes, each written by its program's output module: `mechane: `, `mechane guest: `, `dev: `, `release: `, `deploy: `, `smoke: ` and `checks: `.
 ast-grep `diagnostic-trailing-period` rejects a period in diagnostic-specific fields and in messages at Error or logging
@@ -67,3 +68,7 @@ The existing trailing-period check and operation/input review remain enforced.
 No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
+
+## A diagnostic identifies the operation and the relevant failure or refusal.
+
+Derived from this contract’s Rules and Local adaptations.

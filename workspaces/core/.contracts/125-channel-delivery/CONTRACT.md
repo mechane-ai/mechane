@@ -1,10 +1,12 @@
 ---
-name: channel-delivery
-message: Route authenticated events to their session and address external publications through explicit tools.
-paths: ["packages/worker/runtime/**", "packages/worker/server/**"]
+name: 125-channel-delivery
+description: "Route authenticated events to their session and address external publications through explicit tools."
+governs: ["packages/worker/runtime/**", "packages/worker/server/**"]
 ---
 
-## Rules
+# Channel delivery
+
+### Rules
 
 Keep platform verification, subscriptions, parsing, formatting, attachments, and delivery receipts in the integration
 owner. Mechane accepts session events. Chat SDK platform adapters belong with the provider integration.
@@ -25,7 +27,7 @@ Keep output authorization and uncertain-delivery reconciliation with the tool's 
 identities for repeated calls. A delivery failure cannot rerun completed application work. Current destination policy
 still governs retry, and a rendered button or remembered destination cannot grant authority.
 
-## Checks
+### Checks
 
 Send events with different credentials, sessions and call IDs. Verify authorized admission, denial without protected
 input, and independent replay after a disconnect. Require zero platform posts for an ordinary agent message or
@@ -34,10 +36,14 @@ session status change. Exercise one explicit channel tool call and reconcile its
 Run the generated dependency boundaries from the product workspace. Platform adapters cannot enter runtime, server, or
 browser source through a new helper. Review the send callsites for implicit destinations and lifecycle-triggered output.
 
-## Local adaptations
+### Local adaptations
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 
 - dependency-cruiser `notification-integration-boundary` (125): enforced: Move platform adapters into the external notification producer, such as `createSlackAdapter` in Nexus
 
 <!-- End of the generated block. -->
+
+## The platform integration owns event verification, formatting, attachment handling, and delivery receipts.
+
+Derived from this contract’s Rules and Local adaptations.

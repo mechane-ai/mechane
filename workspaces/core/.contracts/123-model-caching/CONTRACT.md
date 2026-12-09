@@ -1,10 +1,12 @@
 ---
-name: model-caching
-message: Use native provider caching and conservative reservations for every model request.
-paths: ["packages/worker/runtime/src/{models,managed,actor,views}/**", "packages/worker/authority-store/src/store/provider-attempts.ts", "packages/worker/managed-store/src/store/managed/**", "packages/node/smoke/src/**"]
+name: 123-model-caching
+description: "Use native provider caching and conservative reservations for every model request."
+governs: ["packages/worker/runtime/src/{models,managed,actor,views}/**", "packages/worker/authority-store/src/store/provider-attempts.ts", "packages/worker/managed-store/src/store/managed/**", "packages/node/smoke/src/**"]
 ---
 
-## Rules
+# Model caching
+
+### Rules
 
 Configure model protocol and cache behavior through the supported Pi provider. Keep provider-specific message
 serialization and usage parsing upstream. Custom model wrappers own credential resolution, attribution, and metering;
@@ -49,7 +51,7 @@ budgeted models. A decision made between model calls can pause new work without 
 results. An unconfirmed upstream charge keeps its reserve. Release a marked dispatch only when the caller still has
 local proof that it never entered the network transport.
 
-## Checks
+### Checks
 
 Use the actual provider adapter against a scripted local HTTP service to inspect cache hints and usage settlement.
 Qualify a cache miss, reported cache read/write usage, and a retried model request with one final settlement per attempt.
@@ -69,10 +71,14 @@ fields, reject mutations to forwarded metadata, and confirm another workspace or
 Hosted cache measurements establish whether the provider served a hit; local request inspection establishes only
 protocol behavior. Record measured hit rates and limitations in the delivery work record, not as a contract promise.
 
-## Local adaptations
+### Local adaptations
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 
 No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
+
+## The supported Pi provider owns the configured model protocol and cache behavior.
+
+Derived from this contract’s Rules and Local adaptations.

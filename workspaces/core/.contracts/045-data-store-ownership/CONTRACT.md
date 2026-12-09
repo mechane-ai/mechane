@@ -1,10 +1,12 @@
 ---
-name: data-store-ownership
-message: Give each owner of persisted data one store module that alone names, parses, reads, and writes it, behind functions named for records and changes.
-paths: ["**/*.ts"]
+name: 045-data-store-ownership
+description: "Give each owner of persisted data one store module that alone names, parses, reads, and writes it, behind functions named for records and changes."
+governs: ["**/*.ts"]
 ---
 
-## Rules
+# Data store ownership
+
+### Rules
 
 This contract extends `code-ownership-and-boundaries`, which gives each durable fact one owner, to the code that reads and writes persisted data.
 Persisted data is data that code writes and later reads back, in the same process or another one, such as database tables, files in a state directory, and keys in a key-value store.
@@ -30,14 +32,14 @@ Suppress a finding only in the form that `code-lint-suppressions` requires.
 Violation: an audit command joins `results.jsonl` onto a run directory and parses each line itself, while the run store writes that file.
 Allowed: the run store declares `RESULTS_FILE` once and parses the file in `readFinishedResults({ run })`, which the audit calls.
 
-## Checks
+### Checks
 
 From the repository root, run the repository's checks, and confirm that they fail on a declared stored name written as a literal outside its store module in every declared store path.
 For each kind of stored record a change touches, how many modules parse or write it?
 Does a change read a file, table, or key that a store module owns without calling that store?
 Does each store function that a change exposes to other modules name a record or a change rather than a storage operation?
 
-## Local adaptations
+### Local adaptations
 
 `packages/worker/control-store` owns Postgres identity, membership, definitions, grants, credentials, workspace budgets,
 capacity, control delivery, and derived list summaries. It preserves historical source records for explicit import.
@@ -69,3 +71,7 @@ commits verified immutable bytes before staging cleanup, so cleanup failure cann
 - ast-grep `browser-stored-name-outside-store` (DO-06): enforced
 
 <!-- End of the generated block. -->
+
+## Each durable fact has one read and write owner.
+
+Derived from this contract’s Rules and Local adaptations.

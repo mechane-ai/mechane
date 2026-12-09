@@ -1,10 +1,12 @@
 ---
-name: security-interpreter-injection
-message: Pass untrusted input to interpreters only as bound data, never as code, commands, query text, templates, or type-constructing serialized objects.
-paths: ["packages/worker/*/src/**", "packages/shared/client/src/**", "packages/node/**"]
+name: 056-security-interpreter-injection
+description: "Pass untrusted input to interpreters only as bound data, never as code, commands, query text, templates, or type-constructing serialized objects."
+governs: ["packages/worker/*/src/**", "packages/shared/client/src/**", "packages/node/**"]
 ---
 
-## Rules
+# Security interpreter injection
+
+### Rules
 
 Treat as untrusted any input from outside the process's trust boundary, including request data, uploaded files, messages, third-party responses, model output, and stored values that came from them.
 An interpreter is anything that runs its input: a language's evaluate or execute facility, a shell, a query language, a template engine, and a deserializer that can construct arbitrary types.
@@ -28,14 +30,14 @@ Violation: query text built as `` `SELECT total FROM orders WHERE id = '${orderI
 Allowed: query text `SELECT total FROM orders WHERE id = ?` with the order identifier bound as a parameter.
 Violation: a shell command string that interpolates an uploaded file's name.
 
-## Checks
+### Checks
 
 Search changed code for evaluate and execute facilities, dynamic imports, shell invocations, query construction, template rendering, and deserialization, and trace each input to its source.
 Send a value containing quotes, shell metacharacters, template delimiters, and a leading `-` through each changed entry point, and confirm that it arrives as literal data.
 For each deserialization of external bytes, name the format and confirm that it cannot construct arbitrary types.
 Confirm that each loaded plugin or executable model file is verified by digest or signature before it loads.
 
-## Local adaptations
+### Local adaptations
 
 Postgres and sandbox SQL stays in the declared stores with bound values and literal statements. No HTTP field,
 model-generated value, or remembered text becomes an SQL identifier.
@@ -58,3 +60,7 @@ URL by producing a component or action name. Pin sandbox images by digest and bu
 No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
+
+## Untrusted input remains data at interpreter boundaries.
+
+Derived from this contract’s Rules and Local adaptations.

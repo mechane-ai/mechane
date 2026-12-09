@@ -1,10 +1,12 @@
 ---
-name: code-typescript-entry-points
-message: Keep each TypeScript entry point a list of named re-exports from the files that declare them, re-export from no other file, and never add a file named after a sibling folder.
-paths: ["**/*.ts", "**/*.tsx"]
+name: 005-code-typescript-entry-points
+description: "Keep each TypeScript entry point a list of named re-exports from the files that declare them, re-export from no other file, and never add a file named after a sibling folder."
+governs: ["**/*.ts", "**/*.tsx"]
 ---
 
-## Rules
+# Code typescript entry points
+
+### Rules
 
 This contract extends `code-typescript-module-boundaries` and `code-typescript-package-boundaries`, which define a folder's and a package's entry points.
 An entry point is a folder's index module, such as `index.ts` or `index.tsx`, or a source file that the package manifest's exports map lists, by its own path or by its own build output.
@@ -28,7 +30,7 @@ Violation: `uuid/uuid.ts` declares `export const uuidModule = { generate: genera
 Allowed: `invoice-export/exporters.ts` declares the `exporters` record, and `invoice-export/index.ts` holds only `export { exporters } from './exporters.ts';`.
 Allowed: `uuid/uuid.ts` exports `generate` and `validate`, `uuid/index.ts` holds only `export * as Uuid from './uuid.ts';`, and callers write `Uuid.generate()`.
 
-## Checks
+### Checks
 
 Run the repository's checks from the repository root, and confirm that they fail on default exports, wildcard re-exports, namespace re-exports outside entry points, import-then-export, declarations in entry points, re-exports outside entry points, and files named after a sibling folder.
 Confirm that the checks treat every source file of each exports map, named by its exact path, as an entry point, and exempt only the files that a runtime, framework, or compiler requires and the generated files and copied third-party source that no exports map lists.
@@ -37,7 +39,7 @@ For each object a change exports, does code index it with a computed key, pass i
 For each namespace re-export a change adds, is the namespace the PascalCase form of its file's stem?
 Does a change turn an entry-point rule off, lower its severity, or narrow the files it covers?
 
-## Local adaptations
+### Local adaptations
 
 ast-grep `entry-point-statements` keeps each `index.ts` to named and type re-exports, so no file re-exports a namespace, and `entry-point-re-exports` rejects a re-export anywhere else; oxlint `import/no-namespace` rejects a namespace import, such as `import * as path from 'node:path'`.
 The layout check of `mise -C workspaces/core run checks` rejects a file named after a sibling folder.
@@ -69,3 +71,7 @@ Values: `noticeImports` `../../../../licenses/apache-2.0.js`, `../../../../licen
 - ast-grep `entry-point-statements` (ST-10): enforced
 
 <!-- End of the generated block. -->
+
+## A TypeScript index exposes its supported names through explicit re-exports.
+
+Derived from this contract’s Rules and Local adaptations.

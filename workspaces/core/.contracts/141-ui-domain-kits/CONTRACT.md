@@ -1,10 +1,12 @@
 ---
-name: ui-domain-kits
-message: Compose a domain kit from the Elements families; a kit adds arrangement and words, never a mark.
-paths: ["packages/browser/console-views/src/**","packages/browser/console/src/**"]
+name: 141-ui-domain-kits
+description: "Compose a domain kit from the Elements families; a kit adds arrangement and words, never a mark."
+governs: ["packages/browser/console-views/src/**","packages/browser/console/src/**"]
 ---
 
-## Rules
+# UI domain kits
+
+### Rules
 
 Build a kit component from the Elements families: charts, table cells, collections, layout, forms, overlays, feedback
 and content. A kit decides which figures answer a domain question, how they are arranged, which share a tone scope and
@@ -32,14 +34,14 @@ that cannot be drawn with a sentence that names the reason. Never repair it.
 Take every visible string that is not data from one `labels` prop with plain English defaults. A label says what a
 value is and which direction is better. It makes no claim the data does not support.
 
-## Checks
+### Checks
 
 Render each kit component with realistic synthetic data in light and dark themes and at phone width.
 Hover one model, run or feature and confirm every figure of the component marks the same one in the same hue.
 Render the loading, empty, partial and invalid states and compare them with the same states of a single chart.
 Search a changed kit for an SVG element, a color literal and an import of a family's internal file.
 
-## Local adaptations
+### Local adaptations
 
 `@mechane-ai/elements/kits` lives in `mechane-ai/mechane-elements-factory` (`mechane-ai/elements`) and is consumed here
 from npm.
@@ -49,3 +51,7 @@ from npm.
 No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
+
+## A domain kit composes Elements families.
+
+Derived from this contract’s Rules and Local adaptations.

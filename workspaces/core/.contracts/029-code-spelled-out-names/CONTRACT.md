@@ -1,11 +1,12 @@
 ---
-name: code-spelled-out-names
-message: Spell out every word of every declared name, case acronyms as words, map `get`, `fetch`, and `load` to `read`, and ban one-character names in every language's lint.
-requires-tenet: 0.11.0
-paths: ["**/*.ts","packages/browser/**/*.tsx"]
+name: 029-code-spelled-out-names
+description: "Spell out every word of every declared name, case acronyms as words, map `get`, `fetch`, and `load` to `read`, and ban one-character names in every language's lint."
+governs: ["**/*.ts","packages/browser/**/*.tsx"]
 ---
 
-## Rules
+# Code spelled out names
+
+### Rules
 
 Apply these rules to every name a change declares: variables, parameters, callback parameters, fields, functions, methods, types, type parameters, constants, enum members, and schema keys.
 Exempt generated files and copied third-party source from these rules by a path pattern declared in the lint configuration, and apply the rules to the source that the repository writes as a generator's input.
@@ -42,7 +43,7 @@ Allowed: `callbackUrl`, `parseJson`, `HttpClient`, `HorizontalAxis`, `type Url =
 Violation: `computeTotal({ invoice })` maps `invoice.lines` with `(invoice) => invoice.total`, which declares the parameter's name `invoice` again.
 Allowed: that callback names its parameter `line`, as in `(line) => line.total`.
 
-## Checks
+### Checks
 
 Run the repository's lint and this contract's `assets/` rules from the repository root on the changed files, and confirm they report no listed word, one-character name, or acronym.
 Compare each language's lint configuration with the word list, and confirm each one holds `get`, `fetch`, `load`, and every other listed word that its language does not define.
@@ -52,7 +53,7 @@ Does a changed name use an abbreviation or spelling variant that the list lacks,
 For each suppression of these rules that a change adds, does its reason name the system that fixes the name?
 Does the change remove a word from the list or exempt a single name in the lint configuration?
 
-## Local adaptations
+### Local adaptations
 
 The word replacements are `wordReplacements`, and the known acronyms are the word list `acronyms.txt` in the registry's `src/vocabulary`; ast-grep `spelled-out-names` rejects a declared name that holds a listed word, class fields and destructured local names included, through the generated utility `abbreviation`, which finds a word at a name's start in lower or Pascal case, after a lower-case letter, and in upper snake case. `dir` spells out as `folder`, since `directory` names only the `DirectoryObject` (NM-04), and `config` as `configuration` (NM-05).
 Deviation (NM-05): a name that keeps an external system's own word, such as `configHome` for XDG's `XDG_CONFIG_HOME`, git's `GIT_CONFIG_NOSYSTEM`, Cloudflare's `GlobalProps` and Wrangler's migration key `new_sqlite_classes`, is listed in `externalNames`, which the generated utility `external-name` exempts. This replaces the sentence that never exempts one name in the lint configuration and suppresses its finding instead, since the standard keeps an external variable's own word.
@@ -84,3 +85,7 @@ Values: `identifierLength` `min` 2, `exceptions` [`_`], `checkGeneric` false; `b
 - oxlint `no-underscore-dangle` (029): enforced, `["error",{"allow":["_tag"]}]`
 
 <!-- End of the generated block. -->
+
+## A name uses the declared domain vocabulary and spelling.
+
+Derived from this contract’s Rules and Local adaptations.

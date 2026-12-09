@@ -1,11 +1,12 @@
 ---
-name: test-scenario-functions
-message: Give each scenario of an end-to-end check its own function named for the one guarantee it protects, and name every reported check without a sequence marker.
-requires-tenet: 0.11.0
-paths: ["packages/node/smoke/src/**", "packages/node/testing/src/**"]
+name: 049-test-scenario-functions
+description: "Give each scenario of an end-to-end check its own function named for the one guarantee it protects, and name every reported check without a sequence marker."
+governs: ["packages/node/smoke/src/**", "packages/node/testing/src/**"]
 ---
 
-## Rules
+# Test scenario functions
+
+### Rules
 
 Apply this contract to every end-to-end and smoke check and to the main function that runs it, including a check that reports its result only through failed assertions and its exit status.
 `test-curation` keeps distinct concerns in separate cases; this contract gives each of those cases its own function and name.
@@ -21,7 +22,7 @@ Violation: a check is reported as `(c) a replayed order returns the same invoice
 Violation: one scenario function, `exportAndCancel({ stack })`, checks the export listing and also cancellation.
 Allowed: `main` runs `replayedOrderReturnsSameInvoice({ stack })`, which reports one check named `a replayed order returns the same invoice`.
 
-## Checks
+### Checks
 
 Run the repository's lint and this contract's `assets/` configuration from the repository root, and confirm that they report sequence markers in check and test case names.
 Confirm that the same run reports a case or hook outside a top-level suite and a second top-level suite.
@@ -29,7 +30,7 @@ For each scenario function a change adds or grows, which one guarantee does it p
 Does the main function do any work besides starting the shared environment, running each scenario function, stopping the environment, and mapping the scenarios' outcome to an exit status?
 For each pair of scenarios a change runs concurrently, does either one write state in the shared environment that the other reads or writes?
 
-## Local adaptations
+### Local adaptations
 
 `packages/node/smoke/src/catalog.ts` lists each scenario function with its guarantee and regression. The one native
 Promise-based smoke entry starts the shared stack, runs the catalog, stops the stack in `finally`, and lets its entry
@@ -51,3 +52,15 @@ single organizing surface. Keep each catalog entry focused on one critical exter
 - ast-grep `check-name-sequence-marker` (TS-03): enforced
 
 <!-- End of the generated block. -->
+
+## Each scenario has one function named for the guarantee it exercises.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## Concurrent scenarios are independent of each other's shared-state writes.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## Runtime requests and assertions belong to scenario functions.
+
+Derived from this contract’s Rules and Local adaptations.

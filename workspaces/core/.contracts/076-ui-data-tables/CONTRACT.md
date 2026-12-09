@@ -1,10 +1,12 @@
 ---
-name: ui-data-tables
-paths: ["packages/browser/console/src/**/*.tsx", "packages/browser/console-views/src/**/*.tsx"]
-message: Render application-prepared rows as given, and report sorting and paging through controlled values and callbacks.
+name: 076-ui-data-tables
+description: "Render application-prepared rows as given, and report sorting and paging through controlled values and callbacks."
+governs: ["packages/browser/console/src/**/*.tsx", "packages/browser/console-views/src/**/*.tsx"]
 ---
 
-## Rules
+# UI data tables
+
+### Rules
 
 Use `CollectionPage` or `CollectionSection` for every searchable or filterable collection so search and filter controls
 attach directly to the title header. Use `local` with a complete finite set of authorized rows, supplying searchable
@@ -38,7 +40,7 @@ and focus restoration internally without registering a global document listener.
 view composition, and keyboard-command eligibility. Legacy standalone query primitives (`useUnsafeCollectionControls`,
 `UnsafeCollectionToolbar`, `UnsafeDataTable`) live only in `@mechane-ai/elements/unsafe`.
 
-## Checks
+### Checks
 
 Check a local search beyond the initial virtual window and a remote search beyond the first page. Check that clearing search and filters restores results and that an enclosing query frame renders one toolbar.
 Supply rows in an order that no column defines, and confirm the table renders that order.
@@ -47,7 +49,7 @@ Page through a sorted query whose sort column has tied values, and confirm no ro
 Render an empty result and inspect the caption, empty-state message, and header sort states in the accessibility tree.
 Review changed custom table layouts: do unusual grouped or spanning cells use semantic HTML without adding data-table options?
 
-## Local adaptations
+### Local adaptations
 
 Give a titled collection one owner (`CollectionPage` or `CollectionSection`, with `layout="fill"` inside tabbed shells)
 for the heading, collapsed query controls, typed header `actions` (`PageActions`), `status`, `freshness`,
@@ -193,3 +195,7 @@ the table when secondary columns disappear, including after a viewport resize.
 No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
+
+## Collection search and filter controls use the shared collection layout.
+
+Derived from this contract’s Rules and Local adaptations.

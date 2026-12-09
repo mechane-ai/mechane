@@ -1,11 +1,12 @@
 ---
-name: code-typescript-module-boundaries
-message: Share code across source folders only through each folder's explicit named-export entry point, and keep imports between files acyclic, type-only and dynamic imports included.
-requires-tenet: 0.11.0
-paths: ["**/*.ts", "**/*.tsx"]
+name: 004-code-typescript-module-boundaries
+description: "Share code across source folders only through each folder's explicit named-export entry point, and keep imports between files acyclic, type-only and dynamic imports included."
+governs: ["**/*.ts", "**/*.tsx"]
 ---
 
-## Rules
+# Code typescript module boundaries
+
+### Rules
 
 Give each source folder that other folders import an entry point, `index.ts` unless a tool requires another file name.
 Export every value and type the folder shares by name from that entry point.
@@ -36,7 +37,7 @@ Violation: `refunds/send.ts` imports `../orders/lines/sum.ts`, past both `orders
 Allowed: `Invoice` moves to `billing/types.ts`, and both files import it through `billing/index.ts`, which imports neither of them.
 Allowed: `orders/lines/sum.ts` imports `../format.ts`, a file directly in `orders/`, the folder that contains it.
 
-## Checks
+### Checks
 
 Run the repository's dependency check from the workspace root, and confirm that its configuration fails on type-only, re-export, and dynamic-import cycles, on entry-point bypasses, and on unresolved relative imports.
 For each change to that configuration, does every one of those rules stay at error for every source folder?
@@ -45,7 +46,7 @@ Does a cycle fix move the shared declarations into the module that owns them, no
 Review each changed entry point, and confirm every named export has a production consumer outside its folder, or a test consumer for the test support folder's entry point.
 Trace outside imports of a moved file to the entry point that exposes it.
 
-## Local adaptations
+### Local adaptations
 
 The boundaries check of `mise -C workspaces/core run checks` cruises once with `.dependency-cruiser.cjs` and fails on every import its rules forbid.
 Among them are a cycle through any import, type-only and dynamic imports included, since swc keeps type-only ones, and an import it cannot resolve.
@@ -86,3 +87,11 @@ The generated configurations carry `cruiserOptions`, `cruiserNotes`.
 - normalizer `barrels` (ST-09): enforced in phase D
 
 <!-- End of the generated block. -->
+
+## Cross-folder imports use the folder's declared entry point.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## TypeScript module dependencies are acyclic.
+
+Derived from this contract’s Rules and Local adaptations.

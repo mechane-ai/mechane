@@ -1,10 +1,12 @@
 ---
-name: code-style
-message: Keep operations cohesive, control flow explicit, and paths, units, and HTTP vocabulary consistent.
-paths: ["**/*.ts"]
+name: 111-code-style
+description: "Keep operations cohesive, control flow explicit, and paths, units, and HTTP vocabulary consistent."
+governs: ["**/*.ts"]
 ---
 
-## Rules
+# Code style
+
+### Rules
 
 These rules hold every line of Mechane's TypeScript a change writes, on top of the strict standard; code a change only moves keeps its findings until a sweep reaches it.
 Each rule has an id from SC-01 to SC-12, which every message of its checks ends with.
@@ -86,14 +88,14 @@ Contract 014's shipped rules report method and status literals, and their copies
 Violation: `if (request.method !== 'POST') return new Response(null, { status: 405 });` beside ``onEvent: (event) => process.stderr.write(`${JSON.stringify(event)}\n`)``.
 Allowed: `if (request.method !== HttpMethod.Post) { return new Response(null, { status: HttpStatusCode.NotFound }); }`, and `const writeEvent: (event: StreamEvent) => void = (event) => writeLine({ event });` above `onEvent: writeEvent`.
 
-## Checks
+### Checks
 
 From `workspaces/core`, run `mise run lint`: oxlint and the ast-grep rules this contract's block lists fail on an enforced rule's finding and hold each ratchet to its baseline, and `mise run checks` holds every baseline to the merge base's.
 `mise run rules:explain -- SC-02` prints each rule of an SC id with its message and examples.
 Does each callback make its captures and control flow clear, and does each extracted helper name a real concept?
 Is each builder the one place its layout is written, with its parsers reading the same segment constants?
 
-## Local adaptations
+### Local adaptations
 
 The November 2, 2026 cohesion adoption replaces the callback taxonomy, single-export modules, and size-driven package splits.
 Existing named callbacks and role files remain valid; they are no longer mandatory for equivalent readable local code.
@@ -140,3 +142,7 @@ global state, unchecked `any`, unsafe type assertions, swallowed failures, and d
 - ast-grep `http-literal` (SC-12): enforced in phase F2
 
 <!-- End of the generated block. -->
+
+## A TypeScript module follows the style contract of its runtime lane.
+
+Derived from this contract’s Rules and Local adaptations.

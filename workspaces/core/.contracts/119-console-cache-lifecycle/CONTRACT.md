@@ -1,10 +1,13 @@
 ---
-name: console-cache-lifecycle
-message: Admit protected browser copies through the server and keep required persistence within one owned cache lifecycle.
-paths: ["packages/browser/console-cache/**", "packages/browser/console-data/**", "packages/browser/console/src/**"]
+name: 119-console-cache-lifecycle
+description: "Admit protected browser copies through the server and keep required persistence within one owned cache lifecycle."
+governs: ["packages/browser/console-cache/**", "packages/browser/console-data/**", "packages/browser/console/src/**"]
+kind: machine
 ---
 
-## Rules
+# Console cache lifecycle
+
+### Rules
 
 Include the admitted installation, principal, session and thread in every conversation-specific cache or query key.
 Opening a second session on the same agent cannot reuse the first session's rows, cursor, draft or authority.
@@ -93,7 +96,7 @@ fault or timeout first fences the application owner, then promptly closes native
 remaining collections. Successful ordinary disposal may retain the generation. Reject completions from disposed owners.
 Report failures independently of acknowledged server commands, which keep their result and request ID.
 
-## Checks
+### Checks
 
 Run the generated dependency boundaries and browser typecheck. Confirm that only the cache lifecycle composes native
 browser persistence and that no product module imports the raw wa-sqlite driver. Inspect the required persistence type,
@@ -127,7 +130,7 @@ its controls do not repeat it, and persistent recovery retains a later draft and
 Replace the data runtime while ready views remain mounted; check page membership, focus, scroll, and native observer
 cleanup. Temporary qualification probes stay outside tracked source under the existing test-curation contract.
 
-## Local adaptations
+### Local adaptations
 
 Evidence collections contain admitted canonical metadata and page membership. Installed captures use the same
 workspace, agent, session and artifact for their list rows and detail. Revoking a capture removes its metadata
@@ -150,3 +153,11 @@ production. An unavailable browser capability is an error; it does not activate 
 - dependency-cruiser `console-cache-native-worker` (119): enforced: Use the native persistence API, such as `openBrowserWASQLiteOPFSDatabase`, instead of the raw wa-sqlite driver
 
 <!-- End of the generated block. -->
+
+## A conversation-specific cache key contains the installation, principal, session, and thread.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## Revoked access clears protected retained conversation data.
+
+Derived from this contract’s Rules and Local adaptations.

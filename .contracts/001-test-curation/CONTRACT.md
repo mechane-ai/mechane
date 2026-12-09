@@ -1,11 +1,12 @@
 ---
-name: test-curation
-message: Treat development tests as disposable, and commit only checks that guard consequential regressions and declared example tests.
-requires-tenet: 0.11.0
-paths: ["workspaces/core/packages/node/smoke/src/**", "workspaces/core/packages/node/testing/src/**", "workspaces/core/packages/node/distribution/testing/**", "workspaces/core/packages/worker/sandbox/testing/**", "workspaces/core/infrastructure/check.sh", "workspaces/core/packages/browser/**", "workspaces/core/**/package.json", "workspaces/core/pnpm-lock.yaml"]
+name: 001-test-curation
+description: "Treat development tests as disposable, and commit only checks that guard consequential regressions and declared example tests."
+governs: ["workspaces/core/packages/node/smoke/src/**", "workspaces/core/packages/node/testing/src/**", "workspaces/core/packages/node/distribution/testing/**", "workspaces/core/packages/worker/sandbox/testing/**", "workspaces/core/infrastructure/check.sh", "workspaces/core/packages/browser/**", "workspaces/core/**/package.json", "workspaces/core/pnpm-lock.yaml"]
 ---
 
-## Rules
+# Test curation
+
+### Rules
 
 Apply this contract to added, changed, and removed tests, fixtures, and test-only dependencies; adopting it does not require deleting an existing suite wholesale.
 A change that touches no test, fixture, test report, or test-only dependency leaves this contract unaffected.
@@ -37,7 +38,7 @@ Fix a flaky test's fixture ownership or synchronization instead of raising timeo
 Record live provider checks as separate evidence, and do not present a mocked provider as proof of live provider behavior.
 Write temporary test reports and outputs outside tracked source.
 
-## Checks
+### Checks
 
 Inspect each commit, not only the complete diff, for temporary tests, probes, fixtures, reports, and test-only dependencies.
 For each retained new check, can the author name the consequential regression, the gap in existing coverage, and why its boundary detects the defect?
@@ -46,7 +47,7 @@ Temporarily break the critical behavior a changed check guards, confirm the chec
 Run the affected tests with the repository's standard test command.
 Run the repository's lint and this contract's `assets/` configuration over its test files from the repository root, and confirm they fail on a test that declares no timeout.
 
-## Local adaptations
+### Local adaptations
 
 The retained suite is `workspaces/core/packages/node/smoke/src/main.ts`. It drives the compiled Worker and
 built CLI against native Pi, celld, and verified-TLS Postgres. Both application and environment hosts load the same
@@ -116,3 +117,15 @@ Storybook currently adds no assertion runner, so its stories do not activate thi
 No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
+
+## A retained automated check guards a concrete consequential regression that existing checks miss.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## Each guarantee is checked at the boundary that owns it.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## Removing coverage identifies the remaining protection or the accepted development-only verification.
+
+Derived from this contract’s Rules and Local adaptations.

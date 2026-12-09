@@ -1,11 +1,12 @@
 ---
-name: code-boolean-names
-message: Start every owned boolean's name with a declared predicate or option prefix and every boolean function's with a predicate prefix, and decode each external boolean name at the boundary.
-requires-tenet: 0.11.0
-paths: ["**/*.ts","packages/browser/**/*.tsx"]
+name: 027-code-boolean-names
+description: "Start every owned boolean's name with a declared predicate or option prefix and every boolean function's with a predicate prefix, and decode each external boolean name at the boundary."
+governs: ["**/*.ts","packages/browser/**/*.tsx"]
 ---
 
-## Rules
+# Code boolean names
+
+### Rules
 
 Declare a list of predicate prefixes, such as `is`, `has`, `can`, `should`, `was`, and `needs`, and a list of option prefixes, such as `include`, `allow`, `skip`, `keep`, and `use`.
 Also declare a list of the boolean attribute names of markup elements, such as `disabled`, `open`, `checked`, and `readOnly`.
@@ -41,7 +42,7 @@ Allowed: `function isOverdue({ invoice }: IsOverdueInput): boolean` and `functio
 Violation: `type SaveButtonProps = { readonly busy: boolean }` names a component's boolean prop with a bare state word.
 Allowed: `type SaveButtonProps = { readonly disabled: boolean; readonly isBusy: boolean }`, where `SaveButton` renders `<button disabled={disabled}>`.
 
-## Checks
+### Checks
 
 Run the repository's lint from the repository root, and confirm it reports `function allowRetry(): boolean`, a props field `busy: boolean`, and no changed name that this contract rejects.
 For each boolean or boolean function the lint cannot see, does its name start with a listed prefix, and a function's with a predicate prefix?
@@ -50,7 +51,7 @@ For each external boolean name, does it appear only in the mapping that decodes 
 For each changed boolean prop named for a listed attribute, does it carry the bare name exactly when the component forwards it to an element or a dependency's component?
 For each suppression of this rule that a change adds, does its reason name the system that fixes the name?
 
-## Local adaptations
+### Local adaptations
 
 The predicate prefixes and option prefixes are `predicatePrefixes` and `optionPrefixes`; the protocol's `BOOLEAN_PREFIXES` holds the predicate prefixes for the wire too.
 ast-grep `boolean-names` checks TypeScript and `boolean-names-tsx` checks browser TSX, including Console views and stories.
@@ -80,3 +81,7 @@ Predicate-return naming remains a review check: these rules do not infer functio
 Values: `predicatePrefixes` `is`, `has`, `can`, `should`, `was`, `needs`; `optionPrefixes` `include`, `allow`, `skip`, `keep`, `use`, `show`, `hide`; `nativeAttributes` `autoFocus`, `checked`, `defaultChecked`, `defaultOpen`, `disabled`, `hidden`, `inert`, `indeterminate`, `modal`, `multiple`, `open`, `readOnly`, `required`; `keyboardModifiers` `mod`, `ctrl`, `alt`, `shift`, `meta`; `externalProperties` `run_worker_first`, `self_grading`.
 
 <!-- End of the generated block. -->
+
+## A boolean name identifies a predicate or an option.
+
+Derived from this contract’s Rules and Local adaptations.

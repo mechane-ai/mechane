@@ -21,5 +21,11 @@
     "addDefaultToDescription": false
   },
   "overrides": [{ "files": ["**/*.md"], "options": { "proseWrap": "always" } }],
-  "ignorePatterns": [".context/**", ".contracts/**", ".tenet.lock"]
+  "ignorePatterns": [
+    ".context/**",
+    ".contracts/**",
+    ".tenet.lock",
+    ".agents/skills/tenet/**",
+    ".agents/skills/tenet-*/**"
+  ]
 }

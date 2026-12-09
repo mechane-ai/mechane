@@ -1,10 +1,13 @@
 ---
-name: managed-processes
-message: Keep managed processes bound to their original machine and preserve files when checkpointing or stopping them.
-paths: ["packages/shared/sandbox-wire/**", "packages/shared/protocol/src/operations/environment/**", "packages/worker/runtime/src/tools/**", "packages/worker/runtime/src/operations/environment.ts", "packages/worker/runtime/src/execution/completion.ts", "packages/worker/server/src/sandboxes/completion.ts", "packages/worker/sandbox/src/**", "packages/worker/sandbox/src/service/**", "packages/worker/sandbox-store/src/**", "packages/node/guest/src/**", "packages/node/guest/image/Dockerfile", "packages/browser/console/src/screens/environment.tsx", "packages/browser/console-views/src/{environment,environment-durability}.tsx"]
+name: 127-managed-processes
+description: "Keep managed processes bound to their original machine and preserve files when checkpointing or stopping them."
+governs: ["packages/shared/sandbox-wire/**", "packages/shared/protocol/src/operations/environment/**", "packages/worker/runtime/src/tools/**", "packages/worker/runtime/src/operations/environment.ts", "packages/worker/runtime/src/execution/completion.ts", "packages/worker/server/src/sandboxes/completion.ts", "packages/worker/sandbox/src/**", "packages/worker/sandbox/src/service/**", "packages/worker/sandbox-store/src/**", "packages/node/guest/src/**", "packages/node/guest/image/Dockerfile", "packages/browser/console/src/screens/environment.tsx", "packages/browser/console-views/src/{environment,environment-durability}.tsx"]
+kind: machine
 ---
 
-## Rules
+# Managed processes
+
+### Rules
 
 Record a stable start intent and its assigned machine before dispatch. Bind the process handle to that machine for its
 whole lifetime. Reject changed inputs under the same identity. Rejoin an accepted start; never restart a lost process
@@ -117,7 +120,7 @@ identity, without renewing a lease or allocating a replacement machine.
 Startup credentials follow [execution access](../120-execution-access/CONTRACT.md). A stopped handle does not establish
 provider credential revocation, and a running handle does not promise that startup credentials remain valid.
 
-## Checks
+### Checks
 
 For each direct diagnostic execution, does its caller retain the intent and observed outcome before acknowledging its
 matching completion? Does an unknown receipt remain pending until its owner and outcome are established?
@@ -168,10 +171,18 @@ Run a fresh command after ordinary machine loss. Verify that it can read committ
 reports its failure. Only the saved generation is recoverable.
 An unresolved workspace recovery record must still refuse maintenance rather than silently discard its failure.
 
-## Local adaptations
+### Local adaptations
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 
 No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
+
+## A stable start intent names the assigned machine before process dispatch.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## The process handle stays bound to its original machine.
+
+Derived from this contract’s Rules and Local adaptations.

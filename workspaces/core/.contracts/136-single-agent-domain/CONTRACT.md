@@ -1,10 +1,12 @@
 ---
-name: single-agent-domain
-message: Keep Claude Managed Agents as the sole public agent execution domain without coupling managed modules to retired mech tables or handlers.
-paths: ["packages/worker/runtime/src/managed/**", "packages/worker/server/src/managed/**", "packages/worker/managed-store/src/**", "packages/shared/protocol/**"]
+name: 136-single-agent-domain
+description: "Keep Claude Managed Agents as the sole public agent execution domain without coupling managed modules to retired mech tables or handlers."
+governs: ["packages/worker/runtime/src/managed/**", "packages/worker/server/src/managed/**", "packages/worker/managed-store/src/**", "packages/shared/protocol/**"]
 ---
 
-## Rules
+# Single agent domain
+
+### Rules
 
 Managed Agents resources (`agents`, `environments`, `sessions`, `threads`, `events`, `files`, `vaults`, `memory_stores`, `skills`)
 are the single public agent execution model. Managed runtime and server handlers must not import retired `actor/archive`,
@@ -15,12 +17,12 @@ Managed control-store modules and new database migrations must not introduce new
 Keep first-party operator routes strictly scoped to workspace administration, authentication, service principals,
 spending limits, agent attention inspection, and readiness.
 
-## Checks
+### Checks
 
 Run dependency-cruiser and the ast-grep ratchet over managed runtime, server, and control-store modules to confirm zero
 new imports of retired mech/turn/archive modules and zero new `mechane.mechs` SQL references.
 
-## Local adaptations
+### Local adaptations
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 
@@ -28,3 +30,7 @@ new imports of retired mech/turn/archive modules and zero new `mechane.mechs` SQ
 - ast-grep `managed-no-mech-table-sql` (136): enforced
 
 <!-- End of the generated block. -->
+
+## Managed Agents resources share one application domain.
+
+Derived from this contract’s Rules and Local adaptations.

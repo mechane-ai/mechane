@@ -1,10 +1,12 @@
 ---
-name: installation-ownership
-message: Deploy immutable artifacts with one owner for each service, secret, and persistent resource.
-paths: ["infrastructure/**", "packages/shared/deployment/**", "packages/node/distribution/**", "packages/node/guest/image/**", "packages/worker/server/**", "packages/worker/runtime/**", "packages/worker/control-store/**", "packages/node/stack/**", "packages/worker/sandbox/src/service/**", "packages/worker/sandbox/src/capacity/runtime-transport.ts", "docs/self-hosting.md", "docs/operations.md"]
+name: 112-installation-ownership
+description: "Deploy immutable artifacts with one owner for each service, secret, and persistent resource."
+governs: ["infrastructure/**", "packages/shared/deployment/**", "packages/node/distribution/**", "packages/node/guest/image/**", "packages/worker/server/**", "packages/worker/runtime/**", "packages/worker/control-store/**", "packages/node/stack/**", "packages/worker/sandbox/src/service/**", "packages/worker/sandbox/src/capacity/runtime-transport.ts", "docs/self-hosting.md", "docs/operations.md"]
 ---
 
-## Rules
+# Installation ownership
+
+### Rules
 
 Build the Worker, Console assets, CLI, and controlled database commands from one declared source revision. Build the
 guest from that source, or reuse an explicitly selected previously qualified guest archive only when the current generated
@@ -109,7 +111,7 @@ before response cleanup, validate any Cloudflare Ray identifier, and preserve th
 Reconcile uncertain infrastructure writes through remote reads before repeating them. Bound rollout waits and report
 incomplete rollout as failure. An empty plan proves convergence, not notification intake or agent behavior.
 
-## Checks
+### Checks
 
 Run builds, artifact verification, and infrastructure checks without cloud credentials. Verify the Worker module,
 Console inventory, notices, source revision, current API catalog, migration checksums, and qualification inputs.
@@ -144,10 +146,14 @@ session, restored acknowledged bytes, the original tool identity, a rejected sta
 Reload an application-only edit and explicitly apply an environment-handler edit. Verify current served behavior,
 file and command receipts, and the declared guest lifetime. Successful compilation alone does not establish applied code.
 
-## Local adaptations
+### Local adaptations
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 
 No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
+
+## The Worker, Console, CLI, and controlled database commands in a release share one declared source revision.
+
+Derived from this contract’s Rules and Local adaptations.

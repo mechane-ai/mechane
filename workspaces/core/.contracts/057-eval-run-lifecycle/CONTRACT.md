@@ -1,10 +1,12 @@
 ---
-name: eval-run-lifecycle
-message: Freeze inputs before paid work, checkpoint results atomically, and resume only the same experiment.
-paths: ["packages/node/eval/src/**", "packages/node/cli/src/failures/eval-failure-messages.ts"]
+name: 057-eval-run-lifecycle
+description: "Freeze inputs before paid work, checkpoint results atomically, and resume only the same experiment."
+governs: ["packages/node/eval/src/**", "packages/node/cli/src/failures/eval-failure-messages.ts"]
 ---
 
-## Rules
+# Eval run lifecycle
+
+### Rules
 
 Start evaluations that spend money or need credentials only on explicit request, outside the ordinary checks.
 Freeze case selection, case inputs, expected outcomes, rubrics, grader settings, run configuration, and the runner and assessed-system build identities before the first paid request.
@@ -28,7 +30,7 @@ Cancel a run through the assessed system's public interface, and leave queued ca
 Distinguish cancelling a run from detaching a client, and keep both behaviors the same after reattaching.
 Retry failed cleanup separately from case results, and never let cleanup rerun or change a completed case.
 
-## Checks
+### Checks
 
 Interrupt a run after an output is saved and before it is graded, resume it, and confirm that the output is unchanged and no new request was made for it.
 Resume a completed run and confirm that it makes no new paid requests.
@@ -36,7 +38,7 @@ Change one frozen input or build identity and confirm that resume is rejected.
 Cancel a run and confirm that queued cases stay unstarted and case workspaces are removed.
 Compare a resumed run's deadlines, budgets, and trace sequence with the originals.
 
-## Local adaptations
+### Local adaptations
 
 `@mechane/eval` runs one trial and role at a time through the Managed Agents API. Before creating resources,
 freeze the suite, tool schemas, role models, workspace, target identity, budgets, original deadlines, and trial IDs.
@@ -57,3 +59,11 @@ must not execute the subject or judge. A completed resume must issue zero new mo
 No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
+
+## An evaluation that spends money or needs credentials starts only on explicit request.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## A canceled evaluation retains recorded results with its cancellation state.
+
+Derived from this contract’s Rules and Local adaptations.

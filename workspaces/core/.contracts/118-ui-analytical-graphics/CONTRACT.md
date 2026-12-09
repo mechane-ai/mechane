@@ -1,10 +1,12 @@
 ---
-name: ui-analytical-graphics
-message: Render supplied analytical evidence with explicit units, domains, missing values, and inspectable records.
-paths: ["packages/browser/console-views/src/**","packages/browser/console/src/**"]
+name: 118-ui-analytical-graphics
+description: "Render supplied analytical evidence with explicit units, domains, missing values, and inspectable records."
+governs: ["packages/browser/console-views/src/**","packages/browser/console/src/**"]
 ---
 
-## Rules
+# UI analytical graphics
+
+### Rules
 
 Accept prepared bins, cumulative points, interval endpoints, matrix values, token scores, coordinates, and relationships.
 Keep aggregation, embedding, ranking, normalization, sampling, and causal interpretation with the application.
@@ -36,7 +38,7 @@ engine or a third-party renderer.
 
 Keep exact values available through direct inspection and static text alternatives. Charts add no automatic data accordion. Preserve relationships, missing values and selection when changing their presentation. Use a visible application-supplied table when comparing records is part of the task.
 
-## Checks
+### Checks
 
 Inspect signed values, zero, missing and masked cells, irregular bins, invalid dimensions, exact whitespace tokens,
 and empty collections through the public components. Compare graphic geometry and textual evidence with the inputs.
@@ -48,7 +50,7 @@ Inspect light and dark themes, narrow layouts, and the declared render limit. Re
 third-party engine types. Types, existing boundary checks, and focused browser review enforce these requirements;
 synthetic catalog documentation does not require a separate assertion suite.
 
-## Local adaptations
+### Local adaptations
 
 BarChart accepts prepared composition buckets alongside ordinary grouped and stacked bars. A parts bucket draws supplied
 nonnegative components, a total bucket draws its independent signed value, and a gap omits the account mark. Null component
@@ -106,3 +108,7 @@ Review the containing page or inspector. Does the chosen chart mode have one own
 No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
+
+## Analytical renderers consume prepared measurements and relationships.
+
+Derived from this contract’s Rules and Local adaptations.

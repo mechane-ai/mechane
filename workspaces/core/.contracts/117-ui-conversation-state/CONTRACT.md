@@ -1,10 +1,12 @@
 ---
-name: ui-conversation-state
-message: Preserve the reader's position and the author's draft while presenting supplied messages and activity.
-paths: ["packages/browser/console/src/drafts.tsx","packages/browser/console/src/screens/managed-session.tsx","packages/browser/console/src/managed-reads.ts","packages/browser/console-views/src/managed/**","packages/browser/console-views/src/events.tsx"]
+name: 117-ui-conversation-state
+description: "Preserve the reader's position and the author's draft while presenting supplied messages and activity."
+governs: ["packages/browser/console/src/drafts.tsx","packages/browser/console/src/screens/managed-session.tsx","packages/browser/console/src/managed-reads.ts","packages/browser/console-views/src/managed/**","packages/browser/console-views/src/events.tsx"]
 ---
 
-## Rules
+# UI conversation state
+
+### Rules
 
 Receive messages, stable identifiers, activity, and operation state from the application. Keep model SDKs, transport,
 authorization, retries, and durable request identity outside the UI library. Show recorded activity and supplied
@@ -35,7 +37,7 @@ Announce meaningful state changes without reading every streamed token. Do not m
 Compose named AI recipes from the shared controls, content viewers, and activity parts rather than adding a separate
 state machine for each recipe. Each recipe explains which values and commands its application owns.
 
-## Checks
+### Checks
 
 Append streamed text while following and while reading earlier content. Prepend history and confirm the same anchored
 message remains visible. Use return-to-latest, then update equivalent records without resetting scroll or selection.
@@ -48,7 +50,7 @@ Review examples against their supplied records: can every displayed tool step, s
 input? Catalog examples use fixed synthetic data. Temporary browser probes verify behavior; existing test-curation
 rules govern retained assertions.
 
-## Local adaptations
+### Local adaptations
 
 Each Managed Agents session has its own conversation. Render documented user and agent events, with tool activity
 attributed to the correct thread. Keep native model context and operator-only diagnostics in authorized trace views.
@@ -87,3 +89,7 @@ confirm that their drafts and replies remain independent. Revoke access and ensu
 No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
+
+## The application supplies message identities, activity, and operation state to conversation presentation.
+
+Derived from this contract’s Rules and Local adaptations.

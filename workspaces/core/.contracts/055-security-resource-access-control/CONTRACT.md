@@ -1,10 +1,12 @@
 ---
-name: security-resource-access-control
-message: Authorize every request on the server from current grants; logins, plain links, and caller-supplied facts grant nothing.
-paths: ["packages/worker/runtime/**", "packages/worker/server/**", "packages/worker/control-store/**", "packages/worker/sandbox*/**"]
+name: 055-security-resource-access-control
+description: "Authorize every request on the server from current grants; logins, plain links, and caller-supplied facts grant nothing."
+governs: ["packages/worker/runtime/**", "packages/worker/server/**", "packages/worker/control-store/**", "packages/worker/sandbox*/**"]
 ---
 
-## Rules
+# Security resource access control
+
+### Rules
 
 Authorize every request on the server against the principal's current account state, memberships, grants, and revocations.
 Deny disabled, unverified, and revoked principals even when their credential is otherwise valid.
@@ -36,7 +38,7 @@ Answer a request for a resource the principal may not know exists as not found, 
 Answer forbidden, such as HTTP 403, only when the principal may already know the resource exists, such as a visible resource it may read but not change.
 Record administrative grant changes with principal, credential, and target identifiers, excluding secrets.
 
-## Checks
+### Checks
 
 Exercise each changed operation with no credential, an invalid credential, a disabled principal, a principal without the grant, and another owner's principal, and compare statuses and bodies.
 Revoke a grant or membership and confirm the next request is denied without a restart or cache expiry.
@@ -46,7 +48,7 @@ Check that search results, listing totals, and pagination exclude records the pr
 Present a capability with a substituted owner, and a single-use capability a second time, and confirm both are refused.
 Review administrative, delegated, and service paths for access they inherit without an explicit grant.
 
-## Local adaptations
+### Local adaptations
 
 Server authentication resolves a current principal, then the operation checks current workspace membership and role.
 All resource lookups are scoped by the admitted workspace. A missing resource and a foreign resource have the same
@@ -81,3 +83,11 @@ foreign session access, stale lease and rejected redirects through the same prod
 No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
+
+## The server authorizes each request against the principal's current authority.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## A resource query is scoped by its authorized workspace or owning resource.
+
+Derived from this contract’s Rules and Local adaptations.

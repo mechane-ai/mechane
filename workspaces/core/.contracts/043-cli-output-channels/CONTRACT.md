@@ -1,10 +1,12 @@
 ---
-name: cli-output-channels
-message: Write a command-line program's result to standard output and every other line to standard error through one output module, and end the process only from its entry point with a declared exit status.
-paths: ["**/*.ts"]
+name: 043-cli-output-channels
+description: "Write a command-line program's result to standard output and every other line to standard error through one output module, and end the process only from its entry point with a declared exit status."
+governs: ["**/*.ts"]
 ---
 
-## Rules
+# CLI output channels
+
+### Rules
 
 Apply these rules to command-line programs, scripts, eval runners, and test harnesses.
 Lines that `telemetry-application-tracing` covers, such as a server's log lines, follow that contract instead of these rules.
@@ -28,14 +30,14 @@ Suppress a finding only as `code-lint-suppressions` allows.
 Violation: a deploy step calls `console.log('deploy: waiting for readiness')` and then `process.exit(1)` in the middle of the script.
 Allowed: the deploy step calls the output module's `reportProgress({ line: 'waiting for readiness' })`, and the entry point passes `ExitStatus.Refused` to `finish`.
 
-## Checks
+### Checks
 
 Run the repository's lint from the repository root and confirm that it reports console calls, print macros, stream handles, process exits, and numeric exit statuses outside their declared paths.
 For each line a change writes, is it the program's result on standard output or a diagnostic on standard error?
 Does library code in the change compute a process exit status, such as a function that returns 2 or 130, instead of returning an outcome?
 For each machine-readable document a change writes, does its schema version come from the one constant of the module that declares the document's schema?
 
-## Local adaptations
+### Local adaptations
 
 CLI output belongs to `packages/node/program/src/output/`; reference generation and test reporting use their declared output owners in `packages/node/cli/scripts/reference/main.ts` and `packages/node/smoke/src/run-scenarios.ts`. Server and SDK diagnostics belong to the narrow boundaries below rather than a global logging package.
 Every CLI run writes its results through the writer the output module hands it. A command declares its shape: a document command writes its one result when its run ends, and `event list`, a stream command, writes one record per event as it arrives, as human lines or JSON Lines, its default off a terminal, and refuses `--output json`.
@@ -71,3 +73,7 @@ The CLI's exit statuses, as its command reference publishes them: `Ok` 0, `Faile
 - ast-grep `numeric-exit-status` (CP-05): enforced
 
 <!-- End of the generated block. -->
+
+## A command keeps machine-readable stdout separate from diagnostic output.
+
+Derived from this contract’s Rules and Local adaptations.

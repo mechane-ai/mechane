@@ -1,10 +1,12 @@
 ---
-name: ui-control-accessibility
-paths: ["packages/browser/**/*.tsx"]
-message: Use semantic, named, keyboard-operable controls and managed overlays that contain, dismiss, and return focus.
+name: 068-ui-control-accessibility
+description: "Use semantic, named, keyboard-operable controls and managed overlays that contain, dismiss, and return focus."
+governs: ["packages/browser/**/*.tsx"]
 ---
 
-## Rules
+# UI control accessibility
+
+### Rules
 
 Use native elements for links, buttons, tables, and form controls whose built-in behavior is sufficient.
 Use the adopted control library for custom selection, toggles, menus, dialogs, and tooltips instead of hand-built equivalents.
@@ -38,7 +40,7 @@ Return focus to the invoking control when an overlay or disclosure closes, or to
 
 Keep chart textual alternatives static and noninteractive. Inspection and selection belong in visible chart controls. A hidden data alternative accepts formatted text records, never arbitrary interactive content.
 
-## Checks
+### Checks
 
 Tab through the rendered page, then Shift+Tab back. Can each stop operate a control, inspect a chart, read a tab panel,
 or scroll otherwise unreachable content? Inspect fitting and overflowing tables and viewers at the same widths.
@@ -51,7 +53,7 @@ Search changed code for hand-built focus traps, global Escape handlers, and back
 Review changed state indicators with color removed.
 Run the repository's automated accessibility checks where they exist; they do not replace keyboard review.
 
-## Local adaptations
+### Local adaptations
 
 UI SDK owns interactive control behavior. Elements wrappers preserve native form semantics and typed callbacks.
 UI SDK owns notification stacking, timing, dismissal, and keyboard access. Mount one Toaster per application; report
@@ -91,3 +93,7 @@ Check a nested disclosure: opening its parent must not change the child's indica
 - ast-grep `ui-hover-capability` (068): enforced
 
 <!-- End of the generated block. -->
+
+## Controls retain native behavior and accessible names.
+
+Derived from this contract’s Rules and Local adaptations.

@@ -1,10 +1,12 @@
 ---
-name: ui-presentation-state
-paths: ["packages/browser/console-views/src/**","packages/browser/console/src/screens/**","packages/browser/console/src/workspace.tsx"]
-message: Hold only ephemeral interaction state and unsaved drafts in presentation; receive application-owned state as inputs.
+name: 070-ui-presentation-state
+description: "Hold only ephemeral interaction state and unsaved drafts in presentation; receive application-owned state as inputs."
+governs: ["packages/browser/console-views/src/**","packages/browser/console/src/screens/**","packages/browser/console/src/workspace.tsx"]
 ---
 
-## Rules
+# UI presentation state
+
+### Rules
 
 Hold only ephemeral interaction state in presentation components: disclosure, unsaved drafts, focus, hover, and in-progress gestures.
 Receive server data, persisted preferences, shareable view state, and any selection the application acts on as input values with change callbacks.
@@ -22,14 +24,14 @@ Keep the draft when a save fails or is rejected, and clear it only after the sav
 While a save is pending, disable conflicting edits or clear only the submitted part of the draft, so later edits survive.
 Reset the draft when the record it edits changes, and never let a late save result clear or fill the draft of another record.
 
-## Checks
+### Checks
 
 Review each piece of local state in changed components: is it disclosure, draft, focus, or other ephemeral interaction state that the application never needs?
 Change a supplied value from outside the component and confirm it shows the new value without a stale local copy.
 Trigger sorting, filtering, and pagination, and confirm the callbacks change the application's query rather than reorder records inside the component.
 Refresh saved data during an edit, fail a save, and switch records while a save is pending, and confirm the draft survives the first two and never appears on the other record.
 
-## Local adaptations
+### Local adaptations
 
 Generic components and `console-views` render supplied records. Application screens own resource queries, shareable
 selection, and save operations. The rules about drafts also apply to the application component that owns an editor.
@@ -59,3 +61,11 @@ complete interval. Confirm that only Apply or a preset changes the committed rea
 No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
+
+## A presentation component holds only ephemeral interaction state.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## An application owns retained shared data and committed route state.
+
+Derived from this contract’s Rules and Local adaptations.

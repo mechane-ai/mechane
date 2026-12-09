@@ -837,6 +837,9 @@ importers:
       '@mechane/rules':
         specifier: workspace:*
         version: link:../rules
+      '@noble/hashes':
+        specifier: 2.5.0
+        version: 2.5.0
       effect:
         specifier: 4.0.7
         version: 4.0.7
@@ -2432,6 +2435,10 @@ packages:
         optional: true
       '@nestjs/websockets':
         optional: true
+
+  '@noble/hashes@2.5.0':
+    resolution: {integrity: sha512-SJV8dKyHXdSX3YveupF9LGoP5fzCZVsB0uC9m30zc0b3/K6yElQq4VKAaCnw06yr2/sznoE7FrBBFRVtiUi7nA==}
+    engines: {node: '>= 20.19.0'}
 
   '@nuxt/kit@4.6.3':
     resolution: {integrity: sha512-djNup72hMvn7C9xp0/KAYeoY9uzbrPguv91SUBjEeSHh49kP/YI4BvxUVHP8sZd3kms5Ht+IZTJ6XAfm9hofKw==}
@@ -8636,6 +8643,8 @@ snapshots:
       tslib: 2.9.1
       uid: 2.0.2
     optional: true
+
+  '@noble/hashes@2.5.0': {}
 
   '@nuxt/kit@4.6.3(dotenv@17.4.2)(jiti@2.7.0)(magic-string@1.4.5)(oxc-parser@0.156.0)(rolldown@1.2.16)(unplugin@3.7.0(esbuild@0.28.2)(rolldown@1.2.16)(rollup@4.67.5)(vite@8.3.5(@types/node@24.19.2)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)))':
     dependencies:

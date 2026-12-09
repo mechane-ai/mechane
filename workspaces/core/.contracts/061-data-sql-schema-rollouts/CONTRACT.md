@@ -1,10 +1,12 @@
 ---
-name: data-sql-schema-rollouts
-message: Preserve existing rows through convergent migrations with one declared writer and an explicit rollout mode.
-paths: ["packages/worker/control-store/**", "packages/worker/server/src/**", "packages/worker/runtime/src/**", "packages/worker/sandbox-store/src/**"]
+name: 061-data-sql-schema-rollouts
+description: "Preserve existing rows through convergent migrations with one declared writer and an explicit rollout mode."
+governs: ["packages/worker/control-store/**", "packages/worker/server/src/**", "packages/worker/runtime/src/**", "packages/worker/sandbox-store/src/**"]
 ---
 
-## Rules
+# Data SQL schema rollouts
+
+### Rules
 
 Declare whether supported application versions overlap during migration.
 For a rolling deployment, keep the schema readable and writable by every supported live version until its writer retires.
@@ -30,7 +32,7 @@ State in each expensive migration why it is safe to run: batched and convergent,
 Test each migration that constrains or rewrites rows on the production database engine, seeded with each counted kind of row, including rows that must not change.
 Run a data rewrite twice in that test and assert that the second run changes nothing.
 
-## Checks
+### Checks
 
 For each migration, verify either compatibility with supported overlapping versions or positive retirement of old writers.
 Confirm the change records production counts for each kind of row a new constraint or rewrite could reject or change.
@@ -38,7 +40,7 @@ Run each constraining or rewriting migration on the production database engine w
 Interrupt a batched migration partway and rerun it; confirm it resumes and converges.
 Review each bulk statement for a batched convergent loop or a stated measured row count.
 
-## Local adaptations
+### Local adaptations
 
 The November 11, 2026 local policy replaces mandatory previous-release overlap with the explicit rollout modes above.
 Preserve Postgres identity, authority, credentials, accounting, source history, and sandbox files through either mode.
@@ -68,3 +70,11 @@ records and a repeated migration in that check.
 No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
+
+## A schema rollout declares whether application versions overlap.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## Applied migrations retain their original checksums.
+
+Derived from this contract’s Rules and Local adaptations.

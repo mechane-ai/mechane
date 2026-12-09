@@ -68,18 +68,26 @@ export async function gradesObservedToolEvidence({
 
   const progress: Array<string> = [];
 
-  await refusesRemoteLocalTarget({ token: account.token, workspaceId: account.workspaceId });
+  await refusesInvalidTargetOrigins({ token: account.token, workspaceId: account.workspaceId });
 
   const executeTrial = Effect.fn('executeTrial')(function* (): Effect.fn.Return<void, TrialFailure> {
     const gradeSchema = yield* defineGradeSchema({ id: 'mechane.smoke-grade', version: '1', schema: Grade });
+    const selectedOrigin = new URL(stack.origin.href);
 
     const target = yield* createEvalTarget({
       kind: 'local',
-      origin: stack.origin,
+      origin: selectedOrigin,
       artifactIdentity,
       token: Redacted.make(account.token),
       workspaceId: account.workspaceId,
     });
+
+    selectedOrigin.href = 'http://127.0.0.1:1/';
+    const exposedOrigin = target.origin;
+
+    exposedOrigin.href = selectedOrigin.href;
+
+    assert.equal(target.origin.href, stack.origin.href, 'The bound runtime origin changed after creation');
 
     const suite = createObservedSuite({ gradeSchema, marker });
 
@@ -232,17 +240,25 @@ function createObservedSuite({ gradeSchema, marker }: ObservedSuiteInput): EvalS
 
 type RefusedTargetInput = { readonly token: string; readonly workspaceId: string };
 
-async function refusesRemoteLocalTarget({ token, workspaceId }: RefusedTargetInput): Promise<void> {
-  await assert.rejects(
-    Effect.runPromise(
-      createEvalTarget({
-        origin: new URL('https://example.invalid'),
-        kind: 'local',
-        token: Redacted.make(token),
-        workspaceId,
-        artifactIdentity: 'rejected-local-target',
-      }),
-    ),
-    /loopback origin/u,
-  );
+async function refusesInvalidTargetOrigins({ token, workspaceId }: RefusedTargetInput): Promise<void> {
+  const rejectedOrigins = [
+    { origin: 'https://example.invalid', failure: /loopback origin/u },
+    { origin: 'http://localhost/?', failure: /without credentials, path, query or fragment/u },
+    { origin: 'http://localhost/#', failure: /without credentials, path, query or fragment/u },
+  ];
+
+  for (const { origin, failure } of rejectedOrigins) {
+    await assert.rejects(
+      Effect.runPromise(
+        createEvalTarget({
+          origin: new URL(origin),
+          kind: 'local',
+          token: Redacted.make(token),
+          workspaceId,
+          artifactIdentity: 'rejected-local-target',
+        }),
+      ),
+      failure,
+    );
+  }
 }

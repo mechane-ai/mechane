@@ -1,11 +1,12 @@
 ---
-name: code-typescript-const-bindings
-message: Declare TypeScript variables with `const`, initialize each `let` and reassign it only in a loop or callback, step with `+= 1`, and bind functions as declarations or typed constants.
-requires-tenet: 0.11.0
-paths: ["**/*.ts"]
+name: 015-code-typescript-const-bindings
+description: "Declare TypeScript variables with `const`, initialize each `let` and reassign it only in a loop or callback, step with `+= 1`, and bind functions as declarations or typed constants."
+governs: ["**/*.ts"]
 ---
 
-## Rules
+# Code typescript const bindings
+
+### Rules
 
 Declare every TypeScript variable that is never reassigned with `const`, and never declare one with `var`.
 Give every `let` its first real value in its declaration, never no initializer, `null`, or `undefined` to fill in later.
@@ -38,7 +39,7 @@ Allowed: `function writeEvent({ event }: WriteEventInput) { ... }`, or `const wr
 Violation: `for (let index = orders.length - 1; index >= 0; index--)` and `failures++` in a loop that counts failures step by one with `--` and `++`.
 Allowed: `for (let index = orders.length - 1; index >= 0; index -= 1)` and `failures += 1` in a loop that counts failures.
 
-## Checks
+### Checks
 
 Run the repository's lint from the repository root and confirm it rejects a `let` with no initializer and a `let` reassigned in a plain `if` branch.
 Confirm that the same run rejects an unannotated function constant and `index++` in a `for` loop's update clause.
@@ -47,7 +48,7 @@ For each `let` a change reassigns inside a loop or nested function, does the loo
 For each `let` or increment suppression a change adds, does it meet `code-lint-suppressions`?
 For each function a change binds to a variable, including an arrow that uses `this`, is it a function declaration or a constant annotated with a function type?
 
-## Local adaptations
+### Local adaptations
 
 oxlint `no-var`, `prefer-const` and `init-declarations` set to `always`, and ast-grep `let-empty-initializer`, enforce these rules.
 oxlint `one-var` with `never` gives each binding its own declaration, and `prefer-destructuring`, with `array` off, reads a property into a binding of its name by destructuring.
@@ -67,3 +68,7 @@ The shipped let-reassignments asset stays unloaded while the reassignment review
 - oxlint `prefer-const` (EF-22): enforced, `"error"`
 
 <!-- End of the generated block. -->
+
+## A TypeScript binding that is never reassigned uses const.
+
+Derived from this contract’s Rules and Local adaptations.

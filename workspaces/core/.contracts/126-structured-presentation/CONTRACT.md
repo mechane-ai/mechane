@@ -1,10 +1,12 @@
 ---
-name: structured-presentation
-message: Publish bounded json-render presentations only through explicit communication tools without granting model-authored authority.
-paths: ["packages/shared/presentation/**", "packages/shared/client/**", "packages/browser/console-views/**", "packages/browser/console/src/**"]
+name: 126-structured-presentation
+description: "Publish bounded json-render presentations only through explicit communication tools without granting model-authored authority."
+governs: ["packages/shared/presentation/**", "packages/shared/client/**", "packages/browser/console-views/**", "packages/browser/console/src/**"]
 ---
 
-## Rules
+# Structured presentation
+
+### Rules
 
 Declare the supported json-render catalog and complete spec validator once in `@mechane/presentation`.
 Derive types from that native schema. The Console's React registry consumes the validated spec. Platform renderers live
@@ -29,7 +31,7 @@ Application approval controls belong to the application and are not model-author
 Preserve a canonical card with its recorded publication and stable communication receipt. Unsupported clients must
 receive the readable fallback. Keep private model context and credential-bearing arguments out of the transcript.
 
-## Checks
+### Checks
 
 Type-check the catalog against its native renderer. Render text, links, fields, tables, and charts through the Console
 registry. Inspect registration and link rendering for dynamic imports, unsafe URL protocols, raw HTML, and callbacks.
@@ -42,10 +44,14 @@ Exercise an oversized spec, unsupported component, attempted event handler, and 
 fallback, no unauthorized operation, and no repeated agent work. Existing accessibility, loading, and cache contracts
 continue to govern the Console.
 
-## Local adaptations
+### Local adaptations
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 
 - dependency-cruiser `structured-renderer-owner` (126): enforced: Render catalog specifications through the product registry, such as `console-views/src/structured`
 
 <!-- End of the generated block. -->
+
+## The presentation package owns the supported json-render catalog and complete spec validator.
+
+Derived from this contract’s Rules and Local adaptations.

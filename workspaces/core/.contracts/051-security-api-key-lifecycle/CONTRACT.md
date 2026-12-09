@@ -1,10 +1,12 @@
 ---
-name: security-api-key-lifecycle
-message: Store issued keys as hashes bound to owner, scope, and expiry, revoke them permanently, and fail with distinct unauthenticated errors.
-paths: ["packages/worker/server/src/auth/**", "packages/worker/runtime/src/operations/**", "packages/worker/control-store/src/store/api/auth/**", "packages/shared/protocol/src/operations/auth/**", "packages/shared/protocol/src/operations/service-principals/**", "packages/worker/server/src/managed/service-credentials.ts", "packages/worker/control-store/src/store/api/configuration/workspaces.ts"]
+name: 051-security-api-key-lifecycle
+description: "Store issued keys as hashes bound to owner, scope, and expiry, revoke them permanently, and fail with distinct unauthenticated errors."
+governs: ["packages/worker/server/src/auth/**", "packages/worker/runtime/src/operations/**", "packages/worker/control-store/src/store/api/auth/**", "packages/shared/protocol/src/operations/auth/**", "packages/shared/protocol/src/operations/service-principals/**", "packages/worker/server/src/managed/service-credentials.ts", "packages/worker/control-store/src/store/api/configuration/workspaces.ts"]
 ---
 
-## Rules
+# Security API key lifecycle
+
+### Rules
 
 Generate keys from a cryptographically secure random source.
 Store only a hash of each key, with its owner, granted scope, expiry, and revocation state.
@@ -31,7 +33,7 @@ State the actual expiry in an expired-key error.
 Over HTTP, send a `WWW-Authenticate` challenge with every 401, and include the bearer `invalid_token` error only when the request supplied a credential.
 Report a failed upstream credential that the server holds with an error other than unauthenticated, so clients keep their valid key.
 
-## Checks
+### Checks
 
 Inspect key storage and confirm it holds no plaintext secret and that each record carries owner, scope, expiry, and revocation state.
 Authenticate with expired, revoked, malformed, and absent keys, and compare status, error code, message, and challenge header.
@@ -40,7 +42,7 @@ Attempt to issue or extend a key using only an existing key and confirm refusal.
 Change an issuance default and confirm existing expiries are unchanged.
 Search logs, audit records, and metadata responses for key secrets.
 
-## Local adaptations
+### Local adaptations
 
 Mechane issues its `mk_` keys through browser-approved device requests. The Postgres auth store keeps token hashes,
 principal ownership, purpose, name, expiry, and revocation. A device request fixes its purpose and requested lifetime
@@ -76,3 +78,11 @@ With address allowance available, invalid bearer authentication retains its 401 
 No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
+
+## An API key is generated from a cryptographically secure random source.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## A stored application API key uses a digest for lookup and verification.
+
+Derived from this contract’s Rules and Local adaptations.

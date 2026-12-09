@@ -1,10 +1,12 @@
 ---
-name: console-boundaries
-message: Keep the console an ordinary API client with admitted data, independently addressed agent sessions, and one release.
-paths: ["packages/browser/**", "packages/worker/server/**", "packages/worker/runtime/src/views/projections.ts", "packages/node/distribution/**", "packages/node/stack/**", "infrastructure/**"]
+name: 113-console-boundaries
+description: "Keep the console an ordinary API client with admitted data, independently addressed agent sessions, and one release."
+governs: ["packages/browser/**", "packages/worker/server/**", "packages/worker/runtime/src/views/projections.ts", "packages/node/distribution/**", "packages/node/stack/**", "infrastructure/**"]
 ---
 
-## Rules
+# Console boundaries
+
+### Rules
 
 The Console ships at `/console` in the same release as the application Worker. Use the official SDK through
 `/console-api/v1` for the signed-in viewer's Managed Agents operations. External clients use `/v1`.
@@ -149,7 +151,7 @@ The build collects notices from its main application and nested Worker bundles i
 Retained native WASM legal notices join that asset, and missing required text fails the build. The Node-only build
 helper belongs to the exact configuration owner in contract 101, outside application imports.
 
-## Local adaptations
+### Local adaptations
 
 The browser lane uses ordinary React and Promise conventions. Conditional JSX, nullish values, namespace imports
 required by StyleX, conventional UI identifiers, callback arguments, and inferred framework return types are allowed.
@@ -202,7 +204,7 @@ Show trace-wide evidence limits beside the trace summary across all subviews. A 
 hide unavailable or truncated evidence in a different tab. Use recorded endpoints for tool duration; an absent endpoint
 does not become a zero-duration step.
 
-## Evidence
+### Evidence
 
 Run `mise -C workspaces/core run smoke -- sessionEventsReplayWithinTheirWorkspace` from the factory root. Check
 that session replay recovers filtered and paginated events across process restart, preserves the scoped transcript
@@ -271,3 +273,7 @@ and prevent late callbacks from restoring its content.
 - oxlint `unicorn/require-post-message-target-origin` (113): enforced, `"error"`
 
 <!-- End of the generated block. -->
+
+## The Console ships at the application Worker's Console route in the same release.
+
+Derived from this contract’s Rules and Local adaptations.

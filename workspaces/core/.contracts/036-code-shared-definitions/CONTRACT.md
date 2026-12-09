@@ -1,10 +1,12 @@
 ---
-name: code-shared-definitions
-message: Declare each pattern, bound, and derivation that several modules must agree on once, and import it everywhere else.
-paths: ["**/*.ts"]
+name: 036-code-shared-definitions
+description: "Declare each pattern, bound, and derivation that several modules must agree on once, and import it everywhere else."
+governs: ["**/*.ts"]
 ---
 
-## Rules
+# Code shared definitions
+
+### Rules
 
 A shared definition is a value that two modules must keep equal, such as a validation pattern, a numeric bound, a key derivation, or a path layout.
 Closed value sets follow `code-closed-value-sets`, domain-free helpers follow `code-shared-utilities`, derived record ids follow `data-record-identifiers`, copied code blocks follow `code-duplicated-blocks`, and code that another repository holds without publishing it follows `code-cross-repository-copies`.
@@ -22,13 +24,13 @@ Suppress a repeated-pattern finding only as `code-lint-suppressions` requires, a
 Violation: a scheduler imports the runtime package's `Engine` schema but re-declares its `cpu` and `memoryMiB` bounds by hand.
 Allowed: the scheduler reads the resource bounds from the runtime package's published definition schema, and declares its own tighter ceiling from the imported bound.
 
-## Checks
+### Checks
 
 From the repository root, run the repository's checks, and confirm that they fail when one pattern literal appears in two non-test source files.
 For each pattern, bound, or derivation a change adds, does an imported package or another module of the repository already declare it?
 For each suppression of a repeated-pattern finding, does the suppressed literal change independently of the value it equals, or sit in a migration or frozen reader that keeps it?
 
-## Local adaptations
+### Local adaptations
 
 Minimum pattern length: `patternChars` characters; the patterns check of `mise -C workspaces/core run checks` fails when one regular expression literal of that length appears in two or more files outside the `testRoots`.
 No file is generated, and the check honors no suppression.
@@ -38,3 +40,7 @@ No file is generated, and the check honors no suppression.
 Values: `patternChars` 12; `testRoots` `packages/node/smoke/src`, `packages/node/testing/src`.
 
 <!-- End of the generated block. -->
+
+## Modules that must agree on a definition consume it from one owner.
+
+Derived from this contract’s Rules and Local adaptations.

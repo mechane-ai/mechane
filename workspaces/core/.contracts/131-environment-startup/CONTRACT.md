@@ -1,10 +1,13 @@
 ---
-name: environment-startup
-message: Keep computer preparation bounded, inspectable and independent of its readers.
-paths: ["packages/shared/sandbox-wire/src/{startup,environment-state}.ts", "packages/shared/protocol/src/operations/environment/**", "packages/worker/runtime/src/operations/environment.ts", "packages/worker/sandbox/src/**", "packages/worker/sandbox-store/src/{machines,processes}/**", "packages/node/guest/src/**", "packages/browser/console-views/src/environment*.tsx", "packages/node/cli/src/runs/sandboxes/run-sandbox-show.ts", "packages/node/stack/src/capture-environment-reports.ts", "packages/node/testing/src/**", "packages/node/smoke/src/compute/**"]
+name: 131-environment-startup
+description: "Keep computer preparation bounded, inspectable and independent of its readers."
+governs: ["packages/shared/sandbox-wire/src/{startup,environment-state}.ts", "packages/shared/protocol/src/operations/environment/**", "packages/worker/runtime/src/operations/environment.ts", "packages/worker/sandbox/src/**", "packages/worker/sandbox-store/src/{machines,processes}/**", "packages/node/guest/src/**", "packages/browser/console-views/src/environment*.tsx", "packages/node/cli/src/runs/sandboxes/run-sandbox-show.ts", "packages/node/stack/src/capture-environment-reports.ts", "packages/node/testing/src/**", "packages/node/smoke/src/compute/**"]
+kind: machine
 ---
 
-## Rules
+# Environment startup
+
+### Rules
 
 Keep preparation in the existing Sandbox machine lifecycle. Guest status describes tool preparation and file restoration;
 only Sandbox admits a ready machine. Persist the original machine identity and startup deadline before starting it.
@@ -62,7 +65,7 @@ observation is distinct from a successful empty list. Reuse Console's canonical 
 Present startup separately from saved-file durability. Draw completed timing intervals only with recorded endpoints;
 ongoing phases remain explicitly open. Preserve ready content during refresh and display failures immediately.
 
-## Checks
+### Checks
 
 Run `mise run check:fast` from the factory root. Type checking restricts inspection's store authority and shared report
 shapes; `sandbox-inspection-owner` enforces its import boundary. Run the existing interrupted-command and file-restoration
@@ -79,10 +82,14 @@ failure evidence. Compare fixed cold and warm workloads separately; performance 
 Review container startup observations at the provider boundary. Hold a step, then settle it with success and rejection;
 confirm that start and settlement share its identity. A throwing log writer must not change the returned value or error.
 
-## Local adaptations
+### Local adaptations
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 
 - dependency-cruiser `sandbox-inspection-owner` (131): enforced: Read stored observations in inspection, such as `store.latestStartup()`; prepare computers through the machine owner (131)
 
 <!-- End of the generated block. -->
+
+## Environment preparation belongs to the existing Sandbox machine lifecycle.
+
+Derived from this contract’s Rules and Local adaptations.

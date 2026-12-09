@@ -1,10 +1,12 @@
 ---
-name: evidence-export
-message: Copy only this mech's verified durable evidence into its current home without recapture or provider authority.
-paths: ["packages/shared/sandbox-wire/src/evidence-export.ts", "packages/node/guest/src/evidence/**", "packages/worker/runtime/src/operations/evidence.ts", "packages/worker/sandbox/src/evidence/export-evidence.ts", "packages/worker/sandbox/src/sandbox-object.ts", "packages/worker/sandbox/src/service/evidence-route.ts", "packages/worker/sandbox/src/service/serve-evidence-content.ts"]
+name: 130-evidence-export
+description: "Copy only this mech's verified durable evidence into its current home without recapture or provider authority."
+governs: ["packages/shared/sandbox-wire/src/evidence-export.ts", "packages/node/guest/src/evidence/**", "packages/worker/runtime/src/operations/evidence.ts", "packages/worker/sandbox/src/evidence/export-evidence.ts", "packages/worker/sandbox/src/sandbox-object.ts", "packages/worker/sandbox/src/service/evidence-route.ts", "packages/worker/sandbox/src/service/serve-evidence-content.ts"]
 ---
 
-## Rules
+# Evidence export
+
+### Rules
 
 The authenticated operator may inspect a retained capture through its workspace and mech. Scope every metadata and media
 read to that pair. Read from stored receipts and media without starting a model or guest. For a copy, accept only the artifact ID
@@ -24,7 +26,7 @@ same durable original. Ready means the current machine's file was verified, not 
 Normal home persistence and its failures remain explicit. Failed or interrupted copies never report Ready. A known
 guest integrity or input refusal is Failed, not an automatic polling loop over the same rejected bytes.
 
-## Checks
+### Checks
 
 Check a saved artifact through the operator metadata and media routes in `packages/worker/runtime/src/operations/evidence.ts`.
 Verify that the media matches its receipt and a different owner cannot read it. Exercise the authenticated export in
@@ -33,10 +35,14 @@ Compare the digest after replacing the environment and repeating that export. Tr
 foreign artifact and changed transfer bytes; neither may produce a ready file. Lose the copy response and repeat the
 request to verify one stable file without a new capture. Keep the provider-copy qualification with its owning CLI.
 
-## Local adaptations
+### Local adaptations
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 
 No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
+
+## Evidence inspection authorizes the requested capture against the operator's workspace and mech.
+
+Derived from this contract’s Rules and Local adaptations.

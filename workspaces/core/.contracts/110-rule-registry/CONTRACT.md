@@ -1,10 +1,12 @@
 ---
-name: rule-registry
-message: Declare each value and rule a tool enforces once, in the rule registry, and generate every configuration from it.
-paths: ["packages/node/rules/**", "packages/node/rule-shapes/**", "packages/node/*-rules/**", "packages/node/rule-generator/**", "lint/**", "sgconfig.yml", "**/tsconfig.json", "tsconfig.*.json", ".oxlintrc.json", ".dependency-cruiser.cjs", "knip.jsonc", ".jscpd.json", ".oxfmtrc.json", ".gitattributes", ".contracts/*/assets/**"]
+name: 110-rule-registry
+description: "Declare each value and rule a tool enforces once, in the rule registry, and generate every configuration from it."
+governs: ["packages/node/rules/**", "packages/node/rule-shapes/**", "packages/node/*-rules/**", "packages/node/rule-generator/**", "lint/**", "sgconfig.yml", "**/tsconfig.json", "tsconfig.*.json", ".oxlintrc.json", ".dependency-cruiser.cjs", "knip.jsonc", ".jscpd.json", ".oxfmtrc.json", ".gitattributes", ".contracts/*/assets/**"]
 ---
 
-## Rules
+# Rule registry
+
+### Rules
 
 The rule registry, `@mechane/rules` in `packages/node/rules`, holds every value and rule a tool enforces, in one module per contract, and a contract without an entry fails to compile.
 The registry generates every tool's configuration, each contract's enforcement block, the ast-grep utilities and tests, each lane's strict globals and the workspace's `.gitattributes`; change the registry and run `mise run fix`, never the generated file (AS-03).
@@ -23,7 +25,7 @@ Leave the registry's source, its limits and budgets included, and `dependencies.
 Violation: a contract's adaptations restate `sentenceWords` as a number, so a change to the registry leaves the sentence stale.
 Allowed: the adaptations name `sentenceWords`, and the generated block states its value.
 
-## Checks
+### Checks
 
 From `workspaces/core`, run `mise run rules:check`, which fails on a generated file that differs from the registry, on each finding of the registry's own checks, and on an ast-grep rule that misjudges one of its examples.
 `mise run rules:check` also fails on an ast-grep rule whose fix differs from its rule file's, whose severity is not `error`, or whose `ignores` lack a file of a role its entry exempts.
@@ -32,7 +34,7 @@ It fails too on a lint file that carries the generated mark though the registry 
 `mise run rules:measure` fails where a rule's status, an oxlint rule's fix or the opt-out list disagrees with what the tree and oxlint report.
 Does a new value belong in the entry of the contract that asks for it, and does the contract's prose name it by its key?
 
-## Local adaptations
+### Local adaptations
 
 `ast-grep/parser-companions.ts` names the three rules that share an authored matcher across TypeScript and TSX.
 The generator reads that matcher, changes only its parser metadata and language-specific utility references, and
@@ -67,7 +69,8 @@ An enforced rule's fix leaves code that compiles: where oxlint's fix of `unicorn
 `baselineHold` is `per-file`: `checks` holds each file's count to the merge base's.
 A change that splits files and moves functions may set it to `total`, as the code-style cleanup of contract 111 did until its close: `checks` then holds each ratchet's total to the merge base's, so a split or a moved function takes its sites to the file it lands in while a new site still raises the total.
 Under `total`, `mise run fix` writes the tree's own counts while their total stays within the ceiling's, and each file's smaller count otherwise, so the lint still names each file that rose; the lint's hold of each file to its baseline, the merge driver and every other check stay enforced.
-Tenet installs the tool files a contract ships under `assets/`, read-only and locked in `.tenet.lock`, which `mise run contracts:check` verifies.
+Adopt a contract's shipped tool files under `assets/` with their upstream content intact. The factory keeps their
+historical pins in `.tenet.lock` and verifies the asset hashes in its contract checks.
 The registry loads each adopted one in place, never a copy: an entry names the installed oxlint file or ast-grep rule folder in its `asset` field, by its path from the contract's folder.
 The generator adds the folder to `sgconfig.yml`'s `ruleDirs` and the file to `.oxlintrc.json`'s `extends`, and the entry's examples become the ast-grep tests that run against the shipped rules (TS-05).
 For contract 069's browser-only React plugin, the generator emits the verified asset entries in the same scoped override
@@ -89,3 +92,11 @@ Values: `unexercised` `packages/worker/sandbox/src/providers/container-provider.
 - owned check `rules` (AS-01): enforced in phase C2
 
 <!-- End of the generated block. -->
+
+## Every enforced rule and value has one registry owner.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## Generated configurations and enforcement blocks come from the rule registry.
+
+Derived from this contract’s Rules and Local adaptations.

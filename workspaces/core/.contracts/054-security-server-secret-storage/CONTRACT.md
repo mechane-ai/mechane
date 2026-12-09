@@ -1,10 +1,12 @@
 ---
-name: security-server-secret-storage
-message: Encrypt held secrets bound to their record, keep keys outside the database, and never log secret values.
-paths: ["packages/worker/runtime/**", "packages/worker/server/**", "packages/worker/control-store/**", "packages/node/stack/**", "packages/worker/sandbox*/**", "infrastructure/**"]
+name: 054-security-server-secret-storage
+description: "Encrypt held secrets bound to their record, keep keys outside the database, and never log secret values."
+governs: ["packages/worker/runtime/**", "packages/worker/server/**", "packages/worker/control-store/**", "packages/node/stack/**", "packages/worker/sandbox*/**", "infrastructure/**"]
 ---
 
-## Rules
+# Security server secret storage
+
+### Rules
 
 Encrypt every upstream credential and other held secret with authenticated encryption before storing it.
 Never reuse a nonce under the same key, such as by drawing a fresh random nonce for every encryption.
@@ -22,7 +24,7 @@ Refer to secret-holding records by identifier in logs and audit records.
 Give the runtime database credential data access to its own schema only, with no schema-change rights.
 Run migrations and data publication with a separate credential that the runtime never receives.
 
-## Checks
+### Checks
 
 Copy a ciphertext to another record and confirm decryption fails.
 Inspect the runtime's database grants and confirm it cannot change schema or read other schemas or migration state.
@@ -30,7 +32,7 @@ Confirm encryption keys are absent from the database and the migration credentia
 Search logs, audit records, error responses, rendered pages, and built artifacts for secret values and credential-bearing URLs.
 Rotate the key version and confirm existing ciphertexts still decrypt until re-encrypted.
 
-## Local adaptations
+### Local adaptations
 
 Deployment secrets include database connections, GitHub OAuth, model access, the vault keyring, sandbox service
 access, and generic notification-producer authentication. The installation's secret store supplies them privately. Logs and public
@@ -65,3 +67,11 @@ values into a second runtime-information table. Verify that the runtime can read
 No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
+
+## Stored upstream secrets use authenticated encryption.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## Persisted secret references remain independent of decrypted values.
+
+Derived from this contract’s Rules and Local adaptations.

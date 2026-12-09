@@ -1,11 +1,12 @@
 ---
-name: api-typescript-request-paths
-message: Build each request path and URL with one typed path function per operation, declared once in the module that owns its routes, and encode each part inside it.
-requires-tenet: 0.11.0
-paths: ["**/*.ts"]
+name: 062-api-typescript-request-paths
+description: "Build each request path and URL with one typed path function per operation, declared once in the module that owns its routes, and encode each part inside it."
+governs: ["**/*.ts"]
 ---
 
-## Rules
+# API typescript request paths
+
+### Rules
 
 A request path is the path and query of a URL that code requests, serves, links to, or compares, on the repository's own routes or another system's.
 Build each request path with its operation's path function, such as `PackPaths.formatChunk({ index, key })` for one chunk of a pack, and never write it by hand elsewhere.
@@ -39,7 +40,7 @@ Exempt generated files by a declared path pattern, and suppress a finding only a
 Violation: four call sites write `/packs/${key}` by hand without encoding `key`, and the server that stores packs slices the same layout from the path again.
 Allowed: `packs/pack-paths.ts` exports `formatPack` and `formatChunk`, `packs/index.ts` re-exports it as `PackPaths`, callers request `PackPaths.formatChunk({ index, key })`, and the server matches the pattern that `formatChunk` derives from.
 
-## Checks
+### Checks
 
 Run the repository's lint from the repository root, and confirm that it reports a template literal that starts with `/` in a file outside the declared paths files.
 For each request path or URL a change builds, does it come from its operation's path function, declared once in the module that owns the routes?
@@ -47,7 +48,7 @@ For each path function a change adds, does each variable part arrive as a typed 
 Does a change join an origin, a base URL, or a path function's result with more path or query text, such as `${baseUrl}/packs/${key}`, which the lint does not report?
 For each route a change serves, do the server's route pattern and the operation's path function derive from one declaration?
 
-## Local adaptations
+### Local adaptations
 
 A served route's pattern and its typed call derive from its operation's one declaration in `@mechane/protocol`'s catalog. The client builds each request from it with `requestUrl`, which percent-encodes each part, so that call is the operation's path function.
 Every other request path or URL comes from an SC-10 builder named for what it returns, such as `guestExecutionPath({ machineId, executionId, wait })`. Each builder is declared in the package that owns the routes or the layout it addresses, even when one file uses it, such as `@mechane/sandbox-wire` for the guest's and the launcher's routes. A builder percent-encodes each text part with `encodeURIComponent` and builds its query from a schema's encoding with `URLSearchParams`, and the guest and the launcher decode each part as they parse a path.
@@ -77,3 +78,7 @@ This replaces "Where the repository's lint can load the configuration in this co
 - ast-grep `native-inline-request-path` (SC-10): enforced in phase F2
 
 <!-- End of the generated block. -->
+
+## The declared route owner supplies the request path used by its producers and consumers.
+
+Derived from this contract’s Rules and Local adaptations.

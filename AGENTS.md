@@ -5,6 +5,10 @@ changing code. The product lives in `workspaces/core`. Its rule registry generat
 contract's enforcement block; change the registry instead of generated files. For recurring mistakes,
 [fix the shared default](workspaces/core/skills/fix-shared-defaults/SKILL.md).
 
+Use the [Tenet skill](.agents/skills/tenet/SKILL.md) and
+[contract curation skill](.agents/skills/tenet-contract-curation/SKILL.md). Run `mise run contracts:check` to validate
+contract documents, clause presence, and adopted assets.
+
 ## Commands
 
 Run `.config/bootstrap.sh` on a fresh checkout. Use the pinned tools through mise from the repository root:

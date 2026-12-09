@@ -1,10 +1,12 @@
 ---
-name: managed-agents-compatibility
-message: Support migration from hosted Claude Managed Agents, publish feature differences, and verify stock application and worker clients.
-paths: ["docs/migrate-managed-agents.md", "docs/managed-agents-compatibility.md", "packages/shared/managed-protocol/**", "packages/worker/managed-store/**", "packages/shared/protocol/**", "packages/shared/client/**", "packages/worker/server/**", "packages/worker/runtime/**", "packages/worker/control-store/**", "packages/worker/sandbox/**", "packages/node/smoke/**"]
+name: 134-managed-agents-compatibility
+description: "Support migration from hosted Claude Managed Agents, publish feature differences, and verify stock application and worker clients."
+governs: ["docs/migrate-managed-agents.md", "docs/managed-agents-compatibility.md", "packages/shared/managed-protocol/**", "packages/worker/managed-store/**", "packages/shared/protocol/**", "packages/shared/client/**", "packages/worker/server/**", "packages/worker/runtime/**", "packages/worker/control-store/**", "packages/worker/sandbox/**", "packages/node/smoke/**"]
 ---
 
-## Rules
+# Managed agents compatibility
+
+### Rules
 
 Use Anthropic's hosted Claude Managed Agents service as the migration reference. For supported behavior, keep
 application calls portable across destinations using the stock Anthropic SDKs and CLI. Document changes to credentials,
@@ -30,7 +32,7 @@ administering them.
 Archive retains history. Successful deletion removes the session's private state, guest and output files while retaining
 other sessions and independent resources.
 
-## Checks
+### Checks
 
 Review new upstream path families and hosted behavior changes when updating the SDK pin. Verify that
 `packages/shared/managed-protocol/upstream/compatibility-matrix.json` explicitly classifies every Managed Agents and
@@ -52,10 +54,14 @@ resumed turn. For a coordinator that declares itself as a child, send a follow-u
 verify that it recalls its earlier task. Inspect both histories to confirm the parent received the child's report
 and the child's private tool output stayed in the child thread.
 
-## Local adaptations
+### Local adaptations
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 
 No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
+
+## Supported Managed Agents operations follow the hosted Claude migration reference.
+
+Derived from this contract’s Rules and Local adaptations.

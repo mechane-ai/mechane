@@ -1,11 +1,12 @@
 ---
-name: code-typescript-call-arguments
-message: Bind to a name each nested call, `new`, `await`, and function written in an argument object or array, and each awaited or `yield*` value before reading a member.
-requires-tenet: 0.11.0
-paths: ["**/*.ts"]
+name: 064-code-typescript-call-arguments
+description: "Bind to a name each nested call, `new`, `await`, and function written in an argument object or array, and each awaited or `yield*` value before reading a member."
+governs: ["**/*.ts"]
 ---
 
-## Rules
+# Code typescript call arguments
+
+### Rules
 
 Never write a call, a `new` expression, or an `await` inside the arguments of another call or `new` expression; bind its result to a name and pass the name.
 This holds through every expression in the arguments, such as an object field, an array element, a template, an operator, a spread, or a type assertion.
@@ -42,7 +43,7 @@ Allowed: `const invoice = await readInvoice({ id })`, then `send({ invoice })`, 
 Violation: `const status = (await readInvoice({ id })).status` and `(yield* readOrder({ id })).total` read a member of a value that no name holds.
 Allowed: `const order = yield* readOrder({ id })`, then `order.total`, or `const { total } = yield* readOrder({ id })`.
 
-## Checks
+### Checks
 
 Run the repository's lint from the repository root and confirm that it rejects a nested call, a function in an argument object, and a member read from an `await`.
 For each call a change adds or edits, does an argument hold a call, `new`, or `await` that is neither a direct pipeline step nor in a schema or errors file?
@@ -50,7 +51,7 @@ For each pipeline a change adds, does a step need an earlier step's result other
 For each object or array a change passes to a call, is every function written in it bound to a name?
 For each member a change reads from an `await` or `yield*` expression, through parentheses or assertions, is the value bound to a name first?
 
-## Local adaptations
+### Local adaptations
 
 An entity brand's `make` may directly wrap `randomUUID()` or `crypto.randomUUID()`. Contract 044 requires this immediate
 branding; other nested calls remain subject to this contract.
@@ -72,3 +73,7 @@ contract 111. A temporary binding should clarify ownership or an operation, not 
 - asset `assets/oxlint/oxlintrc.json` `unicorn/no-await-expression-member` (064): enforced in phase D, `"error"`
 
 <!-- End of the generated block. -->
+
+## Callers bind nested expressions where the applicable argument rules require it.
+
+Derived from this contract’s Rules and Local adaptations.

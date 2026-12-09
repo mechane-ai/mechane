@@ -1,24 +1,25 @@
 ---
-name: code-function-size
-message: Keep decisions, state changes, effects, and recovery understandable together.
-requires-tenet: 0.11.0
-paths: ["**/*.ts", ".oxlintrc.json"]
+name: 010-code-function-size
+description: "Keep decisions, state changes, effects, and recovery understandable together."
+governs: ["**/*.ts", ".oxlintrc.json"]
 ---
 
-## Rules
+# Code function size
+
+### Rules
 
 Keep each operation's decisions, state changes, effects, and failure paths readable in sequence.
 Extract a helper when it names an independent concept, removes real duplication, or isolates a useful operation. Keep related branches together when extraction would obscure their shared invariant.
 Use function size, nesting, and complexity as review signals. They do not impose extraction quotas or a mandatory shape for every switch case or callback.
 Keep migration callbacks self-contained and immutable once deployed. A migration file holds its imports and migration steps, so helpers cannot silently change a locked migration.
 
-## Checks
+### Checks
 
 Trace the changed operation, including interruption and failure. Does extraction reduce the context needed to explain it?
 Inspect complex branches and nested callbacks for a clearer sequence, without moving the same complexity behind forwarding helpers.
 Run migration-lock and migration-file checks. Review readability directly rather than treating a line count as evidence.
 
-## Local adaptations
+### Local adaptations
 
 The November 2, 2026 cohesion adoption replaces the upstream structural quotas with ownership and readability review.
 Existing special-purpose files remain valid; changing a caller count does not require moving declarations.
@@ -28,3 +29,7 @@ Existing special-purpose files remain valid; changing a caller count does not re
 - ast-grep `migrations-statements` (ST-22): enforced in phase B
 
 <!-- End of the generated block. -->
+
+## An operation presents its decisions, effects, and failure paths in readable sequence.
+
+Derived from this contract’s Rules and Local adaptations.

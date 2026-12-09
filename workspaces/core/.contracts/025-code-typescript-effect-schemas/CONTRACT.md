@@ -1,11 +1,12 @@
 ---
-name: code-typescript-effect-schemas
-message: Decode every value that crosses a TypeScript boundary with an Effect Schema, reject unknown fields on owned shapes, and give each schema and its type one PascalCase name.
-requires-tenet: 0.11.0
-paths: ["**/*.ts"]
+name: 025-code-typescript-effect-schemas
+description: "Decode every value that crosses a TypeScript boundary with an Effect Schema, reject unknown fields on owned shapes, and give each schema and its type one PascalCase name."
+governs: ["**/*.ts"]
 ---
 
-## Rules
+# Code typescript effect schemas
+
+### Rules
 
 Decode every value that crosses a boundary, such as a request body, a stored record, an environment variable, a message from another process, or a model's output, with an Effect Schema before code reads it.
 Name each schema constant in PascalCase for the value it decodes, such as `Invoice`, never in camelCase or with a `Schema` suffix, such as `invoice` or `InvoiceSchema`.
@@ -39,7 +40,7 @@ Violation: `Schema.decodeUnknownEffect(Settings)(file)` drops a misspelled `retr
 Allowed: the handler decodes the parsed body with `Schema.decodeUnknownEffect(Invoice, { onExcessProperty: 'error' })` and reads only the decoded value, typed by `type Invoice = typeof Invoice.Type`.
 Allowed: a webhook's `ProviderEvent` schema declares the one field code reads and a `Schema.Record(Schema.String, Schema.Unknown)` rest, and is decoded with `onExcessProperty: 'error'`.
 
-## Checks
+### Checks
 
 From the package directory, run the package's type check.
 Run the repository's lint from the repository root, and confirm that it reports a camelCase schema constant, an inline `typeof Invoice.Type`, and a decode call without `onExcessProperty: 'error'`.
@@ -48,7 +49,7 @@ For each boundary a change adds, which schema decodes it, and where is its type'
 For each schema a change marks loose, does another system declare the payload, and for each one it leaves strict, does this repository own the shape?
 For each existing reader of stored or shipped data that a change makes reject unknown fields, which migration or count shows that no stored instance carries one?
 
-## Local adaptations
+### Local adaptations
 
 Effect Schema owns the domain operation catalog, CLI inputs, application configuration, and product record decoding.
 `wireStruct` and `renamedWireStruct` preserve the catalog's wire-key mapping; the server and shared client encode and
@@ -85,3 +86,7 @@ Values: `jsonBodies` `shared` [`Body`], `worker` [`Response`, `Request<CfHostMet
 - ast-grep `json-type-argument` (TD-11): enforced in phase C2
 
 <!-- End of the generated block. -->
+
+## A domain boundary decodes its input with the declared schema before reading it.
+
+Derived from this contract’s Rules and Local adaptations.

@@ -1,10 +1,12 @@
 ---
-name: ui-storybook-component-checks
-paths: ["packages/browser/catalog/**","packages/browser/console-views/**","packages/browser/console/src/stories/**","packages/browser/console/.storybook/**","packages/browser/console/vite.config.ts"]
-message: Give every public component synthetic stories of its meaningful states and assert only consequential owned interactions.
+name: 075-ui-storybook-component-checks
+description: "Give every public component synthetic stories of its meaningful states and assert only consequential owned interactions."
+governs: ["packages/browser/catalog/**","packages/browser/console-views/**","packages/browser/console/src/stories/**","packages/browser/console/.storybook/**","packages/browser/console/vite.config.ts"]
 ---
 
-## Rules
+# UI storybook component checks
+
+### Rules
 
 Give every exported component at least one story, alone or in a representative composition.
 Show each supported variant and meaningful state as a story, including populated, empty, loading, initial failure, refresh failure with retained data, disabled, and denied states where the component owns them.
@@ -23,7 +25,7 @@ Let composition-only wrappers rely on their children's coverage.
 Reproduce timing-dependent states with story inputs or gated responses, and never assert exact timing.
 Do not treat a passing story as proof of application wiring, authorization, or real requests.
 
-## Checks
+### Checks
 
 Compare exported components with story files and confirm each has a story.
 Build the Storybook catalog without application services.
@@ -32,7 +34,7 @@ Add a story that no tag or list selects, and confirm the test run does not execu
 Review each new `play` function against `test-curation`: does it guard a consequential, owned interaction?
 Inspect changed stories in every supported theme, at a narrow viewport, and with the keyboard.
 
-## Local adaptations
+### Local adaptations
 
 `@mechane-ai/elements` owns its component catalog in its standalone repository (`mechane-ai/mechane-elements-factory` /
 `mechane-ai/elements`). Console owns a separate catalog here for application screen examples, using the same React and
@@ -80,3 +82,15 @@ Resolve failures in their owning component or application state before treating 
 - dependency-cruiser `no-browser-catalog-imports` (075): enforced: Keep catalog examples in development, such as `import { Button } from "@mechane-ai/elements"`
 
 <!-- End of the generated block. -->
+
+## The component catalog documents supported states through representative stories.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## Production code has no dependency on the Console's catalog development package.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## A retained story assertion guards a consequential regression missed by existing coverage.
+
+Derived from this contract’s Rules and Local adaptations.

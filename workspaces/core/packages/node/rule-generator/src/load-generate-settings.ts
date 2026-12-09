@@ -14,7 +14,7 @@ type RegistryQuery = {
 const PROGRAM_ARGUMENTS_START = 2;
 
 /** What the program reads from its command line: a run of the generator, or a question about the registry. */
-type GenerateSettings = GeneratorRun | RegistryQuery;
+type GenerateSettings = GeneratorRun | RegistryQuery | { readonly command: typeof GenerateCommand.Contracts };
 
 /**
  * Reads the command line once: `write`, the default, or `check`, or `explain` or `for` with the rule or path they ask
@@ -42,6 +42,7 @@ export const loadGenerateSettings = Effect.fn('loadGenerateSettings')(function* 
   switch (decoded) {
     case GenerateCommand.Write:
     case GenerateCommand.Check:
+    case GenerateCommand.Contracts:
       return { command: decoded };
     case GenerateCommand.Explain:
     case GenerateCommand.For:

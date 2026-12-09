@@ -1,10 +1,12 @@
 ---
-name: ci-reproducible-checks
-message: Run the same declared checks locally and in CI with pinned tools and complete inputs.
-paths: ["mise.toml", "workspaces/core/mise.toml", ".config/**", ".github/workflows/**", "workspaces/core/**/package.json", "workspaces/core/pnpm-workspace.yaml", "workspaces/core/packages/node/checks/src/selection/**", "workspaces/core/packages/node/distribution/src/candidate/**", "!**/pnpm-lock.yaml"]
+name: 003-ci-reproducible-checks
+description: "Run the same declared checks locally and in CI with pinned tools and complete inputs."
+governs: ["mise.toml", "workspaces/core/mise.toml", ".config/**", ".github/workflows/**", "workspaces/core/**/package.json", "workspaces/core/pnpm-workspace.yaml", "workspaces/core/packages/node/checks/src/selection/**", "workspaces/core/packages/node/distribution/src/candidate/**", "!**/pnpm-lock.yaml"]
 ---
 
-## Rules
+# CI reproducible checks
+
+### Rules
 
 Pin every tool and runtime version that checks use in tracked configuration.
 Keep any duplicated version declaration consistent with its single pinned source.
@@ -28,7 +30,7 @@ Caching a result must not hide an installation mutation or repeat an external ef
 Keep credentials, local settings files, and build outputs out of version control, and keep personal cache paths and machine-specific paths out of tracked configuration.
 Keep the root check graph runnable from a clean checkout without private setup, live services, or their credentials.
 
-## Checks
+### Checks
 
 From a clean checkout, run the frozen install and the root check command.
 Compare the CI workflow's check command with the documented local command.
@@ -36,7 +38,7 @@ Review version files and lockfiles for drift from their pinned source.
 When moving or changing build inputs, inspect representative forward and reverse dependency edges; passing checks alone do not prove isolation.
 A cache hit does not prove the input closure, so confirm that a changed input invalidates the actions that read it.
 
-## Local adaptations
+### Local adaptations
 
 Exercise installed guest crash recovery in the existing command-recovery and file-restoration scenarios against
 the built candidate. Give each failure one owning check. A PR proposing recurring coverage elsewhere must identify
@@ -93,3 +95,15 @@ build inputs with the selected build record.
 - owned check `orphans` (F003): enforced in phase A
 
 <!-- End of the generated block. -->
+
+## Tracked configuration pins every tool and runtime that checks use.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## A reused result covers the exact target inputs previously checked.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## Release promotion uses the qualified artifact bytes.
+
+Derived from this contract’s Rules and Local adaptations.

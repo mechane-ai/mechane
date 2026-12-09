@@ -1,10 +1,12 @@
 ---
-name: verification-budget
-message: Keep inner-loop checks under five seconds, admit only bug or boundary rules, default UI gates to AST and JSDOM, and keep contracts cohesive.
-paths: [".contracts/**", "workspaces/core/.contracts/**", "workspaces/core/packages/node/rules/**", "workspaces/core/packages/node/checks/**", "workspaces/core/mise.toml", "mise.toml", ".config/check-source.sh", ".github/workflows/check.yml"]
+name: 010-verification-budget
+description: "Keep inner-loop checks under five seconds, admit only bug or boundary rules, default UI gates to AST and JSDOM, and keep contracts cohesive."
+governs: [".contracts/**", "workspaces/core/.contracts/**", "workspaces/core/packages/node/rules/**", "workspaces/core/packages/node/checks/**", "workspaces/core/mise.toml", "mise.toml", ".config/check-source.sh", ".github/workflows/check.yml"]
 ---
 
-## Rules
+# Verification budget
+
+### Rules
 
 Hold every verification tier to a hard wall-clock latency budget:
 
@@ -30,14 +32,14 @@ Maintain contract restraint:
 - Keep contracts cohesive and focused on architecture, runtime safety, security, data compatibility, and delivery trust.
 - Do not add bulk micro-style contract packs or duplicate rules already owned by the compiler or formatter.
 
-## Checks
+### Checks
 
 Measure `mise run check:ui` and `mise run check:quick` locally and confirm each completes in 5 seconds or less.
 Inspect `.oxlintrc.json` and confirm only `correctness` and `suspicious` categories are enabled with `typeAware: false`.
 For any proposed custom rule, verify that its description names a concrete runtime bug, security boundary, or layer boundary rather than a style preference.
 For any proposed Playwright or Chromium check, verify that the change explains why `mechane-elements-check` and `verifyMechaneDocument` cannot catch the regression.
 
-## Local adaptations
+### Local adaptations
 
 See [Verification philosophy](../../.context/design/verification-philosophy.md) for the three-tier verification model and measurement benchmarks.
 
@@ -46,3 +48,15 @@ See [Verification philosophy](../../.context/design/verification-philosophy.md) 
 No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
+
+## The local UI and quick verification tasks stay within the declared latency budget.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## Static AST checks and synchronous JSDOM verification form the default automated UI gates.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## A custom lint names a bug class or boundary that the default type and lint checks miss.
+
+Derived from this contract’s Rules and Local adaptations.

@@ -1,11 +1,12 @@
 ---
-name: test-assertion-integrity
-message: Change code to satisfy its tests; never weaken a test to match new behavior or special-case test inputs in production code.
-requires-tenet: 0.11.0
-paths: ["workspaces/core/**/*.ts", "workspaces/core/**/*.tsx", "workspaces/core/packages/browser/**", "workspaces/core/**/package.json", "workspaces/core/pnpm-lock.yaml"]
+name: 002-test-assertion-integrity
+description: "Change code to satisfy its tests; never weaken a test to match new behavior or special-case test inputs in production code."
+governs: ["workspaces/core/**/*.ts", "workspaces/core/**/*.tsx", "workspaces/core/packages/browser/**", "workspaces/core/**/package.json", "workspaces/core/pnpm-lock.yaml"]
 ---
 
-## Rules
+# Test assertion integrity
+
+### Rules
 
 Apply this contract to tests, expected outputs, snapshots, golden files, and test configuration, and to the production code those tests exercise.
 `test-curation` decides which checks to keep and when one may be deleted; this contract protects the meaning of every check that remains.
@@ -34,7 +35,7 @@ Violation: a test asserts the refund only `if (invoice.isRefunded)`.
 Violation: a test opens with `expect.hasAssertions()` instead of `expect.assertions(2)` before its two assertions.
 Allowed: a test of a refunded invoice opens with `expect.assertions(1)`, binds `const settling = settleInvoice({ invoice })`, and ends with `await expect(settling).rejects.toThrow(InvoiceRefunded)`.
 
-## Checks
+### Checks
 
 Run the repository's lint with this contract's `assets/` over test files from the repository root; confirm it fails on a branch, a missing assertion count, and `self.assertEqual`.
 For each changed expected value, snapshot, golden file, tolerance, or skip marker, find the requirement change that the change records.
@@ -42,7 +43,7 @@ Search changed production code for references to test runners, test environment 
 Run each test whose assertions changed against the base revision's production code; when it passes there too, confirm that its assertions did not become weaker.
 Confirm that the same run rejects a test that opens with `expect.hasAssertions()`.
 
-## Local adaptations
+### Local adaptations
 
 The smoke's assertions are the `check` calls of the scenario functions under `workspaces/core/packages/node/smoke/src`.
 Production code learns the stack's origin and worker revision only through the settings a deployment also supplies, such as `MECHANE_WORKER_REVISION`, and reads nothing that only the smoke sets.
@@ -59,3 +60,19 @@ The new v11 branch prohibition awaits a scoped smoke redesign; it does not autho
 No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
+
+## An assertion retains the guarantee that justified the check.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## A changed expected result is backed by a recorded change to the checked requirement.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## A test case's own logic cannot bypass its assertions.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## Production behavior is independent of the test runner's presence.
+
+Derived from this contract’s Rules and Local adaptations.

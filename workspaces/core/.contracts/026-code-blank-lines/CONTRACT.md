@@ -1,11 +1,12 @@
 ---
-name: code-blank-lines
-message: Separate a block's logical phases, control flow, returns, throws, calls, and multi-line declarations and expressions from neighboring code with one blank line.
-requires-tenet: 0.11.0
-paths: ["**/*.ts"]
+name: 026-code-blank-lines
+description: "Separate a block's logical phases, control flow, returns, throws, calls, and multi-line declarations and expressions from neighboring code with one blank line."
+governs: ["**/*.ts"]
 ---
 
-## Rules
+# Code blank lines
+
+### Rules
 
 Separate the logical phases of a block, such as reading input, deciding, and producing a result, with one blank line.
 Put one blank line before each control-flow statement, such as `if`, `for`, `while`, `switch`, `match`, or `try`, unless it is the first statement of its block.
@@ -30,14 +31,14 @@ Where the repository's lint can load the configuration in this contract's `asset
 Violation: `const order = decode({ raw });` is directly followed by `notify({ order });`, which is directly followed by `return order;`.
 Allowed: `const order = decode({ raw });`, a blank line, `notify({ order });` and `audit({ order });` on consecutive lines, another blank line, and `return order;`.
 
-## Checks
+### Checks
 
 Run the repository's formatter and lint from the repository root.
 Does each control-flow, `return`, `throw`, `raise`, call, or `await` statement a change adds or moves have a blank line on each side, except at block edges and between calls?
 Does each multi-line declaration, assignment, or expression statement a change adds or moves have a blank line on each side, except at block edges and between calls?
 For each block a change adds or rewrites, does a blank line separate each of its logical phases?
 
-## Local adaptations
+### Local adaptations
 
 The blank-lines normalizer of `mise run fix` inserts, and its dry run in `mise -C workspaces/core run checks` requires, these lines.
 It puts a blank line before each control-flow, `return` or `throw` statement, unless it opens its block.
@@ -65,3 +66,7 @@ This replaces "Where the repository's lint can load the configuration in this co
 No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
+
+## Blank lines mark the logical phases of a block within the declared formatting rules.
+
+Derived from this contract’s Rules and Local adaptations.

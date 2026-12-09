@@ -10,7 +10,8 @@ type LockedContract = readonly [string, ContractLock['contracts'][string]];
 
 /**
  * Every asset file the lock lists, by its path from the factory's root. These are the read-only tool files an installed
- * contract ships beside its `CONTRACT.md`, and `tenet validate` fails once a tool rewrites one.
+ * contract ships beside its `CONTRACT.md`, and `mise run contracts:check` verifies their contents against the recorded
+ * digests.
  */
 export function lockedAssets({ lock }: LockedAssetsInput): ReadonlySet<string> {
   const contractAssets: (contract: LockedContract) => ReadonlyArray<string> = ([path, { files }]) => {

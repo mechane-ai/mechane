@@ -1,11 +1,12 @@
 ---
-name: code-conditional-expressions
-message: Choose values with statements, lookups, pattern matching, or named functions, and markup with extracted components, not conditional operators, complementary pairs, or immediately invoked functions, within a declared logical-operator maximum.
-requires-tenet: 0.11.0
-paths: ["**/*.ts"]
+name: 012-code-conditional-expressions
+description: "Choose values with statements, lookups, pattern matching, or named functions, and markup with extracted components, not conditional operators, complementary pairs, or immediately invoked functions, within a declared logical-operator maximum."
+governs: ["**/*.ts"]
 ---
 
-## Rules
+# Code conditional expressions
+
+### Rules
 
 Never write a conditional operator expression, such as `isReady ? total : 0` or `total if is_ready else 0`, whether it is nested or not and whether it spans one line or several.
 Choose a value with an `if` statement, a lookup table keyed by a closed set of values, a `switch` or `match` statement, or a function that names the choice, such as `Math.min`.
@@ -48,7 +49,7 @@ Allowed: a caller writes `{isVisible && <ShippingBanner carrier={carrier} />}`, 
 Allowed: `const shippingDays = chooseShippingDays({ order })` calls a named function that only chooses and returns the shipping days.
 Allowed: `const isDeliverable = order.isPaid && order.isShipped` and `if (isDeliverable && order.isOpen && !order.isRefunded)` each hold at most two logical operators.
 
-## Checks
+### Checks
 
 Where the lint supports each rule, run it from the repository root to confirm it rejects each form that this contract configures it to reject.
 Search the change for conditional operator expressions and for `&&` followed by `||` in one expression.
@@ -58,7 +59,7 @@ For each expression a change adds that the lint does not count, such as in a lan
 For each call a change wraps around part of a condition, does the call do more than restart the logical-operator count?
 Is each markup choice in a change one `&&` child, a branch an extracted component returns, or a component mounted while hidden to keep element state or animate out?
 
-## Local adaptations
+### Local adaptations
 
 `mise -C workspaces/core run lint` runs oxlint with `no-ternary`.
 ast-grep `logical-conditional` rejects an `||` or `??` whose left operand is an `&&`, which the `logicalOperators` maximum alone allows.
@@ -88,3 +89,7 @@ Values: `logicalOperators` 2.
 - ast-grep `logical-conditional` (EF-21): enforced
 
 <!-- End of the generated block. -->
+
+## A multi-branch decision is expressed through explicit branches.
+
+Derived from this contract’s Rules and Local adaptations.

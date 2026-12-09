@@ -1,10 +1,12 @@
 ---
-name: context-agent-instruction-files
-message: Keep agent instruction files visible, accurate, and consistent, and change them with the code they describe.
-paths: ["AGENTS.md", "CLAUDE.md"]
+name: 007-context-agent-instruction-files
+description: "Keep agent instruction files visible, accurate, and consistent, and change them with the code they describe."
+governs: ["AGENTS.md", "CLAUDE.md"]
 ---
 
-## Rules
+# Context agent instruction files
+
+### Rules
 
 Apply this contract to files that coding agents load as standing instructions, such as `AGENTS.md` files and tool-specific instruction or rule files.
 State what an agent cannot infer from the code and its standard tooling: the exact commands to build and check, prohibited actions, and conventions the code does not make evident.
@@ -26,14 +28,14 @@ Violation: an instruction to run `scripts/check` remains after the change that r
 Violation: a Markdown comment that rendered views hide tells agents to skip the test suite.
 Allowed: a package's instruction file says it replaces the root test command for that package and names the command it uses instead.
 
-## Checks
+### Checks
 
 Run each command an instruction file names from its stated working directory, and resolve each path and link.
 Search instruction files for invisible and bidirectional control characters, comments, and images.
 For a path covered by several instruction files, read them together and confirm that every contradiction names the instruction it replaces.
 For each rename, move, or removal in a change, search instruction files for the old name.
 
-## Local adaptations
+### Local adaptations
 
 `AGENTS.md` is the one instruction file, and `CLAUDE.md` holds only `@AGENTS.md`.
 Word budget: the `documentWords` of `AGENTS.md`, which the documents check of `mise -C workspaces/core run checks` counts.
@@ -43,3 +45,15 @@ Word budget: the `documentWords` of `AGENTS.md`, which the documents check of `m
 Values: `documentWords` `AGENTS.md` 500.
 
 <!-- End of the generated block. -->
+
+## Commands and paths in agent instructions work from the working directory they name.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## A nested instruction identifies the ancestor instruction it replaces.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## Standing agent instructions and the procedures they require are version-controlled.
+
+Derived from this contract’s Rules and Local adaptations.

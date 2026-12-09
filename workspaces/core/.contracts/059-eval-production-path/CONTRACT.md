@@ -1,10 +1,12 @@
 ---
-name: eval-production-path
-message: Evaluate the shipped system through its public interface at pinned revisions without external effects.
-paths: ["packages/node/eval/src/**"]
+name: 059-eval-production-path
+description: "Evaluate the shipped system through its public interface at pinned revisions without external effects."
+governs: ["packages/node/eval/src/**"]
 ---
 
-## Rules
+# Eval production path
+
+### Rules
 
 Evaluate the assessed system through the same public interface and build that production uses.
 Do not maintain a second implementation of the assessed system in the evaluation, or import its private modules.
@@ -31,14 +33,14 @@ Record the effect state observed in the fake for each round, and require it to n
 Send the run's variant with every request, and reject results that do not record it.
 Record in each result the resolved version of every component that can change it, such as models, prompts, instructions, tools, policy, and learned state, and reject a result that leaves any version pending.
 
-## Checks
+### Checks
 
 Inspect the evaluation's imports and confirm that it reaches the assessed system only through its public interface and published schemas.
 Run one case and confirm that the saved result reports the submitted revisions, inputs, variant, and resolved component versions.
 Repeat a case and confirm that it gets a new trial identity and fresh state, while the rounds of one case share a trial.
 Confirm that an evaluation request produced no external effect, and that a required effect reached only the local fake.
 
-## Local adaptations
+### Local adaptations
 
 Run every trial against the public Managed Agents SDK. Create ordinary agents, self-hosted environments, and
 sessions. Follow the session event log, supply custom tool results through `user.custom_tool_result`, and observe the
@@ -59,3 +61,23 @@ published library must run from its declared dependencies and public API.
 No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
+
+## An evaluation uses the same public interface and build as production.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## An evaluation repeat has a fresh trial identity and fresh assessed-system state.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## A multi-round evaluation uses the same trial identity and only its own prior rounds.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## External effects are disabled except when exercised against a local fixture.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## A completed evaluation reports the exact revisions and inputs submitted.
+
+Derived from this contract’s Rules and Local adaptations.

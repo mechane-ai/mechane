@@ -1,11 +1,12 @@
 ---
-name: ui-react-interaction-ownership
-paths: ["packages/browser/**/src/**"]
-message: Keep each interaction's state, transitions, subscriptions, and cleanup under one component or hook.
-requires-tenet: 0.11.0
+name: 069-ui-react-interaction-ownership
+description: "Keep each interaction's state, transitions, subscriptions, and cleanup under one component or hook."
+governs: ["packages/browser/**/src/**"]
 ---
 
-## Rules
+# UI react interaction ownership
+
+### Rules
 
 Keep each state value and the handlers that maintain its invariants in the same component or hook.
 Extract an interaction into a named hook only when the hook owns its complete lifecycle, and do not split its state, events, and effects across separate hooks or files.
@@ -36,7 +37,7 @@ Allowed: the parent renders `<DraftEditor key={order.id} order={order} />`, and 
 Violation: `orders.map((order, index) => <OrderRow key={index} order={order} />)` keys each row by its position.
 Allowed: `orders.map((order) => <OrderRow key={order.id} order={order} />)` keys each row by its order.
 
-## Checks
+### Checks
 
 For each mutable value, identify the owning component or hook, the events that change it, and what ends its lifetime.
 Exercise focus, dismissal, and controlled updates through the public component rather than asserting private hook state.
@@ -46,7 +47,7 @@ Run the repository's lint from the repository root; confirm it rejects a conditi
 For each key a change adds, including in a list built by `Array.from`, which the shipped lint does not follow, is it a value of the item?
 For each effect a change adds, does a function its body calls, such as a measuring function it also registers, call a state setter synchronously?
 
-## Local adaptations
+### Local adaptations
 
 This contract applies to authored React components and hooks in the browser lane, including resource and application
 state owners. Ordinary callback arguments, JSX, and hook declarations remain allowed under contract 113.
@@ -66,3 +67,7 @@ Values: `plugins` `react`.
 - asset `assets/oxlint/oxlintrc.json` `react/set-state-in-effect` (069): enforced, `"error"`
 
 <!-- End of the generated block. -->
+
+## A component or hook owns each interaction state together with its invariant-maintaining handlers.
+
+Derived from this contract’s Rules and Local adaptations.

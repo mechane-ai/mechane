@@ -1,10 +1,13 @@
 ---
-name: durable-agent-runtime
-message: Give each mech one Pi execution owner with durable recovery, guarded tools, and metered provider attempts.
-paths: ["packages/shared/bash/**", "packages/worker/runtime/**", "packages/worker/server/**", "packages/worker/control-store/**"]
+name: 124-durable-agent-runtime
+description: "Give each mech one Pi execution owner with durable recovery, guarded tools, and metered provider attempts."
+governs: ["packages/shared/bash/**", "packages/worker/runtime/**", "packages/worker/server/**", "packages/worker/control-store/**"]
+kind: machine
 ---
 
-## Rules
+# Durable agent runtime
+
+### Rules
 
 One named agent owns one durable execution slot across its definition versions. Each Managed Agents session pins its
 resolved configuration and keeps an independent history, sandbox and resource scope. Each thread has a separate Pi
@@ -174,7 +177,7 @@ Check current deployment configuration, lease, creator authority and workspace s
 occurrence. Commit session creation and its run receipt together. Auto-pause atomically on fatal session-creation errors
 and preserve the schedule across transient rejections and infrastructure retries.
 
-## Checks
+### Checks
 
 Use two sessions and two distinguishable contexts on the same agent. Hold A at an external call, run B, return A's
 result, interrupt B, replace the actor and reconnect both clients. Verify a single active identity owner, the exact
@@ -229,7 +232,7 @@ have a distinct admitted reservation; an unfunded request must not reach the pro
 caps remain effective. Inspect serialized state for credential canaries. Review the provider wrapper and command
 identity adapter against the pinned upstream public APIs. Generated dependency rules enforce the package owners.
 
-## Local adaptations
+### Local adaptations
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 
@@ -239,3 +242,31 @@ identity adapter against the pinned upstream public APIs. Generated dependency r
 - dependency-cruiser `durable-harness-owner` (124): enforced: Construct Pi in its Worker owner, such as `Harness` in packages/worker/runtime
 
 <!-- End of the generated block. -->
+
+## One named agent owns one durable execution slot across definition versions.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## An actor owns a serialized session operation until it settles even if the caller disconnects.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## Waiting for a permission, client tool, or delegated result releases the execution slot.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## Stale execution owners are fenced before dispatch.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## A transactional outbox confirms delivery through immutable recipient acknowledgment.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## Cancellation intent fences new effects before remote cleanup completes.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## A cold actor restores current policy and reconciles abandoned provider reservations before resuming work.
+
+Derived from this contract’s Rules and Local adaptations.

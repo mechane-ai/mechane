@@ -1,10 +1,12 @@
 ---
-name: code-guard-clauses
-message: Leave a block early with a guard instead of nesting its remaining work, and never write an `else` after a branch that leaves.
-paths: ["**/*.ts"]
+name: 011-code-guard-clauses
+description: "Leave a block early with a guard instead of nesting its remaining work, and never write an `else` after a branch that leaves."
+governs: ["**/*.ts"]
 ---
 
-## Rules
+# Code guard clauses
+
+### Rules
 
 When a condition means that the rest of a function or loop body does not apply, test it as soon as its value is known and leave with `return`, `throw`, `continue`, or `break`.
 A guard may follow other statements once the value it tests is known, such as after an awaited read.
@@ -25,13 +27,13 @@ Configure the lint as well to reject an `if`, `else`, or loop body without brace
 Violation: `if (order.isPaid) { return ship({ order }); } else { return hold({ order }); }` writes an `else` after a branch that returns.
 Allowed: `if (order.lines.length === 0) { return; }`, a blank line, and the remaining work without nesting.
 
-## Checks
+### Checks
 
 Run the repository's lint from the repository root and confirm that it rejects an `else` after a `throw` and an `else if` after a `return`, wherever the lint supports each rule.
 For each guard a change adds after other statements, does it test a value that those statements produced?
 For each `if` a change adds that holds the rest of a loop body or function, would leaving early when its condition fails remove a level of nesting?
 
-## Local adaptations
+### Local adaptations
 
 Maximum statements in an `if` without `else` that ends a function: `trailingIfStatements`, enforced by ast-grep `trailing-if` through the generated utility `trailing-if-overflow`, which counts the statements directly inside the `if`.
 oxlint `no-else-return` with `allowElseIf: false`, `no-lonely-if`, `no-negated-condition` and `no-continue` enforce the other forms.
@@ -45,3 +47,7 @@ Values: `trailingIfStatements` 2.
 - ast-grep `sync-in-generator` (EF-04): enforced in phase F3
 
 <!-- End of the generated block. -->
+
+## An inapplicable path exits once the determining condition is known.
+
+Derived from this contract’s Rules and Local adaptations.

@@ -1,10 +1,12 @@
 ---
-name: docs-prose-style
-message: Write documentation in short, direct sentences that lead with what the reader does or needs.
-paths: ["README.md", "AGENTS.md", ".config/README.md", ".config/runbook.md"]
+name: 008-docs-prose-style
+description: "Write documentation in short, direct sentences that lead with what the reader does or needs."
+governs: ["README.md", "AGENTS.md", ".config/README.md", ".config/runbook.md"]
 ---
 
-## Rules
+# Docs prose style
+
+### Rules
 
 Apply these rules to the prose of READMEs, guides, and reference pages in the governed scope, and not to code comments.
 Declare a maximum sentence length in words and a maximum paragraph length in sentences, and keep prose within both.
@@ -20,13 +22,13 @@ Give each paragraph one idea.
 Violation: "It is important to note that the import is significantly faster now, so in order to use it you should run the sync first."
 Allowed: "Run the sync before the import; the import takes 4 minutes for 10,000 invoices."
 
-## Checks
+### Checks
 
 Count the words in each changed sentence and the sentences in each changed paragraph, and compare them with the declared maximums.
 Does each changed paragraph's first sentence state what the reader does or needs?
 Search changed prose for grading words and filler phrases.
 
-## Local adaptations
+### Local adaptations
 
 A sentence holds at most `sentenceWords` words, and a paragraph at most `paragraphSentences` sentences; list items count as sentences, not paragraphs.
 The documents check of `mise -C workspaces/core run checks` counts both in each document that a contract's `documentWords` budgets and in each of `unbudgetedDocuments`, the runbook, which holds the steps both READMEs' budgets leave out.
@@ -36,3 +38,15 @@ The documents check of `mise -C workspaces/core run checks` counts both in each 
 Values: `sentenceWords` 30; `paragraphSentences` 5; `unbudgetedDocuments` `.config/runbook.md`.
 
 <!-- End of the generated block. -->
+
+## User-facing prose follows the declared sentence and paragraph budgets.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## A step begins with an active imperative.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## Commands and identifiers a reader may copy are formatted as code.
+
+Derived from this contract’s Rules and Local adaptations.

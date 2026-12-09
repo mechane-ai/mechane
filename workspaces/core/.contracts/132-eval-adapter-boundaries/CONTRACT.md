@@ -1,10 +1,13 @@
 ---
-name: eval-adapter-boundaries
-message: Keep application evaluation meaning in suites and reusable mechanics in the shared runner.
-paths: ["packages/node/eval/**", "packages/node/smoke/src/evals/**"]
+name: 132-eval-adapter-boundaries
+description: "Keep application evaluation meaning in suites and reusable mechanics in the shared runner."
+governs: ["packages/node/eval/**", "packages/node/smoke/src/evals/**"]
+kind: boundary
 ---
 
-## Rules
+# Eval adapter boundaries
+
+### Rules
 
 Keep fixture behavior, evidence selection, grade validation, and label agreement in the application adapter.
 The runner owns the authenticated session, custom tool delivery, durable records, recovery, and report accounting.
@@ -27,7 +30,7 @@ Keep that report separate from model inputs and from the immutable grade.
 Hash only declared evidence contents when freezing a bundle. An existing digest or timestamp supplied with saved
 evidence must not enter its new content digest. Reusing a saved bundle for calibration must remain readable afterward.
 
-## Checks
+### Checks
 
 The existing `gradesObservedToolEvidence` smoke exercises the public target factory, custom tool execution, saved
 calibration inspection, disagreement, and missing-grade accounting. Its invalid local target must fail before any network request.
@@ -36,10 +39,34 @@ Review source patterns beside the adapter's imports. Does every result-affecting
 Can a CLI-only edit invalidate the fixture? Can a changed label on disk alter a saved calibration result?
 Check the SDK archive with a standalone consumer, using only its declared dependencies and public exports.
 
-## Local adaptations
+### Local adaptations
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 
 No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
+
+## The application adapter owns fixture behavior, evidence selection, grade validation, and label agreement.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## A local runtime target uses a loopback origin.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## A hosted runtime target uses an HTTPS origin.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## A runtime target origin contains no credentials, path, query, or fragment.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## The source fingerprint uses relative names and contents of explicitly selected files.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## Calibration inspection uses saved labels and exact evidence digests.
+
+Derived from this contract’s Rules and Local adaptations.

@@ -1,10 +1,12 @@
 ---
-name: execution-access
-message: Give tools only current environment authority and keep credentials out of durable execution records.
-paths: ["packages/worker/runtime/**", "packages/worker/control-store/**", "packages/worker/server/src/sandboxes/**", "packages/worker/server/src/managed/installed-*.ts", "packages/shared/protocol/src/operations/connections/**", "packages/shared/protocol/src/operations/credentials/**", "packages/shared/protocol/src/operations/execution-access/**", "packages/shared/protocol/src/operations/sandboxes/**", "packages/shared/sandbox-wire/src/**", "packages/worker/sandbox*/src/**", "packages/node/guest/src/executions/**", "packages/node/guest/src/managed-work/**"]
+name: 120-execution-access
+description: "Give tools only current environment authority and keep credentials out of durable execution records."
+governs: ["packages/worker/runtime/**", "packages/worker/control-store/**", "packages/worker/server/src/sandboxes/**", "packages/worker/server/src/managed/installed-*.ts", "packages/shared/protocol/src/operations/connections/**", "packages/shared/protocol/src/operations/credentials/**", "packages/shared/protocol/src/operations/execution-access/**", "packages/shared/protocol/src/operations/sandboxes/**", "packages/shared/sandbox-wire/src/**", "packages/worker/sandbox*/src/**", "packages/node/guest/src/executions/**", "packages/node/guest/src/managed-work/**"]
 ---
 
-## Rules
+# Execution access
+
+### Rules
 
 Keep one installed command grant per workspace, managed agent and authorized session creator. A workspace owner sets
 or revokes the grant. Record the actor, the target and the result without recording credential values. A renamed
@@ -58,7 +60,7 @@ responses do not release capacity. Release only after confirmed physical stop ma
 Retain the released reservation's sequence so delayed callbacks cannot revive it or release its replacement. Authenticate
 callbacks with the service credential, never a guest key.
 
-## Checks
+### Checks
 
 Exercise the packaged API and command path with current and revoked grants, a foreign workspace, a reused execution ID,
 and a lost response. Inspect emitted output and persisted records for fixture secrets. A new-notification refusal must
@@ -75,10 +77,14 @@ Extend the representative compute flow with a zero limit, concurrent mechs at a 
 restart. Failed checkpoint or stop retains its slot; confirmed release makes it available once. Exercise duplicate and
 delayed callbacks against a replacement reservation. Qualify application CLI authority at its owning service boundary.
 
-## Local adaptations
+### Local adaptations
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 
 No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
+
+## An installed command grant is scoped to its workspace, agent, and authorized session creator.
+
+Derived from this contract’s Rules and Local adaptations.

@@ -26,7 +26,9 @@ export const createEvalTarget = Effect.fn('createEvalTarget')(function* ({
   kind,
   artifactIdentity,
 }: CreateEvalTargetInput): Effect.fn.Return<EvalTarget, EvalAdapterFailed> {
-  yield* validateTargetOrigin({ origin, kind });
+  const runtimeOrigin = new URL(origin.href);
+
+  yield* validateTargetOrigin({ origin: runtimeOrigin, kind });
 
   const admittedWorkspaceId = yield* Schema.decodeUnknownEffect(WorkspaceId)(workspaceId).pipe(
     Effect.mapError(
@@ -39,19 +41,28 @@ export const createEvalTarget = Effect.fn('createEvalTarget')(function* ({
   const maxResponseBytes = Option.some(responseBytes);
 
   const operationCall: EvalTarget['call'] = (request) =>
-    call({ ...request, origin, timeout: REQUEST_TIMEOUT, userAgent: '@mechane/eval', maxResponseBytes });
+    call({ ...request, origin: runtimeOrigin, timeout: REQUEST_TIMEOUT, userAgent: '@mechane/eval', maxResponseBytes });
 
   const apiKey = Redacted.value(token);
   const timeout = Duration.toMillis(REQUEST_TIMEOUT);
   const workspaceHeader = managedWorkspaceId({ workspaceId: admittedWorkspaceId });
 
   const managed = new Anthropic({
-    baseURL: origin.origin,
+    baseURL: runtimeOrigin.origin,
     apiKey,
     defaultHeaders: { 'anthropic-workspace-id': workspaceHeader },
     timeout,
     maxRetries: 0,
   });
 
-  return { call: operationCall, access, kind, origin, artifactIdentity, managed };
+  return {
+    call: operationCall,
+    access,
+    kind,
+    get origin() {
+      return new URL(runtimeOrigin.href);
+    },
+    artifactIdentity,
+    managed,
+  };
 });

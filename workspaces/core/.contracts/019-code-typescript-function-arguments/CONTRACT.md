@@ -1,11 +1,12 @@
 ---
-name: code-typescript-function-arguments
-message: Give each owned TypeScript function that takes input one destructured object argument whose type carries its name, default there, pass callbacks as inline arrows, and keep external signatures.
-requires-tenet: 0.11.0
-paths: ["**/*.ts"]
+name: 019-code-typescript-function-arguments
+description: "Give each owned TypeScript function that takes input one destructured object argument whose type carries its name, default there, pass callbacks as inline arrows, and keep external signatures."
+governs: ["**/*.ts"]
 ---
 
-## Rules
+# Code typescript function arguments
+
+### Rules
 
 Give every owned function, method, and constructor that takes input a single object argument with named fields, even when it takes one input, such as `parse({ line })` instead of `parse(line)`.
 Never give an owned function a positional parameter, exported or private, a declaration or arrow, a helper, a type's function member, or a callback owned code defines and calls.
@@ -43,7 +44,7 @@ Allowed: `function clipText({ text, maxChars }: ClipTextInput)`, `function forma
 Violation: `function retryStep({ job }: RetryOptions)` names its argument type with another suffix, and `lines.flatMap(parseLine)` hands `parseLine` each line's index and the array.
 Allowed: `function retryStep({ job }: RetryStepInput)`, `function InvoiceRow({ invoice }: InvoiceRowProps)`, `lines.flatMap((line) => parseLine({ line }))`, and `target.addEventListener('message', (event) => recordMessage({ event }), { signal })`.
 
-## Checks
+### Checks
 
 Run the repository's lint from the repository root, and confirm it rejects `input.label ?? 'untitled'`, a destructured `label ?? 'untitled'`, an argument type `RetryOptions`, `lines.flatMap(parseLine)`, and `emitter.on('message', recordMessage)`.
 Read changed declarations and their call sites together, and confirm each call names its inputs and passes no imported or parameter-held function by name.
@@ -53,7 +54,7 @@ Run the type check for the owning package and for affected consumers after a sig
 For each default a change writes on a field of a field, such as `options.retry.mode ?? 'linear'`, is that field a domain value's data rather than a nested option?
 For each defaulted field a change adds, does no caller pass `null` for it, and does each caller that forwards it pass it on without repeating its default?
 
-## Local adaptations
+### Local adaptations
 
 ast-grep `object-arguments` rejects an owned function, method or assigned arrow function whose parameters are not one destructured object, and a function type or method signature whose parameters are not one of a named type.
 Signatures the runtime or a library defines keep their form: a Durable Object constructor, an `override`, the methods of the exported handler, and a callback a library calls.
@@ -71,3 +72,7 @@ arguments and contextually typed callbacks. Do not add an object-argument adapte
 No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
+
+## An owned operation uses named object arguments where required by its lane.
+
+Derived from this contract’s Rules and Local adaptations.

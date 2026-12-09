@@ -1,11 +1,12 @@
 ---
-name: code-typescript-input-immutability
-message: Never change a TypeScript function's input, sort in place, or use `delete`, and type arrays and tuples `readonly` except a local or private field its owner fills.
-requires-tenet: 0.11.0
-paths: ["**/*.ts"]
+name: 016-code-typescript-input-immutability
+description: "Never change a TypeScript function's input, sort in place, or use `delete`, and type arrays and tuples `readonly` except a local or private field its owner fills."
+governs: ["**/*.ts"]
 ---
 
-## Rules
+# Code typescript input immutability
+
+### Rules
 
 Never assign to a parameter, or to a property at any depth of an object that a parameter holds, such as `order.status = status` or `order.totals.net = net`.
 Never call a method that changes a collection a parameter holds at any depth, such as `push`, `splice`, `sort`, `reverse`, `set`, `add`, or `delete`, and never pass a parameter's value as the target of `Object.assign`.
@@ -45,7 +46,7 @@ Allowed: `function addLine({ order, line }: AddLineInput) { return { ...order, l
 Allowed: `type Order = { readonly lines: readonly Line[] }`, and `const ids: string[] = []` inside the function that fills and returns `ids`.
 Allowed: `const { secret, ...publicRecord } = record`, and `delete process.env.ORDER_API_URL` in a test that restores a variable absent before it.
 
-## Checks
+### Checks
 
 Run the lint from the repository root, and confirm it rejects `lines: Line[]`, a local `Array<Line>`, and `delete copy.secret`.
 From the package directory, run the package's type check.
@@ -55,7 +56,7 @@ For each array type and parameter property that the lint does not reach, such as
 For each copy a change passes to a dependency, does the dependency's declared type require a mutable array?
 For each environment variable a test changes or deletes, does the test restore its earlier value or absence one variable at a time, never by replacing the environment object?
 
-## Local adaptations
+### Local adaptations
 
 `console-data/src/collections.ts` owns two native TanStack collection writes: assigning a validated record to the
 draft supplied by `Collection.update`, and deleting a canonical row through `Collection.delete`. Each has one
@@ -87,3 +88,7 @@ The shipped assets stay unloaded because they combine those additions with the c
 - ast-grep `readonly-collections` (TD-06): enforced in phase D
 
 <!-- End of the generated block. -->
+
+## A function preserves its caller's inputs unless it is an authorized mutation owner.
+
+Derived from this contract’s Rules and Local adaptations.

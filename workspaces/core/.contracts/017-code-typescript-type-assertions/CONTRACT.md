@@ -1,11 +1,12 @@
 ---
-name: code-typescript-type-assertions
-message: Narrow values with checks the compiler follows, annotate declared types unless code reads inferred ones, and never write type or non-null assertions, type predicates, return-only type parameters, or `any`.
-requires-tenet: 0.11.0
-paths: ["**/*.ts"]
+name: 017-code-typescript-type-assertions
+description: "Narrow values with checks the compiler follows, annotate declared types unless code reads inferred ones, and never write type or non-null assertions, type predicates, return-only type parameters, or `any`."
+governs: ["**/*.ts"]
 ---
 
-## Rules
+# Code typescript type assertions
+
+### Rules
 
 Never write a type assertion, such as `value as Invoice` or `<Invoice>value`, a non-null assertion, such as `rows[0]!` or `invoices.get(id)!.total`, or the `any` type.
 Treat a value whose type is `any`, such as the result of `JSON.parse(body)` or an element of `value` after `Array.isArray(value)`, as `unknown`: never read its properties or call it, and never annotate, return, or pass it as a type other than `unknown`.
@@ -47,7 +48,7 @@ Allowed: `type Story = StoryObj<typeof meta>` after `const meta = { component: I
 Allowed: `layouts.compact` after `const layouts = { ... } as const satisfies Record<string, ColumnLayout>`.
 Allowed: `export default { fetch: handleRequest } as const satisfies ExportedHandler<Bindings>`, so code that imports it reads `fetch` as present, where `ExportedHandler` declares it optional.
 
-## Checks
+### Checks
 
 Run the repository's type-aware lint from the repository root, and confirm it rejects type assertions, non-null assertions, explicit `any`, and each use of an `any` value except as `unknown`.
 Confirm the same run rejects a type predicate, an assertion signature, and a type parameter that only a return type uses bare, such as `parseJson<Value>({ text }: ParseJsonInput): Value`.
@@ -57,7 +58,7 @@ For each assertion a change removes, does the replacement narrow the value, or d
 For each accessor a change adds that fails as a defect, did the same object write the record before any caller can read it?
 For each type argument a change passes to a dependency's function, does that function's type parameter appear in its arguments, or does the type argument only declare the result?
 
-## Local adaptations
+### Local adaptations
 
 The native container fixture in `packages/worker/sandbox/testing/native-container.ts` has one scoped assertion adapting
 an in-memory map to Cloudflare's generic storage get/put overloads. Production storage keeps the public SDK types.
@@ -106,3 +107,7 @@ Review checks each changed satisfies expression for a consumer of its inferred t
 - ast-grep `type-predicate` (TD-07): enforced
 
 <!-- End of the generated block. -->
+
+## A boundary validates an unknown value before consumers rely on its type.
+
+Derived from this contract’s Rules and Local adaptations.

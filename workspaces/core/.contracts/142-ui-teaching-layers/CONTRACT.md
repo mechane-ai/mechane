@@ -1,10 +1,13 @@
 ---
-name: ui-teaching-layers
-message: Teach from one lesson store, one clock and the plot kernel; authors describe states, never animations.
-paths: ["packages/browser/console-views/src/**","packages/browser/console/src/**"]
+name: 142-ui-teaching-layers
+description: "Teach from one lesson store, one clock and the plot kernel; authors describe states, never animations."
+governs: ["packages/browser/console-views/src/**","packages/browser/console/src/**"]
+kind: machine
 ---
 
-## Rules
+# UI teaching layers
+
+### Rules
 
 Keep a lesson's state in one store. `defineLesson` declares each parameter with its range, step and format, each
 derived value as a pure function of the values before it, and each beat with its states as plain data. Prose, controls,
@@ -53,7 +56,7 @@ motion: the application supplies a math typesetter as a function, and math witho
 
 Take every visible string that is not the author's content from one `labels` prop with plain English defaults.
 
-## Checks
+### Checks
 
 Render each part's stories in light and dark themes, at 320 pixels and with reduced motion.
 Step a scene between two states and confirm each object moves once, its wires stay attached, and reduced motion jumps.
@@ -62,7 +65,7 @@ Render one essay in all four views and compare the text of each beat.
 Search a changed file for `requestAnimationFrame`, `setInterval`, a color literal and an import of a family's
 internal file.
 
-## Local adaptations
+### Local adaptations
 
 `@mechane-ai/elements` teaching layers (`/lesson`, `/scene`, `/article`, `/mdx`) live in
 `mechane-ai/mechane-elements-factory` (`mechane-ai/elements`) and are consumed from npm. Upstream,
@@ -73,3 +76,7 @@ internal file.
 No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
+
+## A learning lesson has one state store.
+
+Derived from this contract’s Rules and Local adaptations.

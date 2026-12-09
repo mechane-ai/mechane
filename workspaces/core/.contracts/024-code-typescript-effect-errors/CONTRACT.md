@@ -1,11 +1,12 @@
 ---
-name: code-typescript-effect-errors
-message: Carry each TypeScript failure that a caller can act on as a tagged error in an Effect's error type, and every other failure as a tagged defect.
-requires-tenet: 0.11.0
-paths: ["**/*.ts"]
+name: 024-code-typescript-effect-errors
+description: "Carry each TypeScript failure that a caller can act on as a tagged error in an Effect's error type, and every other failure as a tagged defect."
+governs: ["**/*.ts"]
 ---
 
-## Rules
+# Code typescript effect errors
+
+### Rules
 
 Treat a failure as expected when any caller or user could act differently because of it, such as a requested record that does not exist or a dropped request.
 Treat every other failure as a defect, such as a record that the same object wrote now missing or corrupt, which means the code's own invariant broke.
@@ -48,7 +49,7 @@ Allowed: `return yield* new RefundRefused({ invoice, status })`, which the reque
 Allowed: `throw new InvoiceMissing({ invoice })` inside `Effect.gen` for a row that the same object wrote, and `return yield* new InvoiceNotFound({ invoice })` for a number a caller supplied.
 Allowed: `async function readInvoice(signal: Readonly<AbortSignal>): Promise<unknown> { const response = await fetch(INVOICE_URL, { signal }); return await response.json() }`, which `Effect.tryPromise({ catch: buildRequestDropped, try: readInvoice })` calls.
 
-## Checks
+### Checks
 
 Run the type check from each package root; an Effect's error type lists every tag it can fail with.
 Run the repository's lint with type information from the repository root, and confirm that it reports no type configuration error and rejects each form the lint rule names.
@@ -58,7 +59,7 @@ For each `Effect.ignore`, `Effect.option`, `Effect.orElseSucceed`, or catch-all 
 For each foreign call a change adds, is it wrapped once where it is called, with its failure mapped to a tagged class that keeps the cause?
 For each entry point a change adds, where is its one defect handler, and does the change run an Effect or catch a defect anywhere else?
 
-## Local adaptations
+### Local adaptations
 
 The CLI, shared domain client, and Effect-dialect programs keep the tagged error and entry-point rules above.
 The native SDK owners declared in `packages/node/rules/src/file-roles.ts` use Promise-returning APIs, rejected errors,
@@ -121,3 +122,7 @@ a throwing call; requiring a forwarding helper would hide the actual boundary wi
 - ast-grep `try-promise-shape` (EF-06): enforced in phase F3
 
 <!-- End of the generated block. -->
+
+## Expected failures remain explicit to callers that can act on them.
+
+Derived from this contract’s Rules and Local adaptations.

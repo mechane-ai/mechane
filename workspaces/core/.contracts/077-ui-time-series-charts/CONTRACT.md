@@ -1,10 +1,12 @@
 ---
-name: ui-time-series-charts
-paths: ["packages/browser/console-views/src/**/*.tsx", "packages/browser/console/src/**/*.tsx"]
-message: Render application-prepared series faithfully and give pointer, touch, and keyboard users the same inspected values.
+name: 077-ui-time-series-charts
+description: "Render application-prepared series faithfully and give pointer, touch, and keyboard users the same inspected values."
+governs: ["packages/browser/console-views/src/**/*.tsx", "packages/browser/console/src/**/*.tsx"]
 ---
 
-## Rules
+# UI time series charts
+
+### Rules
 
 Accept finite, strictly increasing timestamps in a declared unit and exactly one value per series per timestamp.
 Reject malformed series input instead of repairing it.
@@ -48,7 +50,7 @@ Pass each panel's report summary and metadata into the chart frame. When seriesV
 use the supplied series labels and tones once and keep those period values steady during daily inspection.
 Use SmallMultiplesPlaceholder with the same known panels, summary shape and height for an initial read.
 
-## Checks
+### Checks
 
 Render examples with a gap, irregular intervals, a single observation, a partial period, and no observations.
 Inspect one timestamp by pointer, touch, and keyboard, and confirm the displayed values equal the supplied values.
@@ -58,7 +60,7 @@ Inspect light and dark themes and a narrow layout with inspection details open.
 Compare AlignedReports and AlignedReportsLoading in the Cartesian catalog. Verify one visible date axis, matching
 panel geometry, independent value units, and one source-panel inspector with linked guides, including across a gap.
 
-## Local adaptations
+### Local adaptations
 
 This adoption governs time-series chart consumption here; the `@mechane-ai/elements/charts` implementation lives in
 `mechane-ai/mechane-elements-factory` (`mechane-ai/elements`). Contract 115 owns Waterfall intervals and contract 118 owns
@@ -99,3 +101,11 @@ The catalog build establishes compilation only. Test curation still governs reta
 No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
+
+## A time series has finite, strictly increasing timestamps and one value per series per timestamp.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## An unavailable observation stays unavailable in chart geometry.
+
+Derived from this contract’s Rules and Local adaptations.

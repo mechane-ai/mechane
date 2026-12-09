@@ -1,10 +1,12 @@
 ---
-name: browser-control
-message: Let the conversation's model operate an isolated browser through current observations and bounded, replay-aware actions.
-paths: ["packages/node/browser/**", "packages/node/guest/src/browser/**", "packages/node/guest/src/serve-guest.ts", "packages/shared/sandbox-wire/src/**", "packages/worker/runtime/src/tools/**", "packages/worker/sandbox/src/browser/**", "packages/worker/sandbox/src/machines/ready-interactive-machine.ts", "packages/worker/sandbox/src/sandbox-object.ts", "packages/worker/sandbox/src/service/**", "packages/worker/sandbox-store/src/browser/**", "packages/worker/sandbox-store/src/interactive-*.ts"]
+name: 128-browser-control
+description: "Let the conversation's model operate an isolated browser through current observations and bounded, replay-aware actions."
+governs: ["packages/node/browser/**", "packages/node/guest/src/browser/**", "packages/node/guest/src/serve-guest.ts", "packages/shared/sandbox-wire/src/**", "packages/worker/runtime/src/tools/**", "packages/worker/sandbox/src/browser/**", "packages/worker/sandbox/src/machines/ready-interactive-machine.ts", "packages/worker/sandbox/src/sandbox-object.ts", "packages/worker/sandbox/src/service/**", "packages/worker/sandbox-store/src/browser/**", "packages/worker/sandbox-store/src/interactive-*.ts"]
 ---
 
-## Rules
+# Browser control
+
+### Rules
 
 Run Chromium in the calling mech's sandbox, beside its checkout and development servers. Keep browser actions
 in that mech's selected model. The adapter executes the requested action and returns observations; it does not
@@ -53,7 +55,7 @@ Keep profiles, cookies, and browser authentication state outside the committed h
 Scope any private profile backup and restore to its originating sandbox. Forks inherit no browser login or
 active browser session. Do not treat browser content or model-supplied identity as execution authority.
 
-## Checks
+### Checks
 
 Review `node/browser/src` against `shared/sandbox-wire/src/browser` and the guest lifecycle. Exercise tab creation,
 observation, an observed-target click, typing, scrolling, keys, diagnostics, screenshots, and recording through the real
@@ -72,10 +74,30 @@ while its original guest, home, and managed process remain usable.
 Review profile paths, workspace archives, backup ownership, and fork copying for accidental authentication inheritance.
 Keep hosted network and Chromium-sandbox qualification distinct from host fixtures.
 
-## Local adaptations
+### Local adaptations
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 
 No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
+
+## Chromium runs in the calling mech's sandbox alongside its checkout and development servers.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## A browser action identity is recorded before dispatch and rejects changed inputs.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## Receipt recovery does not replay an interrupted browser action.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## A browser receipt comes from the machine assigned to the original action.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## Only opening a browser may allocate new compute.
+
+Derived from this contract’s Rules and Local adaptations.

@@ -1,10 +1,12 @@
 ---
-name: browser-evidence
-message: Preserve browser captures as private, authenticated artifacts with truthful provenance and explicit persistence outcomes.
-paths: ["packages/shared/records/src/evidence*.ts", "packages/shared/protocol/src/operations/evidence/**", "packages/shared/protocol/src/pages/*evidence*.ts", "packages/worker/sandbox-store/src/evidence/**", "packages/worker/sandbox/src/evidence/**", "packages/worker/sandbox/src/service/**", "packages/worker/runtime/src/tools/**", "packages/worker/runtime/src/operations/evidence.ts", "packages/worker/server/src/**", "packages/node/browser/src/browser-{artifacts,recording,provenance}.ts", "packages/node/browser/src/store/**", "packages/browser/console-data/src/**", "packages/browser/console-views/src/{evidence,trace}.tsx", "packages/browser/console/src/{console-route,navigation,router}.tsx", "packages/browser/console/src/screens/{evidence,run-evidence,trace}.tsx", "packages/browser/console/src/routes/*evidence*.tsx"]
+name: 129-browser-evidence
+description: "Preserve browser captures as private, authenticated artifacts with truthful provenance and explicit persistence outcomes."
+governs: ["packages/shared/records/src/evidence*.ts", "packages/shared/protocol/src/operations/evidence/**", "packages/shared/protocol/src/pages/*evidence*.ts", "packages/worker/sandbox-store/src/evidence/**", "packages/worker/sandbox/src/evidence/**", "packages/worker/sandbox/src/service/**", "packages/worker/runtime/src/tools/**", "packages/worker/runtime/src/operations/evidence.ts", "packages/worker/server/src/**", "packages/node/browser/src/browser-{artifacts,recording,provenance}.ts", "packages/node/browser/src/store/**", "packages/browser/console-data/src/**", "packages/browser/console-views/src/{evidence,trace}.tsx", "packages/browser/console/src/{console-route,navigation,router}.tsx", "packages/browser/console/src/screens/{evidence,run-evidence,trace}.tsx", "packages/browser/console/src/routes/*evidence*.tsx"]
 ---
 
-## Rules
+# Browser evidence
+
+### Rules
 
 Bind evidence to its workspace, mech, session, run, tool call, and capture identity in trusted runtime code. Record pending
 intent before capture. A repeated identity rejoins its existing outcome; it never silently captures a changed page.
@@ -50,7 +52,7 @@ links in PRs through ordinary authorized application operations. Provider-specif
 the application CLI, outside Mechane. Unavailable native attachments never authorize another credential or public
 disclosure implicitly. An explicitly approved provider copy has an independent access and revocation lifecycle.
 
-## Checks
+### Checks
 
 Review the domain evidence operations, authenticated Worker HTTP routes, and sandbox evidence store together.
 Through the actual API, verify saved media remains readable after machine replacement, failed saves are unavailable,
@@ -61,10 +63,14 @@ Exercise full, open-ended, suffix, and invalid video ranges. Follow a viewer lin
 provenance for an observed checkout and an unrelated URL. Confirm neither capture state nor a caller-provided label
 becomes a test-pass assertion. Live PR qualification checks that an authorized reviewer can open the saved link.
 
-## Local adaptations
+### Local adaptations
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 
 No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
+
+## Trusted runtime code binds each capture to its workspace, mech, session, run, and tool call.
+
+Derived from this contract’s Rules and Local adaptations.

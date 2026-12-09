@@ -1,10 +1,12 @@
 ---
-name: ui-react-typescript-component-apis
-paths: ["packages/browser/console/src/**","packages/browser/console-views/src/**"]
-message: Encode supported component use in public prop types so unsupported combinations fail to compile.
+name: 067-ui-react-typescript-component-apis
+description: "Encode supported component use in public prop types so unsupported combinations fail to compile."
+governs: ["packages/browser/console/src/**","packages/browser/console-views/src/**"]
 ---
 
-## Rules
+# UI react typescript component apis
+
+### Rules
 
 Treat each exported prop type as the component's supported surface, and make a combination that should not ship fail to compile.
 Model mutually exclusive modes, such as controlled and uncontrolled state, as a discriminated union of prop types.
@@ -24,13 +26,13 @@ Guard a consequential rejected combination with a compile-time assertion such as
 
 Elements notifications accept plain text and a labelled action through their own API. Keep implementation-library options private. Collection interaction inputs contain supplied values, callbacks and generic icon content.
 
-## Checks
+### Checks
 
 Run the TypeScript compiler over the component package and its consumers.
 Write the rejected combinations for a changed union, such as mixed controlled and uncontrolled props or a missing change callback, and confirm each fails to compile.
 Review exported prop types for third-party library types, data-layer types, and open `string` where a finite set applies.
 
-## Local adaptations
+### Local adaptations
 
 The public surface is the implemented component families exported by `@mechane-ai/elements` (owned in
 `mechane-ai/mechane-elements-factory` / `mechane-ai/elements` and consumed here from npm) and its declared subpaths.
@@ -62,3 +64,15 @@ with temporary compiler probes. Retain an assertion only for a consequential cov
 No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
+
+## A public component's prop type rejects unsupported combinations.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## Mechane-owned interactive controls accept either controlled or default inputs.
+
+Derived from this contract’s Rules and Local adaptations.
+
+## A controlled input requires a change callback except in a supported read-only mode.
+
+Derived from this contract’s Rules and Local adaptations.
