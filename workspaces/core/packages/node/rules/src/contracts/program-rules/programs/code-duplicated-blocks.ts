@@ -24,6 +24,7 @@ const VALUES = {
       'packages/shared/managed-protocol/upstream/compatibility-matrix.json',
       'packages/worker/runtime/src/managed/tools/worker-inputs.generated.json',
       'lint/baseline/**',
+      '**/*.stories.tsx',
       ...PARSER_COMPANIONS.map(({ path }) => path),
     ],
     minTokens: CLONE.cloneTokens,

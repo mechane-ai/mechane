@@ -19,7 +19,6 @@ import {
 } from '@mechane/checks-kernel';
 import type { Baseline, ChecksFailure, FileChange, Finding, Ratchet, Site, SiteCounts } from '@mechane/checks-kernel';
 import { heldNormalizers, normalizerSites } from '@mechane/normalizers';
-import { ownedSites } from '@mechane/owned-rules';
 import { Effect, Option, Record } from 'effect';
 import { join } from 'node:path';
 import { loweredCounts } from './lowered-counts.ts';
@@ -93,9 +92,8 @@ export const tightenBaselines = Effect.fn('tightenBaselines')(function* ({
   const pools = yield* declarationPools();
   const based = yield* baseBaselines({ base, ratchets, inherited });
   const linted = yield* lintSites({ paths: [], inherited });
-  const owned = yield* ownedSites({ sources });
   const normalized = yield* normalizerSites({ rules: heldNormalizers(), members, sources });
-  const sites = [...linted, ...owned, ...normalized];
+  const sites = [...linted, ...normalized];
 
   /** Tightens one ratchet's baseline against the merge base's. */
   const tightenRatchet: (ratchet: Ratchet) => Effect.Effect<ReadonlyArray<Finding>, ChecksFailure> = (ratchet) =>

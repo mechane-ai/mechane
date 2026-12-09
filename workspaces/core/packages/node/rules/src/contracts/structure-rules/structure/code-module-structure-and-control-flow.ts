@@ -26,16 +26,6 @@ export const codeModuleStructureAndControlFlow = {
   values: VALUES,
   rules: [
     {
-      ...OXLINT_DEFAULTS,
-      ...ADOPTED,
-      name: 'id-denylist',
-      maxSuppressions: 2,
-      exemptRoles: [FileRole.Browser, FileRole.NativeRuntime],
-      behavior: FixBehavior.BindingNames,
-      value: [Severity.Error, ...VALUES.deniedIdentifiers],
-      standard: 'NM-06',
-    },
-    {
       ...AST_GREP_DEFAULTS,
       ...ADOPTED,
       name: 'native-owned-name',
@@ -85,15 +75,6 @@ export const codeModuleStructureAndControlFlow = {
       status: RuleStatus.Enforced,
       phase: RolloutPhase.Fixers,
     },
-    {
-      ...OXLINT_DEFAULTS,
-      name: 'max-params',
-      maxSuppressions: 2,
-      value: [Severity.Error, { max: VALUES.functionParameters }],
-      standard: 'ST-25',
-      status: RuleStatus.Enforced,
-      phase: RolloutPhase.Proof,
-    },
     ...FUNCTION_FORM_RULES,
     {
       ...OXLINT_DEFAULTS,
@@ -121,16 +102,6 @@ export const codeModuleStructureAndControlFlow = {
       standard: 'EF-17',
       status: RuleStatus.Enforced,
       phase: RolloutPhase.Time,
-    },
-    {
-      ...AST_GREP_DEFAULTS,
-      name: 'date-constructor',
-      exemptRoles: [FileRole.NativeRuntime, FileRole.NativeCalendar],
-      standard: 'EF-17',
-      status: RuleStatus.Enforced,
-      phase: RolloutPhase.Time,
-      violation: ['const now = new Date();', 'const opened = new Date(openedAtMs);'],
-      allowed: ['const now = DateTime.nowUnsafe();'],
     },
   ],
 } as const satisfies ContractEnforcement;

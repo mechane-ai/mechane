@@ -1,9 +1,0 @@
-# Generated from @mechane/rules by `mise run fix`; change the registry, never this file.
-id: diagnostic-trailing-period
-valid:
-  - "const failure = { reason: 'the file is missing' };"
-  - "const reply = { message: 'The links are updated.' };"
-invalid:
-  - "const failure = { reason: 'the file is missing.' };"
-  - "new RequestError({ message: 'the file is missing.' });"
-  - "logger.error({ message: 'the file is missing.' });"

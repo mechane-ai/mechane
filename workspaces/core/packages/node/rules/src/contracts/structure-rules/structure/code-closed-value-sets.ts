@@ -1,20 +1,9 @@
-import { ADOPTED, AST_GREP_DEFAULTS, FileRole, InstalledAsset, RolloutPhase, RuleStatus } from '@mechane/rule-shapes';
+import { AST_GREP_DEFAULTS, FileRole, RolloutPhase, RuleStatus } from '@mechane/rule-shapes';
 import type { ContractEnforcement } from '@mechane/rule-shapes';
 import { Option } from 'effect';
 
-/** A rule of the ast-grep folder `code-closed-value-sets` ships, which names HTTP words by their sets (SC-12). */
-const AST_GREP_ASSET = {
-  ...AST_GREP_DEFAULTS,
-  asset: InstalledAsset.AstGrepRules,
-  standard: 'SC-12',
-  phase: RolloutPhase.DataShapes,
-} as const;
-
-/**
- * A copy of a rule of that folder for the test support package, whose folder the shipped rules' test patterns skip,
- * since SC-12 exempts no test code.
- */
-const TESTING_COPY = {
+/** A local copy of a contract-014 ast-grep rule, kept without loading retired rules from the asset folder. */
+const CLOSED_VALUE_COPY = {
   ...AST_GREP_DEFAULTS,
   standard: 'SC-12',
   status: RuleStatus.Enforced,
@@ -23,43 +12,44 @@ const TESTING_COPY = {
 
 /**
  * What enforces `code-closed-value-sets`: HTTP methods and status codes by their sets, in the test support package too,
- * members compared by name, and tagged unions built by their schema.
+ * fixed membership lists as sets, and tagged unions built by their schema.
  */
 export const codeClosedValueSets = {
   values: {},
   rules: [
     {
-      ...AST_GREP_ASSET,
+      ...CLOSED_VALUE_COPY,
       name: 'http-method-literals-typescript',
-      status: RuleStatus.Enforced,
+      derivedFrom: Option.some({
+        asset: 'assets/ast-grep/rules/http-method-literals-typescript.yml',
+        hash: 'blake3:3c7e614f3e9435da9b37525e0427a13aa981c98088800c2dfca7daf9ed30521d',
+      }),
       violation: ["const init = { method: 'POST' };", "const methods = ['GET', 'HEAD'];"],
       allowed: ['const init = { method: HttpMethod.Post };'],
     },
     {
-      ...AST_GREP_ASSET,
+      ...CLOSED_VALUE_COPY,
       name: 'http-status-literals-typescript',
-      status: RuleStatus.Enforced,
+      derivedFrom: Option.some({
+        asset: 'assets/ast-grep/rules/http-status-literals-typescript.yml',
+        hash: 'blake3:ed4e21fb25e6f843678bd53bc5fe489cfc2608a4befa2d3adbd1e60231147427',
+      }),
       violation: ['const answer = { status: 404 };'],
       allowed: ['const answer = { status: HttpStatusCode.NotFound };'],
     },
     {
-      ...AST_GREP_ASSET,
-      name: 'member-chains-typescript',
-      standard: '014',
-      status: RuleStatus.Enforced,
-      violation: ['const isEnded = state === State.Stopped || state === State.Failed;'],
-      allowed: ['const isEnded = ENDED_STATES.has(state);'],
-    },
-    {
-      ...AST_GREP_ASSET,
+      ...CLOSED_VALUE_COPY,
       name: 'membership-lists-typescript',
       standard: '014',
-      status: RuleStatus.Enforced,
+      derivedFrom: Option.some({
+        asset: 'assets/ast-grep/rules/membership-lists-typescript.yml',
+        hash: 'blake3:e6c333a36a7a55d99c97814c9dbc6bf799aebb5245dd13142f6d6c8261379f44',
+      }),
       violation: ['const isEnded = [State.Stopped, State.Failed].includes(state);'],
       allowed: ['const isEnded = ENDED_STATES.has(state);'],
     },
     {
-      ...TESTING_COPY,
+      ...CLOSED_VALUE_COPY,
       name: 'testing-http-method-literals',
       derivedFrom: Option.some({
         asset: 'assets/ast-grep/rules/http-method-literals-typescript.yml',
@@ -74,7 +64,7 @@ export const codeClosedValueSets = {
       allowed: ['const answer = await fetch(url, { method: HttpMethod.Post });', "const ref = 'HEAD';"],
     },
     {
-      ...TESTING_COPY,
+      ...CLOSED_VALUE_COPY,
       name: 'testing-http-status-literals',
       derivedFrom: Option.some({
         asset: 'assets/ast-grep/rules/http-status-literals-typescript.yml',
@@ -92,19 +82,6 @@ export const codeClosedValueSets = {
       phase: RolloutPhase.DataShapes,
       violation: ["type Answer = { readonly _tag: 'Settled' };", "const answer = { _tag: 'Settled', receipt };"],
       allowed: ['const answer = Answer.cases.Settled.make({ receipt });'],
-    },
-    {
-      ...AST_GREP_DEFAULTS,
-      ...ADOPTED,
-      name: 'literal-comparison',
-      exemptRoles: [FileRole.Browser, FileRole.NativeRuntime, FileRole.NativePresentation],
-      standard: 'TD-19',
-      violation: ["if (status === 'proposed') { stop(); }", "switch (status) { case 'proposed': stop(); }"],
-      allowed: [
-        'if (status === RuleStatus.Proposed) { stop(); }',
-        "if (typeof value === 'string') { stop(); }",
-        "if (text === '') { stop(); }",
-      ],
     },
     {
       ...AST_GREP_DEFAULTS,

@@ -1,38 +1,13 @@
-import {
-  ADOPTED,
-  AST_GREP_DEFAULTS,
-  OXLINT_DEFAULTS,
-  RolloutPhase,
-  RuleFix,
-  RuleStatus,
-  Severity,
-} from '@mechane/rule-shapes';
+import { AST_GREP_DEFAULTS, RolloutPhase, RuleStatus } from '@mechane/rule-shapes';
 import type { ContractEnforcement } from '@mechane/rule-shapes';
 
 /** The statements an `if` without `else` that ends a function may hold. */
 const VALUES = { trailingIfStatements: 2 } as const;
 
-/** What enforces `code-guard-clauses`: guards that leave early, in a function and in a generator. */
+/** What enforces `code-guard-clauses`: generator guards. */
 export const codeGuardClauses = {
   values: VALUES,
   rules: [
-    {
-      ...OXLINT_DEFAULTS,
-      ...ADOPTED,
-      name: 'no-else-return',
-      fix: RuleFix.Oxlint,
-      value: [Severity.Error, { allowElseIf: false }],
-      standard: 'EF-21',
-    },
-    { ...OXLINT_DEFAULTS, ...ADOPTED, name: 'no-lonely-if', value: Severity.Error, standard: 'EF-21' },
-    {
-      ...OXLINT_DEFAULTS,
-      ...ADOPTED,
-      name: 'no-negated-condition',
-      fix: RuleFix.Oxlint,
-      value: Severity.Error,
-      standard: 'EF-21',
-    },
     {
       ...AST_GREP_DEFAULTS,
       name: 'generator-guard',
@@ -92,14 +67,6 @@ export const codeGuardClauses = {
         "const write = Effect.fn('write')(function* () { print(); });",
         'const writeLine: WriteLine = ({ line }) => Effect.sync(() => print({ line })); const WRITERS: Writers = { line: writeLine };',
       ],
-    },
-    {
-      ...AST_GREP_DEFAULTS,
-      ...ADOPTED,
-      name: 'trailing-if',
-      standard: 'ST-26',
-      violation: ['function check() { if (isReady) { open(); read(); close(); } }'],
-      allowed: ['function check() { if (!isReady) { return; } open(); read(); close(); }'],
     },
   ],
 } as const satisfies ContractEnforcement;

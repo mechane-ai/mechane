@@ -34,6 +34,5 @@ The documents check of `mise -C workspaces/core run checks` counts both in each 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 
 Values: `sentenceWords` 30; `paragraphSentences` 5; `unbudgetedDocuments` `.config/runbook.md`.
-- owned check `documents` (CD-08): enforced
 
 <!-- End of the generated block. -->

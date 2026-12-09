@@ -58,7 +58,7 @@ export function sqliteStore() {
   const native: unknown = { sql, transactionSync };
 
   // Cloudflare's storage interface includes platform methods the SQLite fixture never calls.
-  // oxlint-disable-next-line typescript/consistent-type-assertions, typescript/no-unsafe-type-assertion -- CF SDK shape
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- CF SDK shape
   const storage = native as DurableObjectStorage;
 
   const store = openSandboxStore({ storage });

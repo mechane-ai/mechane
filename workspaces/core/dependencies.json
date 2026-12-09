@@ -391,24 +391,22 @@
     "confines": ["oxc-parser"]
   },
   "@mechane/normalizers": {
-    "owns": "The normalizers: the barrel, placement and blank-line rewrites, which declaration moves are feasible and where they land, and each normalizer's sites and settled changes",
+    "owns": "The barrel import normalizer, its sites, and its settled changes",
     "layer": 6,
     "lane": "node",
     "dialect": "effect",
     "kind": "library",
     "criterion": "reuse",
-    "consumers": ["@mechane/checks"],
-    "confines": ["oxc-parser"]
+    "consumers": ["@mechane/checks"]
   },
   "@mechane/owned-rules": {
-    "owns": "The owned rules and checks that no installed tool runs: the layout, the documents, the pins, the orphans, the source's comment width and patterns, and the one-value, doc-comment, span-name, logical-operator and banned-word sites",
+    "owns": "The owned checks that no installed tool runs: workflow trust checks, pins, and orphans",
     "layer": 6,
     "lane": "node",
     "dialect": "effect",
     "kind": "library",
     "criterion": "closure",
-    "consumers": ["@mechane/checks"],
-    "confines": ["oxc-parser"]
+    "consumers": ["@mechane/checks"]
   },
   "@mechane/locks": {
     "owns": "The wire and migration locks: each shipped name and schema step the source declares, held append-only, and the record forms; the only part of the checks that imports the product's packages",

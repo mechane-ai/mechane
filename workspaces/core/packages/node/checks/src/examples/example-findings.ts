@@ -1,6 +1,5 @@
 import type { ChecksFailure, Finding, Member } from '@mechane/checks-kernel';
 import { entryFiles } from '@mechane/normalizers';
-import { bannedPhrases } from '@mechane/owned-rules';
 import { RuleTool } from '@mechane/rule-shapes';
 import { REGISTERED_RULES } from '@mechane/rules';
 import { Effect, Record } from 'effect';
@@ -30,7 +29,7 @@ export const exampleFindings = Effect.fn('exampleFindings')(function* ({
   members,
   inherited,
 }: ExampleFindingsInput): Effect.fn.Return<ReadonlyArray<Finding>, ChecksFailure> {
-  const workspace = { members, entries: yield* entryFiles({ members }), phrases: yield* bannedPhrases() };
+  const workspace = { members, entries: yield* entryFiles({ members }) };
   const owned = REGISTERED_RULES.map(({ rule }) => rule).filter((rule) => rule.tool === RuleTool.Owned);
   const names: ReadonlySet<string> = new Set(owned.map(({ name }) => name));
   const rewrites = yield* rewriteMessages({ members });

@@ -20,8 +20,8 @@ import OXLINT_OPT_OUTS from './oxlint-opt-outs.json' with { type: 'json' };
 const VALUES = {
   oxlint: {
     plugins: ['typescript', 'unicorn', 'oxc', 'import', 'node', 'jsdoc', 'promise'],
-    categories: ['correctness', 'suspicious', 'pedantic', 'perf', 'style', 'restriction'],
-    options: { typeAware: true, reportUnusedDisableDirectives: Severity.Error },
+    categories: ['correctness', 'suspicious'],
+    options: { typeAware: false, reportUnusedDisableDirectives: Severity.Error },
     // Copied license text uses legal comments for bundler retention and contains no implementation code.
     ignorePatterns: [
       '**/dist/**',
@@ -31,6 +31,7 @@ const VALUES = {
       'lint/types/**',
       'licenses/*.js',
       'packages/browser/console/src/routeTree.gen.ts',
+      '**/*.stories.tsx',
     ],
     optOuts: OXLINT_OPT_OUTS,
   },

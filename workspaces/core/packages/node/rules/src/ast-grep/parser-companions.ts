@@ -15,13 +15,6 @@ export type ParserCompanion = {
 /** ast-grep needs a separate rule for each parser; each pair keeps one authored matcher. */
 export const PARSER_COMPANIONS: ReadonlyArray<ParserCompanion> = [
   {
-    source: posix.join(AST_GREP_RULES, 'boolean-names.yml'),
-    path: posix.join(AST_GREP_RULES, 'boolean-names-tsx.yml'),
-    language: 'Tsx',
-    files: ['packages/browser/**/*.tsx'],
-    utilities: ['boolean-prefix', 'native-boolean-name', 'keyboard-modifier-name', 'external-boolean-property'],
-  },
-  {
     source: posix.join(AST_GREP_RULES, 'ui-control-geometry.yml'),
     path: posix.join(AST_GREP_RULES, 'ui-control-geometry-typescript.yml'),
     language: 'TypeScript',

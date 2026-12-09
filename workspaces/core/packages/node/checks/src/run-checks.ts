@@ -14,7 +14,7 @@ import type { CheckInput, ChecksFailure, Finding, InputUnreadable, Member } from
 import { checkLocks } from '@mechane/locks';
 import type { ParsedSource } from '@mechane/modules';
 import { heldNormalizers, normalizerSites } from '@mechane/normalizers';
-import { checkDocuments, checkPins, checkSource, orphanFindings, ownedSites } from '@mechane/owned-rules';
+import { checkDocuments, checkPins, orphanFindings } from '@mechane/owned-rules';
 import { RuleTool } from '@mechane/rule-shapes';
 import { Effect, Option } from 'effect';
 import { distinctFindings } from './distinct-findings.ts';
@@ -69,21 +69,15 @@ const selectedExampleFindings = Effect.fn('selectedExampleFindings')(function* (
 /** Every owned check; each enforces declared values that no installed tool checks. */
 const CHECKS: ReadonlyArray<Check> = [checkBoundaries, checkDocuments, checkPins];
 
-/** The findings of the owned rules and of each normalizer not proposed, with each ratchet held to its baseline. */
+/** The findings of each normalizer not proposed, with each ratchet held to its baseline. */
 const ownedFindings = Effect.fn('ownedFindings')(function* ({
   members,
   sources,
 }: OwnedFindingsInput): Effect.fn.Return<ReadonlyArray<Finding>, InputUnreadable> {
-  const owned = yield* ownedSites({ sources });
   const normalized = yield* normalizerSites({ rules: heldNormalizers(), members, sources });
   const ratchets = ratchetRules().filter(({ tool }) => OWNED_RATCHET_TOOLS.has(tool));
 
-  return yield* heldFindings({
-    sites: [...owned, ...normalized],
-    ratchets,
-    proposed: proposedRules(),
-    scope: Option.none(),
-  });
+  return yield* heldFindings({ sites: normalized, ratchets, proposed: proposedRules(), scope: Option.none() });
 });
 
 /**
@@ -110,7 +104,7 @@ export const runChecks = Effect.fn('runChecks')(function* ({
   const raised = yield* raisedCounts({ ratchets, baseBranch, inherited });
   const strays = yield* strayBaselines({ ratchets });
   const examples = yield* selectedExampleFindings({ includeExamples, members, inherited });
-  const checked = [...groups.flat(), ...locks, ...orphanFindings({ members, files }), ...checkSource({ sources })];
+  const checked = [...groups.flat(), ...locks, ...orphanFindings({ members, files })];
 
   /** A check's finding, its message ended with its rule's standard. */
   const standardFinding: (finding: Finding) => Finding = (finding) => ({

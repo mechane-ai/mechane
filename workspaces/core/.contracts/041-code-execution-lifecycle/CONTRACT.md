@@ -85,7 +85,6 @@ through idempotent redelivery. This exception does not admit another worker sche
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 
 - oxlint `typescript/no-floating-promises` (041): enforced, `"error"`
-- oxlint `no-void` (041): enforced in phase D, `["error",{"allowAsStatement":true}]`
 - oxlint's restricted members (EF-06): enforced in phase F3: `Effect.promise`
 - oxlint's restricted members (EF-08): enforced in phase F3: `Effect.acquireUseRelease`, `Effect.addFinalizer`, `Effect.ensuring`, `Scope.make`
 - oxlint's restricted members (EF-08): enforced in phase F3: `Scope.provide`

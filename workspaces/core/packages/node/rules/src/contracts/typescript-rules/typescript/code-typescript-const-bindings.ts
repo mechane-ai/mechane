@@ -1,19 +1,7 @@
-import {
-  ADOPTED,
-  AST_GREP_DEFAULTS,
-  InstalledAsset,
-  OXLINT_DEFAULTS,
-  RolloutPhase,
-  RuleFix,
-  RuleStatus,
-  Severity,
-} from '@mechane/rule-shapes';
+import { ADOPTED, InstalledAsset, OXLINT_DEFAULTS, RuleFix, Severity } from '@mechane/rule-shapes';
 import type { ContractEnforcement } from '@mechane/rule-shapes';
 
-/**
- * What enforces `code-typescript-const-bindings`: `const`, one binding per declaration, each initialized where it is
- * declared, and a property read into a binding by destructuring.
- */
+/** What enforces `code-typescript-const-bindings`: `const`, no `var`, function style, and no `++`. */
 export const codeTypescriptConstBindings = {
   values: {},
   rules: [
@@ -41,33 +29,6 @@ export const codeTypescriptConstBindings = {
       fix: RuleFix.Oxlint,
       value: Severity.Error,
       standard: 'EF-22',
-    },
-    { ...OXLINT_DEFAULTS, ...ADOPTED, name: 'init-declarations', value: [Severity.Error, 'always'], standard: 'EF-22' },
-    {
-      ...OXLINT_DEFAULTS,
-      name: 'one-var',
-      fix: RuleFix.Oxlint,
-      value: [Severity.Error, 'never'],
-      standard: '015',
-      status: RuleStatus.Enforced,
-      phase: RolloutPhase.Fixers,
-    },
-    {
-      ...OXLINT_DEFAULTS,
-      name: 'prefer-destructuring',
-      fix: RuleFix.Oxlint,
-      value: [Severity.Error, { array: false }],
-      standard: '015',
-      status: RuleStatus.Enforced,
-      phase: RolloutPhase.Fixers,
-    },
-    {
-      ...AST_GREP_DEFAULTS,
-      ...ADOPTED,
-      name: 'let-empty-initializer',
-      standard: 'EF-22',
-      violation: ['let row = null;', 'let row = undefined;'],
-      allowed: ['let attempt = 0;'],
     },
   ],
 } as const satisfies ContractEnforcement;

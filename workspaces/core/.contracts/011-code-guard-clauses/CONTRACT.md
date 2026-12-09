@@ -40,12 +40,8 @@ A generator leaves by returning: ast-grep `generator-guard` rejects a yielded `E
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 
 Values: `trailingIfStatements` 2.
-- oxlint `no-else-return` (EF-21): enforced, `["error",{"allowElseIf":false}]`
-- oxlint `no-lonely-if` (EF-21): enforced, `"error"`
-- oxlint `no-negated-condition` (EF-21): enforced, `"error"`
 - ast-grep `generator-guard` (EF-04): enforced in phase F3
 - ast-grep `succeed-in-generator` (EF-04): enforced in phase F3
 - ast-grep `sync-in-generator` (EF-04): enforced in phase F3
-- ast-grep `trailing-if` (ST-26): enforced
 
 <!-- End of the generated block. -->

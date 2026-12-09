@@ -6,7 +6,6 @@ import type { NormalizerRule } from '@mechane/rule-shapes';
 import { gatedGlobs } from '@mechane/rules';
 import { Effect } from 'effect';
 import { barrelSites } from './barrels/barrel-sites.ts';
-import { blankLineSites } from './blank-lines/blank-line-sites.ts';
 
 /** One normalizer's rule, the entries the manifests export, every member's source roots, and every parsed file. */
 type RuleSitesInput = {
@@ -43,7 +42,5 @@ const bareSites = Effect.fn('bareSites')(function* ({
   switch (rule.name) {
     case Normalizer.Barrels:
       return yield* barrelSites({ sources, entries, scope });
-    case Normalizer.BlankLines:
-      return blankLineSites({ sources, scope });
   }
 });

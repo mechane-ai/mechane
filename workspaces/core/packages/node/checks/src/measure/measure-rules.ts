@@ -1,7 +1,6 @@
 import { astGrepSites, parsedSources, WORKSPACE_FOLDER, workspaceMembers } from '@mechane/checks-kernel';
 import type { ChecksFailure, Finding, InheritedInput } from '@mechane/checks-kernel';
 import { normalizerSites } from '@mechane/normalizers';
-import { ownedSites } from '@mechane/owned-rules';
 import { RuleStatus, RuleTool } from '@mechane/rule-shapes';
 import { CONTRACTS, oxlintSettings, REGISTERED_RULES } from '@mechane/rules';
 import type { OptOuts } from '@mechane/rules';
@@ -31,7 +30,6 @@ export const measureRules = Effect.fn('measureRules')(function* ({
   const members = yield* workspaceMembers();
   const scanned = yield* astGrepSites({ targets: [WORKSPACE_FOLDER], inherited });
   const sources = yield* parsedSources({ members });
-  const owned = yield* ownedSites({ sources });
 
   const normalized = yield* normalizerSites({
     rules: REGISTERED_RULES.map(({ rule }) => rule).filter((rule) => rule.tool === RuleTool.Normalizer),
@@ -39,7 +37,7 @@ export const measureRules = Effect.fn('measureRules')(function* ({
     sources,
   });
 
-  const sites = Map.groupBy([...scanned, ...owned, ...normalized], ({ rule }) => rule);
+  const sites = Map.groupBy([...scanned, ...normalized], ({ rule }) => rule);
   const totals = new Map([...sites].map(([rule, held]) => [rule, held.length]));
 
   const measurement = {

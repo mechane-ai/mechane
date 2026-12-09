@@ -5,17 +5,10 @@
     ".contracts/064-code-typescript-call-arguments/assets/oxlint/oxlintrc.json"
   ],
   "plugins": ["typescript", "unicorn", "oxc", "import", "node", "jsdoc", "promise"],
-  // Every rule of the six categories runs unless the opt-out list that ends `rules` turns it off;
-  // `mise -C workspaces/core run rules:measure` computes that list and finds each standard rule that measures zero.
-  "categories": {
-    "correctness": "error",
-    "suspicious": "error",
-    "pedantic": "error",
-    "perf": "error",
-    "style": "error",
-    "restriction": "error"
-  },
-  "options": { "typeAware": true, "reportUnusedDisableDirectives": "error" },
+  // Only correctness and suspicious categories run by default; type checking runs through tsc.
+  // Style, pedantic, perf, and restriction categories stay off under contract 010-verification-budget.
+  "categories": { "correctness": "error", "suspicious": "error" },
+  "options": { "typeAware": false, "reportUnusedDisableDirectives": "error" },
   "ignorePatterns": [
     "**/dist/**",
     "packages/worker/server/.output/**",
@@ -23,7 +16,8 @@
     "**/node_modules/**",
     "lint/types/**",
     "licenses/*.js",
-    "packages/browser/console/src/routeTree.gen.ts"
+    "packages/browser/console/src/routeTree.gen.ts",
+    "**/*.stories.tsx"
   ],
   "rules": {
     "import/no-unassigned-import": [
@@ -53,19 +47,6 @@
     "import/no-default-export": "error",
     "import/no-commonjs": "error",
     "import/unambiguous": "error",
-    "id-denylist": [
-      "error",
-      "common",
-      "data",
-      "endpoint",
-      "handler",
-      "helpers",
-      "info",
-      "item",
-      "manager",
-      "misc",
-      "script"
-    ],
     "typescript/strict-boolean-expressions": [
       "error",
       {
@@ -80,17 +61,12 @@
       }
     ],
     "typescript/no-unnecessary-condition": ["error", { "allowConstantLoopConditions": "only-allowed-literals" }],
-    "max-params": ["error", { "max": 3 }],
     "no-use-before-define": [
       "error",
       { "functions": false, "classes": true, "variables": false, "typedefs": false, "ignoreTypeReferences": true }
     ],
     "new-cap": ["error", { "capIsNew": false }],
     "no-bitwise": "error",
-    "no-else-return": ["error", { "allowElseIf": false }],
-    "no-lonely-if": "error",
-    "no-negated-condition": "error",
-    "no-ternary": "error",
     "typescript/switch-exhaustiveness-check": [
       "error",
       {
@@ -102,9 +78,6 @@
     "unicorn/switch-case-braces": ["error", "avoid"],
     "no-var": "error",
     "prefer-const": "error",
-    "init-declarations": ["error", "always"],
-    "one-var": ["error", "never"],
-    "prefer-destructuring": ["error", { "array": false }],
     "no-param-reassign": ["error", { "props": true }],
     "unicorn/no-array-sort": ["error", { "allowExpressionStatement": false }],
     "unicorn/no-array-reverse": ["error", { "allowExpressionStatement": false }],
@@ -124,8 +97,6 @@
     "typescript/consistent-type-imports": ["error", { "prefer": "type-imports", "fixStyle": "separate-type-imports" }],
     "import/consistent-type-specifier-style": ["error", "prefer-top-level"],
     "import/no-duplicates": "error",
-    // oxfmt sorts the import statements, and this rule sorts the names inside each one.
-    "sort-imports": ["error", { "ignoreDeclarationSort": true, "ignoreCase": true }],
     "typescript/method-signature-style": ["error", "property"],
     "typescript/no-namespace": ["error", { "allowDeclarations": true }],
     "class-methods-use-this": "error",
@@ -200,16 +171,12 @@
     "no-throw-literal": "error",
     "preserve-caught-error": "error",
     "unicorn/throw-new-error": "off",
-    // A type parameter of one capital letter, such as `O extends Operation`, is a name the naming rules allow.
-    "id-length": ["error", { "min": 2, "exceptions": ["_"], "checkGeneric": false }],
     // Effect names the discriminant of every tagged value `_tag`.
     "no-underscore-dangle": ["error", { "allow": ["_tag"] }],
-    "no-warning-comments": ["error", { "terms": ["todo", "fixme", "xxx", "hack"], "location": "anywhere" }],
     "jsdoc/no-blank-blocks": "error",
     "unicorn/no-abusive-eslint-disable": "error",
     "node/no-process-env": "error",
     "typescript/no-floating-promises": "error",
-    "no-void": ["error", { "allowAsStatement": true }],
     "typescript/promise-function-async": ["error", { "checkArrowFunctions": false }],
     "typescript/return-await": ["error", "always"],
     "promise/avoid-new": "error",
@@ -220,7 +187,6 @@
     "unicorn/no-useless-undefined": ["error", { "checkArguments": false, "checkArrowFunctionBody": false }],
     "typescript/no-deprecated": "error",
     "unicorn/require-post-message-target-origin": "error",
-    "oxc/no-optional-chaining": "error",
     "no-restricted-imports": [
       "error",
       {
@@ -766,18 +732,7 @@
       "rules": {
         "react/no-array-index-key": "error",
         "react/rules-of-hooks": "error",
-        "react/set-state-in-effect": "error",
-        "id-length": ["error", { "min": 2, "exceptions": ["_"], "checkGeneric": false, "properties": "never" }]
-      }
-    },
-    {
-      "files": ["packages/browser/elements/packages/charts/**/*.{ts,tsx}"],
-      "excludeFiles": [],
-      "rules": {
-        "id-length": [
-          "error",
-          { "min": 2, "exceptions": ["_", "x", "y"], "checkGeneric": false, "properties": "never" }
-        ]
+        "react/set-state-in-effect": "error"
       }
     },
     {
@@ -796,11 +751,8 @@
       "excludeFiles": [],
       "rules": {
         "import/no-namespace": "off",
-        "id-denylist": "off",
-        "no-ternary": "off",
         "typescript/explicit-function-return-type": "off",
-        "typescript/explicit-module-boundary-types": "off",
-        "oxc/no-optional-chaining": "off"
+        "typescript/explicit-module-boundary-types": "off"
       }
     },
     {
@@ -817,21 +769,15 @@
       ],
       "excludeFiles": [],
       "rules": {
-        "id-denylist": "off",
         "typescript/explicit-function-return-type": "off",
         "typescript/explicit-module-boundary-types": "off",
-        "promise/avoid-new": "off",
-        "oxc/no-optional-chaining": "off"
+        "promise/avoid-new": "off"
       }
     },
     {
       "files": ["packages/shared/presentation/src/**"],
       "excludeFiles": [],
-      "rules": {
-        "typescript/explicit-function-return-type": "off",
-        "typescript/explicit-module-boundary-types": "off",
-        "oxc/no-optional-chaining": "off"
-      }
+      "rules": { "typescript/explicit-function-return-type": "off", "typescript/explicit-module-boundary-types": "off" }
     },
     {
       "files": ["packages/node/stack/src/run-stack-program.ts"],

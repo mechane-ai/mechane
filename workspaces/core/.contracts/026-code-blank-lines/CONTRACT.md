@@ -62,6 +62,6 @@ This replaces "Where the repository's lint can load the configuration in this co
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 
-- normalizer `blank-lines` (EF-24): enforced in phase D
+No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->

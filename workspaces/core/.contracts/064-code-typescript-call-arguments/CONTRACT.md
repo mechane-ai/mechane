@@ -70,6 +70,5 @@ contract 111. A temporary binding should clarify ownership or an operation, not 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 
 - asset `assets/oxlint/oxlintrc.json` `unicorn/no-await-expression-member` (064): enforced in phase D, `"error"`
-- ast-grep `nested-call` (064): a ratchet until phase F3
 
 <!-- End of the generated block. -->

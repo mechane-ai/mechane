@@ -136,11 +136,7 @@ global state, unchecked `any`, unsafe type assertions, swallowed failures, and d
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 
-- ast-grep `iife-form` (SC-01): enforced in phase F3
-- ast-grep `dense-loop` (SC-08): enforced in phase F3
-- ast-grep `loop-accumulation` (SC-08): enforced in phase F3
 - ast-grep `untyped-failure` (SC-09): enforced in phase F2
-- ast-grep `unit-number` (SC-11): enforced in phase F5
 - ast-grep `http-literal` (SC-12): enforced in phase F2
 
 <!-- End of the generated block. -->

@@ -65,9 +65,5 @@ The shipped let-reassignments asset stays unloaded while the reassignment review
 - asset `assets/oxlint/oxlintrc.json` `no-plusplus` (015): enforced, `["error",{"allowForLoopAfterthoughts":false}]`
 - oxlint `no-var` (EF-22): enforced, `"error"`
 - oxlint `prefer-const` (EF-22): enforced, `"error"`
-- oxlint `init-declarations` (EF-22): enforced, `["error","always"]`
-- oxlint `one-var` (015): enforced in phase D, `["error","never"]`
-- oxlint `prefer-destructuring` (015): enforced in phase D, `["error",{"array":false}]`
-- ast-grep `let-empty-initializer` (EF-22): enforced
 
 <!-- End of the generated block. -->

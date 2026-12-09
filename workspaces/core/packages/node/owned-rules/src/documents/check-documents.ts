@@ -1,9 +1,8 @@
 import { FACTORY_FOLDER, listFiles, readText, WORKSPACE_FOLDER } from '@mechane/checks-kernel';
 import type { Finding, InputUnreadable, ReadInput, TextFile } from '@mechane/checks-kernel';
-import { Array, Effect, Record } from 'effect';
+import { Array, Effect } from 'effect';
 import { join, relative, resolve } from 'node:path';
-import { AUTOMATION_FILE, DOCUMENT_WORDS, UNBUDGETED_DOCUMENTS } from './constants.ts';
-import { documentFindings } from './document-findings.ts';
+import { AUTOMATION_FILE } from './constants.ts';
 import { workflowFindings } from './workflow-findings.ts';
 
 const AUTOMATION_EXTENSIONS = ['.yml', '.yaml'] as const;
@@ -17,17 +16,11 @@ const readDocument = Effect.fn('readDocument')(function* ({
   return { path, text };
 });
 
-/**
- * Checks the factory's documents against their budgets and prose limits, the unbudgeted ones against their prose limits
- * alone, and its automation's pinned steps and permissions.
- */
+/** Checks the factory's GitHub workflows and local actions for pinned steps, permissions, and manual triggers. */
 export const checkDocuments = Effect.fn('checkDocuments')(function* (): Effect.fn.Return<
   ReadonlyArray<Finding>,
   InputUnreadable
 > {
-  const paths = [...Record.keys(DOCUMENT_WORDS), ...UNBUDGETED_DOCUMENTS];
-  const documents = yield* Effect.forEach(paths, (path) => readDocument({ path }), { concurrency: 1 });
-
   const automationFolder = join(FACTORY_FOLDER, '.github');
 
   const folder = relative(WORKSPACE_FOLDER, automationFolder);
@@ -47,5 +40,5 @@ export const checkDocuments = Effect.fn('checkDocuments')(function* (): Effect.f
   const workflowPaths = automationPaths.filter((path) => AUTOMATION_FILE.test(path));
   const workflows = yield* Effect.forEach(workflowPaths, (path) => readDocument({ path }), { concurrency: 1 });
 
-  return [...documentFindings({ files: documents }), ...workflows.flatMap((file) => workflowFindings(file))];
+  return workflows.flatMap((file) => workflowFindings(file));
 });

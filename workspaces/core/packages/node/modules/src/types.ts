@@ -1,12 +1,9 @@
 import type { Option } from 'effect';
-import type { Directive, ModuleDeclaration, ParseResult, Statement } from 'oxc-parser';
+import type { ParseResult } from 'oxc-parser';
 import type { StatementKind } from './constants.ts';
 
 /** One TypeScript file of a source root, read whole and parsed once: its path, its text and oxc's parse of it. */
 export type ParsedSource = { readonly path: string; readonly text: string; readonly parsed: ParseResult };
-
-/** A statement of a block, a program, a switch case or a namespace, as the parser gives it. */
-export type ListedStatement = Statement | Directive | ModuleDeclaration;
 
 /** One name a statement takes from its module, and the name it binds or exports, which may differ. */
 export type ModuleName = { readonly imported: string; readonly local: string };

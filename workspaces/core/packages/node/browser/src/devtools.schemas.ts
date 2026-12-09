@@ -81,7 +81,6 @@ const AccessibleValue = Schema.StructWithRest(
 const AccessibleNode = Schema.StructWithRest(
   Schema.Struct({
     // Chromium CDP owns this field; the AX-tree adapter reads it as isIgnored.
-    // ast-grep-ignore: boolean-names
     ignored: Schema.Boolean,
     role: Schema.optionalKey(AccessibleValue),
     name: Schema.optionalKey(AccessibleValue),

@@ -30,14 +30,6 @@ export const codeExecutionLifecycle = {
   rules: [
     { ...OXLINT_DEFAULTS, ...ADOPTED, name: 'typescript/no-floating-promises', value: Severity.Error, standard: '041' },
     {
-      ...OXLINT_DEFAULTS,
-      name: 'no-void',
-      value: [Severity.Error, { allowAsStatement: true }],
-      standard: '041',
-      status: RuleStatus.Enforced,
-      phase: RolloutPhase.Fixers,
-    },
-    {
       ...SWEPT_IN_DIALECT,
       message: 'Wrap one call with `Effect.tryPromise`, such as `Effect.tryPromise({ try: () => fetch(url), catch })`',
       properties: { Effect: ['promise'] },

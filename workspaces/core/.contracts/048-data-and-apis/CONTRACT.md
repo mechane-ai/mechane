@@ -58,11 +58,8 @@ it is not a member-domain record.
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 
-- ast-grep `no-optional-property` (TD-18): enforced in phase D
 - oxlint `unicorn/no-useless-undefined` (TD-18): enforced in phase D, `["error",{"checkArguments":false,"checkArrowFunctionBody":false}]`
 - ast-grep `nullable-type` (TD-18): enforced in phase F2
-- ast-grep `nullish-comparison` (TD-18): enforced in phase F2
-- ast-grep `nullish-operator` (TD-18): enforced in phase F2
 - ast-grep `store-boolean-answer` (TD-17): enforced in phase F2
 
 <!-- End of the generated block. -->

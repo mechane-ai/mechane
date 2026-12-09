@@ -15,16 +15,6 @@ export const dataAndApis = {
   values: {},
   rules: [
     {
-      ...AST_GREP_DEFAULTS,
-      name: 'no-optional-property',
-      exemptRoles: [FileRole.Browser, FileRole.NativeRuntime, FileRole.NativePresentation],
-      standard: 'TD-18',
-      status: RuleStatus.Enforced,
-      phase: RolloutPhase.Fixers,
-      violation: ['type Mech = { readonly name?: string };'],
-      allowed: ['type Mech = { readonly name: Option.Option<string> };'],
-    },
-    {
       ...OXLINT_DEFAULTS,
       name: 'unicorn/no-useless-undefined',
       fix: RuleFix.Oxlint,
@@ -48,26 +38,6 @@ export const dataAndApis = {
         'type Row = { readonly endedAt: Option.Option<number> };',
         'type Rows = ReadonlyMap<string, undefined>;',
       ],
-    },
-    {
-      ...AST_GREP_DEFAULTS,
-      name: 'nullish-comparison',
-      exemptRoles: [FileRole.Browser, FileRole.NativeRuntime, FileRole.NativePresentation],
-      standard: 'TD-18',
-      status: RuleStatus.Enforced,
-      phase: RolloutPhase.DataShapes,
-      violation: ['if (value === null) { stop(); }', 'if (value !== undefined) { stop(); }'],
-      allowed: ['if (Option.isNone(Option.fromNullishOr(value))) { stop(); }'],
-    },
-    {
-      ...AST_GREP_DEFAULTS,
-      name: 'nullish-operator',
-      exemptRoles: [FileRole.Browser, FileRole.NativeRuntime, FileRole.NativePresentation],
-      standard: 'TD-18',
-      status: RuleStatus.Enforced,
-      phase: RolloutPhase.DataShapes,
-      violation: ['const name = value ?? fallback;', 'const name = row?.name;'],
-      allowed: ['const name = Option.getOrElse(Option.fromNullishOr(value), () => fallback);'],
     },
     {
       ...AST_GREP_DEFAULTS,

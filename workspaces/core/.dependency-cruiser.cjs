@@ -1278,7 +1278,7 @@ module.exports = {
       severity: 'error',
       from: {
         pathNot:
-          '^(?:packages/browser/elements/packages|packages/browser/elements/recipes|packages/browser/elements/templates|packages/browser/elements/src|packages/browser/elements/bin|packages/browser/elements/scripts|packages/browser/elements/tests|packages/browser/elements/[.]storybook|packages/browser/elements/vite[.]config[.]ts|packages/node/checks-kernel/src|packages/node/locks/src|packages/node/modules/src|packages/node/normalizers/src|packages/node/owned-rules/src)/',
+          '^(?:packages/browser/elements/packages|packages/browser/elements/recipes|packages/browser/elements/templates|packages/browser/elements/src|packages/browser/elements/bin|packages/browser/elements/scripts|packages/browser/elements/tests|packages/browser/elements/[.]storybook|packages/browser/elements/vite[.]config[.]ts|packages/node/checks-kernel/src|packages/node/locks/src|packages/node/modules/src)/',
       },
       to: { path: '/node_modules/oxc-parser/' },
     },

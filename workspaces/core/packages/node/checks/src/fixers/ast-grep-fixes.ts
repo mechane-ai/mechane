@@ -37,7 +37,17 @@ export const astGrepFixes = Effect.fn('astGrepFixes')(function* ({
 
   yield* finishedTool({
     command: AST_GREP,
-    args: ['scan', '-c', configuration, '-U', '--filter', filter, ...excluded.map(excludedFlag), ...targets],
+    args: [
+      'scan',
+      '-c',
+      configuration,
+      '-U',
+      '--filter',
+      filter,
+      '--globs=!**/*.stories.tsx',
+      ...excluded.map(excludedFlag),
+      ...targets,
+    ],
     inherited,
   });
 });

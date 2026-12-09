@@ -1,10 +1,7 @@
 export { TYPESCRIPT_EXTENSION, ENTRY_FILE, PROGRAM_FILE, NodeType, StatementKind } from './constants.ts';
 export { lineAt } from './line-at.ts';
-export { statementLists } from './statement-lists.ts';
-export { attachedStart } from './units/attached-start.ts';
 export type {
   ParsedSource,
-  ListedStatement,
   NormalizerScope,
   AddedStatement,
   DroppedName,
@@ -12,7 +9,6 @@ export type {
   ModuleStatement,
   ModuleName,
   Origin,
-  TextEdit,
 } from './types.ts';
 export { inScope } from './in-scope.ts';
 export { exportTable } from './statements/export-table.ts';

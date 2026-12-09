@@ -1,4 +1,3 @@
-import { ADOPTED, FixBehavior, OWNED_DEFAULTS } from '@mechane/rule-shapes';
 import type { ContractEnforcement } from '@mechane/rule-shapes';
 
 /**
@@ -7,18 +6,5 @@ import type { ContractEnforcement } from '@mechane/rule-shapes';
  */
 const VALUES = { sentenceWords: 30, paragraphSentences: 5, unbudgetedDocuments: ['.config/runbook.md'] } as const;
 
-/** What enforces `docs-prose-style`. */
-export const docsProseStyle = {
-  values: VALUES,
-  rules: [
-    {
-      ...OWNED_DEFAULTS,
-      name: 'documents',
-      behavior: FixBehavior.TypeOnly,
-      standard: 'CD-08',
-      violation: [{ 'AGENTS.md': `# Agents\n\n${'Run the check '.repeat(VALUES.sentenceWords)}push.\n` }],
-      allowed: [{ 'AGENTS.md': '# Agents\n\nRun the check before each commit.\n' }],
-      ...ADOPTED,
-    },
-  ],
-} as const satisfies ContractEnforcement;
+/** Prose style is reviewed rather than enforced via micro-style sentence counters. */
+export const docsProseStyle = { values: VALUES, rules: [] } as const satisfies ContractEnforcement;

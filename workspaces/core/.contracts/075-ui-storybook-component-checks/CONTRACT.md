@@ -54,9 +54,16 @@ A primary interaction alone does not justify an assertion. Do not add play funct
 catalog default. A future retained play must be selected explicitly.
 
 The repository keeps its one runtime smoke suite, no unit suite, and no mocks of Mechane product code.
+For automated UI checks, static AST grammar (`mechane-elements-check`) and synchronous JSDOM verification
+(`verifyMechaneDocument`) are the default local and CI gates under
+[010-verification-budget](../../../.contracts/010-verification-budget/CONTRACT.md). Playwright and Chromium checks
+are strictly optional and manual/release-only, and require justifying why AST and JSDOM verification cannot catch the
+target regression.
 Storybook's accessibility addon supports inspection without making every story a test.
 The root test-curation and assertion-integrity contracts govern any retained interaction assertion.
 The Storybook build proves catalog composition and compilation, not browser focus, authorization, or actual requests.
+Storybook stories (`**/*.stories.tsx`) remain type-checked by `tsc` and formatted by `oxfmt`, and are excluded from
+`oxlint`, `ast-grep`, and `jscpd`.
 
 Review shared layout changes in the affected application page families as well as isolated component stories.
 Use realistic long titles, unbroken paths, multiline output, missing values, and empty or single-record collections.

@@ -85,8 +85,6 @@ includes absence. This replaces the Effect Option-only form in that role; it doe
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 
 Values: `logicalOperators` 2.
-- oxlint `no-ternary` (EF-21): enforced, `"error"`
 - ast-grep `logical-conditional` (EF-21): enforced
-- owned check `logical-operators` (012): enforced in phase F3
 
 <!-- End of the generated block. -->

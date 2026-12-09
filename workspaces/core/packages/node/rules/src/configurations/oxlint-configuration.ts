@@ -15,8 +15,8 @@ import type { ConfigurationNote } from './types.ts';
 /** The comments of `.oxlintrc.json`: why the categories run whole, and the headings of the opt-out list. */
 const OxlintNote = {
   Categories: [
-    'Every rule of the six categories runs unless the opt-out list that ends `rules` turns it off;',
-    '`mise -C workspaces/core run rules:measure` computes that list and finds each standard rule that measures zero.',
+    'Only correctness and suspicious categories run by default; type checking runs through tsc.',
+    'Style, pedantic, perf, and restriction categories stay off under contract 010-verification-budget.',
   ],
   Pending:
     'Off while the tree has findings; `mise -C workspaces/core run rules:measure` lists them, and a sweep turns one on.',

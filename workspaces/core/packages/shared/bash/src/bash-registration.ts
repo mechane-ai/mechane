@@ -8,7 +8,6 @@ type ShellExecute = ExecutionEnv['exec'];
 
 type CreateBashRegistrationInput = {
   readonly cwd: string;
-  // oxlint-disable-next-line max-params -- Pi shell execution gains the invocation-bound native tool API.
   readonly execute: (
     command: Parameters<ShellExecute>[0],
     options: Parameters<ShellExecute>[1],

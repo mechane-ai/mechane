@@ -11,13 +11,12 @@ description = "Install the locked packages"
 run = "pnpm install --frozen-lockfile"
 
 [tasks.check]
-description = "Run every product check: types, lint, dead code, copies, owned checks with the boundaries, builds and the smoke; once all pass, record the fingerprint as the last green one"
+description = "Run every product check: types, lint, dead code, owned checks with the boundaries, builds and the smoke; once all pass, record the fingerprint as the last green one"
 depends = [
   "format:check",
   "typecheck",
   "lint",
   "knip",
-  "duplicates",
   "checks",
   "fingerprint",
   "rules:check",
@@ -31,6 +30,46 @@ depends = [
 ]
 run = "node packages/node/checks/src/main.ts record"
 
+[tasks."check:ui"]
+description = "Fast local UI inner-loop check (<= 5s): format, browser types, AST oxlint, mechane-elements-check, and Elements tests"
+run = """
+set -eu
+if [ ! -f packages/browser/console/src/routeTree.gen.ts ]; then
+  mise run routes:generate
+fi
+oxfmt --check packages/browser & p1=$!
+tsc -p tsconfig.browser.json --incremental --tsBuildInfoFile node_modules/.cache/tsc/browser.tsbuildinfo & p2=$!
+oxlint -c .oxlintrc.json packages/browser & p3=$!
+node --input-type=module -e "import { runCheckCli } from './packages/browser/elements/bin/mechane-elements-check.mjs'; const r = runCheckCli(); process.stdout.write(r.output); if (!r.ok) process.exit(1);" -- packages/browser/elements/recipes & p4=$!
+node --test packages/browser/elements/tests/*.test.ts & p5=$!
+status=0
+for pid in $p1 $p2 $p3 $p4 $p5; do
+  wait "$pid" || status=1
+done
+exit "$status"
+"""
+
+[tasks."check:quick"]
+description = "Fast local inner-loop check (<= 5s): format, incremental types, AST oxlint, and security/boundary ast-grep"
+run = """
+set -eu
+if [ ! -f packages/browser/console/src/routeTree.gen.ts ]; then
+  mise run routes:generate
+fi
+oxfmt --check . & p1=$!
+tsc -p tsconfig.shared.json --incremental --tsBuildInfoFile node_modules/.cache/tsc/shared.tsbuildinfo & p2=$!
+tsc -p tsconfig.worker.json --incremental --tsBuildInfoFile node_modules/.cache/tsc/worker.tsbuildinfo & p3=$!
+tsc -p tsconfig.node.json --incremental --tsBuildInfoFile node_modules/.cache/tsc/node.tsbuildinfo & p4=$!
+tsc -p tsconfig.browser.json --incremental --tsBuildInfoFile node_modules/.cache/tsc/browser.tsbuildinfo & p5=$!
+oxlint -c .oxlintrc.json & p6=$!
+ast-grep scan -c sgconfig.yml --error=unused-suppression --no-ignore hidden --globs='!**/*.stories.tsx' & p7=$!
+status=0
+for pid in $p1 $p2 $p3 $p4 $p5 $p6 $p7; do
+  wait "$pid" || status=1
+done
+exit "$status"
+"""
+
 # Successful target receipts are reusable independently of a complete release qualification.
 [tasks."check:fast"]
 description = "Check changed source and run only targets without matching successful input receipts"
@@ -39,9 +78,8 @@ depends = [
   "lint:changed",
   "typecheck:incremental",
   "knip",
-  "duplicates",
   "checks",
-  "rules:check",
+  "rules:check:affected",
   "reference:check",
 ]
 run = "node packages/node/checks/src/main.ts run-affected"
@@ -53,22 +91,21 @@ depends = [
   "typecheck",
   "lint",
   "knip",
-  "duplicates",
   "checks",
-  "rules:check",
+  "rules:check:affected",
   "reference:check",
   "sandbox:native:check",
   "server:native:check",
 ]
 
 [tasks."check:source"]
-description = "Run source checks and type-aware lint on changed files and their importers"
+description = "Run source checks and lint on changed files and their importers"
 depends = [
   "format:check",
   "typecheck",
   "lint:affected",
   "checks",
-  "rules:check",
+  "rules:check:affected",
   "reference:check",
   "sandbox:native:check",
   "server:native:check",
@@ -76,7 +113,7 @@ depends = [
 
 [tasks."check:browser"]
 description = "Check browser source and its importer closure without building the runtime"
-depends = ["format:check", "typecheck:browser", "lint:browser", "checks:browser", "rules:check"]
+depends = ["format:check", "typecheck:browser", "lint:browser", "checks:browser", "rules:check:affected"]
 
 [tasks."checks:browser"]
 description = "Run owned and boundary checks for browser source without re-running unchanged rule examples"
@@ -123,6 +160,27 @@ run = "node packages/node/rule-generator/src/main.ts write"
 description = "Fail on each file the rule registry generates whose committed text differs from what rules:generate writes, on each finding of the registry's own checks, and on an ast-grep rule that misjudges one of its examples"
 wait_for = ["build:server", "build:cli", "build:guest"]
 run = ["node packages/node/rule-generator/src/main.ts check", "ast-grep test --skip-snapshot-tests"]
+
+[tasks."rules:check:affected"]
+description = "Run rules:check when rule sources, lint files, contracts, or dependency boundaries changed (or when no base branch is set)"
+wait_for = ["build:server", "build:cli", "build:guest"]
+run = """
+set -eu
+if [ -n "${MECHANE_BASE_BRANCH:-}" ] && git rev-parse --verify "${MECHANE_BASE_BRANCH}" >/dev/null 2>&1; then
+  changed=$(git diff --name-only "${MECHANE_BASE_BRANCH}"...HEAD -- \
+    lint/ packages/node/rules/ packages/node/rule-generator/ packages/node/rule-shapes/ \
+    .contracts/ ../../.contracts/ dependencies.json)
+  untracked=$(git status --porcelain -- \
+    lint/ packages/node/rules/ packages/node/rule-generator/ packages/node/rule-shapes/ \
+    .contracts/ ../../.contracts/ dependencies.json)
+  if [ -z "$changed" ] && [ -z "$untracked" ]; then
+    echo "rules:check skipped (no rule, lint, or contract files changed)"
+    exit 0
+  fi
+fi
+node packages/node/rule-generator/src/main.ts check
+ast-grep test --skip-snapshot-tests
+"""
 
 [tasks."rules:explain"]
 description = "Print each rule that a name or a rule of the standard names, such as `rules:explain -- EF-02`: its contract's sentence, its message, its autofix, its suppression budget and its examples"
@@ -197,22 +255,13 @@ oxfmt --check --no-error-on-unmatched-pattern $files
 node packages/node/checks/src/main.ts lint $files
 """
 
-[tasks."knip:all"]
-description = "Report unused files, exports and dependencies across source and tests"
+[tasks.knip]
+description = "Report unused files, exports and dependencies in one pass"
 wait_for = ["build:server", "build:cli", "build:guest"]
 run = "knip"
 
-[tasks."knip:production"]
-description = "Report unused files, exports and dependencies across production consumers"
-wait_for = ["build:server", "build:cli", "build:guest"]
-run = "knip --production"
-
-[tasks.knip]
-description = "Report unused files, exports and dependencies, counting tests and production consumers in parallel"
-depends = ["knip:all", "knip:production"]
-
 [tasks.duplicates]
-description = "Fail on any copied block at or above the declared size"
+description = "Optional manual check: fail on any copied block at or above the declared size"
 wait_for = ["build:server", "build:cli", "build:guest"]
 run = "jscpd"
 
@@ -347,7 +396,6 @@ wait_for = [
   "typecheck",
   "lint",
   "knip",
-  "duplicates",
   "checks",
   "fingerprint",
   "rules:check",

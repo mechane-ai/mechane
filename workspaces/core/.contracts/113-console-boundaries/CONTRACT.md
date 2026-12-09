@@ -269,6 +269,5 @@ and prevent late callbacks from restoring its content.
 - dependency-cruiser `console-api-owner` (113): enforced: Import the Console data owner for browser requests, such as `@mechane/console-data`
 - dependency-cruiser `console-query-owner` (113): enforced: Keep Query observers and read-only diagnostics in the data owner; screens use admitted reads, such as `useMech`
 - oxlint `unicorn/require-post-message-target-origin` (113): enforced, `"error"`
-- oxlint `oxc/no-optional-chaining` (113): enforced, `"error"`
 
 <!-- End of the generated block. -->

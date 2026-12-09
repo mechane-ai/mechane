@@ -68,6 +68,6 @@ arguments and contextually typed callbacks. Do not add an object-argument adapte
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 
-- ast-grep `object-arguments` (TD-01): enforced
+No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->

@@ -1,5 +1,0 @@
-# Generated from @mechane/rules by `mise run fix`; change the registry, never this file.
-id: external-boolean-property-tsx
-language: Tsx
-rule:
-  regex: '^(run_worker_first|self_grading)$'

@@ -91,14 +91,4 @@ export const FAILURE_HANDLING_RULES = [
       "const runCommand = Effect.fn('runCommand')(function* ({ invocation }: RunCommandInput) { return yield* run({ invocation }); }, (run, { invocation }) => Effect.catch(run, (failure) => Effect.succeed(reportFailure({ invocation, failure }))));",
     ],
   },
-  {
-    ...AST_GREP_DEFAULTS,
-    name: 'no-instanceof',
-    exemptRoles: [FileRole.BrowserAdapter, FileRole.NativeRuntime],
-    standard: 'EF-05',
-    status: RuleStatus.Enforced,
-    phase: RolloutPhase.EffectDialect,
-    violation: ['const isTransient = (failure: unknown) => failure instanceof Unreachable;'],
-    allowed: ['const retried = call.pipe(Effect.retry({ while: Match.valueTags({ Unreachable: () => true }) }));'],
-  },
 ] as const;

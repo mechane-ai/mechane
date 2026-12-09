@@ -28,25 +28,12 @@ export function oxlintSettings({ rules, optOuts }: OxlintSettingsInput): OxlintS
   const restricted = rules.filter((rule) => rule.tool === RuleTool.Restricted);
   const interaction = CONTRACTS['ui-react-interaction-ownership'];
   const interactionRules = interaction.rules.map(({ name, value }) => [name, value] as const);
-  const naming = CONTRACTS['code-spelled-out-names'].values;
-  const browserIdentifierLength = { ...naming.identifierLength, properties: naming.browserProperties };
 
   const browser = {
     files: FILE_ROLES[FileRole.Browser],
     excludeFiles: [],
     plugins: [...oxlint.plugins, ...interaction.values.plugins],
-    rules: { ...Record.fromEntries(interactionRules), 'id-length': [Severity.Error, browserIdentifierLength] },
-  };
-
-  const charts = {
-    files: naming.chartFiles,
-    excludeFiles: [],
-    rules: {
-      'id-length': [
-        Severity.Error,
-        { ...browserIdentifierLength, exceptions: [...naming.identifierLength.exceptions, ...naming.chartCoordinates] },
-      ],
-    },
+    rules: Record.fromEntries(interactionRules),
   };
 
   const scoped = configured.flatMap((rule) => {
@@ -67,7 +54,6 @@ export function oxlintSettings({ rules, optOuts }: OxlintSettingsInput): OxlintS
     rules: oxlintRules({ configured: global, restricted, optOuts }),
     overrides: [
       browser,
-      charts,
       ...scoped,
       ...Record.values(FileRole).flatMap((role) => roleOverride({ role, configured })),
       ...restrictedOverrides({ restricted }),

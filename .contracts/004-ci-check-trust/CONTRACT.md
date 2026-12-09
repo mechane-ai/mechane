@@ -53,14 +53,18 @@ and select infrastructure checks from that exact diff. The selected commit caps 
 Recognized prose changes get Git diff validation. In the private factory, Markdown-only edits in the strategy and
 conventions workspaces and their context index also validate local guidance links with the pinned Node runtime.
 Mixed guidance and other edits use the complete static graph. Factory checks validate guidance when unrelated files move.
-Hosted deployment shell edits get pinned ShellCheck, and affected provider and OpenTofu inputs get focused source checks. Recognized product edits get types, formatting, rule and
-reference checks, native tests, and type-aware lint of changed files and importers from the newly generated boundary
+Hosted deployment shell edits get pinned ShellCheck, and affected provider and OpenTofu inputs get focused source checks. Recognized product edits get types, formatting, affected rule and
+reference checks, native tests, and AST lint (`correctness` and `suspicious` categories; `typeAware: false`, with `tsc` owning strict types) of changed files and importers from the newly generated boundary
 graph. A browser-only pull request checks its changed source with the pinned formatter, parser and syntax rules.
 The main push runs browser type checking, the boundary graph, owned browser checks without unchanged rule examples,
-and affected type-aware lint before source export. The browser path accepts deleted browser files, Elements `bin`,
-`scripts`, and `templates` edits, and Elements manifest edits limited to the release version and non-dependency `exports`
-or `bin` entries. Complete lint, Knip
-and duplicate detection remain part of local static checks and the public candidate's parallel source check.
+and affected AST lint before source export. The browser path accepts any change confined to `workspaces/core/packages/browser/**`
+(including `elements/skills/**`, `elements/tests/**`, `elements/README.md`, `elements/templates/**`, `elements/tsconfig*.json`,
+`elements/bin/**`, `elements/scripts/**`, and deleted browser files) and `workspaces/core/tsconfig.browser.json`, while
+restricting `elements/package.json` edits to release version and non-dependency `exports` or `bin` entries and falling
+back to full static checks for other browser package manifests. Full static checks run single-pass Knip, skip `rules:check`
+when no rule, lint, contract, or boundary files changed, and keep `jscpd` as an optional manual task (`duplicates`).
+PR CI targets the latency budgets in [verification budget](../010-verification-budget/CONTRACT.md): at most 45 seconds
+for browser checks and at most 90 seconds for full static checks.
 Elements production builds and complete provider qualification run with their release paths. The Check workflow
 starts no runtime services and uploads no release assets.
 It grants read-only contents and Actions access, pins third-party actions, and restores no cache.

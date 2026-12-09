@@ -62,7 +62,7 @@ export function generatedFiles({
     duplicatesConfiguration(),
     ...formatterConfigurations(),
     astGrepConfiguration({ contracts }),
-    ...astGrepUtilities({ wordLists }),
+    ...astGrepUtilities(),
     ...parserCompanions,
     ...astGrepTests(),
     contractNamesModule({ contracts }),

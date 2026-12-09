@@ -54,6 +54,6 @@ emitted layers and selector specificity.
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 
-- ast-grep `stylex-longhands` (114): enforced
+No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->

@@ -1,0 +1,48 @@
+---
+name: verification-budget
+message: Keep inner-loop checks under five seconds, admit only bug or boundary rules, default UI gates to AST and JSDOM, and keep contracts cohesive.
+paths: [".contracts/**", "workspaces/core/.contracts/**", "workspaces/core/packages/node/rules/**", "workspaces/core/packages/node/checks/**", "workspaces/core/mise.toml", "mise.toml", ".config/check-source.sh", ".github/workflows/check.yml"]
+---
+
+## Rules
+
+Hold every verification tier to a hard wall-clock latency budget:
+
+- Local inner loop (`mise run check:ui`, `mise run check:quick`): at most 5 seconds. It runs zero Playwright or Chromium processes, zero Docker or celld services, and zero full-repo type-aware linting.
+- Pull request CI: at most 45 seconds for browser-scoped changes and at most 90 seconds for full static checks.
+- Heavy runtime and browser-engine qualification (celld, Postgres, containers, Playwright Chromium) belongs only to explicit release or candidate acceptance, never to the inner development loop.
+
+Apply a strict rule admission gate before adding or retaining any automated lint rule:
+
+- Zero cosmetic or micro-style lint rules. `oxfmt` owns code formatting and whitespace; `oxlint` runs only `correctness` and `suspicious` categories with `typeAware: false`, while `tsc --noEmit` owns strict type checking across every lane.
+- Every custom `ast-grep`, `dependency-cruiser`, or owned check must name a concrete runtime bug class, security boundary, wire/migration compatibility invariant, or architectural layer violation that neither `tsc` nor `oxlint` (`correctness` + `suspicious`) catches.
+- Never add rules that enforce naming cosmetics, comment prose length, blank lines, ternary bans, parameter-count quotas, or style preferences that create multi-round rework loops without catching defects.
+- Exclude synthetic Storybook documentation (`**/*.stories.tsx`) from linters and duplicate detectors; keep stories type-checked by `tsc` and formatted by `oxfmt`.
+
+Follow the UI verification pyramid:
+
+- Static AST grammar (`mechane-elements-check`) and synchronous JSDOM verification (`verifyMechaneDocument`) are the default automated UI gates for both local iteration and CI.
+- Playwright and Chromium tests are strictly optional and release-only. Adding or triggering a Playwright check requires documenting why static AST checks and JSDOM verification cannot detect the target regression.
+- Changes confined to `packages/browser/elements/**` must not trigger Console runtime smoke targets (`smoke:console`) or backend native test suites.
+
+Maintain contract restraint:
+
+- Keep contracts cohesive and focused on architecture, runtime safety, security, data compatibility, and delivery trust.
+- Do not add bulk micro-style contract packs or duplicate rules already owned by the compiler or formatter.
+
+## Checks
+
+Measure `mise run check:ui` and `mise run check:quick` locally and confirm each completes in 5 seconds or less.
+Inspect `.oxlintrc.json` and confirm only `correctness` and `suspicious` categories are enabled with `typeAware: false`.
+For any proposed custom rule, verify that its description names a concrete runtime bug, security boundary, or layer boundary rather than a style preference.
+For any proposed Playwright or Chromium check, verify that the change explains why `mechane-elements-check` and `verifyMechaneDocument` cannot catch the regression.
+
+## Local adaptations
+
+See [Verification philosophy](../../.context/design/verification-philosophy.md) for the three-tier verification model and measurement benchmarks.
+
+<!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
+
+No rule of the registry decides this contract; review does.
+
+<!-- End of the generated block. -->

@@ -10,6 +10,6 @@ import { wireKey } from './wire-key.ts';
 export function wireKeys<const Fields extends Schema.Struct.Fields>({
   fields,
 }: WireStructInput<Fields>): WireKeys<Fields> {
-  // oxlint-disable-next-line consistent-type-assertions, no-unsafe-type-assertion -- TypeScript cannot infer WireKey
+  // oxlint-disable-next-line consistent-type-assertions -- TypeScript cannot infer WireKey
   return Record.map(fields, (_, field) => wireKey({ field })) as WireKeys<Fields>;
 }

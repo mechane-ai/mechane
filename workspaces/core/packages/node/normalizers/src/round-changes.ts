@@ -3,7 +3,6 @@ import type { NormalizerScope, ParsedSource } from '@mechane/modules';
 import { Normalizer } from '@mechane/rule-shapes';
 import { Effect } from 'effect';
 import { barrelChanges } from './barrels/barrel-changes.ts';
-import { blankLineChanges } from './blank-lines/blank-line-changes.ts';
 
 /** A normalizer, the files a round reads, the manifests' entries, the source roots, and the files it rewrites. */
 type RoundChangesInput = {
@@ -23,7 +22,5 @@ export const roundChanges = Effect.fn('roundChanges')(function* ({
   switch (normalizer) {
     case Normalizer.Barrels:
       return yield* barrelChanges({ sources, entries, scope });
-    case Normalizer.BlankLines:
-      return blankLineChanges({ sources, scope });
   }
 });

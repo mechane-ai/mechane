@@ -49,13 +49,5 @@ export const consoleBoundaries = {
       maxSuppressions: 2,
       standard: '113',
     },
-    {
-      ...OXLINT_DEFAULTS,
-      ...ADOPTED,
-      name: 'oxc/no-optional-chaining',
-      value: Severity.Error,
-      exemptRoles: [FileRole.Browser, FileRole.NativeRuntime, FileRole.NativePresentation],
-      standard: '113',
-    },
   ],
 } as const satisfies ContractEnforcement;

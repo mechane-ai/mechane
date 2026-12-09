@@ -68,6 +68,6 @@ unit conversions explicit, without requiring Effect Duration construction at SDK
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 
-- ast-grep `magic-number` (SC-11): enforced in phase D
+No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->

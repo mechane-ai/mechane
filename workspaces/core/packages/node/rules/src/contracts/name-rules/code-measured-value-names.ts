@@ -1,4 +1,4 @@
-import { ADOPTED, AST_GREP_DEFAULTS, FileRole, FixBehavior, RolloutPhase, RuleStatus } from '@mechane/rule-shapes';
+import { AST_GREP_DEFAULTS, FileRole, FixBehavior, RolloutPhase, RuleStatus } from '@mechane/rule-shapes';
 import type { ContractEnforcement } from '@mechane/rule-shapes';
 
 /** The words that name a numeric limit or duration, whose name must end with a unit or a counted noun. */
@@ -28,15 +28,6 @@ const VALUES = {
 export const codeMeasuredValueNames = {
   values: VALUES,
   rules: [
-    {
-      ...AST_GREP_DEFAULTS,
-      ...ADOPTED,
-      name: 'measured-value-names',
-      behavior: FixBehavior.BindingNames,
-      standard: 'NM-08',
-      violation: ['const timeout = 30;', 'type Retry = { readonly maxRetry: number };'],
-      allowed: ['const timeoutMs = 30;', 'type Retry = { readonly maxAttempts: number };'],
-    },
     {
       ...AST_GREP_DEFAULTS,
       name: 'bound-order',

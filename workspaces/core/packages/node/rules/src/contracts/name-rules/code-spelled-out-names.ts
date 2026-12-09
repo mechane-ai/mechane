@@ -1,4 +1,4 @@
-import { ADOPTED, AST_GREP_DEFAULTS, FixBehavior, OXLINT_DEFAULTS, Severity } from '@mechane/rule-shapes';
+import { ADOPTED, FixBehavior, OXLINT_DEFAULTS, Severity } from '@mechane/rule-shapes';
 import type { ContractEnforcement } from '@mechane/rule-shapes';
 import { Option } from 'effect';
 
@@ -106,21 +106,10 @@ const VALUES = {
   },
 } as const;
 
-/** What enforces `code-spelled-out-names`: no abbreviation, no one-character name, and `_tag` alone dangles. */
+/** What enforces `code-spelled-out-names`: browser declaration casing and `_tag` alone dangles. */
 export const codeSpelledOutNames = {
   values: VALUES,
   rules: [
-    {
-      ...OXLINT_DEFAULTS,
-      ...ADOPTED,
-      name: 'id-length',
-      behavior: FixBehavior.BindingNames,
-      value: [Severity.Error, VALUES.identifierLength],
-      note: Option.some(
-        'A type parameter of one capital letter, such as `O extends Operation`, is a name the naming rules allow.',
-      ),
-      standard: 'NM-06',
-    },
     {
       ...OXLINT_DEFAULTS,
       ...ADOPTED,
@@ -145,20 +134,6 @@ export const codeSpelledOutNames = {
       value: [Severity.Error, { allow: ['_tag'] }],
       note: Option.some('Effect names the discriminant of every tagged value `_tag`.'),
       standard: '029',
-    },
-    {
-      ...AST_GREP_DEFAULTS,
-      ...ADOPTED,
-      name: 'spelled-out-names',
-      behavior: FixBehavior.BindingNames,
-      standard: 'NM-05',
-      violation: [
-        'const cfg = load();',
-        'function parse({ ctx }: ParseInput) { return ctx; }',
-        'const config = load();',
-        'type ConfigPath = string;',
-      ],
-      allowed: ['const configuration = load();', 'function home({ configHome }: HomeInput) { return configHome; }'],
     },
   ],
 } as const satisfies ContractEnforcement;

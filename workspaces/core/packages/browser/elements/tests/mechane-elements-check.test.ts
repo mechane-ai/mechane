@@ -1,14 +1,17 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { existsSync } from 'node:fs';
 import { mkdtemp, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { describe, test } from 'node:test';
 import type { TestContext } from 'node:test';
+import { pathToFileURL } from 'node:url';
 import { checkElementsPaths } from '../bin/mechane-elements-check.mjs';
 import type { CheckOptions, CheckReport } from '../bin/mechane-elements-check.mjs';
 
-const CHECK_BINARY = resolve(import.meta.dirname, '..', 'dist', 'mechane-elements-check.mjs');
+const DIST_CHECK_BINARY = resolve(import.meta.dirname, '..', 'dist', 'mechane-elements-check.mjs');
+const SOURCE_CHECK_URL = pathToFileURL(resolve(import.meta.dirname, '..', 'bin', 'mechane-elements-check.mjs')).href;
 const EXIT_SUCCESS = 0;
 const EXPECTED_TWO_FINDINGS = 2;
 const EXPECTED_TWO_UNSAFE_REFERENCES = 2;
@@ -43,11 +46,17 @@ function runCheckCli(
   cwd: string,
   argumentsList: ReadonlyArray<string>,
 ): { readonly isSuccess: boolean; readonly output: string } {
-  const result = spawnSync('node', [CHECK_BINARY, ...argumentsList], {
-    cwd,
-    encoding: 'utf8',
-    stdio: ['ignore', 'pipe', 'pipe'],
-  });
+  const commandArgs = existsSync(DIST_CHECK_BINARY)
+    ? [DIST_CHECK_BINARY, ...argumentsList]
+    : [
+        '--input-type=module',
+        '-e',
+        `import { runCheckCli } from ${JSON.stringify(SOURCE_CHECK_URL)}; const result = runCheckCli(); process.stdout.write(result.output); process.exitCode = result.ok ? 0 : 1;`,
+        '--',
+        ...argumentsList,
+      ];
+
+  const result = spawnSync('node', commandArgs, { cwd, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
 
   return { isSuccess: result.status === EXIT_SUCCESS, output: `${result.stdout}${result.stderr}` };
 }

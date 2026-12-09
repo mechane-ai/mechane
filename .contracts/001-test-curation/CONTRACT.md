@@ -50,8 +50,12 @@ Run the repository's lint and this contract's `assets/` configuration over its t
 
 The retained suite is `workspaces/core/packages/node/smoke/src/main.ts`. It drives the compiled Worker and
 built CLI against native Pi, celld, and verified-TLS Postgres. Both application and environment hosts load the same
-Worker artifact; compute cases use real containers and the guest execution boundary. Console cases use pinned Playwright Chromium against that same compiled application and real native
-Worker-backed OPFS. The smoke's `browser:install` prerequisite installs its matching browser and native dependencies.
+Worker artifact; compute cases use real containers and the guest execution boundary. For UI verification, static AST
+checks (`mechane-elements-check`) and synchronous JSDOM checks (`verifyMechaneDocument`) are the default automated
+gates across local iteration and CI (see [verification budget](../010-verification-budget/CONTRACT.md)). Playwright
+Chromium cases (`smoke:console`) are strictly optional and release-only, apply only to `packages/browser/console*`
+changes (never `packages/browser/elements/**`), and require justifying why AST and JSDOM checks cannot detect the
+guarded regression. The smoke's `browser:install` prerequisite installs its matching browser and native dependencies.
 Run it from the factory root with `mise -C workspaces/core run smoke`.
 Warm-reload fixtures establish completion of their initial native read before holding its next HTTP request.
 Initial optimistic row visibility alone does not establish that the receipt is durable.

@@ -1,7 +1,0 @@
-# Generated from @mechane/rules by `mise run fix`; change the registry, never this file.
-id: dense-loop
-valid:
-  - 'for (const table of tables) { await copyTable({ table }); }'
-invalid:
-  - 'for (const table of tables) { while (Option.isSome(next)) { next = copyPage({ table }); } }'
-  - 'while (true) { step(); }'

@@ -184,7 +184,7 @@ function createNativeFixture({
   };
 
   // The native fixture adapts the generic DurableObjectStorage overloads to its in-memory map.
-  // oxlint-disable-next-line typescript/consistent-type-assertions, typescript/no-unsafe-type-assertion -- SDK
+  // oxlint-disable-next-line typescript/consistent-type-assertions -- SDK
   const storage = memoryStorage as Pick<DurableObjectStorage, 'get' | 'put' | 'transaction'>;
 
   const state: ContainerProviderInput['state'] = {

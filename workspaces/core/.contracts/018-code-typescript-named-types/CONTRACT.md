@@ -69,9 +69,7 @@ remain derived from their one definition; exported domain models must not duplic
 - oxlint `typescript/consistent-type-imports` (TD-05): enforced in phase D, `["error",{"prefer":"type-imports","fixStyle":"separate-type-imports"}]`
 - oxlint `import/consistent-type-specifier-style` (TD-05): enforced in phase A, `["error","prefer-top-level"]`
 - oxlint `import/no-duplicates` (TD-05): enforced in phase D, `"error"`
-- oxlint `sort-imports` (TD-05): enforced in phase D, `["error",{"ignoreDeclarationSort":true,"ignoreCase":true}]`
 - oxlint `typescript/method-signature-style` (TD-05): enforced in phase A, `["error","property"]`
 - oxlint `typescript/no-namespace` (TD-05): enforced in phase A, `["error",{"allowDeclarations":true}]`
-- ast-grep `named-object-types` (TD-03): enforced
 
 <!-- End of the generated block. -->

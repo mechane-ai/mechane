@@ -138,9 +138,12 @@ quiet over retained content, surface subscription status with `Freshness` (`fres
 `Retry` only inside inline failure states (`ReadView` initial or stale-data error banner, `EmptyState`, or `Freshness`
 when `stale` or `offline`).
 
-## Verify static grammar, rendered DOM geometry, and zero-flash route revisits in CI.
+## Verify static grammar, rendered DOM structure, and zero-flash route revisits in CI.
 
 Stated by Mechane Elements 0.100.0 on 2026-12-08.
+
+Default automated CI and local UI verification uses the static AST checker plus synchronous JSDOM checks (keeping
+inner-loop checks under 5 seconds without launching Chromium):
 
 Run the static AST checker across application source with zero unsafe imports (or an explicit ratcheted cap during
 migration):
@@ -149,9 +152,9 @@ migration):
 pnpm exec mechane-elements-check src
 ```
 
-Assert rendered DOM structure synchronously in Vitest/JSDOM tests with `verifyMechaneDocument`, verify live browser
-geometry in Playwright tests with `verifyMechanePage`, and assert zero skeleton flash across route round-trips with
-`verifyNavigationNoFlash` / `assertNoNavigationFlash` from `@mechane-ai/elements/verify`:
+Assert rendered DOM structure synchronously in Vitest/JSDOM tests with `verifyMechaneDocument`, and assert zero skeleton
+flash across route round-trips with `verifyNavigationNoFlash` / `assertNoNavigationFlash` from
+`@mechane-ai/elements/verify`:
 
 ```ts
 import { assertNoNavigationFlash, formatVerifyReport, verifyMechaneDocument } from '@mechane-ai/elements/verify';
@@ -162,3 +165,6 @@ expect(report.isPassed, formatVerifyReport(report)).toBe(true);
 // After navigating from /runs -> /runs/123 -> back to /runs:
 assertNoNavigationFlash(container);
 ```
+
+Playwright browser verification (`verifyMechanePage`) is strictly optional and reserved for manual or release-only
+visual/layout qualification when a regression cannot be detected by static AST checks and JSDOM verification.

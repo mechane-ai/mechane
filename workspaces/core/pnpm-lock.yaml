@@ -832,9 +832,6 @@ importers:
       effect:
         specifier: 4.0.7
         version: 4.0.7
-      oxc-parser:
-        specifier: 0.156.0
-        version: 0.156.0
 
   packages/node/owned-rules:
     dependencies:
@@ -844,9 +841,6 @@ importers:
       '@mechane/modules':
         specifier: workspace:*
         version: link:../modules
-      '@mechane/program':
-        specifier: workspace:*
-        version: link:../program
       '@mechane/records':
         specifier: workspace:*
         version: link:../../shared/records
@@ -856,9 +850,6 @@ importers:
       effect:
         specifier: 4.0.7
         version: 4.0.7
-      oxc-parser:
-        specifier: 0.156.0
-        version: 0.156.0
       yaml:
         specifier: 2.9.1
         version: 2.9.1

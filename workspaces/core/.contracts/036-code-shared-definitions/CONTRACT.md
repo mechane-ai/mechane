@@ -36,6 +36,5 @@ No file is generated, and the check honors no suppression.
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 
 Values: `patternChars` 12; `testRoots` `packages/node/smoke/src`, `packages/node/testing/src`.
-- owned check `patterns` (ST-32): enforced
 
 <!-- End of the generated block. -->

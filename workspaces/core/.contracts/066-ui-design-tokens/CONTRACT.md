@@ -195,7 +195,5 @@ Values: `textContrast` 4.5; `largeTextContrast` 3.
 - ast-grep `ui-control-geometry` (066): enforced
 - ast-grep `ui-control-geometry-typescript` (066): enforced
 - ast-grep `ui-control-style-overrides` (066): enforced
-- asset `assets/ast-grep/rules` `variant-style-comparisons-typescript` (066): enforced
-- asset `assets/ast-grep/rules` `variant-style-comparisons-tsx` (066): enforced
 
 <!-- End of the generated block. -->

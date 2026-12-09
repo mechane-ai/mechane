@@ -37,6 +37,7 @@ export const astGrepSites = Effect.fn('astGrepSites')(function* ({
     '--error=unused-suppression',
     '--no-ignore',
     'hidden',
+    '--globs=!**/*.stories.tsx',
     ...targets,
   ];
 

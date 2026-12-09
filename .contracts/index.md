@@ -14,6 +14,7 @@ The [product contracts](../workspaces/core/.contracts/index.md) add the code, CL
 
 - [Reproducible checks](003-ci-reproducible-checks/CONTRACT.md): pinned tools, exact target reuse, and one immutable candidate acceptance.
 - [Check trust](004-ci-check-trust/CONTRACT.md): read-only source checks, explicit candidate builds, pinned actions, and no cache.
+- [Verification budget](010-verification-budget/CONTRACT.md): sub-5s inner loop, bug/boundary-only rule gate, AST+JSDOM default UI verification, and contract restraint.
 
 ## Contracts, context and documents
 

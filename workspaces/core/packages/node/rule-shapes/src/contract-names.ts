@@ -123,6 +123,7 @@ export const CONTRACT_NAMES = [
   'context-agent-instruction-files',
   'docs-prose-style',
   'docs-readme-structure',
+  'verification-budget',
 ] as const;
 
 /** The name of a contract, such as `code-boolean-names`. */

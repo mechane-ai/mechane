@@ -1,7 +1,7 @@
-import { ADOPTED, FixBehavior, OWNED_DEFAULTS, OXLINT_DEFAULTS, RuleFix, Severity } from '@mechane/rule-shapes';
+import { ADOPTED, FixBehavior, OXLINT_DEFAULTS, RuleFix, Severity } from '@mechane/rule-shapes';
 import type { ContractEnforcement } from '@mechane/rule-shapes';
 
-/** The characters a line may hold, which the formatter wraps code at and the comment-width check holds comments to. */
+/** The characters a line may hold, which the formatter wraps code at. */
 const LINE_CHARS = 120;
 
 /**
@@ -48,18 +48,10 @@ const VALUES = {
   factoryFormatterIgnores: ['.context/**', '.contracts/**', '.tenet.lock'],
 } as const;
 
-/** What enforces `code-comment-form`: the line width, no task marker, and no empty doc comment. */
+/** What enforces `code-comment-form`: no empty doc comment; oxfmt owns line wrapping. */
 export const codeCommentForm = {
   values: VALUES,
   rules: [
-    {
-      ...OXLINT_DEFAULTS,
-      ...ADOPTED,
-      name: 'no-warning-comments',
-      behavior: FixBehavior.TypeOnly,
-      value: [Severity.Error, { terms: ['todo', 'fixme', 'xxx', 'hack'], location: 'anywhere' }],
-      standard: 'CD-02',
-    },
     {
       ...OXLINT_DEFAULTS,
       ...ADOPTED,
@@ -68,15 +60,6 @@ export const codeCommentForm = {
       behavior: FixBehavior.TypeOnly,
       value: Severity.Error,
       standard: 'CD-02',
-    },
-    {
-      ...OWNED_DEFAULTS,
-      name: 'comment-width',
-      behavior: FixBehavior.TypeOnly,
-      standard: 'CD-07',
-      violation: [{ 'scripts/a.ts': `// ${'w'.repeat(LINE_CHARS)}\nexport const a = 1;\n` }],
-      allowed: [{ 'scripts/a.ts': '// A comment within the line width\nexport const a = 1;\n' }],
-      ...ADOPTED,
     },
   ],
 } as const satisfies ContractEnforcement;

@@ -8,6 +8,7 @@ import { docsProseStyle } from './docs-prose-style.ts';
 import { docsReadmeStructure } from './docs-readme-structure.ts';
 import { testAssertionIntegrity } from './test-assertion-integrity.ts';
 import { testCuration } from './test-curation.ts';
+import { verificationBudget } from './verification-budget.ts';
 
 /** The registry's entry for each contract of the factory's contracts, in the order of their folders. */
 export const FACTORY_CONTRACTS = {
@@ -20,4 +21,5 @@ export const FACTORY_CONTRACTS = {
   'context-agent-instruction-files': contextAgentInstructionFiles,
   'docs-prose-style': docsProseStyle,
   'docs-readme-structure': docsReadmeStructure,
+  'verification-budget': verificationBudget,
 } as const satisfies Readonly<Partial<Record<ContractName, ContractEnforcement>>>;

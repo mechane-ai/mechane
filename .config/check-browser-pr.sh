@@ -15,7 +15,7 @@ while IFS= read -r -d '' path; do
       syntax_files+=("$path")
       format_files+=("${path#workspaces/core/}")
       ;;
-    workspaces/core/packages/browser/*.css|workspaces/core/packages/browser/*.json|workspaces/core/packages/browser/*.md|workspaces/core/packages/browser/*.html|workspaces/core/docs/*.md)
+    workspaces/core/packages/browser/*.css|workspaces/core/packages/browser/*.json|workspaces/core/packages/browser/*.md|workspaces/core/packages/browser/*.html|workspaces/core/docs/*.md|workspaces/core/tsconfig.browser.json)
       format_files+=("${path#workspaces/core/}")
       ;;
   esac

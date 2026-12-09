@@ -85,17 +85,13 @@ The existing glossary, banned words and helper rules continue to govern names.
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 
 Values: `deniedIdentifiers` `common`, `data`, `endpoint`, `handler`, `helpers`, `info`, `item`, `manager`, `misc`, `script`; `functionParameters` 3.
-- oxlint `id-denylist` (NM-06): enforced, `["error","common","data","endpoint","handler","helpers","info","item","manager","misc","script"]`
 - ast-grep `native-owned-name` (NM-06): enforced
 - oxlint `typescript/strict-boolean-expressions` (TD-08): enforced in phase A, `["error",{"allowString":false,"allowNumber":false,"allowNullableObject":false,"allowNullableBoolean":false,"allowNullableString":false,"allowNullableNumber":false,"allowNullableEnum":false,"allowAny":false}]`
 - oxlint `typescript/no-unnecessary-condition` (TD-08): enforced in phase D, `["error",{"allowConstantLoopConditions":"only-allowed-literals"}]`
-- oxlint `max-params` (ST-25): enforced in phase A, `["error",{"max":3}]`
-- ast-grep `pass-through-function` (ST-28): enforced in phase D
 - ast-grep `loop-recursion` (EF-18): enforced in phase F3
 - oxlint `no-use-before-define` (ST-29): enforced in phase A, `["error",{"functions":false,"classes":true,"variables":false,"typedefs":false,"ignoreTypeReferences":true}]`
 - oxlint `new-cap` (007): enforced in phase D, `["error",{"capIsNew":false}]`
 - oxlint `no-bitwise` (007): enforced in phase D, `"error"`
 - oxlint's restricted members (EF-17): enforced in phase F5: `Date.now`, `DateTime.now`, `Clock` of `effect`
-- ast-grep `date-constructor` (EF-17): enforced in phase F5
 
 <!-- End of the generated block. -->

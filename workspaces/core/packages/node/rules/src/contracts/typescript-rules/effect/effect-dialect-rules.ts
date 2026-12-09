@@ -1,11 +1,4 @@
-import {
-  AST_GREP_DEFAULTS,
-  FixBehavior,
-  OWNED_DEFAULTS,
-  RESTRICTED_DEFAULTS,
-  RolloutPhase,
-  RuleStatus,
-} from '@mechane/rule-shapes';
+import { AST_GREP_DEFAULTS, FixBehavior, RESTRICTED_DEFAULTS, RolloutPhase, RuleStatus } from '@mechane/rule-shapes';
 
 /** A restricted rule of the dialect, which bans no import and exempts no file. */
 const RESTRICTED = { ...RESTRICTED_DEFAULTS, imports: [], exemptRoles: [] } as const;
@@ -40,15 +33,6 @@ export const EFFECT_DIALECT_RULES = [
     message: 'Leave a generator by returning a failure, such as `return yield* new MechNotFound({ mechId })`',
     properties: { Effect: ['filterOrFail'] },
     standard: 'EF-02',
-  },
-  {
-    ...OWNED_DEFAULTS,
-    name: 'span-name',
-    standard: 'EF-01',
-    violation: [{ 'scripts/read-turns.ts': "export const readTurns = Effect.fn('loadTurns')(function* () {});\n" }],
-    allowed: [{ 'scripts/read-turns.ts': "export const readTurns = Effect.fn('readTurns')(function* () {});\n" }],
-    status: RuleStatus.Enforced,
-    phase: RolloutPhase.Baselines,
   },
   {
     ...AST_GREP_DEFAULTS,

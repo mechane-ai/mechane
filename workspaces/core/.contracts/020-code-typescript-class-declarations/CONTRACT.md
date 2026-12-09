@@ -43,8 +43,6 @@ Effect service containers remain outside this product's dialect; dependencies tr
 
 - oxlint `class-methods-use-this` (020): enforced, `"error"`
 - oxlint's restricted members (EF-13): enforced in phase A: `Effect.provide`, `Effect.provideContext`, `Effect.provideService`, `Effect.provideServiceEffect`, `Effect.service`, `Effect.serviceOption`, `Context` of `effect`, `Layer` of `effect`, `LayerMap` of `effect`, `ManagedRuntime` of `effect`
-- ast-grep `class-accessibility-keyword` (020): enforced
-- ast-grep `class-field-form` (020): enforced
 - ast-grep `owned-class` (020): enforced
 
 <!-- End of the generated block. -->

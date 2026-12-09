@@ -29,30 +29,6 @@ export const codeTypescriptClassDeclarations = {
     {
       ...AST_GREP_DEFAULTS,
       ...ADOPTED,
-      name: 'class-accessibility-keyword',
-      standard: '020',
-      violation: ['class Stack { private ready = false; }'],
-      allowed: ['class Stack { readonly #ready = false; }'],
-    },
-    {
-      ...AST_GREP_DEFAULTS,
-      ...ADOPTED,
-      name: 'class-field-form',
-      standard: '020',
-      violation: [
-        'class Stack { ready = false; }',
-        'class Stack { readonly ready = false; }',
-        "class CredentialedModel implements LanguageModelV4 { readonly provider = 'openrouter'; }",
-      ],
-      allowed: [
-        'class Stack { readonly #ready = false; }',
-        "class RequestFailed extends Error { readonly code = 'refused'; }",
-        "class Gone extends Base { override readonly message = 'gone'; }",
-      ],
-    },
-    {
-      ...AST_GREP_DEFAULTS,
-      ...ADOPTED,
       name: 'owned-class',
       standard: '020',
       violation: ['class Stack {}', 'abstract class Store {}', 'class CredentialedModel implements LanguageModelV4 {}'],

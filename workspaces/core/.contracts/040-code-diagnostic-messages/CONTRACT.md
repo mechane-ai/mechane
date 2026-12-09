@@ -64,6 +64,6 @@ The existing trailing-period check and operation/input review remain enforced.
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 
-- ast-grep `diagnostic-trailing-period` (ER-11): enforced
+No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->

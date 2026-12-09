@@ -133,33 +133,27 @@ if [[ -n "$base" && "$base" != "$head" ]] && verified=$(checked_base "$base"); t
             selected=full
           fi
           ;;
-        workspaces/core/packages/browser/elements/bin/*.mjs|workspaces/core/packages/browser/elements/bin/*.d.mts|workspaces/core/packages/browser/elements/templates/*)
+        workspaces/core/packages/browser/*/package.json)
+          selected=full
+          ;;
+        workspaces/core/tsconfig.browser.json|workspaces/core/packages/browser/*)
           if [[ "$selected" == shell ]]; then
             selected=full
           elif [[ "$selected" == diff ]]; then
             selected=browser
           fi
           ;;
-        workspaces/core/packages/browser/elements/scripts/*.mts)
-          if [[ "$selected" == shell ]] || ! has_local_types "$path"; then
-            selected=full
-          elif [[ "$selected" == diff ]]; then
-            selected=browser
-          fi
-          ;;
-        workspaces/core/packages/browser/elements/packages/*/src/*.ts|workspaces/core/packages/browser/elements/packages/*/src/*.tsx|workspaces/core/packages/browser/elements/packages/*/src/*.css|workspaces/core/packages/browser/elements/recipes/*.tsx|workspaces/core/packages/*/*/src/*.ts|workspaces/core/packages/*/*/src/*.tsx|workspaces/core/packages/browser/*/src/*.css)
-          if [[ "$selected" == shell || "$path" == *.d.ts || ! "$path" =~ ^(workspaces/core/packages/(browser|node|shared|worker)/[^/]+)/ ]]; then
+        workspaces/core/packages/*/*/src/*.ts|workspaces/core/packages/*/*/src/*.tsx)
+          if [[ "$selected" == shell || "$path" == *.d.ts || ! "$path" =~ ^(workspaces/core/packages/(node|shared|worker)/[^/]+)/ ]]; then
             selected=full
           elif [[ ! -f "${BASH_REMATCH[1]}/package.json" ]]; then
             selected=full
           elif [[ "$path" =~ ^workspaces/core/packages/node/(boundaries|checks|checks-kernel|distribution|locks|modules|normalizers|owned-rules|program|rule-generator|rule-shapes|rules)/ || "$path" == workspaces/core/packages/shared/releases/* ]]; then
             selected=full
-          elif [[ "$path" != *.css ]] && ! has_local_types "$path"; then
+          elif ! has_local_types "$path"; then
             selected=full
-          elif [[ "$path" != workspaces/core/packages/browser/* ]]; then
+          else
             selected=product
-          elif [[ "$selected" == diff ]]; then
-            selected=browser
           fi
           ;;
         *)

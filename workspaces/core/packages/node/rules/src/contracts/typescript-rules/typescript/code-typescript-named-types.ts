@@ -1,6 +1,4 @@
 import {
-  ADOPTED,
-  AST_GREP_DEFAULTS,
   FileRole,
   FixBehavior,
   OXLINT_DEFAULTS,
@@ -10,7 +8,6 @@ import {
   Severity,
 } from '@mechane/rule-shapes';
 import type { ContractEnforcement } from '@mechane/rule-shapes';
-import { Option } from 'effect';
 
 /** The rollout of a type-syntax rule that the fixers swept (TD-05). */
 const SWEPT_BY_FIXERS = { standard: 'TD-05', status: RuleStatus.Enforced, phase: RolloutPhase.Fixers } as const;
@@ -76,15 +73,6 @@ export const codeTypescriptNamedTypes = {
     },
     {
       ...OXLINT_DEFAULTS,
-      ...SWEPT_BY_FIXERS,
-      name: 'sort-imports',
-      fix: RuleFix.Oxlint,
-      behavior: FixBehavior.TypeOnly,
-      value: [Severity.Error, { ignoreDeclarationSort: true, ignoreCase: true }],
-      note: Option.some('oxfmt sorts the import statements, and this rule sorts the names inside each one.'),
-    },
-    {
-      ...OXLINT_DEFAULTS,
       ...ENFORCED_IN_PROOF,
       name: 'typescript/method-signature-style',
       behavior: FixBehavior.TypeOnly,
@@ -96,22 +84,6 @@ export const codeTypescriptNamedTypes = {
       name: 'typescript/no-namespace',
       behavior: FixBehavior.TypeOnly,
       value: [Severity.Error, { allowDeclarations: true }],
-    },
-    {
-      ...AST_GREP_DEFAULTS,
-      ...ADOPTED,
-      name: 'named-object-types',
-      exemptRoles: [FileRole.Browser, FileRole.NativeRuntime, FileRole.NativePresentation],
-      behavior: FixBehavior.TypeOnly,
-      standard: 'TD-03',
-      violation: [
-        'function parse(input: { line: string }) { return input; }',
-        'type ReadInput = PageInput & { readonly line: string } & { readonly column: number };',
-      ],
-      allowed: [
-        'type LineInput = { readonly line: string };',
-        'type ReadInput = PageInput & { readonly line: string };',
-      ],
     },
   ],
 } as const satisfies ContractEnforcement;

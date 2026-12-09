@@ -74,7 +74,12 @@ function smokeTarget({ family, catalog }: SmokeTargetInput): CheckTarget {
   ];
 
   if (family === CONSOLE_FAMILY) {
-    inputs.push('packages/browser/**');
+    inputs.push(
+      'packages/browser/console/**',
+      'packages/browser/console-cache/**',
+      'packages/browser/console-data/**',
+      'packages/browser/console-views/**',
+    );
   }
 
   return {
