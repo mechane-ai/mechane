@@ -1,6 +1,8 @@
+import { ActionCallout, Button, RouteLink, Stack, Status } from '@mechane-ai/elements';
 import { SmallMultiples } from '@mechane-ai/elements/charts/cartesian';
 import { CollectionSection, Details, Metric, MetricGrid } from '@mechane-ai/elements/collections';
 import type { DataTableColumn } from '@mechane-ai/elements/collections';
+import type { FreshnessState } from '@mechane-ai/elements/feedback';
 import { RecordPage, WorkspacePage } from '@mechane-ai/elements/layout';
 
 export type ReportDay = {
@@ -16,6 +18,7 @@ type ReportProps = {
   readonly selectedDay?: ReportDay;
   readonly dayHref: (day: ReportDay) => string;
   readonly reportHref: string;
+  readonly freshness?: FreshnessState | undefined;
 };
 
 function duration(value: number | null): string {
@@ -37,30 +40,54 @@ const measures = [
 
 const seconds = { style: 'unit', unit: 'second', maximumFractionDigits: 1 } as const;
 const formatDate = new Intl.DateTimeFormat('en-US', { month: 'short', day: 'numeric', timeZone: 'UTC' });
+const defaultFreshness: FreshnessState = { state: 'live' };
 
 /**
- * Build a workspace dashboard with charts and data tables, linked metrics, and a drill-down record view. The sidebar
- * and workspace picker persist across destinations, and missing observations stay unknown.
+ * Build a workspace dashboard with charts, data tables, linked metrics, live Freshness, and a drill-down RecordPage
+ * view with ActionCallout notices. The sidebar and workspace picker persist across destinations, and missing
+ * observations stay unknown.
  */
-export function WorkspaceReport({ days, selectedDay, dayHref, reportHref }: ReportProps) {
+export function WorkspaceReport({ days, selectedDay, dayHref, reportHref, freshness = defaultFreshness }: ReportProps) {
   if (selectedDay !== undefined) {
+    const hasMissingTiming = selectedDay.queueSeconds === null || selectedDay.executionSeconds === null;
+
     return (
       <RecordPage.View
         backLabel="Deployment timings"
         backHref={reportHref}
         title={selectedDay.date}
+        status={
+          <Status tone={selectedDay.failed > 0 ? 'warning' : 'positive'}>
+            {selectedDay.failed > 0 ? `${selectedDay.failed} failed` : 'All passed'}
+          </Status>
+        }
+        freshness={freshness}
         description="Deployment timings · UTC"
         body={{
           kind: 'single',
           content: (
-            <Details
-              items={[
-                { label: 'Completed runs', value: selectedDay.runs },
-                { label: 'Failed runs', value: selectedDay.failed },
-                { label: 'Median queue', value: duration(selectedDay.queueSeconds) },
-                { label: 'Median execution', value: duration(selectedDay.executionSeconds) },
-              ]}
-            />
+            <Stack>
+              {hasMissingTiming && (
+                <ActionCallout
+                  tone="warning"
+                  title="Timing samples missing"
+                  description="Queue or execution timings were not recorded for this day."
+                  action={
+                    <Button variant="outline" density="compact" render={<RouteLink href={reportHref} />}>
+                      All days
+                    </Button>
+                  }
+                />
+              )}
+              <Details
+                items={[
+                  { label: 'Completed runs', value: selectedDay.runs },
+                  { label: 'Failed runs', value: selectedDay.failed },
+                  { label: 'Median queue', value: duration(selectedDay.queueSeconds) },
+                  { label: 'Median execution', value: duration(selectedDay.executionSeconds) },
+                ]}
+              />
+            </Stack>
           ),
         }}
       />
@@ -84,6 +111,7 @@ export function WorkspaceReport({ days, selectedDay, dayHref, reportHref }: Repo
   return (
     <WorkspacePage
       title="Deployment timings"
+      freshness={freshness}
       body={{
         kind: 'tabs',
         label: 'Deployment views',

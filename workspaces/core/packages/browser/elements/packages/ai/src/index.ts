@@ -12,8 +12,9 @@ export type {
   ConversationJumpProps,
   ConversationControlsProps,
   ConversationLatestButtonProps,
+  ConversationPlaceholderProps,
 } from './conversation.tsx';
-export { Conversation } from './conversation.tsx';
+export { Conversation, ConversationPlaceholder } from './conversation.tsx';
 export type { MessageKind, MessageSpeakerTone, MessageProps, MessageAttachmentProps } from './message.tsx';
 export { Message, MessageAttachment } from './message.tsx';
 export type {

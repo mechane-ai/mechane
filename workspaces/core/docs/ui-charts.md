@@ -308,7 +308,7 @@ record with the same id in each other figure that draws it. `CurveChart`, `RunsC
 Use `TimeSeriesChartPlaceholder` for an initially pending LineChart or AreaChart, and `SmallMultiplesPlaceholder` for
 the aligned group. Supply the same title, report, description, series labels, height and heading actions as the loaded
 chart. `BarChartPlaceholder` uses known series identities when available. Other charts show `FigureLoading` at their
-final geometry. Placeholders reserve geometry without observations or interactive controls. The surrounding AsyncRegion
+final geometry. Placeholders reserve geometry without observations or interactive controls. The surrounding `ReadView`
 owns the busy state and delayed loading announcement. Keep the real chart mounted during refresh.
 
 Sparkline is a passive 128 × 32 inline trend for a metric row. It requires an application-written `summary`, a value

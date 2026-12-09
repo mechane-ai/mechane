@@ -1,13 +1,18 @@
 import * as stylex from '@stylexjs/stylex';
-import { useId } from 'react';
+import { useId, useState } from 'react';
 import type { ReactNode, Ref } from 'react';
 import { SectionHeading } from '../../core/src/section-heading.tsx';
 import type { SectionHeadingProps } from '../../core/src/section-heading.tsx';
 import { layers } from '../../foundations/src/constants.stylex.ts';
+import { TabBarActionsContext } from '../../foundations/src/tab-bar-actions-context.tsx';
 import { pageGeometry } from '../../foundations/src/tokens.stylex.ts';
 import { useScrollTabIndex } from '../../foundations/src/use-scroll-tab-index.ts';
-import { PageNavigation, PageNavigationPlaceholder } from '../../navigation/src/index.ts';
-import type { PageNavigationPlaceholderProps, PageNavigationProps } from '../../navigation/src/index.ts';
+import { PageNavigation, PageNavigationPlaceholder, PageTabBar } from '../../navigation/src/index.ts';
+import type {
+  PageNavigationPlaceholderProps,
+  PageNavigationProps,
+  PageTabBarProps,
+} from '../../navigation/src/index.ts';
 import { ReadingSection } from './page-context.tsx';
 import { PageInset } from './page-inset.tsx';
 import { PageToolbar } from './page-toolbar.tsx';
@@ -17,9 +22,13 @@ type Navigation<Item extends string> =
   | PageNavigationProps<Item>
   | (PageNavigationPlaceholderProps & { readonly isPlaceholder: true });
 
-type PageLayoutProps<Item extends string> = PageToolbarProps & {
+export type PageLayoutTabs<Item extends string = string> = Omit<PageTabBarProps<Item>, 'actionsSlotRef'>;
+
+type PageLayoutProps<Item extends string = string> = PageToolbarProps & {
   readonly ref?: Ref<HTMLDivElement>;
   readonly navigation?: Navigation<Item> | undefined;
+  readonly tabs?: PageLayoutTabs<Item> | undefined;
+  readonly hasTabActionsSlot?: boolean | undefined;
   readonly children: ReactNode;
   readonly scrollRestorationId?: string;
 };
@@ -53,14 +62,20 @@ const styles = stylex.create({
   },
 });
 
-export function PageLayout<Item extends string>({
+export function PageLayout<Item extends string = string>({
   ref,
   navigation,
+  tabs,
+  hasTabActionsSlot = false,
   children,
   scrollRestorationId = 'page-body',
   ...toolbar
 }: PageLayoutProps<Item>): ReactNode {
   const scroll = useScrollTabIndex<HTMLDivElement>();
+  const [tabActionsHost, setTabActionsHost] = useState<HTMLElement | null>(null);
+
+  const hasInteractiveNavigation = navigation !== undefined && !('isPlaceholder' in navigation);
+  const shouldProvideTabActions = hasTabActionsSlot && (tabs !== undefined || hasInteractiveNavigation);
 
   return (
     <div ref={ref} {...stylex.props(styles.page)}>
@@ -70,18 +85,23 @@ export function PageLayout<Item extends string>({
           ('isPlaceholder' in navigation ? (
             <PageNavigationPlaceholder {...navigation} />
           ) : (
-            <PageNavigation {...navigation} />
+            <PageNavigation {...navigation} {...(shouldProvideTabActions && { actionsSlotRef: setTabActionsHost })} />
           ))}
+        {tabs !== undefined && (
+          <PageTabBar {...tabs} {...(shouldProvideTabActions && { actionsSlotRef: setTabActionsHost })} />
+        )}
       </div>
-      <div
-        ref={scroll.ref}
-        tabIndex={scroll.tabIndex}
-        data-page-viewport=""
-        data-scroll-restoration-id={scrollRestorationId}
-        {...stylex.props(styles.body)}
-      >
-        {children}
-      </div>
+      <TabBarActionsContext value={shouldProvideTabActions ? tabActionsHost : null}>
+        <div
+          ref={scroll.ref}
+          tabIndex={scroll.tabIndex}
+          data-page-viewport=""
+          data-scroll-restoration-id={scrollRestorationId}
+          {...stylex.props(styles.body)}
+        >
+          {children}
+        </div>
+      </TabBarActionsContext>
     </div>
   );
 }

@@ -95,8 +95,13 @@ Use semantic HTML and StyleX for static output. Record any specialist behavior r
 capability and browser check it requires. Product code imports Elements public entries.
 
 The application supplies resource reads, mutations, routing, permissions, and record-to-presentation mappings.
+The `/theme` entry exports both `ThemeProvider` / `useTheme` / `applyDocumentTheme` and low-level `themeProps` so apps
+can sync system/light/dark preference onto the document root without duplicating theme plumbing.
 The `/csp` entry carries the application-supplied nonce to component styles. Applications own the security policy,
 nonce generation, and hydration handoff; components must not generate a replacement nonce or relax that policy.
+The `/verify` entry (`verifyMechaneDocument`, `verifyMechanePage`, `verifyNavigationNoFlash`, `assertNoNavigationFlash`,
+`formatVerifyReport`) has zero internal family dependencies and verifies rendered DOM geometry and cached route revisit
+invariants in Vitest/JSDOM and Playwright.
 The declared package edges and dependency-cruiser enforce import boundaries. Storybook builds the same components
 from synthetic inputs. Lazy loading renderer code and packaged assets is component initialization, not a domain read.
 

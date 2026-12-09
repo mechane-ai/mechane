@@ -27,6 +27,7 @@ import type { DataTableColumn, RowSizing } from './data-table-layout.tsx';
 import { selectionColumnWidth, tableStyles as styles } from './data-table-styles.ts';
 import { RowTrigger } from './data-table-trigger.tsx';
 import type { DataTableRowAction } from './data-table-trigger.tsx';
+import { tableCellAlign } from './table-cell-align.ts';
 import { useTableResults } from './table-results.tsx';
 import type {
   DataTableSelectionDetails,
@@ -43,6 +44,19 @@ const features = tableFeatures({});
 const sortIcons = { ascending: ArrowUp, descending: ArrowDown, none: ArrowUpDown };
 
 export type DataTableWindow = { readonly height: number | 'fill'; readonly estimatedRowHeight?: number };
+
+export type StaticRowAction = { readonly mode: 'static'; readonly reason: string };
+export type RowInteraction<Row> = DataTableRowAction<Row> | StaticRowAction;
+
+function isStaticRowAction<Row>(action: RowInteraction<Row> | undefined): action is StaticRowAction {
+  return action !== undefined && 'mode' in action;
+}
+
+function checkRowActionException(action: StaticRowAction): void {
+  if (action.reason.trim().length === 0) {
+    throw new Error('A static table rowAction requires a non-empty reason.');
+  }
+}
 
 export type SortProperties<Row> =
   | {
@@ -78,7 +92,7 @@ export type TableRowsProps<Row> = SortProperties<Row> &
     readonly caption: string;
     readonly empty: ReactNode;
     readonly filteredEmpty?: ReactNode;
-    readonly rowAction?: DataTableRowAction<Row>;
+    readonly rowAction?: RowInteraction<Row> | undefined;
     readonly activeRowId?: string | undefined;
     readonly focusRowId?: string | undefined;
     readonly onRowHighlightChange?: ((rowId: string | undefined) => void) | undefined;
@@ -185,8 +199,13 @@ export function TableRows<Row extends object>({
   const actionColumnIndex =
     primaryColumnIndex === -1 ? columns.findIndex((column) => column.isSecondary !== true) : primaryColumnIndex;
 
+  if (isStaticRowAction(rowAction)) {
+    checkRowActionException(rowAction);
+  }
+
+  const activeRowAction = isStaticRowAction(rowAction) ? undefined : rowAction;
   const sizing = typeof window?.height === 'string' ? window.height : 'content';
-  const isActionable = rowAction !== undefined && rowAction.disabled !== true;
+  const isActionable = activeRowAction !== undefined && activeRowAction.disabled !== true;
 
   useEndReached({
     end: endElement,
@@ -256,7 +275,7 @@ export function TableRows<Row extends object>({
     rowLabel: (index) => {
       const row = rows[index];
 
-      return row === undefined ? undefined : (rowAction?.label?.(row) ?? selectionLabel?.(row));
+      return row === undefined ? undefined : (activeRowAction?.label?.(row) ?? selectionLabel?.(row));
     },
     isActionable,
     reveal: (index) => {
@@ -470,6 +489,7 @@ export function TableRows<Row extends object>({
                     <td
                       key={column.id}
                       data-record-label={columnIndex === actionColumnIndex || undefined}
+                      data-mechane-table-align={tableCellAlign(column.role)}
                       {...stylex.props(
                         styles.cell,
                         cellSizingStyles[rowSizing],
@@ -478,12 +498,12 @@ export function TableRows<Row extends object>({
                         column.isSecondary === true && styles.secondary,
                       )}
                     >
-                      {rowAction !== undefined && columnIndex === actionColumnIndex ? (
+                      {activeRowAction !== undefined && columnIndex === actionColumnIndex ? (
                         <RowTrigger
                           index={index}
                           recordId={row.id}
                           row={row.original}
-                          action={rowAction}
+                          action={activeRowAction}
                           isActive={activeRowId === row.id}
                         >
                           {cell}

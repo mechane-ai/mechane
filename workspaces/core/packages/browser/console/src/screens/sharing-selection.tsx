@@ -1,6 +1,6 @@
 import { Button, Muted, Row, Stack } from '@mechane-ai/elements';
+import { DetailsPlaceholder } from '@mechane-ai/elements/collections';
 import { Checkbox, Field, Fieldset } from '@mechane-ai/elements/forms';
-import { UnsafeSkeleton } from '@mechane-ai/elements/unsafe';
 import type { ConsoleData } from '@mechane/console-data';
 import { SessionPagination } from '@mechane/console-views';
 import { useMemo, useState } from 'react';
@@ -39,7 +39,7 @@ export function ShareAgentPicker({
     <ResourceView
       state={agents}
       label="Loading agents"
-      placeholder={<UnsafeSkeleton reason="Reserves shareable agents picker height while loading" width={176} />}
+      placeholder={<DetailsPlaceholder rows={3} orientation="vertical" label="Loading agents" />}
     >
       {(result, notice) => (
         <Stack>
@@ -115,7 +115,7 @@ export function SharedRoutinePicker({ data, agentId, ...props }: PickerProps): R
     <ResourceView
       state={routines}
       label="Loading routines"
-      placeholder={<UnsafeSkeleton reason="Reserves shareable routines checklist height while loading" width={176} />}
+      placeholder={<DetailsPlaceholder rows={3} orientation="vertical" label="Loading routines" />}
     >
       {(result, notice) => (
         <Stack isCompact>
@@ -145,9 +145,7 @@ export function SharedDeploymentPicker({ data, agentId, ...props }: PickerProps)
     <ResourceView
       state={deployments}
       label="Loading deployments"
-      placeholder={
-        <UnsafeSkeleton reason="Reserves shareable deployments checklist height while loading" width={176} />
-      }
+      placeholder={<DetailsPlaceholder rows={3} orientation="vertical" label="Loading deployments" />}
     >
       {(result, notice) => (
         <Stack isCompact>

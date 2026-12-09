@@ -112,7 +112,7 @@ export function ChartGrid({
     ) : null;
 
   return (
-    <div {...stylex.props(styles.container)}>
+    <div data-mechane-surface="charts" {...stylex.props(styles.container)}>
       <section {...(hasTitle && { 'aria-labelledby': titleId })} {...stylex.props(styles.grid)}>
         {headingNode}
         <ToneScope ids={ids} tones={tones}>

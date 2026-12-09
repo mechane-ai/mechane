@@ -1,9 +1,8 @@
-import { Button, Muted, Row, Stack, Subheading } from '@mechane-ai/elements';
-import { Details } from '@mechane-ai/elements/collections';
+import { Button, Muted, Stack, Subheading } from '@mechane-ai/elements';
+import { Details, DetailsPlaceholder } from '@mechane-ai/elements/collections';
 import { toast } from '@mechane-ai/elements/feedback';
-import { FormStatus, SettingsSection } from '@mechane-ai/elements/forms';
-import { AlertDialog } from '@mechane-ai/elements/overlays';
-import { UnsafeSkeleton } from '@mechane-ai/elements/unsafe';
+import { SettingsSection } from '@mechane-ai/elements/forms';
+import { ConfirmDialog } from '@mechane-ai/elements/overlays';
 import type { ConsoleData } from '@mechane/console-data';
 import { ConsoleTimestamp } from '@mechane/console-views';
 import { useState } from 'react';
@@ -20,7 +19,7 @@ export function SharingGrants({ data }: { readonly data: ConsoleData }): ReactNo
       <ResourceView
         state={grants}
         label="Loading access grants"
-        placeholder={<UnsafeSkeleton reason="Reserves sharing grants list height while grants load" width={150} />}
+        placeholder={<DetailsPlaceholder rows={4} label="Loading access grants" />}
       >
         {(result, notice) => (
           <Stack>
@@ -62,40 +61,26 @@ function RevokeSharing({
   const isPending = command.pending !== undefined;
 
   return (
-    <AlertDialog.Root
-      open={isOpen}
-      onOpenChange={(next) => {
-        if (!isPending) {
-          setOpen(next);
+    <>
+      <Button tone="danger" onClick={() => setOpen(true)}>
+        Revoke access
+      </Button>
+      <ConfirmDialog
+        isOpen={isOpen}
+        onOpenChange={setOpen}
+        title={`Revoke access to ${agentId}?`}
+        description="exo will lose read access through this grant. Your automations keep their schedules."
+        confirmLabel="Revoke access"
+        tone="danger"
+        isPending={isPending}
+        error={command.error}
+        onConfirm={() =>
+          command.run('revoke', revoke, () => {
+            setOpen(false);
+            toast.success({ title: 'Access revoked' });
+          })
         }
-      }}
-    >
-      <AlertDialog.Trigger render={<Button tone="danger" />}>Revoke access</AlertDialog.Trigger>
-      <AlertDialog.Backdrop />
-      <AlertDialog.Popup>
-        <AlertDialog.Title>Revoke access to {agentId}?</AlertDialog.Title>
-        <AlertDialog.Description>
-          exo will lose read access through this grant. Your automations keep their schedules.
-        </AlertDialog.Description>
-        {command.error !== undefined && <FormStatus status="error" message={command.error} />}
-        <Row>
-          <AlertDialog.Close render={<Button disabled={isPending} />}>Cancel</AlertDialog.Close>
-          <Button
-            tone="danger"
-            variant="solid"
-            isPending={isPending}
-            pendingLabel="Revoking…"
-            onClick={() =>
-              command.run('revoke', revoke, () => {
-                setOpen(false);
-                toast.success({ title: 'Access revoked' });
-              })
-            }
-          >
-            Revoke access
-          </Button>
-        </Row>
-      </AlertDialog.Popup>
-    </AlertDialog.Root>
+      />
+    </>
   );
 }

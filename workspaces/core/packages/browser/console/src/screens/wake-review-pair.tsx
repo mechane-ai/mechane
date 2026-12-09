@@ -1,8 +1,7 @@
 import { Button, Muted, Stack } from '@mechane-ai/elements';
-import { Details } from '@mechane-ai/elements/collections';
-import { FormStatus } from '@mechane-ai/elements/forms';
+import { Details, DetailsPlaceholder } from '@mechane-ai/elements/collections';
+import { FormStatus, SettingsSection } from '@mechane-ai/elements/forms';
 import { ReadingColumn } from '@mechane-ai/elements/layout';
-import { UnsafePageSection, UnsafeSkeleton } from '@mechane-ai/elements/unsafe';
 import { problemMessage } from '@mechane/console-data';
 import type { ConsoleData, ManagedSession } from '@mechane/console-data';
 import { ConsoleTimestamp } from '@mechane/console-views';
@@ -96,14 +95,11 @@ export function WakeReviewPair({ data, session, pairId, close }: PairProps): Rea
   };
 
   return (
-    <UnsafePageSection
-      reason="Inline chat-host pairing section rendered above the session workbench"
-      title="Pair a chat host for wake reviews"
-    >
-      <ReadingColumn>
+    <ReadingColumn>
+      <SettingsSection title="Pair a chat host for wake reviews">
         <Stack>
           {errorMessage !== undefined && <FormStatus status="error" message={errorMessage} />}
-          {isLoading && <UnsafeSkeleton reason="Reserves pairing detail height while pairing loads" width={196} />}
+          {isLoading && <DetailsPlaceholder rows={5} label="Loading pairing details" />}
           {pair !== undefined && (
             <Details
               items={[
@@ -112,12 +108,12 @@ export function WakeReviewPair({ data, session, pairId, close }: PairProps): Rea
                 { label: 'Session ID', value: sessionId },
                 { label: 'Pairing ID', value: pairId },
                 { label: expiresLabel[pair.status], value: <ConsoleTimestamp value={pair.expiresAt} /> },
+                ...(isReadyToPair ? [{ label: 'Pairing code', value: pair.userCode }] : []),
               ]}
             />
           )}
           {isReadyToPair && (
             <>
-              <Details items={[{ label: 'Pairing code', value: pair.userCode }]} />
               <Muted>
                 Confirm this code matches your CLI. For {REVIEW_CLIENT_PAIR_DAYS} days, this host can review and approve
                 or deny exo wake requests for this session. Each approval gives exo a wake credential for{' '}
@@ -152,7 +148,7 @@ export function WakeReviewPair({ data, session, pairId, close }: PairProps): Rea
             </Button>
           </div>
         </Stack>
-      </ReadingColumn>
-    </UnsafePageSection>
+      </SettingsSection>
+    </ReadingColumn>
   );
 }

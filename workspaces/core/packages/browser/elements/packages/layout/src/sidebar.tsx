@@ -4,12 +4,13 @@ import type { ButtonState } from '@ui-sdk/react/button';
 import { PanelLeft, X } from 'lucide-react';
 import { createContext, useContext, useId } from 'react';
 import type { ComponentProps, ReactNode, RefObject } from 'react';
-import { IconButton } from '../../core/src/index.ts';
+import { IconButton, RouteLink } from '../../core/src/index.ts';
+import { SkeletonText } from '../../feedback/src/skeleton.tsx';
 import { conditions } from '../../foundations/src/constants.stylex.ts';
 import { headerStyles } from '../../foundations/src/header-styles.ts';
 import { mergeStyles } from '../../foundations/src/style-composition.ts';
 import { colors, controls, pageGeometry, radii, spacing, typography } from '../../foundations/src/tokens.stylex.ts';
-import { isCurrentPageClick, RouteLink } from '../../navigation/src/index.ts';
+import { isCurrentPageClick } from '../../navigation/src/index.ts';
 import { Drawer } from '../../overlays/src/drawer.tsx';
 import { frame, frameConditions } from './frame.stylex.ts';
 
@@ -206,7 +207,11 @@ type NavigationItemProps = Omit<ComponentProps<typeof SdkButton>, 'children'> & 
   readonly shouldCloseOnActivate?: boolean;
 };
 
-type NavigationLinkProps = ComponentProps<'a'> & { readonly icon?: ReactNode; readonly isSelected?: boolean };
+type NavigationLinkProps = ComponentProps<'a'> & {
+  readonly icon?: ReactNode;
+  readonly isSelected?: boolean;
+  readonly isLoading?: boolean | undefined;
+};
 
 type SidebarLabelProps = { readonly children: ReactNode; readonly shouldGrow?: boolean };
 
@@ -354,6 +359,7 @@ export function NavigationLink({
   children,
   icon,
   isSelected = false,
+  isLoading = false,
   onClick,
   className,
   style,
@@ -374,8 +380,9 @@ export function NavigationLink({
     <RouteLink
       {...props}
       aria-current={isSelected ? 'page' : undefined}
+      aria-busy={isLoading || props['aria-busy']}
       aria-labelledby={props['aria-labelledby'] ?? (props['aria-label'] === undefined ? labelId : undefined)}
-      title={props.title ?? (typeof children === 'string' ? children : undefined)}
+      title={props.title ?? (!isLoading && typeof children === 'string' ? children : undefined)}
       onClick={(event) => {
         if (onClick !== undefined) {
           onClick(event);
@@ -396,7 +403,7 @@ export function NavigationLink({
         </span>
       )}
       <span id={labelId} {...stylex.props(styles.label, isCollapsed && styles.collapsedLabel)}>
-        {children}
+        {isLoading ? <SkeletonText width="12ch" /> : children}
       </span>
     </RouteLink>
   );

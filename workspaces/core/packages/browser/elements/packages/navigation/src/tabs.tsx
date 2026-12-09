@@ -18,10 +18,10 @@ const styles = stylex.create({
     ':is([data-orientation="vertical"])': { display: 'flex', alignItems: 'flex-start', gap: spacing.xl },
   },
   panel: {
-    'paddingTop': spacing.xl,
+    'paddingTop': 0,
     'minWidth': 0,
     'outlineWidth': 0,
-    ':is([data-orientation="vertical"])': { paddingTop: 0, flex: 1 },
+    ':is([data-orientation="vertical"])': { flex: 1 },
     ':focus-visible': {
       outlineWidth: controls.focusWidth,
       outlineStyle: 'solid',

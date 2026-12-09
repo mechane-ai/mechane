@@ -9,9 +9,11 @@ Every searchable or filterable list MUST use `CollectionPage` (for a full-width 
 link) or `CollectionSection` (inside a record or a `WorkspacePage` tab; set `layout="fill"` to fill remaining viewport
 height inside tabbed shells). Both attach search and filter controls directly to the title header, accept typed `action`
 / `actions` (1–3 `PageAction` items), `status`, `freshness`, and `selectionActions`, own pending geometry and focus, and
-expose scoped Find shortcuts automatically. `read` accepts `ReadState<ReadonlyArray<Row>>` directly (with optional
-`errorTitle` / `retryLabel`) or `CollectionRead<Row>`. Start with the installed catalog's `searchable-collection`
-recipe.
+expose scoped Find shortcuts automatically. When `CollectionSection` renders inside a tabbed `WorkspacePage` or
+`RecordPage.View`, it automatically hoists its search, filter, and action controls into the top tab-bar actions slot and
+suppresses a duplicate section header (pass `showHeader` only when a visible title row is needed). `read` accepts
+`ReadState<ReadonlyArray<Row>>` directly (with optional `errorTitle` / `retryLabel`) or `CollectionRead<Row>`. Start
+with the installed catalog's `searchable-collection` recipe.
 
 ```tsx
 import { CollectionPage, tableColumns } from '@mechane-ai/elements/collections';
@@ -68,11 +70,13 @@ controls never render as a detached toolbar.
 
 Prefer the declarative `tableColumns` factories from `/collections`:
 
-- `primary` / `text` — single-line record identity and prose with optional `secondary` subtext and `shouldTruncate`.
+- `primary` / `text` — single-line record identity and text with optional short, scannable `secondary` subtext (compact
+  metadata such as a model name or ID — never multi-word prose sentences; enforced statically by
+  `mechane/no-prose-in-table-secondary` and in DOM checks by `table-secondary-too-long`) and `shouldTruncate`.
 - `status` — semantic `<Status>` dot by default (`variant: 'status' | 'badge'`), plus `badge` for `<Badge>` pills.
 - `identifier` / `copyId` — monospace identifiers and non-wrapping copyable IDs with optional per-row `copyLabel`.
-- `number` — right-aligned tabular numerals with `format` (`Intl.NumberFormatOptions` or formatter) and optional
-  `secondary` line.
+- `number` — right-aligned tabular numerals with `format` (`Intl.NumberFormatOptions` or formatter) and optional short
+  `secondary` line (headers and cells share alignment, verified by `cell-alignment-mismatch`).
 - `timestamp` — right-aligned timestamps with `format: 'short' | 'relative'` (or custom formatter) and `tooltip`.
 - `link` — inline `TextLink` cell (`isExternal` supported).
 - `unsafeCell` — explicit escape hatch requiring a non-empty `reason` when no standard factory fits.
@@ -97,8 +101,10 @@ An explicit type annotation widens the columns and requires controlled sort prop
 
 ## Opening, selecting, paging and refreshing
 
-- `rowAction` makes a record openable. Full-page `RecordPage.View` drill-down is mandatory for collection lists: supply
-  `href` for a real link to the record's route so users can copy the URL, open another tab, and return to their place.
+- **`rowAction` is required** on every `CollectionPage`, `CollectionSection`, and `DataTable`. Entity rows are clickable
+  by default: supply `rowAction={{ href }}` for full-page `RecordPage.View` drill-down (so users can copy the URL,
+  middle-click, open another tab, and return to their place) or `rowAction={{ onAction }}` for non-route activation.
+  Genuinely static reference or breakdown tables must opt out explicitly with `rowAction={{ mode: 'static', reason }}`.
   Do not open a right-edge slide-out drawer or pop-out inspector panel over a `CollectionPage`. Other cell controls keep
   their own actions. `activeRowId` marks the active record without changing selection.
 - Selection needs `selectedIds`, `onSelectionChange` and a label for each row's checkbox. Pass `selectionActions` to
@@ -175,7 +181,7 @@ Full-page `RecordPage.View` drill-down is the default destination for every coll
 right-edge slide-out drawers or pop-out side panels to a `CollectionPage`, and keep full collection lists on their own
 route separate from KPI/chart dashboards. Reserve `WorkbenchPage` / `Workbench` (with its `inspector` slot) strictly for
 specialized simultaneous-context tasks (such as inspecting a span while scrubbing a trace timeline); legacy
-`UnsafeInspector` lives only in `@mechane-ai/elements/unsafe`. `Details` renders labeled fields. `Metric` and
-`MetricGrid` summarize a record or a period; always pass `isLoading` while pending to reserve their height without
-flashing `0` or `"None"`. `Timestamp` takes an ISO datetime and a label the app formatted with an explicit locale and
-time zone.
+`UnsafeInspector` lives only in `@mechane-ai/elements/unsafe`. `Details` renders labeled fields (with
+`DetailsPlaceholder` while pending). `Metric` and `MetricGrid` summarize a record or a period; always pass `isLoading`
+while pending to reserve their height without flashing `0` or `"None"`. `Timestamp` takes an ISO datetime and a label
+the app formatted with an explicit locale and time zone.

@@ -68,11 +68,11 @@ Consumers choose intent, the finite control density and placement without overri
 
 Choose a heading by its scope:
 
-| Scope                                  | Heading and controls                                                                               | Boundary                                                                         |
-| -------------------------------------- | -------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
-| Independent page section or collection | `PageSection` or `CollectionToolbar`; 48px standard row and 32px standard controls.                | Owns its page inset and section separation.                                      |
-| One chart report                       | The chart's private caption; 36px row and explicit 28px compact controls through `report.actions`. | Stays quiet without a gray header fill, inside the report's single subtle frame. |
-| Prose or form content within a section | `Subheading`; standard form controls.                                                              | Uses the containing reading column or form inset.                                |
+| Scope                                  | Heading and controls                                                                                                        | Boundary                                                                         |
+| -------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------- |
+| Independent page or collection header  | `WorkspacePage`, `RecordPage.View`, `CollectionPage`, or `CollectionSection`; 48px standard row and 32px standard controls. | Owns its page inset and section separation.                                      |
+| One chart report                       | The chart's private caption; 36px row and explicit 28px compact controls through `report.actions`.                          | Stays quiet without a gray header fill, inside the report's single subtle frame. |
+| Prose or form content within a section | `Subheading`; standard form controls.                                                                                       | Uses the containing reading column or form inset.                                |
 
 `ControlDensity` has only `standard` and `compact`; standard is the default. Set `density="compact"` on each supported
 report control and its matching placeholder. Charts add no default data-dialog control. Select and combobox popup
@@ -91,26 +91,25 @@ avatar need not share the ordinary glyph's size; reserve an empty slot only when
 
 Choose the containing task before its inset, scrolling behavior, or visual boundary.
 
-| Need                                                               | Composition and boundary                                                                                        |
-| ------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| Related sections in ordinary page flow                             | `Stack` with section headings and shared gaps.                                                                  |
-| Independent section title, metadata and scoped actions             | `PageSection` groups the heading and its scrolling content. `Subheading` names prose or form content within it. |
-| Inset content inside a page                                        | `PageInset` owns one inset and the gaps between its children.                                                   |
-| An inset report followed by a finite breakdown                     | `PageSection` keeps its heading over the scrolling summary and leaves its children full width.                  |
-| One primary searchable or virtualized collection                   | `CollectionPage` owns the title, query controls, read boundary and full-width table.                            |
-| One record's identity, content and properties                      | `RecordPage` supplies the toolbar, header, content and optional aside.                                          |
-| A centered form or reading column                                  | `ReadingColumn` supplies the content measure.                                                                   |
-| A standalone sign-in or focused step outside the application shell | `FocusPage` centers one bounded task.                                                                           |
-| Tool panes and an independently scrolling inspector                | `Workbench` and its scroll regions own those boundaries.                                                        |
-| A self-contained analytical report                                 | The chart's `report` input groups its compact caption, summary and plot in one subtle frame.                    |
-| A plot embedded in an existing content region                      | The chart supplies its own title, legend and inspection. The containing region owns separation.                 |
-| A bounded decision, linked item or structured message Card         | `Panel` provides the unit's boundary.                                                                           |
+| Need                                                                | Composition and boundary                                                                                                                                                                   |
+| ------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Overview, analytics, or multi-view workspace (1–2 blocks)           | `WorkspacePage` (`single`, `summary-and-surface`, or unified top sticky `tabs` / `route-tabs`) with per-surface `bleed: 'inset' \| 'full' \| 'reading'`.                                   |
+| One primary searchable or virtualized collection                    | `CollectionPage` owns the title, header-fused query controls, read boundary, required `rowAction`, and full-width table.                                                                   |
+| A searchable collection inside a tab or record                      | `CollectionSection` (`layout="fill"` inside tabs) hoists its controls into the parent tab bar automatically and spans full width.                                                          |
+| One record's identity, content and properties                       | `RecordPage.View` supplies the top breadcrumb toolbar (`meta`, `status`, `freshness`, bounded `actions`), built-in `read`, optional `aside`, and `single` or sticky `tabs` / `route-tabs`. |
+| A centered form or reading column                                   | `WorkspacePage` / `RecordPage.View` `bleed="reading"` or `ReadingColumn` supplies the content measure.                                                                                     |
+| A standalone sign-in or focused step outside the application shell  | `FocusPage` centers one bounded task.                                                                                                                                                      |
+| Simultaneous-context panes and an independently scrolling inspector | `WorkbenchPage` / `Workbench` and `WorkbenchScroll` own those boundaries.                                                                                                                  |
+| A self-contained analytical report                                  | The chart's `report` input groups its compact caption, summary and plot in one subtle frame.                                                                                               |
+| A plot embedded in an existing content region                       | The chart supplies its own title, legend and inspection. `ChartGrid` coordinates multi-chart layouts with shared tones and linked inspection.                                              |
+| A destination link card or inline attention strip                   | `LinkCard` and `ActionCallout` keep surfaces flat without bordered `Panel` card bloat (`UnsafePanel` lives in `/unsafe`).                                                                  |
 
-Give a collection one primary task. Link each record to its own route. Keep a permanent second pane only when the reader
-must operate on both views together, such as scrubbing a trace while inspecting its selected event. A self-contained
-report owns one frame. Its surrounding page can stay flat. Charts, tables and settings already supply their internal
-structure, so choose a Panel only for an additional independent unit. Component examples show valid local contexts
-rather than prescribing a grid of cards for every page.
+Give a collection one primary task. Link each record to its own full-page `RecordPage.View` route via required
+`rowAction={{ href }}` (opt out explicitly with `rowAction={{ mode: 'static', reason }}` only for static reference
+tables). Keep a permanent second pane (`WorkbenchPage` / `Workbench`) only when the reader must operate on both views
+together, such as scrubbing a trace while inspecting its selected event. A self-contained report owns one frame. Its
+surrounding page stays flat without bordered cards around tables, metrics, or charts. Component examples show valid
+local contexts rather than prescribing a grid of cards for every page.
 
 Start from the complete
 [collection and report examples](../packages/browser/elements/packages/layout/src/collection-layout.stories.tsx) or
@@ -141,17 +140,20 @@ Page chrome names the destination and exposes its actions. A subtitle that resta
 belongs beside the decision it informs. Record-supplied descriptions, empty-state explanations, and access errors remain
 meaningful content.
 
-A `PageLayout`, its `PageSection` children, `RecordPage.Body` and `WorkbenchScroll` give the working surface the whole
-pane. Place a table directly inside the page or section. To inset a form or a reading block, wrap that block in
-`PageInset`. `PageSection.summary` supplies its own inset. The header background, its separator and the table all meet
-both pane edges, while heading text and cell text line up inside them.
+`CollectionPage`, `CollectionSection`, `WorkspacePage` (`bleed="full"`), `RecordPage.View` (`bleed="full"`), and
+`WorkbenchScroll` give full-width tables and collections the whole pane without extra wrappers. Use `bleed="inset"` for
+charts and grids, and `bleed="reading"` (or `ReadingColumn`) for prose and forms. `WorkspacePage`'s
+`summary-and-surface` body supplies its own inset around the summary above a full-bleed surface. The header background,
+its separator, and the table all meet both pane edges, while heading text and cell text line up inside them.
 
-The page toolbar and any navigation passed to `PageLayout.navigation` sit above the body scroll region. Use sibling
-`PageSection` components for section headings that replace each other as the reader scrolls. Their headers retain their
-own actions. A body shorter than 260px lets those headings scroll normally to preserve reading space. Supply lower rail
-links and account controls through the shell's `railFooter` prop so the shell owns their spacing. Place a workspace
-selector in `AppShell.sidebarControls`. Its outer bounds align with the navigation row backgrounds on desktop and in the
-phone drawer. The icon-only sidebar hides it.
+Both `WorkspacePage` and `RecordPage.View` share the same unified full-width sticky top tab bar (`tabs` and
+`route-tabs`, minimum 2 tabs). On tabbed `RecordPage.View` screens, `description`, `metrics`, and `hero` are disallowed
+above the tabs so the tab bar sits flush beneath the breadcrumb toolbar; put compact identity metadata in `meta` and
+overview content inside the first tab. When a `CollectionSection` renders inside a tabbed view, it automatically hoists
+its search, filter, and action controls into the tab bar. Supply lower rail links and account controls through the
+shell's `railFooter` prop so the shell owns their spacing. Place a workspace selector in `AppShell.sidebarControls`. Its
+outer bounds align with the navigation row backgrounds on desktop and in the phone drawer. The icon-only sidebar hides
+it.
 
 Each shared edge has one separator. Each scrolling region has one owner. A pinned footer has an opaque surface and a
 visible divider, with enough height for its actual content. Adjacent navigation targets meet without dead gaps. Parent
@@ -172,8 +174,8 @@ optional trend slot holds a passive graphic.
 Use SmallMultiples when readers compare observations at the same timestamps. A local selector changes the analytical
 question, such as total time or time per run. Independent browsing or operational tasks use separate destinations.
 Related forms, finite breakdowns and selected-record details can stay together. Different populations need clear scope
-within their sections. PageNavigation links destinations. ContentTabs mounts the selected content. ViewStack retains
-mounted views when drafts or reading positions need to survive a switch.
+within their sections. Use `PageNavigation` for standalone route links, and `WorkspacePage` / `RecordPage.View` `tabs`
+or `route-tabs` for unified top-level tabbed views (`UnsafeContentTabs` and `UnsafeViewStack` live in `/unsafe`).
 
 UI SDK owns control semantics, overlay behavior and the toast lifecycle. Elements supplies StyleX recipes and its
 plain-text notification API. A missing initial result needs a local error with a way to retry. A failed refresh keeps
@@ -203,17 +205,22 @@ Opening a different destination replaces the old content immediately. Keep the s
 its cached content or reserves space for its first read. Apply this boundary to history traversal and a record selected
 by URL as well as to a sidebar link.
 
-Same-view refresh keeps mounted content, focus, scroll, and drafts. An explicit refresh marks its control pending;
-routine polling stays visually quiet. Refresh failures and retry belong beside the retained content. Loading identity
-resets presentation timing without remounting the page. The resource boundary owns read state, and Elements owns the
-clock and reveal; screens provide a named placeholder composition. Contract 071 defines this boundary and separates
-import/type enforcement from the browser checks that establish timing and geometry.
+Same-view refresh keeps mounted content, focus, scroll, and drafts. Live reads update quietly without manual Refresh
+buttons in page headers; surface subscription health with `Freshness` and keep refresh failures with `Retry` beside the
+retained content in `ReadView`. Back page reads with a persistent client cache (`@tanstack/db` or
+`@tanstack/query-core`) so returning to a previously visited route renders cached content on the first frame with zero
+skeleton flash (verified with `verifyNavigationNoFlash`). Loading identity resets presentation timing without remounting
+the page. The resource boundary owns read state, and Elements owns the clock and reveal; screens provide a named
+placeholder composition. Contract 071 defines this boundary and separates import/type enforcement from the browser
+checks that establish timing and geometry.
 
 ## Extending the system
 
-A visual role has one implementation. Comparable records use `DataTable`, including small finite lists. Display choices
-use `DisplayOptions`; applications provide their labels, checked state, and change operation. A collection has one
-action slot. Grouping actions or preserving them during a refresh is a composition decision, not a second action API.
+A visual role has one implementation. Comparable records use `CollectionPage` / `CollectionSection` (or static
+`DataTable`), including small finite lists, with required `rowAction` and declarative `tableColumns.*` factories. A
+collection has one bounded typed `PageActions` slot (plus `selectionActions` when rows are selected); legacy
+`UnsafeDisplayOptions` lives in `/unsafe`. Grouping actions or preserving them during a refresh is a composition
+decision, not a second action API.
 
 Keep distinctions that change behavior: a quick filter menu and a form with Apply have different commit semantics; an
 inline link and a toolbar action have different layout roles. Remove choices that only reproduce an existing role.

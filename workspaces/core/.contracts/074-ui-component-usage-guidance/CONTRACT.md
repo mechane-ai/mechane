@@ -39,15 +39,21 @@ Colocated guidance names the containing task, its inset and scroll owner, and th
 Choose one of the five closed page archetypes (`CollectionPage`, `RecordPage.View`, `WorkspacePage`,
 `WorkbenchPage` / `Workbench`, `FocusPage`) as the default for every route. Cap each screen or active tab to 1–2 blocks
 (one primary surface, or one inset summary strip paired with one primary surface) and move additional views into
-`WorkspacePage` `tabs` / `route-tabs` (`>= 2`) or separate sidebar routes. Never wrap tables, metrics, or charts in
-bordered `Panel` cards; use flat `LinkCard` for destination links and `ActionCallout` for inline attention strips
-(`UnsafePanel`, `UnsafeRecordPage`, `UnsafeFigureGrid`, `UnsafeContentTabs`, `UnsafeAsyncRegion`, and other demoted
-primitives live in `@mechane-ai/elements/unsafe` and require a concrete `reason`).
+unified full-width sticky top tabs on `WorkspacePage` or `RecordPage.View` (`tabs` / `route-tabs`, `>= 2` tabs) or
+separate sidebar routes. Tabbed `RecordPage.View` screens place zero `description`, `metrics`, or `hero` content above
+the tab bar (put record identity, status, and actions in the top breadcrumb toolbar and move overview content into the
+first tab), and any `CollectionSection` rendered inside a tabbed view automatically hoists its search/filter controls
+into the tab-bar actions slot. Never wrap tables, metrics, or charts in bordered `Panel` cards; use flat `LinkCard` for
+destination links and `ActionCallout` for inline attention strips (`UnsafePanel`, `UnsafeRecordPage`, `UnsafeFigureGrid`,
+`UnsafeContentTabs`, `UnsafeAsyncRegion`, and other demoted primitives live in `@mechane-ai/elements/unsafe` and require
+a concrete `reason`).
 Let the archetypes own intrinsic geometry: full-bleed collections and tables span their containing pane without manual
-insets, while `WorkspacePage` (`bleed="inset" | "full" | "reading"`), `RecordPage.View`, and
-`WorkbenchScroll bleed="inset"` apply insets automatically. Use `WorkspacePagePlaceholder` for zero-CLS cold shells,
-`Freshness` for live/stale header status, `ConfirmDialog` for destructive confirmations, and `ChartGrid`
-(`layout="auto" | "2-up" | "hero-aside" | "3-up"`) for coordinated multi-chart layouts.
+insets, while `WorkspacePage` (`bleed="inset" | "full" | "reading"`), `RecordPage.View` (`bleed="inset" | "full" |
+"reading"`), and `WorkbenchScroll bleed="inset"` apply insets automatically. Use `ThemeProvider` from `/theme` for
+document-root light/dark/system theming, `WorkspacePagePlaceholder` / `DetailsPlaceholder` / `ConversationPlaceholder` /
+`FieldPlaceholder` for zero-CLS cold shells, `Freshness` for live/stale header status, `ConfirmDialog` for destructive
+confirmations, `JsonViewer allowRawToggle` for inspectable structured payloads, `ViewportFrame` for bounded media or
+replay canvases, and `ChartGrid` (`layout="auto" | "2-up" | "hero-aside" | "3-up"`) for coordinated multi-chart layouts.
 Review the actual composition before adding another surface or layout API. Express a recurring role through a named
 slot when the library owns its behavior. Give exceptional geometry an explicit call such as `ReadingColumn`.
 Review the default call beside the exception. If callers must coordinate unrelated styling flags or remember a
@@ -78,11 +84,13 @@ shared recipe; it does not propagate through the page or report. Keep the captio
 while preserving page insets and full-width table breakdowns. Charts expose exact values through inspection and accessible values without adding default dialog controls.
 
 The chart report examples place summaries inside their explanatory charts or in `WorkspacePage`'s `summary-and-surface`
-body (`bleed="inset"`, `bleed="full"`, or `bleed="reading"`), while `RecordPage.View` applies its standard inset
-intrinsically. Recipes, use and review skills must demonstrate the same ownership as the default public composition.
-Verify it with `mechane-elements-check` (`oxc-parser` AST checks), `verifyMechaneDocument` (Vitest/JSDOM), and
-`verifyMechanePage` (Playwright), as well as in the workspace, collection, record and persistent navigation stories at
-desktop and phone widths.
+body (`bleed="inset"`, `bleed="full"`, or `bleed="reading"`), while `RecordPage.View` applies its per-body or per-tab
+bleed (`inset`, `full`, or `reading`) intrinsically. Recipes, use and review skills must demonstrate the same ownership
+as the default public composition.
+Verify it with `mechane-elements-check` (`oxc-parser` AST checks, including `--max-unsafe=<N>` ratcheting),
+`verifyMechaneDocument` (Vitest/JSDOM, including `table-secondary-too-long` and `tab-bar-not-top-level`),
+`verifyMechanePage` (Playwright), and `verifyNavigationNoFlash` / `assertNoNavigationFlash` (cached route round-trips),
+as well as in the workspace, collection, record and persistent navigation stories at desktop and phone widths.
 The Metric examples in `collections/src/record-details.stories.tsx` document formatted values, qualifications,
 pending geometry and passive trends. Review the populations and time windows in the consuming application.
 

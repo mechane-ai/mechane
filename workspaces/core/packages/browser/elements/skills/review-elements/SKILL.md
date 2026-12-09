@@ -138,24 +138,34 @@ and its readout.
 
 ## 9. Editorial restraint & layout defaults
 
-- **Automated gates first.** Run `pnpm exec mechane-elements-check src` (`oxc-parser` AST check covering 11 rules:
-  `no-refresh-button` including `aria-label` / `title` / refresh icons, `max-blocks-per-view`,
-  `no-detached-table-query`, `no-panel-card-bloat`, `no-unsafe-import`, `no-unsafe-without-reason` >=10 chars + aliased
-  imports, `no-inline-style`, `no-segmented-control-overcrowded`, `no-dual-controlled-props`,
-  `no-nested-page-archetypes`, and `no-ui-sdk-alongside-elements`). Assert structural DOM invariants synchronously in
-  Vitest/JSDOM with `verifyMechaneDocument(root?, options?)` and live browser geometry in Playwright with
-  `verifyMechanePage(page, options?)` and `formatVerifyReport(report)` from `@mechane-ai/elements/verify` (including
-  `table-in-inset-bleed`, `chart-in-full-bleed`, and `segmented-control-overcrowded`).
+- **Automated gates first.** Run `pnpm exec mechane-elements-check src` (pass `--max-unsafe=<N>` during migration;
+  `oxc-parser` AST check covering 16 rules: `no-refresh-button` including `aria-label` / `title` / refresh icons,
+  `max-blocks-per-view`, `no-detached-table-query`, `no-panel-card-bloat`, `no-prose-in-table-secondary`,
+  `no-ephemeral-page-fetch`, `no-unsafe-import`, `no-unsafe-without-reason` >=10 chars + aliased imports,
+  `no-inline-style`, `no-adhoc-layout-classname`, `no-raw-html-controls`, `no-segmented-control-overcrowded`,
+  `no-dual-controlled-props`, `no-nested-page-archetypes`, `no-ui-sdk-alongside-elements`, and `parse-error`). Assert
+  structural DOM invariants synchronously in Vitest/JSDOM with `verifyMechaneDocument(root?, options?)`, live browser
+  geometry in Playwright with `verifyMechanePage(page, options?)` and `formatVerifyReport(report)`, and zero
+  back-navigation skeleton flash with `verifyNavigationNoFlash(root?)` / `assertNoNavigationFlash(root?)` from
+  `@mechane-ai/elements/verify` (covering `table-in-inset-bleed`, `chart-in-full-bleed`, `tab-bar-not-top-level`,
+  `flush-tab-to-full-bleed-gap`, `cell-alignment-mismatch`, `table-secondary-too-long`, `too-many-toolbar-actions`,
+  `segmented-control-overcrowded`, and `navigation-flash`).
 - **Zero manual Refresh buttons.** Reject any `Refresh`, `Reload`, or `Refetch` button, icon-only refresh trigger, or
   toolbar action. Live reads update quietly while keeping authorized content mounted; show live/syncing/reconnecting
   state with `Freshness` (which only renders `Retry` when `stale` or `offline`), and expose `Retry` only inside inline
   failure states (`ReadView`, `EmptyState`, or a collection header failure popover).
-- **`<= 2` blocks per view.** Each screen or active tab renders at most 1 primary surface (optionally paired with 1
-  summary strip). Require `WorkspacePage` `body={{ kind: 'tabs' | 'route-tabs', ... }}` (`>= 2` tabs) or separate
-  sidebar routes whenever a view would otherwise stack 3+ sections. Never nest page archetypes inside each other.
-- **Header-fused queries.** Searchable or filterable lists must use `CollectionPage` or `CollectionSection` so search
-  and filter controls sit inside the title header — never a detached query toolbar above a `DataTable`. Standalone
-  `DataTable` is strictly `query={{ mode: 'static', reason }}`.
+- **`<= 2` blocks per view & unified top full-width tabs.** Each screen or active tab renders at most 1 primary surface
+  (optionally paired with 1 summary strip). Require `WorkspacePage` or `RecordPage.View`
+  `body={{ kind: 'tabs' | 'route-tabs', ... }}` (`>= 2` tabs) or separate sidebar routes whenever a view would otherwise
+  stack 3+ sections. Tabbed `RecordPage.View` renders zero `description`, `metrics`, or `hero` content above the tab bar
+  (compact identity metadata lives in `meta`; overview content moves into the first tab), and a hosted
+  `CollectionSection` hoists its controls into the tab bar automatically. Never nest page archetypes inside each other.
+- **Header-fused queries, clickable rows & short aligned subtext.** Searchable or filterable lists must use
+  `CollectionPage` or `CollectionSection` so search and filter controls sit inside the title header or parent tab bar —
+  never a detached query toolbar above a `DataTable`. Standalone `DataTable` is strictly
+  `query={{ mode: 'static', reason }}`. Every table requires `rowAction` (`{ href }` / `{ onAction }`, or explicit
+  `{ mode: 'static', reason }`). Keep `tableColumns.*` `secondary` subtext concise (no prose sentences) and
+  numeric/timestamp columns right-aligned.
 - **Intrinsic geometry & zero card bloat.** Metrics use flat `MetricGrid`, lists use full-width `CollectionPage` /
   `CollectionSection` / `DataTable` (`bleed="full"`), charts sit in `WorkspacePage` `bleed="inset"` or `ChartGrid`,
   destination cards use `LinkCard`, inline decision strips use `ActionCallout`, and prose/forms render inside

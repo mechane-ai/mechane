@@ -13,7 +13,7 @@ export type CheckReport = {
   readonly fileCount: number;
 };
 
-export type CheckOptions = { readonly cwd?: string; readonly allowUnsafe?: boolean };
+export type CheckOptions = { readonly cwd?: string; readonly allowUnsafe?: boolean; readonly maxUnsafe?: number };
 
 export declare function checkElementsPaths(scanPaths: ReadonlyArray<string>, options?: CheckOptions): CheckReport;
 

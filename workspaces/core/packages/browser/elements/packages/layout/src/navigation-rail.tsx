@@ -3,11 +3,11 @@ import { mergeProps } from '@ui-sdk/react/primitive';
 import { createContext, useContext } from 'react';
 import type { ComponentProps, MouseEvent, MouseEventHandler, ReactNode } from 'react';
 import { IconLink } from '../../core/src/actions.tsx';
-import { Button, IconButton } from '../../core/src/index.ts';
+import { Button, IconButton, RouteLink } from '../../core/src/index.ts';
 import { conditions } from '../../foundations/src/constants.stylex.ts';
 import { controlStyles } from '../../foundations/src/control-styles.ts';
 import { colors, controls, pageGeometry, radii, spacing, typography } from '../../foundations/src/tokens.stylex.ts';
-import { isCurrentPageClick, RouteLink } from '../../navigation/src/index.ts';
+import { isCurrentPageClick } from '../../navigation/src/index.ts';
 import { Tooltip } from '../../overlays/src/index.ts';
 import { SidebarContext } from './sidebar.tsx';
 

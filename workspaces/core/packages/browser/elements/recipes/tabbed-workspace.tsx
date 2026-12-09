@@ -1,3 +1,4 @@
+import { LinkCard, Stack } from '@mechane-ai/elements';
 import { CollectionSection, Details } from '@mechane-ai/elements/collections';
 import type { DataTableColumn } from '@mechane-ai/elements/collections';
 import { WorkspacePage } from '@mechane-ai/elements/layout';
@@ -21,8 +22,8 @@ const eventColumns = [
 ] satisfies ReadonlyArray<DataTableColumn<WorkspaceEvent>>;
 
 /**
- * Build a tabbed workspace with route-backed WorkspacePage tabs, a reading-width details overview, and a
- * header-searchable CollectionSection in the activity route. Keep route selection in the router.
+ * Build a tabbed workspace with route-backed WorkspacePage tabs, a reading-width details overview with a LinkCard
+ * destination, and a header-searchable CollectionSection in the activity route. Keep route selection in the router.
  */
 export function TabbedWorkspace({
   project,
@@ -51,12 +52,20 @@ export function TabbedWorkspace({
               kind: 'single',
               bleed: 'reading',
               surface: (
-                <Details
-                  items={[
-                    { label: 'Summary', value: summary },
-                    { label: 'Owner', value: owner },
-                  ]}
-                />
+                <Stack>
+                  <Details
+                    items={[
+                      { label: 'Summary', value: summary },
+                      { label: 'Owner', value: owner },
+                    ]}
+                  />
+                  <LinkCard
+                    title="Activity"
+                    description={`${events.length} recorded ${events.length === 1 ? 'event' : 'events'}`}
+                    href={activityHref}
+                    {...(onSelectView !== undefined && { onNavigate: () => onSelectView('activity') })}
+                  />
+                </Stack>
               ),
             },
           },
@@ -78,6 +87,10 @@ export function TabbedWorkspace({
                     mode: 'local',
                     search: (event) => event.description,
                     filters: { reason: 'Activity entries are searched by description without categorical fields.' },
+                  }}
+                  rowAction={{
+                    mode: 'static',
+                    reason: 'Activity entries are single-line events without a separate detail view.',
                   }}
                   empty="No activity yet."
                   filteredEmpty="No matching activity."

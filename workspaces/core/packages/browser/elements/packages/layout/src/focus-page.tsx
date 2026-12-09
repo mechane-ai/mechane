@@ -29,7 +29,7 @@ const styles = stylex.create({
 
 export function FocusPage({ children }: { readonly children: ReactNode }): ReactNode {
   return (
-    <main id="main" tabIndex={-1} {...stylex.props(styles.page)}>
+    <main id="main" tabIndex={-1} data-mechane-page="focus" {...stylex.props(styles.page)}>
       <div {...stylex.props(styles.content)}>{children}</div>
     </main>
   );

@@ -1,6 +1,5 @@
 import { AgentAvatar } from '@mechane-ai/elements';
 import { Navigation, NavigationLink, NavigationSection } from '@mechane-ai/elements/layout';
-import { UnsafeSkeleton } from '@mechane-ai/elements/unsafe';
 import { canRetainResult } from '@mechane/console-data';
 import type { ConsoleData } from '@mechane/console-data';
 import { createLink } from '@tanstack/react-router';
@@ -120,11 +119,7 @@ function MechShortcut({
     <ResourceView
       state={state}
       label="Loading agent shortcut"
-      placeholder={
-        <NavigationLink icon={icon}>
-          <UnsafeSkeleton reason="Reserves pinned or recent agent label width in sidebar while loading" width={96} />
-        </NavigationLink>
-      }
+      placeholder={<NavigationLink isLoading icon={icon} />}
       failure={
         <WorkspaceLink {...managedDestination({ workspace: data.workspace.id, agent: mechId })} icon={icon}>
           Agent unavailable

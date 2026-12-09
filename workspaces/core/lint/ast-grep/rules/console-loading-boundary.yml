@@ -8,7 +8,7 @@ rule:
   kind: import_statement
   has:
     field: source
-    regex: ^['"]@mechane-ai/elements/feedback['"]$
+    regex: ^['"]@mechane-ai/elements/(feedback|unsafe)['"]$
   any:
     - has:
         stopBy: end

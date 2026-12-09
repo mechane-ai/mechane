@@ -1,8 +1,9 @@
 import type { Meta, StoryObj } from '@storybook/react-vite';
+import type { ReactNode } from 'react';
 import { Button, Row, Stack, Status, Text } from '../../core/src/index.ts';
 import { Panel } from '../../core/src/surfaces.tsx';
 import { Checkbox, Field, Input } from '../../forms/src/index.ts';
-import { themeProps } from './theme.ts';
+import { themeProps, ThemeProvider, useTheme } from './theme.tsx';
 
 const meta = {
   title: 'Foundations/Color scheme',
@@ -47,5 +48,36 @@ export const Dark: Story = {
         </Stack>
       </Panel>
     </div>
+  ),
+};
+
+function ThemeControls(): ReactNode {
+  const { preference, resolved, setPreference } = useTheme();
+
+  return (
+    <Stack>
+      <Text>
+        Preference: {preference} · Resolved: {resolved}
+      </Text>
+      <Row>
+        <Button variant={preference === 'system' ? 'solid' : 'outline'} onClick={() => setPreference('system')}>
+          System
+        </Button>
+        <Button variant={preference === 'light' ? 'solid' : 'outline'} onClick={() => setPreference('light')}>
+          Light
+        </Button>
+        <Button variant={preference === 'dark' ? 'solid' : 'outline'} onClick={() => setPreference('dark')}>
+          Dark
+        </Button>
+      </Row>
+    </Stack>
+  );
+}
+
+export const Provider: Story = {
+  render: () => (
+    <ThemeProvider storageKey="storybook-mechane-theme" defaultPreference="light">
+      <ThemeControls />
+    </ThemeProvider>
   ),
 };

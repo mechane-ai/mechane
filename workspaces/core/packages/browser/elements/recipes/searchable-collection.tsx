@@ -1,7 +1,7 @@
 import { CollectionPage } from '@mechane-ai/elements/collections';
 import type { DataTableColumn, DataTableSort } from '@mechane-ai/elements/collections';
 import { mapReadState } from '@mechane-ai/elements/feedback';
-import type { ReadState } from '@mechane-ai/elements/feedback';
+import type { FreshnessState, ReadState } from '@mechane-ai/elements/feedback';
 
 export type Worker = { readonly id: string; readonly name: string; readonly status: string };
 
@@ -22,6 +22,7 @@ type CollectionProps = {
   readonly onQueryChange: (query: WorkerQuery) => void;
   readonly workerHref: (worker: Worker) => string;
   readonly onOpen?: (worker: Worker) => void;
+  readonly freshness?: FreshnessState | undefined;
 };
 
 const columns = [
@@ -29,18 +30,38 @@ const columns = [
   { id: 'status', label: 'Status', role: 'status', cell: (worker) => worker.status },
 ] satisfies ReadonlyArray<DataTableColumn<Worker>>;
 
+function deriveFreshness(result: WorkerRead): FreshnessState | undefined {
+  if (result.data === undefined) {
+    return undefined;
+  }
+
+  if (result.status === 'pending') {
+    return { state: 'syncing' };
+  }
+
+  if (result.status === 'failed') {
+    return result.onRetry === undefined
+      ? undefined
+      : { state: 'stale', message: result.message, onRetry: result.onRetry };
+  }
+
+  return { state: 'live' };
+}
+
 /**
- * Build a board feed, list, or server-paged collection with search and filters in its title and links to records. The
- * route owns query state. The server authorizes, filters and sorts before paging.
+ * Build a board feed, list, or server-paged collection with search, filters, and live Freshness in its header, plus
+ * links to records. The route owns query state. The server authorizes, filters and sorts before paging.
  */
-export function SearchableCollection({ query, result, onQueryChange, workerHref, onOpen }: CollectionProps) {
+export function SearchableCollection({ query, result, onQueryChange, workerHref, onOpen, freshness }: CollectionProps) {
   const page = result.data;
   const isReady = result.status === 'ready';
+  const headerFreshness = freshness ?? deriveFreshness(result);
 
   return (
     <CollectionPage
       title="Workers"
       read={mapReadState(result, (current) => current.rows)}
+      {...(headerFreshness !== undefined && { freshness: headerFreshness })}
       errorTitle="Could not load workers"
       columns={columns}
       getRowId={(worker) => worker.id}

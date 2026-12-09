@@ -171,7 +171,7 @@ export function Details({ items, ...props }: DetailsProps): ReactNode {
   const group = props['aria-label'] ?? inspector;
 
   return (
-    <dl {...mergeProps(stylex.props(styles.list), props)}>
+    <dl data-mechane-surface="details" {...mergeProps(stylex.props(styles.list), props)}>
       {items.map(({ label, value }) => (
         <div key={label} {...stylex.props(styles.item)}>
           <dt {...stylex.props(styles.label)}>{label}</dt>

@@ -30,10 +30,13 @@ is large.
    assumptions in tests, and CSS that targets Elements internals. After 0.47, also search for `MAX_` limit constants,
    `selection={` and `ChartSelection`, `@visx` imports your app relied on Elements to install, chart `height` numbers,
    and `format` function props or missing `locale` props passed through spread objects.
-6. Run `pnpm exec mechane-elements-check src` (an `oxc-parser` AST check with 11 semantic rules; pass `--allow-unsafe`
-   temporarily if migrating off `@mechane-ai/elements/unsafe` incrementally), assert structural DOM invariants in unit
-   tests with `verifyMechaneDocument` (Vitest/JSDOM), and verify live DOM geometry in browser tests with
-   `verifyMechanePage` / `formatVerifyReport` from `@mechane-ai/elements/verify`.
+6. Run `pnpm exec mechane-elements-check src` (an `oxc-parser` AST check with 16 semantic rules; pass `--max-unsafe=<N>`
+   or `--allow-unsafe` temporarily if migrating off `@mechane-ai/elements/unsafe` incrementally), assert structural DOM
+   invariants in unit tests with `verifyMechaneDocument` (Vitest/JSDOM), verify live DOM geometry in browser tests with
+   `verifyMechanePage` / `formatVerifyReport`, and verify cached route round-trips with `verifyNavigationNoFlash` /
+   `assertNoNavigationFlash` from `@mechane-ai/elements/verify`. Copy
+   `node_modules/@mechane-ai/elements/templates/contract/CONTRACT.md` into `.contracts/mechane-elements/CONTRACT.md` to
+   adopt the canonical Tenet `0.50.1` contract.
 7. Query the installed catalog using the task that prompted the upgrade. Exercise its recommended composition through
    the app's regular import boundary. Remove local wrappers that duplicate a behavior the new package owns. Review the
    rendered page using the version-matched `review-elements` skill.

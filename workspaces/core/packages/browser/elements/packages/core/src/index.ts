@@ -1,5 +1,5 @@
 export type { ControlDensity } from '../../foundations/src/control-density.ts';
-export { Button, ConfirmButton, IconButton, TextButton, TextLink } from './actions.tsx';
+export { Button, IconButton, TextButton, TextLink } from './actions.tsx';
 export type { ActionCalloutProps, ActionCalloutTone } from './action-callout.tsx';
 export { ActionCallout } from './action-callout.tsx';
 export type { AvatarProps } from './avatar.tsx';
@@ -15,5 +15,5 @@ export type { LinkCardProps } from './link-card.tsx';
 export { LinkCard } from './link-card.tsx';
 export { RouteLink } from './route-link.tsx';
 export { Accordion, Collapsible } from './disclosure.tsx';
-export { SurfaceLink, Row, Stack, Divider } from './surfaces.tsx';
+export { Row, Stack, Divider } from './surfaces.tsx';
 export { Text, Heading, Subheading, Muted, Identifier, Badge, Status } from './text.tsx';

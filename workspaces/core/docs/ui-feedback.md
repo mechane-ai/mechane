@@ -5,15 +5,17 @@ shortcuts, and `/content` for Trace. Core exports disclosure and Avatar; `/forms
 owns Timestamp. All paths belong to `@mechane-ai/elements`. Colocated stories document public parts and meaningful
 states. They share the same compact typography, neutral borders and focus treatment as the Console.
 
-Use `Menu` for commands and immediate choices. Its checkbox and radio items receive controlled values. Use `Select` or
-`Combobox` for form values. A menu link remains a link; command eligibility belongs to the application.
+Use `Menu` for commands and immediate choices. Its checkbox and radio items receive controlled values. Use
+`SelectControl` or `Combobox` for form values (`UnsafeSelect` lives in `/unsafe` for rare compound select needs). A menu
+link remains a link; command eligibility belongs to the application.
 
 Use `Popover` for an anchored panel with explicit activation. `Preview` adds supplementary information to a link on
 hover or focus. Essential information remains in the destination; use a popover when touch users need to inspect it
-before acting. `AlertDialog` names a consequential action and affected record. Keep the safe action first and retain the
-dialog with an inline error until the application acknowledges success. These controls compose their triggers through
-`render`. Pass placement to the popup itself. UI SDK and the shared overlay parts own positioning, dismissal, focus and
-portal placement.
+before acting. Use `ConfirmDialog` (with optional `requireTypedMatch`, `isPending`, and inline `error`) or `PageAction`
+`kind: 'destructive'` for standard destructive confirmations, and `AlertDialog` when a custom confirmation body is
+required. Keep the safe action first and retain the dialog with an inline error until the application acknowledges
+success. These controls compose their triggers through `render`. Pass placement to the popup itself. UI SDK and the
+shared overlay parts own positioning, dismissal, focus and portal placement.
 
 Mount one `Toaster` from `/feedback` at the application root and call the supported Elements `toast` API for outcomes.
 Elements owns plain-text payloads, one optional action and compact visual defaults. UI SDK owns queueing, timers, swipe
@@ -28,16 +30,22 @@ Give each failure one presentation owner rather than duplicating it across inlin
 are mutually exclusive. They contain supplied content and do not fetch on opening. `Breadcrumb` describes location using
 application-owned links. `Kbd` displays a declared shortcut and registers no listener.
 
-`AsyncRegion` owns initial loading presentation with an explicit pending, ready, or failed state. It reserves its
-destination-specific placeholder immediately, reveals it after two seconds, and fades ready content in over 80ms. Cached
-ready content and failures appear immediately. `LoadingScope` shares the initial clock by navigation identity without
-remounting ready children; a retry starts a fresh delay. Timing is shared, and reduced motion removes fades.
+`ReadView` (with `ReadState<T>`, `mapReadState`, and `combineReadStates` from `@mechane-ai/elements/feedback`) owns
+loading presentation with explicit `pending`, `ready`, and `failed` states. It reserves its destination-specific
+placeholder immediately, reveals it after two seconds, and fades ready content in over 80ms. Cached ready content and
+failures appear immediately. Background refreshes stay quiet over retained content without manual Refresh buttons; use
+`Freshness` in page headers (`live | syncing | reconnecting | stale(onRetry) | offline(onRetry)`), and back page reads
+with a persistent client cache (`@tanstack/db` or `@tanstack/query-core`) so route revisits pass
+`verifyNavigationNoFlash`. `LoadingScope` shares the initial clock by navigation identity without remounting ready
+children; a retry starts a fresh delay. Timing is shared, and reduced motion removes fades.
 
-`Skeleton` and `SkeletonText` provide decorative geometry inside that region. Table placeholders share the real table's
-column roles, row sizing, and text layout. Button and field placeholders use the shared control recipes; the icon button
-variant and composer placeholder also preserve coarse-pointer geometry. The region owns one delayed announcement, while
-its placeholders remain inert and hidden from assistive technology. `Spinner` is a steady busy glyph with an accessible
-label. These parts add no continuous motion. Keep usable content mounted in the ready state during refreshes.
+Domain placeholders live beside their owners: `WorkspacePagePlaceholder` (`/layout`), `DataTablePlaceholder` and
+`DetailsPlaceholder` (`/collections`), `FieldPlaceholder` (`/feedback`), `ConversationPlaceholder` and
+`PromptInputPlaceholder` (`/ai`), `PageNavigationPlaceholder` (`/navigation`), `ChartPlaceholder` (`/charts`), and
+`MediaViewerPlaceholder` (`/content`). Low-level primitives (`UnsafeAsyncRegion`, `UnsafeContentReveal`,
+`UnsafeSkeleton`, `UnsafeSkeletonText`, `UnsafeSpinner`, `UnsafeButtonPlaceholder`, `UnsafeFieldPlaceholder`) live in
+`@mechane-ai/elements/unsafe`. The boundary owns one delayed announcement, while its placeholders remain inert and
+hidden from assistive technology. Keep usable content mounted during refreshes.
 
 `Progress` describes task completion. `Meter` describes capacity or another bounded measurement. Both require a maximum,
 a value and caller-formatted text. Null remains unavailable or indeterminate; zero remains zero. Unknown capacity has no

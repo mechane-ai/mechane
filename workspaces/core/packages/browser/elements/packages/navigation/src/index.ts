@@ -1,7 +1,11 @@
 export { isCurrentPageClick } from './current-page-click.ts';
 export { Kbd, Breadcrumb } from './navigation.tsx';
-export type { PageNavigationItem, PageNavigationProps, PageNavigationPlaceholderProps } from './page-navigation.tsx';
-export { PageNavigation, PageNavigationPlaceholder } from './page-navigation.tsx';
-export { RouteLink } from '../../core/src/index.ts';
+export type {
+  PageNavigationItem,
+  PageNavigationProps,
+  PageNavigationPlaceholderProps,
+  PageTabBarItem,
+  PageTabBarProps,
+} from './page-navigation.tsx';
+export { PageNavigation, PageNavigationPlaceholder, PageTabBar } from './page-navigation.tsx';
 export { SkipLink } from './skip-link.tsx';
-export type { ContentTab } from './content-tabs.tsx';

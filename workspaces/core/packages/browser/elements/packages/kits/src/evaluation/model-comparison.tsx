@@ -227,6 +227,7 @@ function ComparisonBody(props: ModelComparisonProps): ReactNode {
         rows.length > 0 && (
           <DataTable
             query={{ mode: 'static', reason: 'The comparison lists every benchmark it is given.' }}
+            rowAction={{ mode: 'static', reason: 'The comparison table displays paired benchmark deltas inline.' }}
             rows={rows}
             columns={columns}
             getRowId={(row) => row.id}

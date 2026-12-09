@@ -1,7 +1,7 @@
 import * as stylex from '@stylexjs/stylex';
 import * as SdkCollapsible from '@ui-sdk/react/collapsible';
 import { ChevronDown } from 'lucide-react';
-import { useCallback, useState } from 'react';
+import { useCallback, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { Button, CopyValue } from '../../core/src/index.ts';
 import { conditions } from '../../foundations/src/constants.stylex.ts';
@@ -35,6 +35,8 @@ export type JsonViewerProps = {
   readonly maxDepth?: number | undefined;
   readonly maxEntries?: number | undefined;
   readonly maxHeight?: number | 'none' | undefined;
+  readonly allowRawToggle?: boolean | undefined;
+  readonly defaultView?: 'tree' | 'code' | undefined;
 };
 
 type JsonEntryProps = {
@@ -64,6 +66,8 @@ const styles = stylex.create({
     fontSize: typography.captionSize,
     lineHeight: typography.multilineLineHeight,
   },
+  viewToggle: { display: 'inline-flex', alignItems: 'center', gap: spacing.xxs },
+  rawCode: { margin: 0, whiteSpace: 'pre' },
   entry: {
     minWidth: 0,
     minHeight: typography.sectionLineHeight,
@@ -228,15 +232,19 @@ export function JsonViewer({
   maxDepth = 6,
   maxEntries = 50,
   maxHeight = 400,
+  allowRawToggle = false,
+  defaultView = 'tree',
 }: JsonViewerProps): ReactNode {
   const scroll = useScrollTabIndex<HTMLDivElement>();
   const copyValue = useCallback(() => JSON.stringify(value, null, 2), [value]);
+  const [view, setView] = useState<'tree' | 'code'>(defaultView);
   const [expansion, setExpansion] = useState<ExpansionState>({ mode: 'default', generation: 0 });
   const boundedMaxDepth = Math.max(1, maxDepth);
   const boundedMaxEntries = Math.max(1, maxEntries);
   const isEmbedded = variant === 'embedded';
   const heading = title ?? label;
   const canToggleAll = hasNestedContainers(value, boundedMaxDepth, boundedMaxEntries);
+  const formattedJson = useMemo(() => (view === 'code' ? JSON.stringify(value, null, 2) : null), [value, view]);
 
   const expandedDepth =
     expansion.mode === 'all' ? boundedMaxDepth : expansion.mode === 'none' ? 0 : Math.max(0, defaultExpandedDepth);
@@ -246,7 +254,29 @@ export function JsonViewer({
       <div {...stylex.props(viewerStyles.header, isEmbedded && viewerStyles.embeddedHeader)}>
         <span {...stylex.props(viewerStyles.label)}>{heading}</span>
         <div {...stylex.props(viewerStyles.actions)}>
-          {canToggleAll && (
+          {allowRawToggle && (
+            <div role="group" aria-label={`${label} view`} {...stylex.props(styles.viewToggle)}>
+              <Button
+                type="button"
+                variant={view === 'tree' ? 'outline' : 'ghost'}
+                density="compact"
+                aria-pressed={view === 'tree'}
+                onClick={() => setView('tree')}
+              >
+                Tree
+              </Button>
+              <Button
+                type="button"
+                variant={view === 'code' ? 'outline' : 'ghost'}
+                density="compact"
+                aria-pressed={view === 'code'}
+                onClick={() => setView('code')}
+              >
+                JSON
+              </Button>
+            </div>
+          )}
+          {view === 'tree' && canToggleAll && (
             <>
               <Button
                 type="button"
@@ -274,7 +304,7 @@ export function JsonViewer({
       <div
         ref={scroll.ref}
         role="region"
-        aria-label={`${label} fields`}
+        aria-label={view === 'code' ? `${label} JSON` : `${label} fields`}
         tabIndex={scroll.tabIndex}
         {...stylex.props(
           viewerStyles.scrollRegion,
@@ -282,16 +312,20 @@ export function JsonViewer({
           typeof maxHeight === 'number' && styles.boundedHeight(maxHeight),
         )}
       >
-        <JsonEntry
-          key={`${expansion.generation}:${expandedDepth}`}
-          name={title ?? 'root'}
-          path=""
-          value={value}
-          depth={0}
-          expandedDepth={expandedDepth}
-          maxDepth={boundedMaxDepth}
-          maxEntries={boundedMaxEntries}
-        />
+        {view === 'code' ? (
+          <pre {...stylex.props(styles.code, styles.rawCode)}>{formattedJson}</pre>
+        ) : (
+          <JsonEntry
+            key={`${expansion.generation}:${expandedDepth}`}
+            name={title ?? 'root'}
+            path=""
+            value={value}
+            depth={0}
+            expandedDepth={expandedDepth}
+            maxDepth={boundedMaxDepth}
+            maxEntries={boundedMaxEntries}
+          />
+        )}
       </div>
     </Viewer>
   );

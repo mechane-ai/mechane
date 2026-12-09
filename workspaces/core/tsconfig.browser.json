@@ -23,6 +23,7 @@
     "packages/browser/elements/src",
     "packages/browser/elements/bin",
     "packages/browser/elements/scripts",
+    "packages/browser/elements/tests",
     "packages/browser/elements/.storybook",
     "packages/browser/elements/vite.config.ts"
   ]

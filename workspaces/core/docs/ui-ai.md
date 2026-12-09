@@ -8,10 +8,11 @@ the rest of Elements by Mechane.
 ## Conversations
 
 `Conversation` owns scrolling through the UI SDK `scroll-area` primitive and its `stickToEnd` following. Compose `Root`,
-`Viewport`, `Content`, and stable `Item` rows. Add `JumpToLatest` inside the root. Give the viewport a descriptive label
-and each item a stable `messageId`. Key the root by conversation identity when switching conversations. Mark the locally
-submitted user item with `shouldRevealOnAppend` to return to the live edge when the user sends. Keep its ID through
-acknowledgement.
+`Viewport`, `Content`, and stable `Item` rows. Add `JumpToLatest` inside the root. Use `ConversationPlaceholder` and
+`PromptInputPlaceholder` from `@mechane-ai/elements/ai` to reserve transcript and composer geometry during cold reads.
+Give the viewport a descriptive label and each item a stable `messageId`. Key the root by conversation identity when
+switching conversations. Mark the locally submitted user item with `shouldRevealOnAppend` to return to the live edge
+when the user sends. Keep its ID through acknowledgement.
 
 A height-constrained parent creates a scrolling transcript. Without that constraint, the content grows in ordinary
 document flow. `initialPosition="start"` and `shouldFollow={false}` suit a historical page. Live conversations default
@@ -82,29 +83,29 @@ capacity uses `Meter` with `null` for unknown usage and an explicit display labe
 The catalog covers the current [shadcn AI Elements](https://ui.shadcn.com/docs/ai-elements) patterns through a small set
 of behavior owners. A recipe composes supported parts rather than introducing another execution state machine.
 
-| Reference pattern | Mechane composition                                    | Catalog example                               |
-| ----------------- | ------------------------------------------------------ | --------------------------------------------- |
-| Chat              | Conversation, Message, Markdown, PromptInput           | AI / Conversation / Chat                      |
-| Message           | Author, metadata, content, attachment and action slots | AI / Conversation / Message parts             |
-| Prompt input      | Controlled native form with send or stop               | AI / Prompt input / Composer, Stop and draft  |
-| Model selector    | Controlled searchable Combobox                         | AI / Prompt input / Composer                  |
-| Suggestion        | Buttons that update the application draft              | AI / Prompt input / Composer                  |
-| Tool              | Trace with JsonViewer, CodeBlock and recorded output   | AI / Activity recipes / Tool                  |
-| Reasoning         | Disclosure containing a supplied summary               | AI / Activity recipes / Supplied summary      |
-| Chain of thought  | Ordered recorded steps, without invented reasoning     | AI / Activity recipes / Supplied summary      |
-| Plan              | Planned steps with supplied progress                   | AI / Activity recipes / Plan and queue        |
-| Task              | Recorded execution steps                               | AI / Activity recipes / Plan and queue        |
-| Queue             | Pending or cancelled follow-ups                        | AI / Activity recipes / Plan and queue        |
-| Subagent          | A supplied child run and nested steps                  | AI / Activity recipes / Subagent              |
-| Confirmation      | Identified Approval with acknowledged outcome          | AI / Activity recipes / Confirmation          |
-| Context           | Meter and Popover, with unknown distinct from zero     | AI / Prompt input / Composer, Unknown context |
-| Sources           | Ordered supplied source records                        | AI / Sources / Citations                      |
-| Inline citation   | Keyboard and touch source preview                      | AI / Sources / Citations                      |
-| Checkpoint        | Marker and application restore/fork commands           | AI / Activity recipes / Checkpoint            |
-| File tree         | Controlled FileTree and selected CodeBlock             | AI / Workspace / Files                        |
-| Terminal          | Recorded command, exit status and LogViewer            | AI / Activity recipes / Recorded output       |
-| Stack trace       | Supplied error and navigable frames                    | AI / Activity recipes / Recorded output       |
-| Test results      | Summary and recorded checks with output                | AI / Activity recipes / Test results          |
+| Reference pattern | Mechane composition                                                     | Catalog example                               |
+| ----------------- | ----------------------------------------------------------------------- | --------------------------------------------- |
+| Chat              | Conversation, Message, Markdown, PromptInput                            | AI / Conversation / Chat                      |
+| Message           | Author, metadata, content, attachment and action slots                  | AI / Conversation / Message parts             |
+| Prompt input      | Controlled native form with send or stop                                | AI / Prompt input / Composer, Stop and draft  |
+| Model selector    | Controlled searchable Combobox                                          | AI / Prompt input / Composer                  |
+| Suggestion        | Buttons that update the application draft                               | AI / Prompt input / Composer                  |
+| Tool              | Trace with JsonViewer (`allowRawToggle`), CodeBlock and recorded output | AI / Activity recipes / Tool                  |
+| Reasoning         | Disclosure containing a supplied summary                                | AI / Activity recipes / Supplied summary      |
+| Chain of thought  | Ordered recorded steps, without invented reasoning                      | AI / Activity recipes / Supplied summary      |
+| Plan              | Planned steps with supplied progress                                    | AI / Activity recipes / Plan and queue        |
+| Task              | Recorded execution steps                                                | AI / Activity recipes / Plan and queue        |
+| Queue             | Pending or cancelled follow-ups                                         | AI / Activity recipes / Plan and queue        |
+| Subagent          | A supplied child run and nested steps                                   | AI / Activity recipes / Subagent              |
+| Confirmation      | Identified Approval with acknowledged outcome                           | AI / Activity recipes / Confirmation          |
+| Context           | Meter and Popover, with unknown distinct from zero                      | AI / Prompt input / Composer, Unknown context |
+| Sources           | Ordered supplied source records                                         | AI / Sources / Citations                      |
+| Inline citation   | Keyboard and touch source preview                                       | AI / Sources / Citations                      |
+| Checkpoint        | Marker and application restore/fork commands                            | AI / Activity recipes / Checkpoint            |
+| File tree         | Controlled FileTree and selected CodeBlock                              | AI / Workspace / Files                        |
+| Terminal          | Recorded command, exit status and LogViewer                             | AI / Activity recipes / Recorded output       |
+| Stack trace       | Supplied error and navigable frames                                     | AI / Activity recipes / Recorded output       |
+| Test results      | Summary and recorded checks with output                                 | AI / Activity recipes / Test results          |
 
 Stories use synthetic records and explicit local interactions. They make no external requests. Voice capture, workflow
 editing, shell transport, and executable previews are outside this module. The

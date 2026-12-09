@@ -1,15 +1,18 @@
 # Collections and workspaces
 
-Import collection components from `@mechane-ai/elements/collections`, resizing parts from `@mechane-ai/elements/layout`,
-and the shared stylesheet once. These components render supplied records and report intent. The application owns
-requests, URL state, permissions and persisted preferences.
+Import collection components from `@mechane-ai/elements/collections`, workspace archetypes from
+`@mechane-ai/elements/layout`, and the shared stylesheet once. These components render supplied records and report
+intent. The application owns requests, URL state, permissions and persisted preferences.
 
 ## Tables
 
-Use `CollectionPage` for a primary list and `CollectionSection` for a titled collection inside a page. Both belong to
-`/collections`. Supply a local query for a complete authorized dataset, or controlled query values and callbacks for a
-paged source. The composition supplies its own title-row controls, accessible table, and read boundary. Link a record to
-its detail page. The catalog's `searchable-collection` recipe runs the ordinary composition.
+Use `CollectionPage` for a primary list and `CollectionSection` (`layout="fill"` inside tabbed views) for a titled
+collection inside a record or `WorkspacePage` tab. Both belong to `/collections`. Supply a local query for a complete
+authorized dataset, or controlled query values and callbacks for a paged source. The composition supplies its own
+title-row controls, accessible table, and read boundary — and when `CollectionSection` renders inside a tabbed
+`WorkspacePage` or `RecordPage.View`, it automatically hoists its search, filter, and action controls into the top tab
+bar (override with `showHeader`). Link every entity row to its full-page `RecordPage.View` detail route via required
+`rowAction={{ href }}`. The catalog's `searchable-collection` recipe runs the ordinary composition.
 
 For example, a local project collection declares its query alongside the columns.
 
@@ -36,26 +39,31 @@ explaining nearby prose can use its reading column. Give an independent browsing
 when that task needs separate search, paging or recovery. Related forms, finite breakdowns and selected-record details
 can share a view.
 
-[`DataTable`](../packages/browser/elements/packages/collections/src/data-table.tsx) compares records across named
-columns. Supply a stable row ID, caption, empty state, and a `query` describing search and filter behavior. Local and
-controlled queries render the shared controls. Choose ownership according to where the complete result is available.
+[`DataTable`](../packages/browser/elements/packages/collections/src/data-table.tsx) is reserved strictly for small
+static breakdown or reference tables (`query={{ mode: 'static', reason }}`) without search or filter toolbars. Use
+`CollectionPage` or `CollectionSection` for every searchable or filterable collection so query controls attach to the
+title header or parent tab bar.
 
-| Query mode   | Use                                                                                                                                                                      |
-| ------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `local`      | Supply the complete rows, a searchable string accessor and filter dimensions. Elements derives choices, filters rows and then applies windowing.                         |
-| `controlled` | Supply current search and filter controls with change callbacks. The application queries the entire result and resets paging when criteria change.                       |
-| `frame`      | A surrounding `TableQueryFrame` declares the search and filters provided by a shared page header. Pass its filtered state so the table can show a filtered empty result. |
-| `static`     | Give a concrete `reason` for a fixed display, such as a short argument reference embedded in prose.                                                                      |
+| Owner                                  | Query mode   | Use                                                                                                                                                |
+| -------------------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CollectionPage` / `CollectionSection` | `local`      | Supply the complete rows, a searchable string accessor and filter dimensions. Elements derives choices, filters rows and then applies windowing.   |
+| `CollectionPage` / `CollectionSection` | `controlled` | Supply current search and filter controls with change callbacks. The application queries the entire result and resets paging when criteria change. |
+| `DataTable`                            | `static`     | Give a concrete `reason` for a fixed breakdown or reference display without search or filters.                                                     |
 
-To omit only search or only filtering, replace that capability with `{ reason: '…' }` and explain the specific reason.
-If several views share controls, mount them in their existing header and use `TableQueryFrame` to declare their scope.
-`useLocalTableQuery` exposes filtered rows and the matching controls for a complete local dataset. Local pagination
-slices those filtered rows; server pagination sends criteria to the source and uses `controlled` or a controlled frame.
-A nested independent collection starts its own query. `filteredEmpty` can offer a way to clear criteria when rows exist
-but none match. UI SDK exposes the collection's query and filter choices through its `collection-query` primitive.
+To omit only search or only filtering on a collection, replace that capability with `{ reason: '…' }` and explain the
+specific reason. Legacy standalone query primitives (`UnsafeDataTable`, `UnsafeTableQueryFrame`,
+`useUnsafeLocalTableQuery`, `useUnsafeCollectionControls`, `UnsafeCollectionToolbar`, `UnsafeDisplayOptions`,
+`UnsafeCollectionPagination`, `UnsafeCollectionEnd`, `UnsafeCollectionScroll`) live in `@mechane-ai/elements/unsafe`.
+Standalone `FilterChips` is exported from `@mechane-ai/elements`. `Dialog.Popup` and `Popover.Popup` automatically reset
+`QueryFrameContext` so tables inside overlays stay independent of any enclosing collection header. UI SDK exposes the
+collection's query and filter choices through its `collection-query` primitive.
 
-Column IDs remain stable when labels or visibility change. Each cell receives the caller's record type and can render
-ordinary links and controls.
+Prefer declarative `tableColumns.*` factories from `/collections` (`primary`, `text`, `status`, `badge`, `identifier`,
+`copyId`, `number`, `timestamp`, `link`, and `unsafeCell` with `reason`). Keep `secondary` subtext short and scannable
+(compact metadata or units, never multi-word prose sentences — enforced by `mechane/no-prose-in-table-secondary` and
+`table-secondary-too-long`) and keep numeric and timestamp columns right-aligned with tabular numerals. Column IDs
+remain stable when labels or visibility change. Each cell receives the caller's record type and can render ordinary
+links and controls.
 
 Columns keep a readable minimum width and scroll within the table on narrow screens. A column's optional `width` sets
 its minimum in pixels for both the header and cells. Use it when the content needs a wider measure or a compact numeric
@@ -89,14 +97,16 @@ Selection requires `selectedIds`, `onSelectionChange` and a label for each row's
 outside the current page. Shift and a click select the range from the row chosen before, and the header checkbox selects
 every supplied row. Individual cells can perform actions without turning a table row into a button.
 
-Use `rowAction` for an inspectable record. Its first visible cell contains a real link when `href` is supplied, or a
-button for a local action. Modified link clicks retain normal browser behavior. Other cell controls keep their own
-actions, and text selection does not open the record. The record actions share one Tab stop on the UI SDK grid focus.
-Arrow keys move by a row, Page Up and Page Down by ten, and Home and End reach the first and last supplied row. The UI
-SDK virtualizer windows long tables, and the Tab stop's row stays mounted. `activeRowId` marks the inspected record
-without changing selection. `onSortChange` and `onSelectionChange` receive the UI SDK change details after the value. An
-agent reads the rows as items of `collection-results` and uses its `sort`, `select`, `open`, `previousPage` and
-`nextPage` actions.
+`rowAction` is **required** on every `CollectionPage`, `CollectionSection`, and `DataTable`. Entity rows are clickable
+by default: pass `rowAction={{ href }}` (for a real link to the full-page `RecordPage.View` route) or
+`rowAction={{ onAction }}` (for a local button action); opt out explicitly with `rowAction={{ mode: 'static', reason }}`
+only for static reference tables. Modified link clicks retain normal browser behavior. Other cell controls keep their
+own actions, and text selection does not open the record. The record actions share one Tab stop on the UI SDK grid
+focus. Arrow keys move by a row, Page Up and Page Down by ten, and Home and End reach the first and last supplied row.
+The UI SDK virtualizer windows long tables, and the Tab stop's row stays mounted. `activeRowId` marks the inspected
+record without changing selection. `onSortChange` and `onSelectionChange` receive the UI SDK change details after the
+value. An agent reads the rows as items of `collection-results` and uses its `sort`, `select`, `open`, `previousPage`
+and `nextPage` actions.
 
 Mark columns `isSecondary` to hide them at the compact table breakpoint. `shouldTruncate` clips a cell within its
 column; the full value should remain available through the record view. `hideCaption` and `hideHeaders` keep their
@@ -107,18 +117,10 @@ the focused row and its neighbors while scrolling, exposes logical row positions
 before positioning rows. Omit `window` for small pages. Use a native table for unusual spanning or grouped structures.
 
 Set `window.height` to a pixel limit or `'fill'` inside a flex column with bounded height. `endContent` stays inside the
-scroll region; `footer` stays outside it. Supply `onEndReached` only while another page is eligible to load.
-`CollectionEnd` exposes ready, loading, retry, and complete states, including a manual load action. It never infers
-completion from an empty page. `CollectionScroll` supplies the same boundary for non-tabular content.
-
-[`CollectionToolbar`, `FilterChips`, `DisplayOptions` and `CollectionPagination`](../packages/browser/elements/packages/collections/src/collection-controls.tsx)
-compose alongside the table. Pagination receives the result's position text and explicit previous/next availability. It
-never guesses whether another page exists from the supplied row count. Display options use the shared icon trigger and
-report changes to supplied choices. Required choices remain disabled; the application supplies reset behavior and passes
-the chosen columns back to the table. The same control supports non-column display choices.
-
-Keep toolbar search fields bounded with the Input's placement-only `xstyle`, as the table example does. Actions then
-stay on the same row when space allows and wrap below on a phone.
+scroll region; `footer` stays outside it. Supply `onEndReached` only while another page is eligible to load. Pass
+`pagination` directly on `CollectionPage`, `CollectionSection`, or `DataTable` with the result's position text and
+explicit previous/next availability; pagination never guesses whether another page exists from the supplied row count.
+Use `Details` and `DetailsPlaceholder` from `/collections` for key/value record metadata.
 
 The [table stories](../packages/browser/elements/packages/collections/src/data-table.stories.tsx) demonstrate controlled
 selection, application-side sorting, an empty page and a windowed collection.
@@ -168,32 +170,15 @@ dismissal remain owned by the controls. The
 [command story](../packages/browser/elements/packages/navigation/src/commands/command.stories.tsx) shows a scoped
 palette opener and an unavailable action.
 
-## Resizing
+## Split workbenches and collection controls
 
-[`Resizable.Root`, `Resizable.Pane` and `Resizable.Handle`](../packages/browser/elements/packages/layout/src/resizable.tsx)
-wrap UI SDK Resizable for pointer and keyboard resizing. Give panes stable IDs and explicit percentage limits. The
-handle requires an accessible label describing the regions it separates.
+Use `WorkbenchPage` / `Workbench` (with `WorkbenchScroll`, `WorkbenchFooter`, and its `inspector` slot) from
+`@mechane-ai/elements/layout` when a workflow genuinely requires simultaneous context across split panes (such as
+scrubbing a trace timeline beside its `Details` panel). Low-level `UnsafeResizable` lives in
+`@mechane-ai/elements/unsafe`.
 
-`initialSizes` and `initialSizePercent` initialize the interaction. `onSizesChange` reports user-driven changes for
-application-owned persistence. The component writes no browser storage. To restore a different saved layout, change the
-layout's React key with its initial values. The
-[resizing story](../packages/browser/elements/packages/layout/src/resizable.stories.tsx) shows a source pane and
-inspector that stay mounted throughout the gesture.
-
-## Collection interactions
-
-Use `useCollectionControls` from `/collections` for search, filter picking, applied chips and focus restoration. Supply
-current values and callbacks; the hook does not fetch, filter records or write URL state. Option icons are supplied
-React content. It returns `actions`, `chips`, local `onKeyDown` handling and `openSearch`.
-
-Place actions in the existing page or section header, or beside PageNavigation when that row owns the view controls.
-Place active chips below it through CollectionToolbar. Keep the title, navigation and row layout with their existing
-owners. The Collection interactions catalog demonstrates this composition and its pending and failed states.
-
-The actions are one UI SDK toolbar: Tab enters once, the arrow keys move between find, filters and display, and the
-search field releases the arrows only from the end of its text. `CollectionToolbar` and `FilterChips` are toolbars too.
-Chips and actions placed inside a CollectionToolbar become groups of it, so the whole control row keeps one Tab stop.
-
-Applications can register `openSearch` through `useCommandShortcuts` with an explicit focus region and eligibility. The
-collection hook adds no global shortcut or fixed shortcut hint. Text entry, native document find and modal focus retain
-their normal behavior.
+`CollectionPage` and `CollectionSection` own search disclosure, filter picking, applied chips, scoped Find shortcuts,
+and focus restoration internally as one UI SDK toolbar (single Tab stop with arrow-key movement across chips, Find, and
+Filters). When hosted inside a tabbed `WorkspacePage` or `RecordPage.View`, `CollectionSection` hoists those controls
+into the top tab bar automatically. Legacy standalone hooks and toolbars (`useUnsafeCollectionControls`,
+`UnsafeCollectionToolbar`) live in `@mechane-ai/elements/unsafe`.

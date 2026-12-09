@@ -70,6 +70,7 @@ export const ReportWithRecords: Story = {
       >
         <DataTable
           query={{ mode: 'static', reason: 'Two synthetic review rows demonstrate PageSection alignment.' }}
+          rowAction={{ href: (record) => `#reviews/${record.id}`, label: (record) => `Open ${record.title}` }}
           caption="Pending reviews"
           hideCaption
           rows={[
@@ -166,6 +167,10 @@ function ActivityReport({ isLoading = false }: { readonly isLoading?: boolean })
       </PageInset>
       <DataTable
         query={{ mode: 'static', reason: 'Two synthetic operation categories summarize the chart breakdown.' }}
+        rowAction={{
+          mode: 'static',
+          reason: 'Two-row summary breakdown illustrates chart-to-table alignment without drill-down.',
+        }}
         caption="Completed operations by type"
         rows={[
           { id: 'build', label: 'Build', count: 360 },

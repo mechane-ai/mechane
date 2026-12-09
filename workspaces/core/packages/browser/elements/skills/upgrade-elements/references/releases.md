@@ -2,6 +2,47 @@
 
 Newest first. Each section lists what an application must change, then what it may adopt.
 
+## 0.100.0
+
+Elements unifies top full-width sticky tabs across `WorkspacePage` and `RecordPage.View`, makes entity table rows
+clickable by default (`rowAction` required), ships `ThemeProvider`, `JsonViewer allowRawToggle`, `DetailsPlaceholder`,
+`ConversationPlaceholder`, `FieldPlaceholder` (in `/feedback`), a canonical Tenet `0.50.1` downstream contract template,
+and expands `mechane-elements-check` (16 rules + `--max-unsafe=<N>`) and `@mechane-ai/elements/verify`
+(`verifyNavigationNoFlash` / `assertNoNavigationFlash`, `table-secondary-too-long`, `tab-bar-not-top-level`,
+`flush-tab-to-full-bleed-gap`, `cell-alignment-mismatch`).
+
+### Breaking changes
+
+- **`rowAction` is required on `CollectionPage`, `CollectionSection`, and `DataTable`.** Pass `rowAction={{ href }}`
+  (preferred full-page `RecordPage.View` drill-down) or `rowAction={{ onAction }}` for entity tables, or opt out
+  explicitly with `rowAction={{ mode: 'static', reason: '…' }}` for static reference tables.
+- **Unified top full-width sticky tabs on `RecordPage.View` (zero content above tabs).** When `RecordPage.View` uses
+  `body.kind: 'tabs'` or `'route-tabs'`, `description`, `metrics`, and `hero` are disallowed at the type level so the
+  tab bar sits flush beneath the top breadcrumb toolbar (`backLabel / title`, `meta`, `status`, `freshness`, `actions`).
+  Move overview metrics or media into the first tab. Each tab supports `bleed?: 'inset' | 'full' | 'reading'`.
+- **Automatic `CollectionSection` tab-bar control hoisting.** A `CollectionSection` rendered inside a tabbed
+  `WorkspacePage` or `RecordPage.View` automatically portals its Find, Filters, and actions into the parent tab bar and
+  hides its redundant title row (set `showHeader` to opt out).
+
+### Adopt
+
+- **`ThemeProvider`, `useTheme`, and `applyDocumentTheme` from `@mechane-ai/elements/theme`.** Persists
+  `'system' | 'light' | 'dark'` preference and keeps `document.documentElement` synchronized for portaled overlays.
+- **`JsonViewer allowRawToggle` and `defaultView="tree" | "code"`** from `@mechane-ai/elements/content`.
+- **Domain placeholders:** `DetailsPlaceholder` (`/collections`), `ConversationPlaceholder` (`/ai`), and
+  `FieldPlaceholder` (`/feedback`).
+- **Expanded static & DOM guardrails:**
+  - `mechane-elements-check --max-unsafe=<N>` ratchets `/unsafe` imports downward during migration, and adds
+    `mechane/no-prose-in-table-secondary`, `mechane/no-ephemeral-page-fetch`, `mechane/no-adhoc-layout-classname`, and
+    `mechane/no-raw-html-controls`.
+  - `@mechane-ai/elements/verify` adds `verifyNavigationNoFlash` / `assertNoNavigationFlash` for cached route revisit
+    tests (`@tanstack/db` / `@tanstack/query-core`), plus `table-secondary-too-long`, `tab-bar-not-top-level`,
+    `flush-tab-to-full-bleed-gap`, `cell-alignment-mismatch`, `too-many-toolbar-actions`, `nested-page-archetype`, and
+    `panel-wrapping-data-surface`.
+- **Canonical Tenet `0.50.1` contract template:** copy
+  `node_modules/@mechane-ai/elements/templates/contract/CONTRACT.md` to `.contracts/mechane-elements/CONTRACT.md` in
+  downstream apps.
+
 ## 0.90.0
 
 Elements consolidates page composition around closed archetypes (`WorkspacePage`, `RecordPage.View`, `WorkbenchPage`,

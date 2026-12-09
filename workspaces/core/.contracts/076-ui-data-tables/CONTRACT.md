@@ -51,11 +51,13 @@ Review changed custom table layouts: do unusual grouped or spanning cells use se
 
 Give a titled collection one owner (`CollectionPage` or `CollectionSection`, with `layout="fill"` inside tabbed shells)
 for the heading, collapsed query controls, typed header `actions` (`PageActions`), `status`, `freshness`,
-`selectionActions`, pending geometry, and full-width rows. Both accept unified `ReadState<ReadonlyArray<Row>>` or
-`CollectionRead<Row>` in `read`. Local and server-controlled queries use the same composition through the public
-`/collections` entry. `Dialog.Popup` and `Popover.Popup` reset `QueryFrameContext` automatically so tables inside
-overlays stay independent of any enclosing collection header. Compare the heading and divider edges with the containing
-pane at phone and desktop widths. Compare their inner text positions separately.
+`selectionActions`, pending geometry, and full-width rows. When `CollectionSection` renders inside a tabbed
+`WorkspacePage` or `RecordPage.View`, it automatically hoists its search, filter, and action controls into the top
+tab-bar actions slot and suppresses a redundant sub-header (unless `showHeader` is explicitly set). Both accept unified
+`ReadState<ReadonlyArray<Row>>` or `CollectionRead<Row>` in `read`. Local and server-controlled queries use the same
+composition through the public `/collections` entry. `Dialog.Popup` and `Popover.Popup` reset `QueryFrameContext`
+automatically so tables inside overlays stay independent of any enclosing collection header. Compare the heading and
+divider edges with the containing pane at phone and desktop widths. Compare their inner text positions separately.
 
 A `CollectionPage` or `CollectionSection` keeps one visible Find and Filters control for each supplied capability,
 including when the page has route navigation, and opts into scoped Find shortcuts automatically through the UI SDK
@@ -89,8 +91,12 @@ scroll chaining is reviewed alongside the page compositions and their stories.
 `DataTable` is the shared renderer for comparable records, including small finite lists. The library's typed columns
 and callbacks hide TanStack implementation types.
 
-Make a row's primary native link or button cover its noninteractive cells. Navigation keeps native middle-click,
-modifier-click, context-menu, and keyboard behavior; do not forward row clicks through a synthetic control click.
+Require `rowAction` on every `CollectionPage`, `CollectionSection`, and `DataTable`. Entity rows are clickable by default
+through `rowAction={{ href }}` (full-page `RecordPage.View` drill-down) or `rowAction={{ onAction }}`; genuinely static
+reference or breakdown rows must opt out explicitly with `rowAction={{ mode: 'static', reason: '…' }}` (non-empty
+reason). Make a row's primary native link or button cover its noninteractive cells. Navigation keeps native
+middle-click, modifier-click, context-menu, and keyboard behavior; do not forward row clicks through a synthetic control
+click.
 Keep embedded controls and selection independently operable above that hit area, including focusable timestamps.
 Show the row's keyboard focus without moving its geometry, and preserve the primary trigger as the return-focus target.
 The rows' primary triggers share one Tab stop on the UI SDK grid focus. Arrow keys move by a row, Page Up and Page
@@ -153,8 +159,11 @@ footer. Supply the same viewport mode for the pending and ready table; `ReadView
 visibility. Do not maintain a second placeholder table renderer in a consumer.
 
 Fixed primary and text cells truncate by default; numbers, timestamps, and actions remain readable.
-Compose a primary and secondary text value with `DataTableText`, whose string inputs put ellipsis on the text-bearing
-elements. An arbitrary nested layout does not
+Compose a primary and secondary text value with `DataTableText` (or `tableColumns.primary` / `text` / `number`
+`secondary`), whose string inputs put ellipsis on the text-bearing elements. Keep `secondary` subtext short and scannable
+(compact metadata or units, not multi-word prose sentences — enforced statically by `mechane/no-prose-in-table-secondary`
+and in DOM checks by `table-secondary-too-long`) and keep `number` / `timestamp` values right-aligned with tabular
+numerals (`cell-alignment-mismatch` verifies matching header/cell alignment). An arbitrary nested layout does not
 inherit an ellipsis guarantee from its cell. Preserve the full value in accessible text and a reachable detail or
 disclosure. Keep dates, amounts, and comparable numeric values readable with adequate width or explicit content sizing.
 Inspect a long composed text cell beside these values; neither a clipped glyph nor a hidden control counts as truncation.

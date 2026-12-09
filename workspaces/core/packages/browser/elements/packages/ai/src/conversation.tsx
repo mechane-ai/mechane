@@ -11,6 +11,7 @@ import { ArrowDown } from 'lucide-react';
 import { createContext, useCallback, useContext, useLayoutEffect, useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import { Button } from '../../core/src/index.ts';
+import { SkeletonText } from '../../feedback/src/skeleton.tsx';
 import { colors, controls, radii, spacing, typography } from '../../foundations/src/tokens.stylex.ts';
 
 const styles = stylex.create({
@@ -77,6 +78,16 @@ const styles = stylex.create({
     maxWidth: `calc(100% - ${spacing.xxl})`,
     minWidth: 0,
   },
+  placeholder: { pointerEvents: 'none' },
+  placeholderTurn: { display: 'flex', flexDirection: 'column', gap: spacing.sm, minWidth: 0 },
+  placeholderUser: {
+    paddingBlock: spacing.md,
+    paddingInline: spacing.lg,
+    borderRadius: radii.sm,
+    backgroundColor: colors.canvas,
+    width: '72%',
+    maxWidth: '100%',
+  },
 });
 
 export type ConversationRootProps = {
@@ -104,6 +115,11 @@ export type ConversationItemProps = {
 export type ConversationJumpProps = { readonly label?: string };
 export type ConversationControlsProps = { readonly children: ReactNode };
 export type ConversationLatestButtonProps = { readonly label: string; readonly onActivate?: () => void };
+
+export type ConversationPlaceholderProps = {
+  /** Number of message turns to reserve. Defaults to 3. */
+  readonly turns?: number | undefined;
+};
 
 type ConversationScroll = {
   readonly controller: ScrollAreaController;
@@ -268,3 +284,29 @@ export const Conversation = {
   LatestButton: ConversationLatestButton,
   JumpToLatest: ConversationJumpToLatest,
 };
+
+const TURN_LINE_COUNTS = [2, 3, 2, 4] as const;
+
+/** Decorative placeholder matching `Conversation` message turns while a thread loads. */
+export function ConversationPlaceholder({ turns = 3 }: ConversationPlaceholderProps): ReactNode {
+  return (
+    <div aria-hidden inert {...stylex.props(styles.root, styles.placeholder)}>
+      <div {...stylex.props(styles.content)}>
+        {Array.from({ length: turns }, (_, index) => {
+          const isUserTurn = index % 2 === 0;
+          const lines = TURN_LINE_COUNTS[index % TURN_LINE_COUNTS.length] ?? 2;
+
+          return (
+            <div
+              key={`conversation-placeholder-${index}`}
+              {...stylex.props(styles.item, styles.placeholderTurn, isUserTurn && styles.placeholderUser)}
+            >
+              <SkeletonText width={isUserTurn ? '8ch' : '12ch'} />
+              <SkeletonText lines={lines} width={isUserTurn ? '85%' : '100%'} />
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}

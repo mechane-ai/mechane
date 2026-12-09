@@ -3,7 +3,7 @@ import { DataTable, DataTablePlaceholder, DataTableText } from '@mechane-ai/elem
 import type { DataTableColumnLayout } from '@mechane-ai/elements/collections';
 import { EmptyState } from '@mechane-ai/elements/feedback';
 import { Field, FilePicker, FormStatus } from '@mechane-ai/elements/forms';
-import { AlertDialog } from '@mechane-ai/elements/overlays';
+import { ConfirmDialog } from '@mechane-ai/elements/overlays';
 import { Download, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import type { ReactNode, SubmitEvent } from 'react';
@@ -113,40 +113,22 @@ function DeleteFileControl({
   const [isOpen, setOpen] = useState(false);
 
   return (
-    <AlertDialog.Root
-      open={isOpen}
-      onOpenChange={(open) => {
-        if (!isPending) {
-          setOpen(open);
-        }
-      }}
-    >
-      <AlertDialog.Trigger render={<IconButton variant="ghost" aria-label={`Delete ${filename}`} />}>
+    <>
+      <IconButton variant="ghost" aria-label={`Delete ${filename}`} onClick={() => setOpen(true)}>
         <Trash2 size={16} aria-hidden />
-      </AlertDialog.Trigger>
-      <AlertDialog.Backdrop />
-      <AlertDialog.Popup>
-        <AlertDialog.Title>Delete {filename}?</AlertDialog.Title>
-        <AlertDialog.Description>
-          This file will be permanently removed from this workspace and can no longer be downloaded or mounted.
-        </AlertDialog.Description>
-        {error !== undefined && <FormStatus status="error" message={error} />}
-        <Row>
-          <AlertDialog.Close render={<Button disabled={isPending} />}>Cancel</AlertDialog.Close>
-          <Button
-            tone="danger"
-            data-agent-confirm={`Delete file ${filename}?`}
-            variant="solid"
-            disabled={isPending}
-            isPending={isPending}
-            pendingLabel="Deleting…"
-            onClick={() => onDelete(() => setOpen(false))}
-          >
-            Delete file
-          </Button>
-        </Row>
-      </AlertDialog.Popup>
-    </AlertDialog.Root>
+      </IconButton>
+      <ConfirmDialog
+        isOpen={isOpen}
+        onOpenChange={setOpen}
+        title={`Delete ${filename}?`}
+        description="This file will be permanently removed from this workspace and can no longer be downloaded or mounted."
+        confirmLabel="Delete file"
+        tone="danger"
+        isPending={isPending}
+        error={error}
+        onConfirm={() => onDelete(() => setOpen(false))}
+      />
+    </>
   );
 }
 
@@ -168,6 +150,10 @@ export function ManagedFileList({
   return (
     <DataTable
       query={{ mode: 'static', reason: 'Workspace files are cursor-paged by creation time without server search.' }}
+      rowAction={{
+        mode: 'static',
+        reason: 'Workspace files expose Download and Delete buttons per row without a detail route.',
+      }}
       caption="Files"
       hideCaption
       rows={files}

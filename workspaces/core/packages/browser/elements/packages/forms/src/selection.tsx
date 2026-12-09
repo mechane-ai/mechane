@@ -407,6 +407,7 @@ function SegmentedControlRoot<Value extends string>({
   return (
     <SdkSegmentedControl<Value>
       {...props}
+      data-mechane-segmented-control=""
       onValueChange={(value, details) => {
         if (value !== null) {
           onValueChange?.(value, details);

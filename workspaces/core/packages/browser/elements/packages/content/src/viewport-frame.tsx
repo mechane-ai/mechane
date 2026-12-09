@@ -169,7 +169,12 @@ export function ViewportFrame({
         data-state={state}
         {...stylex.props(styles.stage, stageAspectStyles[aspectRatio])}
       >
-        <div aria-hidden={isOverlayVisible || undefined} inert={isOverlayVisible} {...stylex.props(styles.content)}>
+        <div
+          data-mechane-viewport-stage=""
+          aria-hidden={isOverlayVisible || undefined}
+          inert={isOverlayVisible}
+          {...stylex.props(styles.content)}
+        >
           {children}
         </div>
         {isOverlayVisible && (

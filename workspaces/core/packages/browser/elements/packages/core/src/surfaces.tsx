@@ -180,12 +180,14 @@ export function Panel({
 
   if (!hasFrameChrome) {
     return (
-      <section {...mergeProps(stylex.props(styles.panel, isBodyPadded && styles.padded), props)}>{children}</section>
+      <section data-mechane-panel="" {...mergeProps(stylex.props(styles.panel, isBodyPadded && styles.padded), props)}>
+        {children}
+      </section>
     );
   }
 
   return (
-    <section {...mergeProps(stylex.props(styles.panel), props)}>
+    <section data-mechane-panel="" {...mergeProps(stylex.props(styles.panel), props)}>
       {hasHeader && <PanelHeader title={title} index={index} meta={meta} />}
       <div {...stylex.props(styles.framedBody, isBodyPadded && styles.framedBodyPadded)}>{children}</div>
       {footer !== undefined && <footer {...stylex.props(styles.framedFooter)}>{footer}</footer>}

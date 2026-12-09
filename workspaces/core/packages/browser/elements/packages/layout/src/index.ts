@@ -1,5 +1,6 @@
 export { WorkspacePage, WorkspacePagePlaceholder } from './workspace-page.tsx';
 export type {
+  ExclusivePageActions,
   NonRefreshLabel,
   PageAction,
   PageActionMenuItem,
@@ -24,10 +25,8 @@ export { FocusPage } from './focus-page.tsx';
 export { Workbench, WorkbenchPage, WorkbenchScroll, WorkbenchFooter } from './workbench.tsx';
 export type { WorkbenchBack, WorkbenchPageProps, WorkbenchProps } from './workbench.tsx';
 export type {
-  RecordPageAsideProps,
-  RecordPageBodyProps,
   RecordPageHeaderProps,
-  RecordPageInsetProps,
+  RecordPageTab,
   RecordPageViewAside,
   RecordPageViewBody,
   RecordPageViewLoaded,

@@ -2,9 +2,11 @@ import type { Meta, StoryObj } from '@storybook/react-vite';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { expect, within } from 'storybook/test';
-import { Button, ConfirmButton, Muted, Row, Stack } from '../../core/src/index.ts';
+import { ConfirmButton } from '../../core/src/actions.tsx';
+import { Button, Muted, Row, Stack } from '../../core/src/index.ts';
 import { createAgent } from '../../foundations/src/agent/index.ts';
 import { AlertDialog } from './alert-dialog.tsx';
+import { ConfirmDialog } from './confirm-dialog.tsx';
 
 const meta = {
   title: 'Overlays/Alert dialog',
@@ -87,3 +89,33 @@ export const Confirmation: Story = {
     await expect(canvas.getByText('Publication confirmed')).toBeVisible();
   },
 };
+
+function DeclarativeConfirmExample(): ReactNode {
+  const [isOpen, setIsOpen] = useState(false);
+  const [outcome, setOutcome] = useState('Not deleted');
+
+  return (
+    <Stack>
+      <Row>
+        <Button variant="outline" tone="danger" onClick={() => setIsOpen(true)}>
+          Delete workspace
+        </Button>
+      </Row>
+      <ConfirmDialog
+        isOpen={isOpen}
+        onOpenChange={setIsOpen}
+        title="Delete workspace?"
+        description="Deleting removes all recorded runs and cannot be undone."
+        confirmLabel="Delete workspace"
+        tone="danger"
+        requireTypedMatch="alpha-workspace"
+        onConfirm={async () => {
+          setOutcome('Workspace deleted');
+        }}
+      />
+      <Muted>{outcome}</Muted>
+    </Stack>
+  );
+}
+
+export const DeclarativeConfirm: Story = { render: () => <DeclarativeConfirmExample /> };

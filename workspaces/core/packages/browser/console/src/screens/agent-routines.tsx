@@ -1,8 +1,8 @@
 import { Button, Muted, Row, Stack, Subheading } from '@mechane-ai/elements';
-import { toast } from '@mechane-ai/elements/feedback';
+import { DetailsPlaceholder } from '@mechane-ai/elements/collections';
+import { FieldPlaceholder, toast } from '@mechane-ai/elements/feedback';
 import { Field, SelectControl } from '@mechane-ai/elements/forms';
 import { Workbench, WorkbenchScroll } from '@mechane-ai/elements/layout';
-import { UnsafeFieldPlaceholder, UnsafeSkeleton } from '@mechane-ai/elements/unsafe';
 import type { ConsoleData } from '@mechane/console-data';
 import { RoutineForm, RoutineList, SessionPagination } from '@mechane/console-views';
 import type { Routine } from '@mechane/protocol';
@@ -83,7 +83,7 @@ export function AgentRoutines({ data, agentId, sessionHref }: AgentRoutinesProps
           <ResourceView
             state={routines}
             label="Loading routines"
-            placeholder={<UnsafeSkeleton reason="Reserves routine list height while routines load" width={176} />}
+            placeholder={<DetailsPlaceholder rows={4} label="Loading routines" />}
           >
             {(page, notice) => {
               const next = page.next;
@@ -172,12 +172,7 @@ function CreateAgentRoutine({ data, agentId, routineId, onCreated, onCancel }: C
         <ResourceView
           state={sessions}
           label="Loading target sessions"
-          placeholder={
-            <UnsafeFieldPlaceholder
-              reason="Reserves target session select field height while sessions load"
-              label="Target session"
-            />
-          }
+          placeholder={<FieldPlaceholder label="Target session" />}
         >
           {(page, notice) => {
             const next = page.next;

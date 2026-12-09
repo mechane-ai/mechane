@@ -6,7 +6,7 @@ import type { CollectionFilter } from './collection-filters.tsx';
 import { frameStyles } from './data-table-layout.tsx';
 import type { DataTableColumnLayout } from './data-table-layout.tsx';
 import { TableRows } from './data-table-rows.tsx';
-import type { TableRowsProps } from './data-table-rows.tsx';
+import type { RowInteraction, TableRowsProps } from './data-table-rows.tsx';
 import { tableStyles as styles } from './data-table-styles.ts';
 import type { CollectionSearch } from './query-controls.tsx';
 import {
@@ -64,7 +64,10 @@ export function DataTablePlaceholder({
  * Props for a static breakdown `DataTable` (no search or filter controls). For searchable or filterable collections,
  * use `CollectionPage` or `CollectionSection` so query controls attach to the title header.
  */
-export type DataTableProps<Row> = TableRowsProps<Row> & { readonly query: StaticTableQuery };
+export type DataTableProps<Row> = TableRowsProps<Row> & {
+  readonly query: StaticTableQuery;
+  readonly rowAction: RowInteraction<Row>;
+};
 
 /**
  * Full-width static breakdown table for small finite lists without search or filters. Searchable/filterable lists must
@@ -73,10 +76,14 @@ export type DataTableProps<Row> = TableRowsProps<Row> & { readonly query: Static
 export function DataTable<Row extends object>({ query, ...table }: DataTableProps<Row>): ReactNode {
   checkTableQueryException(query);
 
+  const sizing = typeof table.window?.height === 'string' ? table.window.height : 'content';
+
   return (
-    <TableQueryFrame>
-      <TableRows {...table} />
-    </TableQueryFrame>
+    <div data-mechane-surface="table" {...stylex.props(frameStyles[sizing])}>
+      <TableQueryFrame>
+        <TableRows {...table} />
+      </TableQueryFrame>
+    </div>
   );
 }
 

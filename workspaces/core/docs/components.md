@@ -11,10 +11,10 @@ capability does not need a Console screen to be supported. Library stories inher
 promise is defined once in Foundations for the package release. Application-only Screens opt out. Plans do not create
 callable APIs.
 
-One npm package contains foundations, core, forms, overlays, feedback, navigation, layout, collections, content, AI, and
-charts. Its manifest and named entry-point exports define the API. Colocated stories explain use; there is no parallel
-component registry. Mechane compiles those same sources into its application release, independently of the Elements
-version.
+One npm package contains fifteen families: foundations, core, forms, overlays, feedback, navigation, layout,
+collections, content, AI, charts, kits, teaching, unsafe, and verify. Its manifest and named entry-point exports define
+the API. Colocated stories explain use; there is no parallel component registry. Mechane compiles those same sources
+into its application release, independently of the Elements version.
 
 UI SDK is the interaction layer for Elements. Build with public Elements components first. Inside Elements, choose the
 matching UI SDK primitive or compose an existing SDK-backed component. A specialized interaction such as inspecting a
@@ -90,8 +90,9 @@ Import variables from `@mechane-ai/elements/tokens.stylex` and compile-time cons
 `@mechane-ai/elements/constants.stylex`. StyleX needs their direct definitions; the consumer compiles constants
 alongside its styles. Variables are CSS values; chart scales need numeric geometry in the caller’s unit. Shared page
 insets, toolbar height, and section gaps live in the foundation's `pageGeometry`; other shell measurements belong to
-`elements/layout`. Light and dark themes share the same roles. Apply `themeProps.light` or `themeProps.dark` from
-`/theme` to the document root so portaled controls inherit it. Applications own theme preference and persistence.
+`elements/layout`. Light and dark themes share the same roles. Wrap the application root in `ThemeProvider` from
+`@mechane-ai/elements/theme` (or apply `applyDocumentTheme` / `themeProps` directly to the document root in SSR shells)
+so portaled controls inherit the active theme automatically.
 
 Use CSS `calc()` when deriving CSS dimensions from imported StyleX constants. JavaScript arithmetic on a transformed
 token can emit an invalid declaration even when TypeScript accepts it. Inspect the compiled value and the resulting
@@ -121,20 +122,17 @@ immediately on focus; the destination must accept focus. The keyboard-navigation
 Pending actions keep focus and reserve space for both labels. Unavailable actions remain disabled. Use concise labels
 that describe the operation; a refresh failure belongs beside the retained content, not in a replacement empty screen.
 
-Use `RecordPage.Layout`, `Body`, `Content`, `Header`, and `Aside` to compose a resource detail. The toolbar owns the
-shared top edge and optional back link; the header owns a focusable record heading. Body content and an aside wrap
-naturally at narrow widths. `PageNavigation` exposes ordinary anchors with controlled current-item state.
-`SettingsSection` groups settings; each `SettingsRow` binds a real control ID to its label and description. Its bounded
-field column aligns ordinary controls across rows, with smaller toggles at the trailing edge. Use `PageInset` for inset
-content in an existing page. Use `PageSection` when inset content leads to full-width report rows, and
-`CollectionLayout` when one primary collection fills the available height. Table cells own their inset within the
-containing task region. A dialog or inspector can provide that region without taking the width of the application.
-
-Use `PageLayout` for a page toolbar and optional tab-style route navigation. The `navigation` slot stays with the
-toolbar above the scrolling body. Each sibling `PageSection` keeps its own heading and actions at the top of that body
-until the next section replaces them. On short viewports the section heading scrolls with its content. Use the
-`railFooter` prop on `AppShell` to supply utility navigation and the account menu together so they share the rail's
-target sizes and spacing.
+Use the five closed page archetypes inside `AppShell`: `CollectionPage` for full-width searchable/filterable lists,
+`RecordPage.View` for full-page record details, `WorkspacePage` for 1–2 block overviews and multi-view workspaces,
+`WorkbenchPage` / `Workbench` for simultaneous-context split panes, and `FocusPage` for centered single-column tasks.
+Both `WorkspacePage` and `RecordPage.View` provide unified full-width sticky top tabs (`tabs` and `route-tabs`, minimum
+2 tabs); tabbed `RecordPage.View` disallows `description`, `metrics`, and `hero` above the tab bar (keep compact
+identity metadata in `meta` and move overview content into the first tab), and a hosted `CollectionSection`
+automatically hoists its search, filter, and action controls into the tab bar. Use `bleed: 'full' | 'inset' | 'reading'`
+for intrinsic geometry, `SettingsSection` and `SettingsRow` for aligned settings fields, and `railFooter` on `AppShell`
+to group utility navigation and the account menu cleanly. Demoted low-level wrappers (`UnsafePageLayout`,
+`UnsafePageSection`, `UnsafePageInset`, `UnsafeRecordPage`, `UnsafePanel`, etc.) live exclusively in
+`@mechane-ai/elements/unsafe` and require a concrete `reason`.
 
 Field associates its label, description, and error with the input. Native input events remain available. Choose a
 controlled value with its change callback or an uncontrolled default value. A read-only value remains selectable; a
@@ -153,42 +151,44 @@ StyleX owns appearance, density and the focus treatment. A part's `xstyle`, wher
 properties such as width or alignment. Forward the supplied ref, handlers, DOM attributes, class and style when
 composing a part through a render function.
 
-Keep a successful result mounted during refreshes. Show refresh progress or failure beside that result. Use
-`AsyncRegion` for missing initial data and `EmptyState` for a successful empty result. The application decides when
-access loss or a resource change requires clearing data.
+Keep a successful result mounted during refreshes without manual Refresh buttons. Surface subscription health with
+`Freshness`, and back page reads with a persistent client cache (`@tanstack/db` or `@tanstack/query-core`) so revisiting
+a route renders cached content on the first frame with zero skeleton flash (verified with `verifyNavigationNoFlash`).
+Use `ReadView` (`ReadState<T>`, `mapReadState`, `combineReadStates`) from `/feedback` — or pass `read` directly to
+`RecordPage.View`, `CollectionPage`, or `CollectionSection` — and `EmptyState` for a successful empty result. The
+application decides when access loss or a resource change requires clearing data.
 
-`AsyncRegion` requires an explicit `state`, accessible `label`, and destination-specific `placeholder`. Pending reserves
-the placeholder geometry immediately and reveals it after two seconds with a 120ms entrance. Ready content enters in
-80ms; ready-at-mount and failed content appear immediately. The failed and ready states require children; pending
-forbids them. Reduced motion removes the fades, and completion never waits for a minimum loading duration.
+`ReadView` requires a `read` state, accessible `label`, and destination-specific `placeholder`. Pending reserves the
+placeholder geometry immediately and reveals it after two seconds with a 120ms entrance. Ready content enters in 80ms;
+ready-at-mount and failed content appear immediately. Reduced motion removes the fades, and completion never waits for a
+minimum loading duration. Failed refreshes over retained content render a non-blocking inline stale-data banner with
+`Retry`.
 
 `LoadingScope identity={navigationIdentity}` shares one initial clock across a page. A new identity resets pending
 presentation without keying or remounting ready children. A later transition back to pending within the same scope
-starts a fresh delay. Keep `state="ready"` during refreshes that retain authorized content, and keep a failed result
-visible while its retry action is pending. Ordinary callers do not configure timing.
+starts a fresh delay. Ordinary callers do not configure timing.
 
-Use `DataTablePlaceholder` with the real table's column roles, layout metadata, and row sizing, and
-`DataTableTextPlaceholder` for cells with a leading icon or secondary line. Use `ButtonPlaceholder` and
-`FieldPlaceholder` from `/feedback` inside the loaded form or settings layout; they share control recipes, including
-coarse-pointer geometry. `ButtonPlaceholder icon` matches an icon-only action without accepting text width.
-`PromptInputPlaceholder` reserves the composer frame, and `PageNavigationPlaceholder` reserves supplied navigation
-labels without mounting a form or live anchors. Do not mount hidden live controls to measure a placeholder.
-
-`SkeletonText` reserves inherited line boxes; use one line for labels or explicit `lines` for prose. Placeholders are
-decorative and noninteractive. `ContentReveal` coordinates nested entry through the actual ancestor animation lifecycle.
+Use domain placeholders matching each destination's layout: `WorkspacePagePlaceholder` (`/layout`),
+`DataTablePlaceholder` and `DetailsPlaceholder` (`/collections`), `FieldPlaceholder` (`/feedback`),
+`ConversationPlaceholder` and `PromptInputPlaceholder` (`/ai`), `PageNavigationPlaceholder` (`/navigation`),
+`ChartPlaceholder` (`/charts`), `MediaViewerPlaceholder` (`/content`), and `Metric isLoading`. Placeholders are
+decorative and noninteractive. Low-level primitives (`UnsafeAsyncRegion`, `UnsafeContentReveal`, `UnsafeSkeleton`,
+`UnsafeSkeletonText`, `UnsafeButtonPlaceholder`, `UnsafeFieldPlaceholder`) live in `@mechane-ai/elements/unsafe`.
 
 ## Data and content
 
-Use `DataTable` for rows compared through shared columns and native tables for custom semantic structures. Pass already
-prepared rows to DataTable. Sorting, query state, pagination, and eligibility belong to the application; virtualization
-only bounds the rendered rows. A command's shortcut calls the same eligible action as its visible control. Declare each
-column's `role`: `primary`, `text`, `status`, `number`, `timestamp`, or `actions`. Roles determine alignment and
-readable minimum sizing; primary columns use remaining width. Numbers, timestamps, and actions align to the end. Use
-explicit `width` or `truncate` only when content needs it, and share that metadata with pending rows.
+Use `CollectionPage` or `CollectionSection` for every searchable or filterable list, and reserve standalone `DataTable`
+strictly for static breakdowns (`query={{ mode: 'static', reason }}`). Every table requires `rowAction` (`{ href }` or
+`{ onAction }` for clickable entity rows, or `{ mode: 'static', reason }` for static reference rows). Pass already
+prepared rows; sorting, query state, pagination, and eligibility belong to the application while virtualization bounds
+the rendered rows. Prefer declarative `tableColumns.*` factories so every column gets its semantic `role` (`primary`,
+`text`, `status`, `number`, `timestamp`, or `actions`), concise `secondary` subtext (never prose), and matching
+header/cell alignment.
 
-Use `Trace` for ordered activity and disclosure, `Waterfall` for supplied temporal evidence, and `RelationGraph` for
-explicit relationships. Charts receive prepared measurements, formatters, units, and missing-value meaning. They do not
-query a backend, compute an embedding, or turn a page of records into an installation-wide total.
+Use `Trace` for ordered activity and disclosure, `JsonViewer allowRawToggle` for inspectable structured payloads,
+`ViewportFrame` for bounded media or replay canvases, `Waterfall` for supplied temporal evidence, and `RelationGraph`
+for explicit relationships. Charts receive prepared measurements, formatters, units, and missing-value meaning. They do
+not query a backend, compute an embedding, or turn a page of records into an installation-wide total.
 
 Use `Markdown` for supplied text and `CodeBlock` for source. Renderers preserve readable text before optional heavy code
 loads. Applications redact private values before passing them in. Remote media, links, and embedded content have

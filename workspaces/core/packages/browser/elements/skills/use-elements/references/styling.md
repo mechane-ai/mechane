@@ -6,40 +6,23 @@ Import `@mechane-ai/elements/styles.css` once. The package ships compiled ESM, d
 React app needs no StyleX compiler. The light theme works with no class. The application installs its own reset and
 fonts.
 
+Wrap your application root in `ThemeProvider` from `@mechane-ai/elements/theme` to persist `'system' | 'light' | 'dark'`
+preference and sync `themeProps` onto `document.documentElement` automatically so portaled menus, dialogs and tooltips
+inherit the active theme. Read or update the preference anywhere with `useTheme()`.
+
 ```tsx
-import { themeProps } from '@mechane-ai/elements/theme';
+import '@mechane-ai/elements/styles.css';
+import { ThemeProvider, useTheme } from '@mechane-ai/elements/theme';
 import type { ReactNode } from 'react';
 
-export function Document({ isDark, children }: { readonly isDark: boolean; readonly children: ReactNode }) {
-  return <html {...(isDark ? themeProps.dark : themeProps.light)}>{children}</html>;
+export function App({ children }: { readonly children: ReactNode }) {
+  return <ThemeProvider defaultPreference="system">{children}</ThemeProvider>;
 }
 ```
 
-Apply the theme to the document root so portaled menus, dialogs and tooltips inherit it. The application stores the
-preference; there is no theme provider. A themed wrapper suits an isolated preview only.
-
-`themeProps.dark` is a `className` and a `style`. Spread with your own styles, the later `className` wins and the theme
-is lost without an error: `{...themeProps.dark} {...stylex.props(styles.root)}` leaves the page half dark. Put the theme
-on an element of its own, or join both class names and styles:
-
-```tsx
-import { themeProps } from '@mechane-ai/elements/theme';
-import * as stylex from '@stylexjs/stylex';
-import type { ReactNode } from 'react';
-
-const styles = stylex.create({ root: { minHeight: '100dvh' } });
-
-export function ThemedRoot({ isDark, children }: { readonly isDark: boolean; readonly children: ReactNode }) {
-  const theme = themeProps[isDark ? 'dark' : 'light'];
-  const own = stylex.props(styles.root);
-
-  return (
-    <div className={`${theme.className ?? ''} ${own.className ?? ''}`} style={{ ...theme.style, ...own.style }}>
-      {children}
-    </div>
-  );
-}
-```
+For SSR document roots or isolated previews without a provider, import `themeProps` or `applyDocumentTheme` from
+`@mechane-ai/elements/theme` and spread `themeProps.light` or `themeProps.dark` onto its own wrapper element (never
+merge it onto an element that spreads another `className`, or the later `className` replaces the theme silently).
 
 ## Appearance comes from the components
 
@@ -58,8 +41,10 @@ unlayered application rules override the package.
 
 ## Tokens in your own styles
 
-`@mechane-ai/elements/tokens` exports runtime references for colors, spacing, type, radii, motion and chart colors. Use
-them in inline styles or any CSS-in-JS.
+`@mechane-ai/elements/tokens` exports compiled runtime token references for colors, spacing, type, radii, motion and
+chart colors. Use them in StyleX, CSS custom properties, or CSS-in-JS stylesheets — never in JSX `style={{ ... }}`
+inline attributes (which are rejected by `mechane-elements-check`'s `mechane/no-inline-style` rule) or ad-hoc utility
+layout `className`s (`mechane/no-adhoc-layout-classname`).
 
 For StyleX authoring, import variables from `/tokens.stylex` and compile-time constants, such as
 `conditions.coarsePointer`, from `/constants.stylex`. With Vite and StyleX 0.19.1:

@@ -83,8 +83,9 @@ CodeBlock or DiffViewer in the application.
 
 [JsonViewer](../packages/browser/elements/packages/content/src/json-viewer.tsx) receives JSON values rather than
 arbitrary runtime objects. Fields expand lazily. Per-branch entry and depth limits and shortened string previews remain
-visible; Copy JSON serializes the complete supplied value only when requested. Redact credentials before passing them
-in.
+visible; Copy JSON serializes the complete supplied value only when requested. Pass `allowRawToggle` (and optional
+`defaultView="tree" | "code"`) to let readers toggle between the interactive tree and formatted raw JSON. Redact
+credentials before passing them in.
 
 [LogViewer](../packages/browser/elements/packages/content/src/log-viewer.tsx) displays recorded text. It strips ANSI
 sequences for presentation, keeps the last 200,000 characters and the configured line limit, and lets the reader pause

@@ -2,7 +2,7 @@ import type { Meta as StoryMeta, StoryObj } from '@storybook/react-vite';
 import { FileText, Folder, Save } from 'lucide-react';
 import { useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { Timestamp } from '../../collections/src/index.ts';
+import { CollectionSection, tableColumns, Timestamp } from '../../collections/src/index.ts';
 import { Badge, Button, CopyValue, Muted, Stack, Status, Subheading, Text } from '../../core/src/index.ts';
 import { AsyncRegion } from '../../feedback/src/async-region.tsx';
 import { SkeletonText } from '../../feedback/src/skeleton.tsx';
@@ -11,7 +11,7 @@ import { PageNavigation } from '../../navigation/src/index.ts';
 import { AppShell } from './app-shell.tsx';
 import { ToolbarAction } from './page-toolbar.tsx';
 import { ReadingColumn } from './reading-column.tsx';
-import { RecordPageParts as RecordPage } from './record-page.tsx';
+import { RecordPage as PrimaryRecordPage, RecordPageParts as RecordPage } from './record-page.tsx';
 import { Navigation, NavigationLink, SidebarLabel } from './sidebar.tsx';
 
 const meta = {
@@ -243,5 +243,80 @@ export const Compact: Story = {
         </RecordPage.Body>
       </ReadingColumn>
     </RecordPage.Layout>
+  ),
+};
+
+const runCheckpoints = [
+  { id: 'ckpt-1', step: 'step-0100', status: 'Passed', loss: 0.412, delta: '-0.08' },
+  { id: 'ckpt-2', step: 'step-0200', status: 'Passed', loss: 0.365, delta: '-0.05' },
+  { id: 'ckpt-3', step: 'step-0300', status: 'Flagged', loss: 0.391, delta: '+0.03' },
+] as const;
+
+type RunCheckpoint = (typeof runCheckpoints)[number];
+
+const checkpointColumns = [
+  tableColumns.primary<RunCheckpoint>({ id: 'step', label: 'Checkpoint', text: (row) => row.step }),
+  tableColumns.status<RunCheckpoint>({
+    id: 'status',
+    label: 'Gate',
+    value: (row) => row.status,
+    tone: (row) => (row.status === 'Passed' ? 'positive' : 'warning'),
+  }),
+  tableColumns.number<RunCheckpoint>({
+    id: 'loss',
+    label: 'Validation loss',
+    value: (row) => row.loss,
+    format: { minimumFractionDigits: 3, maximumFractionDigits: 3 },
+    secondary: (row) => row.delta,
+  }),
+];
+
+export const TabbedRecordView: Story = {
+  render: () => (
+    <PrimaryRecordPage.View
+      backLabel="Runs"
+      backHref="#example-runs"
+      title="Calibration sweep 42"
+      meta={<Status tone="positive">Completed</Status>}
+      action={{ kind: 'copy', label: 'Copy run ID', value: 'run_01j9x7k2m4' }}
+      body={{
+        kind: 'tabs',
+        label: 'Run sections',
+        defaultSelectedId: 'checkpoints',
+        items: [
+          {
+            id: 'overview',
+            label: 'Overview',
+            bleed: 'inset',
+            content: (
+              <Stack isCompact>
+                <Subheading>Summary</Subheading>
+                <Text>All checkpoints cleared the latency and accuracy gates.</Text>
+              </Stack>
+            ),
+          },
+          {
+            id: 'checkpoints',
+            label: 'Checkpoints',
+            bleed: 'full',
+            content: (
+              <CollectionSection
+                title="Checkpoints"
+                read={{ status: 'ready', data: runCheckpoints }}
+                getRowId={(row) => row.id}
+                rowAction={{ href: (row) => `#checkpoints/${row.id}`, label: (row) => `Open ${row.step}` }}
+                columns={checkpointColumns}
+                query={{
+                  mode: 'local',
+                  search: (row) => row.step,
+                  filters: [{ id: 'status', label: 'Gate', value: (row) => row.status }],
+                }}
+                empty="No checkpoints."
+              />
+            ),
+          },
+        ],
+      }}
+    />
   ),
 };

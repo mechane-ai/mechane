@@ -1,5 +1,11 @@
-export { formatVerifyReport, verifyMechaneDocument, verifyMechanePage } from './verify-page.ts';
+export {
+  formatVerifyReport,
+  verifyMechaneDocument,
+  verifyMechanePage,
+  verifyNavigationNoFlash,
+} from './verify-page.ts';
 export type {
+  VerifyMechanePageOptions,
   VerifyOptions,
   VerifyPageLike,
   VerifyReport,

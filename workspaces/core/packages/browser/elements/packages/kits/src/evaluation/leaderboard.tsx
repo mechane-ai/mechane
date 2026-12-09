@@ -270,6 +270,10 @@ export function Leaderboard(props: LeaderboardProps): ReactNode {
 
   const table = {
     query: { mode: 'static', reason: 'The leaderboard shows every model it is given.' } as const,
+    rowAction: {
+      mode: 'static',
+      reason: 'The leaderboard compares aggregate model scores without a row detail route.',
+    } as const,
     rows: ordered({ rows, sort, models, locale: frame.locale }),
     getRowId: (row: LeaderboardRow) => row.model,
     caption: frame.title,

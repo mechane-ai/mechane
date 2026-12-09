@@ -1,8 +1,8 @@
 import { Button, Status, TextButton } from '@mechane-ai/elements';
-import { toast } from '@mechane-ai/elements/feedback';
+import { FieldPlaceholder, toast } from '@mechane-ai/elements/feedback';
 import { FormStatus } from '@mechane-ai/elements/forms';
 import { ReadingColumn, Workbench, WorkbenchFooter } from '@mechane-ai/elements/layout';
-import { UnsafePageLayout, UnsafeSkeleton } from '@mechane-ai/elements/unsafe';
+import { UnsafePageLayout } from '@mechane-ai/elements/unsafe';
 import type { ConsoleData, ManagedSession } from '@mechane/console-data';
 import {
   ConversationPlaceholder,
@@ -283,11 +283,7 @@ function SessionDetail({
 
   return (
     <Workbench>
-      <ResourceView
-        state={threads}
-        label="Loading session threads"
-        placeholder={<UnsafeSkeleton reason="Reserves thread picker strip width while threads load" width={120} />}
-      >
+      <ResourceView state={threads} label="Loading session threads" placeholder={<FieldPlaceholder width="16ch" />}>
         {(page, notice) => (
           <>
             {notice}

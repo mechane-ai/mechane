@@ -3,6 +3,7 @@ import { Children } from 'react';
 import type { ReactNode } from 'react';
 import { SkeletonText } from '../../feedback/src/skeleton.tsx';
 import { tableStyles as styles } from './data-table-styles.ts';
+import { useTableCellAlign } from './table-cell-align.ts';
 
 export type DataTableTextProps = {
   readonly children: string;
@@ -38,6 +39,9 @@ function TextCellLayout({
   );
 }
 
+const primaryRowAlignStyles = { start: null, end: styles.primaryRowEnd } as const;
+const secondaryAlignStyles = { start: null, end: styles.secondaryEnd } as const;
+
 export function DataTableText({
   children,
   secondary,
@@ -45,13 +49,15 @@ export function DataTableText({
   trailing,
   isMono = false,
 }: DataTableTextProps): ReactNode {
+  const align = useTableCellAlign();
   const hasTrailing = Children.toArray(trailing).length > 0;
 
   return (
     <TextCellLayout leading={leading}>
-      <span {...stylex.props(styles.primaryRow)}>
+      <span {...stylex.props(styles.primaryRow, primaryRowAlignStyles[align])}>
         <span
           data-record-text
+          data-mechane-table-primary=""
           title={typeof children === 'string' ? children : undefined}
           {...stylex.props(styles.text, styles.primaryText, styles.truncated, isMono && styles.mono)}
         >
@@ -60,7 +66,11 @@ export function DataTableText({
         {hasTrailing && <span {...stylex.props(styles.adornment)}>{trailing}</span>}
       </span>
       {secondary !== undefined && (
-        <span title={secondary} {...stylex.props(styles.text, styles.truncated, styles.secondaryText)}>
+        <span
+          data-mechane-table-secondary=""
+          title={secondary}
+          {...stylex.props(styles.text, styles.truncated, styles.secondaryText, secondaryAlignStyles[align])}
+        >
           {secondary}
         </span>
       )}
@@ -69,13 +79,15 @@ export function DataTableText({
 }
 
 export function DataTableTextPlaceholder({ leading, isSecondary = false }: DataTableTextPlaceholderProps): ReactNode {
+  const align = useTableCellAlign();
+
   return (
     <TextCellLayout leading={leading} isDecorative>
       <span {...stylex.props(styles.text)}>
         <SkeletonText width="70%" />
       </span>
       {isSecondary && (
-        <span {...stylex.props(styles.text, styles.secondaryText)}>
+        <span {...stylex.props(styles.text, styles.secondaryText, secondaryAlignStyles[align])}>
           <SkeletonText width="45%" />
         </span>
       )}

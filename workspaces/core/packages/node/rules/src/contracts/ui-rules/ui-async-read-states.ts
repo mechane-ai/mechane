@@ -6,14 +6,18 @@ const LOADING_BOUNDARY = {
   ...ADOPTED,
   standard: '071',
   violation: [
-    "import { AsyncRegion } from '@mechane-ai/elements/feedback';",
-    "import { ContentReveal as Reveal } from '@mechane-ai/elements/feedback';",
+    "import { ReadView } from '@mechane-ai/elements/feedback';",
+    "import { ReadView as Boundary } from '@mechane-ai/elements/feedback';",
+    "import { UnsafeAsyncRegion } from '@mechane-ai/elements/unsafe';",
+    "import { UnsafeContentReveal as Reveal } from '@mechane-ai/elements/unsafe';",
     "import * as feedback from '@mechane-ai/elements/feedback';",
+    "import * as unsafe from '@mechane-ai/elements/unsafe';",
   ],
   allowed: [
     "import { ResourceView } from '../resource.tsx';",
-    "import { EmptyState, SkeletonText } from '@mechane-ai/elements/feedback';",
-    "import type { AsyncRegionState } from '@mechane-ai/elements/feedback';",
+    "import { EmptyState, Freshness } from '@mechane-ai/elements/feedback';",
+    "import { UnsafeSkeleton } from '@mechane-ai/elements/unsafe';",
+    "import type { ReadState } from '@mechane-ai/elements/feedback';",
   ],
 } as const;
 

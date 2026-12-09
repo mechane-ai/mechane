@@ -9,9 +9,14 @@ while the read or route module loads. A placeholder delay controls only when the
 Use `ReadView` with `ReadState<T>` from `/feedback` for every async surface — or pass `read` directly to
 `RecordPage.View`, `CollectionPage`, or `CollectionSection`:
 
-- Renders a geometry-matching placeholder while pending (`ChartPlaceholder` with the chart's exact `PlotHeight` and
-  `hasLegend`, `PipelineDiagramPlaceholder`, `DataTablePlaceholder`, `Metric isLoading`, `WorkspacePagePlaceholder`).
-  Never flash `"None"`, `0`, or `EmptyState` while async data is pending.
+- Renders a geometry-matching placeholder while pending (`WorkspacePagePlaceholder`, `DataTablePlaceholder`,
+  `DetailsPlaceholder`, `ConversationPlaceholder`, `PromptInputPlaceholder`, `FieldPlaceholder` from `/feedback`,
+  `ChartPlaceholder` with the chart's exact `PlotHeight` and `hasLegend`, `PipelineDiagramPlaceholder`,
+  `MediaViewerPlaceholder`, `Metric isLoading`). Never flash `"None"`, `0`, or `EmptyState` while async data is pending.
+- Back page reads with a persistent client cache (`@tanstack/db`, `@tanstack/query-core`, or `@tanstack/react-query`)
+  rather than ephemeral `useState` + `useEffect` fetches so revisiting a route renders cached data on the first frame
+  with zero back-navigation skeleton flash (`mechane/no-ephemeral-page-fetch` and `verifyNavigationNoFlash` /
+  `assertNoNavigationFlash` from `@mechane-ai/elements/verify`).
 - Renders an inline `EmptyState` with `Retry` on initial failure.
 - Keeps usable data mounted quietly during background refreshes, and when a background refresh fails while stale data is
   visible, displays a non-blocking inline failure banner with `Retry` above the retained content instead of dropping the
@@ -24,10 +29,10 @@ Use `ReadView` with `ReadState<T>` from `/feedback` for every async surface — 
 
 Low-level loading primitives (`UnsafeAsyncRegion`, `UnsafeContentReveal`, `UnsafeSkeleton`, `UnsafeSkeletonText`,
 `UnsafeSpinner`, `UnsafeButtonPlaceholder`, `UnsafeFieldPlaceholder`) live in `@mechane-ai/elements/unsafe` for custom
-escape hatches (such as image reveals or custom calendar placeholders where `EventMonth` takes a `loading` label and
-placeholder while the visible range is unknown). When using them, keep the same boundary mounted across pending and
-ready states so delayed reveal timing and reduced-motion behavior stay intact. On a cold document, wait for session
-resolution before showing account navigation or sign-in.
+escape hatches (standard `FieldPlaceholder` is exported from `@mechane-ai/elements/feedback`; `EventMonth` takes a
+`loading` label and placeholder while the visible range is unknown). When using them, keep the same boundary mounted
+across pending and ready states so delayed reveal timing and reduced-motion behavior stay intact. On a cold document,
+wait for session resolution before showing account navigation or sign-in.
 
 For a custom plot, start with `ChartFrame` and chart tones from `/charts`. Outline filled marks with
 `chartToneOutlines`, draw the zero baseline and axes in ink, and set tick text in the mono face, as the shared charts

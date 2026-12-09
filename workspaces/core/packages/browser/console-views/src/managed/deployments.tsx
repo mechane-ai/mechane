@@ -1,8 +1,7 @@
 import { Button, Row, Stack, Status, Subheading, TextLink } from '@mechane-ai/elements';
-import { Details } from '@mechane-ai/elements/collections';
+import { Details, DetailsPlaceholder } from '@mechane-ai/elements/collections';
 import { EmptyState } from '@mechane-ai/elements/feedback';
-import { AlertDialog } from '@mechane-ai/elements/overlays';
-import { UnsafeSkeleton, UnsafeSkeletonText } from '@mechane-ai/elements/unsafe';
+import { ConfirmDialog } from '@mechane-ai/elements/overlays';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { ManagedTimestamp } from './timestamp.tsx';
@@ -230,76 +229,41 @@ function ArchiveDeploymentControl({
   const [isOpen, setOpen] = useState(false);
 
   return (
-    <AlertDialog.Root
-      open={isOpen}
-      onOpenChange={(open) => {
-        if (!isPending) {
-          setOpen(open);
-        }
-      }}
-    >
-      <AlertDialog.Trigger
-        render={
-          <Button
-            aria-label={`Archive ${deployment.name}`}
-            disabled={isDisabled}
-            isPending={isPending}
-            pendingLabel="Archiving…"
-          />
-        }
+    <>
+      <Button
+        aria-label={`Archive ${deployment.name}`}
+        disabled={isDisabled}
+        isPending={isPending}
+        pendingLabel="Archiving…"
+        onClick={() => setOpen(true)}
       >
         Archive
-      </AlertDialog.Trigger>
-      <AlertDialog.Backdrop />
-      <AlertDialog.Popup>
-        <AlertDialog.Title>Archive {deployment.name}?</AlertDialog.Title>
-        <AlertDialog.Description>
-          This deployment will be archived and stop running on its schedule. Its run history stays available.
-        </AlertDialog.Description>
-        <Row>
-          <AlertDialog.Close render={<Button disabled={isPending} />}>Cancel</AlertDialog.Close>
-          <Button
-            tone="danger"
-            data-agent-confirm={`Archive deployment ${deployment.name}?`}
-            variant="solid"
-            disabled={isPending}
-            isPending={isPending}
-            pendingLabel="Archiving…"
-            onClick={() => onArchive(deployment, () => setOpen(false))}
-          >
-            Archive deployment
-          </Button>
-        </Row>
-      </AlertDialog.Popup>
-    </AlertDialog.Root>
+      </Button>
+      <ConfirmDialog
+        isOpen={isOpen}
+        onOpenChange={setOpen}
+        title={`Archive ${deployment.name}?`}
+        description="This deployment will be archived and stop running on its schedule. Its run history stays available."
+        confirmLabel="Archive deployment"
+        tone="danger"
+        isPending={isPending}
+        onConfirm={() => onArchive(deployment, () => setOpen(false))}
+      />
+    </>
   );
 }
-
-const deploymentPlaceholderReason = 'Reserves deployment card heading and metadata height during cold load';
-const runsPlaceholderReason = 'Reserves deployment run entry height while run history loads';
 
 export function DeploymentListPlaceholder(): ReactNode {
   return (
     <Stack>
-      <Stack isCompact>
-        <UnsafeSkeleton reason={deploymentPlaceholderReason} width={200} height={18} />
-        <UnsafeSkeletonText reason={deploymentPlaceholderReason} lines={3} />
-      </Stack>
-      <Stack isCompact>
-        <UnsafeSkeleton reason={deploymentPlaceholderReason} width={160} height={18} />
-        <UnsafeSkeletonText reason={deploymentPlaceholderReason} lines={3} />
-      </Stack>
+      <DetailsPlaceholder rows={4} label="Loading deployments" />
+      <DetailsPlaceholder rows={4} />
     </Stack>
   );
 }
 
 export function DeploymentRunsPlaceholder(): ReactNode {
-  return (
-    <Stack isCompact>
-      <UnsafeSkeleton reason={runsPlaceholderReason} width={180} height={16} />
-      <UnsafeSkeletonText reason={runsPlaceholderReason} lines={2} />
-    </Stack>
-  );
+  return <DetailsPlaceholder rows={3} label="Loading deployment runs" />;
 }
 
 export function DeploymentList({

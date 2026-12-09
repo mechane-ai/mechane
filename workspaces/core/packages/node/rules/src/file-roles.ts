@@ -1,7 +1,7 @@
 import { FileRole } from '@mechane/rule-shapes';
 
 /** These Elements catalog modules run in Node during authoring and packaging. */
-export const ELEMENTS_CATALOG_TOOLS = '^packages/browser/elements/(?:bin|scripts|[.]storybook)/';
+export const ELEMENTS_CATALOG_TOOLS = '^packages/browser/elements/(?:bin|scripts|tests|[.]storybook)/';
 
 /** Node runs these Console build files; application modules cannot import them. */
 const BROWSER_BUILD_CONFIGURATION = [

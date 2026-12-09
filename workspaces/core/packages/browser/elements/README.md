@@ -71,9 +71,9 @@ authorizes data reads and mutations on the server.
 | What the agent needs    | What to look for in the mounted UI                                                                                                                                                                                                                                                                       |
 | ----------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Find and open a record  | Use the named `collection-query`, then re-read `collection-results` until its `status` is `ready`. A pending or failed read can retain the previous rows. Each item is a row named as a reader sees it. Use the `open`, `sort`, `select`, `previousPage` and `nextPage` actions of `collection-results`. |
-| Know where the user is  | Read the `page-title`, current `link` or tab, and the `page-section` at the reading position. Scrolling updates the section an agent can query.                                                                                                                                                          |
-| Inspect a chart or file | Query chart or tree items for the visible label and identifier. Read the chart's formatted `readout` after inspection. After selection, query the inspector's labeled `detail-field` entries.                                                                                                            |
-| Complete a form         | Use visible field validation and `form-status` for pending, error, or success. Use `Field.Root isSensitive` to hide sensitive labels, values, and validation from the bridge. Put `ConfirmButton` on the action that performs a consequential mutation.                                                  |
+| Know where the user is  | Read the `page-title`, current `link` or tab, and the active surface heading at the reading position.                                                                                                                                                                                                    |
+| Inspect a chart or file | Query chart or tree items for the visible label and identifier. Read the chart's formatted `readout` after inspection. After selection, query the `Details` view's labeled `detail-field` entries.                                                                                                       |
+| Complete a form         | Use visible field validation and `form-status` for pending, error, or success. Use `Field.Root isSensitive` to hide sensitive labels, values, and validation from the bridge. Gate consequential mutations with `ConfirmDialog` or `PageAction` `kind: 'destructive'`.                                   |
 
 ## Install
 
@@ -85,24 +85,22 @@ builds without relying on hoisted development dependencies.
 pnpm add @mechane-ai/elements react react-dom
 ```
 
-Load the stylesheet once, then import the families you use:
+Load the stylesheet once, wrap your app in `ThemeProvider`, and mount one `AppShell` around your router outlet:
 
 ```tsx
 import '@mechane-ai/elements/styles.css';
-import { Button } from '@mechane-ai/elements';
-import { Dialog } from '@mechane-ai/elements/overlays';
+import { Toaster } from '@mechane-ai/elements/feedback';
+import { AppShell } from '@mechane-ai/elements/layout';
+import { ThemeProvider } from '@mechane-ai/elements/theme';
 
-export function Example() {
+export function App({ children }: { readonly children: React.ReactNode }) {
   return (
-    <Dialog.Root>
-      <Dialog.Trigger render={<Button />}>Details</Dialog.Trigger>
-      <Dialog.Backdrop />
-      <Dialog.Popup>
-        <Dialog.Title>Details</Dialog.Title>
-        <Dialog.Description>The application supplies this content.</Dialog.Description>
-        <Dialog.Close render={<Button variant="outline" />}>Close</Dialog.Close>
-      </Dialog.Popup>
-    </Dialog.Root>
+    <ThemeProvider>
+      <AppShell rail={rail} sidebar={sidebar}>
+        {children}
+      </AppShell>
+      <Toaster />
+    </ThemeProvider>
   );
 }
 ```
@@ -114,228 +112,249 @@ layer lets consumer base declarations override component hover and focus states.
 `priority1`; ordinary unlayered application rules can override the package. Consumer-generated themes follow their own
 emitted layers and selector specificity.
 
+The package also ships a ready-to-copy Tenet `0.50.1` repository contract at
+`node_modules/@mechane-ai/elements/templates/contract/CONTRACT.md` for downstream apps
+(`.contracts/mechane-elements/CONTRACT.md`).
+
 ## Imports
 
 Every path below belongs to `@mechane-ai/elements`. There is one package, version, and stylesheet.
 
-| Entry                    | Responsibility                                                                                                 |
-| ------------------------ | -------------------------------------------------------------------------------------------------------------- |
-| Root                     | Buttons, text, surfaces, disclosure, avatars, and CopyValue.                                                   |
-| `/forms`                 | Fields, inputs, selection, appearance picking, file picking, and settings sections.                            |
-| `/forms/dates`           | Civil-date pickers, range selection, and a controlled event month.                                             |
-| `/overlays`              | Dialog, Drawer, Menu, Popover, Preview, Tooltip, and AlertDialog.                                              |
-| `/feedback`              | Async regions, skeletons, progress, meters, notices, empty states, and toasts.                                 |
-| `/navigation`            | Tabs, page navigation, breadcrumbs, skip links, and shortcut labels.                                           |
-| `/navigation/commands`   | Command palette and scoped application-owned shortcuts.                                                        |
-| `/layout`                | Application shell, sidebar, toolbars, compound record pages, and resizable panes.                              |
-| `/collections`           | Tables, inspectors, collection controls, timelines, card columns, metrics, and timestamps.                     |
-| `/content`               | Trace, JSON, recorded logs, stack traces, media, and playback controls.                                        |
-| `/content/link`          | Safe content links without a renderer dependency.                                                              |
-| `/content/markdown`      | Completed and streaming Markdown, embedded headings, and inert previews.                                       |
-| `/content/code`          | Source-preserving code highlighting.                                                                           |
-| `/content/diff`          | File changes and patches.                                                                                      |
-| `/content/tree`          | File paths, statuses, and controlled selection.                                                                |
-| `/ai`                    | Conversations, messages, message reactions, prompts, approvals, sources, and citations.                        |
-| `/charts`                | Figure props, formats, tone scope, linked inspection, frames, legends, and grids.                              |
-| `/charts/cartesian`      | Lines, ranges, areas, sparklines, small multiples, bars, bridges, and scatter plots.                           |
-| `/charts/distribution`   | Histograms, cumulative distributions, intervals, ranked values, box, violin, strip, and ridgeline plots.       |
-| `/charts/matrix`         | Matrices and their confusion, correlation, attention, and calendar presets, token heatmaps, and color legends. |
-| `/charts/graph`          | Supplied relationships, weighted flows, attribution graphs, and tree diagrams.                                 |
-| `/charts/hierarchy`      | Treemaps and icicles.                                                                                          |
-| `/charts/timeline`       | Trace timelines, waterfall intervals and instants, and lanes of events.                                        |
-| `/charts/trend`          | Curves over a step or layer, many runs, slopes, rank changes, and horizon rows.                                |
-| `/charts/comparison`     | Dot plots, dumbbells, and bullet bars.                                                                         |
-| `/charts/relationship`   | Contours, scatter matrices, parallel coordinates, embedding maps, and density maps.                            |
-| `/charts/text`           | Token examples, next-token predictions, layer by position token grids, and token links.                        |
-| `/charts/image`          | Image grids, attribution overlays, and image atlases.                                                          |
-| `/charts/cells`          | Bar, heat, change, interval, and spark graphics for table cells.                                               |
-| `/charts/transforms`     | Bins, densities, fits, quantiles, ranks, smoothing, and sampling that an application calls before drawing.     |
-| `/charts/plot`           | The plot kernel: scales, ticks, axes, marks, and states for a chart the library lacks.                         |
-| `/charts/figure`         | Figure specs as JSON: validate a spec, draw it, describe it, and read the chart guide.                         |
-| `/lesson`                | Lessons: named values with ranges, controls in prose, players, one shared clock, and tweens.                   |
-| `/lesson/spec`           | Lesson plans and defined lessons as data: checks, outlines, teaching advice, and the explainer guide.          |
-| `/lesson/agent`          | Tutor tools, a learner trace, and guided tours over the agent bridge.                                          |
-| `/scene`                 | Diagrams whose objects keep their identity: nodes, wires, plane marks, cards, cells, tokens, and flows.        |
-| `/article`               | Explorable essays: beats, figures, predictions, challenges, notes, and four views of one essay.                |
-| `/mdx`                   | An essay written as one MDX file, with every teaching part available without imports.                          |
-| `/kits/training`         | A run dashboard, a run table, and a sweep overview.                                                            |
-| `/kits/operations`       | Service health, budgets against objectives, and an incident timeline.                                          |
-| `/kits/evaluation`       | A model leaderboard, a score breakdown, and a two-model comparison.                                            |
-| `/kits/interpretability` | Feature cards and lists, an attribution workbench, attention heads, a logit lens, a feature map, and steering. |
-| `/theme`                 | Light and dark theme props.                                                                                    |
-| `/agent`                 | Optional UI SDK bridge for a host that enables component inspection and actions.                               |
-| `/csp`                   | Application-supplied content security policy configuration.                                                    |
-| `/tokens`                | Compiled token references for runtime styles.                                                                  |
-| `/tokens.stylex`         | Variable definitions for StyleX authoring and themes.                                                          |
-| `/constants.stylex`      | Compile-time conditions, palette values, layers, and shared geometry.                                          |
-| `/styles.css`            | Component styles and token defaults.                                                                           |
+| Entry                    | Responsibility                                                                                                                                                                                                                                                                 |
+| ------------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Root                     | `Button`, `IconButton`, `TextButton`, `TextLink`, `RouteLink`, `LinkCard`, `ActionCallout`, `FilterChips`, `Row`, `Stack`, `Divider`, text/status/badge, `Accordion`, `Collapsible`, `Avatar`, `AgentAvatar`, and `CopyValue`.                                                 |
+| `/forms`                 | `Field`, `Input`, `Textarea`, `SelectControl`, `Combobox`, `Checkbox`, `RadioGroup`, `SegmentedControl`, `Switch`, `ToggleGroup`, `NumberField`, `Slider`, `FilePicker`, `AgentAvatarPicker`, `FormActions`, `FormStatus`, `SettingsSection`, `SettingsRow`, and `TokenInput`. |
+| `/forms/dates`           | `Calendar`, `DatePicker`, `DateRangePicker`, `MonthPicker`, `MonthRangePicker`, and `EventMonth`.                                                                                                                                                                              |
+| `/overlays`              | `AlertDialog`, `ConfirmDialog`, `Dialog`, `Menu`, `Popover`, `Preview`, and `Tooltip`.                                                                                                                                                                                         |
+| `/feedback`              | `ReadView` (`ReadState`, `mapReadState`, `combineReadStates`), `Freshness`, `LoadingScope`, `EmptyState`, `Progress`, `Meter`, `Toaster`, and `toast`.                                                                                                                         |
+| `/navigation`            | `PageNavigation`, `PageNavigationPlaceholder`, `Breadcrumb`, `SkipLink`, `Kbd`, and `isCurrentPageClick`.                                                                                                                                                                      |
+| `/navigation/commands`   | `CommandPalette` and scoped application-owned `useCommandShortcuts`.                                                                                                                                                                                                           |
+| `/layout`                | `AppShell`, `NavigationRail`, `Sidebar` parts, `WorkspacePage`, `WorkspacePagePlaceholder`, `RecordPage.View`, `WorkbenchPage`, `Workbench`, `WorkbenchScroll`, `WorkbenchFooter`, `FocusPage`, `ReadingColumn`, and `DevToolsBar`.                                            |
+| `/collections`           | `CollectionPage`, `CollectionSection`, `DataTable`, `DataTablePlaceholder`, `tableColumns`, `DataTableText`, `CardColumns`, `Details`, `DetailsPlaceholder`, `MetricGrid`, `Metric`, `Timestamp`, and `Timeline`.                                                              |
+| `/content`               | `JsonViewer`, `LogViewer`, `MediaViewer`, `MediaViewerPlaceholder`, `PlaybackBar`, `StackTrace`, `TextMatch`, `TimelineScrubber`, `Trace`, and `ViewportFrame`.                                                                                                                |
+| `/content/link`          | Safe content links without a renderer dependency.                                                                                                                                                                                                                              |
+| `/content/markdown`      | Completed and streaming Markdown, embedded headings, and inert previews.                                                                                                                                                                                                       |
+| `/content/code`          | Source-preserving code highlighting.                                                                                                                                                                                                                                           |
+| `/content/diff`          | File changes and patches.                                                                                                                                                                                                                                                      |
+| `/content/tree`          | File paths, statuses, and controlled selection.                                                                                                                                                                                                                                |
+| `/ai`                    | `Conversation`, `ConversationPlaceholder`, `Message`, `MessageAction`, `MessageReactions`, `MessageBoundary`, `PromptInput`, `PromptInputPlaceholder`, `ReplyIndicator`, `CommandActivity`, `CommandDetails`, `Approval`, `Sources`, and `InlineCitation`.                     |
+| `/charts`                | `ChartGrid`, `ChartPlaceholder`, `ChartFrame`, `ChartLink`, `ToneScope`, legends, formats, and shared figure props.                                                                                                                                                            |
+| `/charts/cartesian`      | Lines, ranges, areas, sparklines, small multiples, bars, bridges, and scatter plots.                                                                                                                                                                                           |
+| `/charts/distribution`   | Histograms, cumulative distributions, intervals, ranked values, box, violin, strip, and ridgeline plots.                                                                                                                                                                       |
+| `/charts/matrix`         | Matrices and their confusion, correlation, attention, and calendar presets, token heatmaps, and color legends.                                                                                                                                                                 |
+| `/charts/graph`          | Supplied relationships, weighted flows, attribution graphs, and tree diagrams.                                                                                                                                                                                                 |
+| `/charts/hierarchy`      | Treemaps and icicles.                                                                                                                                                                                                                                                          |
+| `/charts/timeline`       | Trace timelines, waterfall intervals and instants, and lanes of events.                                                                                                                                                                                                        |
+| `/charts/trend`          | Curves over a step or layer, many runs, slopes, rank changes, and horizon rows.                                                                                                                                                                                                |
+| `/charts/comparison`     | Dot plots, dumbbells, and bullet bars.                                                                                                                                                                                                                                         |
+| `/charts/relationship`   | Contours, scatter matrices, parallel coordinates, embedding maps, and density maps.                                                                                                                                                                                            |
+| `/charts/text`           | Token examples, next-token predictions, layer by position token grids, and token links.                                                                                                                                                                                        |
+| `/charts/image`          | Image grids, attribution overlays, and image atlases.                                                                                                                                                                                                                          |
+| `/charts/cells`          | Bar, heat, change, interval, and spark graphics for table cells.                                                                                                                                                                                                               |
+| `/charts/transforms`     | Bins, densities, fits, quantiles, ranks, smoothing, and sampling that an application calls before drawing.                                                                                                                                                                     |
+| `/charts/plot`           | The plot kernel: scales, ticks, axes, marks, and states for a chart the library lacks.                                                                                                                                                                                         |
+| `/charts/figure`         | Figure specs as JSON: validate a spec, draw it, describe it, and read the chart guide.                                                                                                                                                                                         |
+| `/lesson`                | Lessons: named values with ranges, controls in prose, players, one shared clock, and tweens.                                                                                                                                                                                   |
+| `/lesson/spec`           | Lesson plans and defined lessons as data: checks, outlines, teaching advice, and the explainer guide.                                                                                                                                                                          |
+| `/lesson/agent`          | Tutor tools, a learner trace, and guided tours over the agent bridge.                                                                                                                                                                                                          |
+| `/scene`                 | Diagrams whose objects keep their identity: nodes, wires, plane marks, cards, cells, tokens, and flows.                                                                                                                                                                        |
+| `/article`               | Explorable essays: beats, figures, predictions, challenges, notes, and four views of one essay.                                                                                                                                                                                |
+| `/mdx`                   | An essay written as one MDX file, with every teaching part available without imports.                                                                                                                                                                                          |
+| `/kits/training`         | A run dashboard, a run table, and a sweep overview.                                                                                                                                                                                                                            |
+| `/kits/operations`       | Service health, budgets against objectives, and an incident timeline.                                                                                                                                                                                                          |
+| `/kits/evaluation`       | A model leaderboard, a score breakdown, and a two-model comparison.                                                                                                                                                                                                            |
+| `/kits/interpretability` | Feature cards and lists, an attribution workbench, attention heads, a logit lens, a feature map, and steering.                                                                                                                                                                 |
+| `/kits/research`         | Recorded motion replays, named moments, stills, and specimen diffs.                                                                                                                                                                                                            |
+| `/theme`                 | `ThemeProvider`, `useTheme`, `applyDocumentTheme`, and low-level `themeProps`.                                                                                                                                                                                                 |
+| `/agent`                 | Optional UI SDK bridge for a host that enables component inspection and actions.                                                                                                                                                                                               |
+| `/csp`                   | Application-supplied content security policy configuration (`CSPProvider`).                                                                                                                                                                                                    |
+| `/tokens`                | Compiled token references for runtime styles.                                                                                                                                                                                                                                  |
+| `/tokens.stylex`         | Variable definitions for StyleX authoring and themes.                                                                                                                                                                                                                          |
+| `/constants.stylex`      | Compile-time conditions, palette values, layers, and shared geometry.                                                                                                                                                                                                          |
+| `/styles.css`            | Component styles and token defaults.                                                                                                                                                                                                                                           |
+| `/unsafe`                | Demoted low-level and compound escape hatches (`UnsafePageLayout`, `UnsafePanel`, `UnsafeAsyncRegion`, `UnsafeRecordPage`, etc., each requiring a concrete `reason`).                                                                                                          |
+| `/verify`                | Automated DOM geometry and revisit verifiers: `verifyMechaneDocument`, `verifyMechanePage`, `verifyNavigationNoFlash`, `assertNoNavigationFlash`, and `formatVerifyReport`.                                                                                                    |
 
 Focused entries keep renderer and chart dependencies out of basic controls. There is no all-components barrel. Renderers
 initialize when used, without a consumer-managed worker pool or grammar CDN. The
 [content guide](https://github.com/mechane-ai/mechane/blob/main/workspaces/core/docs/ui-content.md) explains assets,
 input limits, and readable fallbacks.
 
-## Composition and themes
+## The 5 page archetypes & layout grammar
 
-Choose the
-[containing task and layout](https://github.com/mechane-ai/mechane/blob/main/workspaces/core/docs/visual-system.md#composition-decisions)
-before adding a surface. Stack related page sections. `PageInset` insets a form or prose. `PageSection` gives its
-heading and children the full pane width, and `CollectionLayout` gives a primary collection its available height.
-Dialogs, inspectors and structured message Cards retain their own containing width. `Panel` bounds an independent unit.
+Elements `0.100.0` composes every route inside `AppShell` from **five closed page archetypes** so spacing, bleed, sticky
+headers, and keyboard focus are owned by the library rather than ad-hoc wrappers. Never nest page archetypes inside each
+other, and never wrap tables, metrics, or charts in bordered cards.
 
-Use Elements' `render` composition and named variants for appearance. Native attributes, events, and refs remain
-available. Typed `xstyle` inputs permit placement styles compiled by the application's StyleX setup. Applications own
-asynchronous work and pass its pending, success, or failure state to controls.
+| Archetype                     | Entry          | Use it for                                                                                                                                                                                                  |
+| ----------------------------- | -------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CollectionPage`              | `/collections` | Full-width searchable/filterable entity list whose title header owns search, filters, `freshness`, bounded `actions`, and `selectionActions`.                                                               |
+| `RecordPage.View`             | `/layout`      | Full-page record detail with top breadcrumb toolbar (`backLabel / title`, `meta`, `status`, `freshness`, bounded `actions`), built-in `read`, optional `aside`, and `single`, `tabs`, or `route-tabs` body. |
+| `WorkspacePage`               | `/layout`      | Overview, analytics, or multi-view workspace capped at 1–2 blocks (`single`, `summary-and-surface`, `tabs`, or `route-tabs`), with `breadcrumbs`, `scopeControl`, `freshness`, and bounded `actions`.       |
+| `WorkbenchPage` / `Workbench` | `/layout`      | Full-height split-pane view strictly for simultaneous-context workflows (for example scrubbing a trace timeline beside its `Details` inspector).                                                            |
+| `FocusPage`                   | `/layout`      | Centered single-column task page (`maxWidth: 360px`) for sign-in, onboarding, or standalone confirmation.                                                                                                   |
 
-Use `ToolbarAction` for page-header actions, including links composed with `render`. A clipboard action can compose
-`CopyValue render={<ToolbarAction />}`; the rendered control owns its appearance and CopyValue owns copy feedback. Use
-`Row` for aligned inline actions, `Stack` for related content, and `RecordPage.Content` for separated page sections.
-Detail titles wrap; list metadata truncates. Sidebar items share contiguous hit areas. Supply `AppShell` with a
-`NavigationRail` in its `rail` slot for persistent area links. It occupies 48px of the 240px navigation budget beside a
-192px contextual sidebar. Collapsing hides the contextual sidebar and retains the rail. The phone drawer renders those
-area links with visible labels above its pages. Its width, toolbar height, and footer cell share the same 48px geometry.
-Use `railFooter={{ navigation, menu }}` to group persistent links such as Settings with the account menu. The shell
-supplies the same gap between these targets as between the primary links. Supply menu content and actions in `menu`.
-`Avatar` supports `shape="circle"` for an initials or photo trigger. Applications supply selection, URLs, native link
-handlers, and action callbacks. Omit the rail for a sidebar that collapses to page icons.
-`SidebarFooter layout="navigation"` holds persistent controls in the contextual sidebar and reserves their intrinsic
-height while its pages scroll independently. Put the workspace selector in `AppShell.sidebarControls`. The shell aligns
-controls with navigation rows, hides them when collapsed to icons and shows them in the phone drawer.
+### Unified sticky top full-width tabs
 
-Use `PageLayout` for a screen. Give it the page title, actions, and optional `navigation` with the destination links,
-selected ID, and view actions. The toolbar and navigation keep their natural height above the scrolling body. Wrap each
-report section's heading and content together in a sibling `PageSection`. Its heading stays visible until the next
-section arrives. On a short viewport the body prioritizes reading space. Use `RecordPage.Layout` for a record with a
-back link and optional route navigation. A bounded table or workbench can fill the page body and scroll its own rows or
-panes. Set `scrollRestorationId` when the router restores a named page body.
+Both `WorkspacePage` and `RecordPage.View` share the exact same full-width sticky top tab bar (`kind: 'tabs'` for local
+or linked tabs and `kind: 'route-tabs'` for router `<Outlet />` tabs; minimum 2 tabs):
 
-`PageNavigation` uses real destination links; `Tabs` switches associated local panels with keyboard tab semantics. Both
-share the same typography, height, inset and selected indicator. Supply view controls through `PageNavigation.actions`
-so the links keep their own scroll region. Do not wrap page navigation in another padded collection toolbar. A
-collection's title and controls belong in one named header; applied filter chips may follow it.
+- **Zero content above tabs on `RecordPage.View`.** When `RecordPage.View` uses `tabs` or `route-tabs`, `description`,
+  `metrics`, and `hero` are disallowed at the type level so tabs sit flush below the top breadcrumb toolbar. Put compact
+  identity metadata (`Status`, `Badge`, `CopyValue`, `Timestamp`) in `meta`, and place overview metrics or media inside
+  the first tab.
+- **Per-tab bleed (`inset` | `full` | `reading`).** Each surface or tab declares its bleed mode: `full` spans
+  edge-to-edge for collections and tables, `inset` applies standard page padding for charts and grids, and `reading`
+  constrains prose and forms to a `ReadingColumn`.
+- **Automatic collection control hoisting.** When a `CollectionSection` renders inside a tabbed `WorkspacePage` or
+  `RecordPage.View`, it automatically portals its Find, Filters, and action controls into the top tab-bar actions slot
+  and omits a duplicate sub-header (pass `showHeader` only when an explicit section title is needed).
 
-Navigation closes the mobile drawer and preserves focus set by the destination. Use
+### Bounded typed actions & zero manual Refresh buttons
+
+Page headers on `WorkspacePage`, `RecordPage.View`, `CollectionPage`, `CollectionSection`, and `WorkbenchPage` accept a
+single `action` or a bounded 1–3 tuple `actions` of typed `PageAction` items (`create`, `navigate`, `export`, `copy`,
+`menu`, `action`, or `destructive`).
+
+- **No manual Refresh buttons.** `PageAction` rejects `Refresh`, `Reload`, and `Refetch` labels at compile time
+  (`NonRefreshLabel`) and runtime. Live reads refresh quietly in the background; surface subscription health with
+  `Freshness` (`freshness` prop: `live | syncing | reconnecting | stale(onRetry) | offline(onRetry)`), which exposes
+  `Retry` only when `stale` or `offline`.
+- **Built-in destructive confirmation.** `PageAction` `kind: 'destructive'` opens a `ConfirmDialog` automatically (with
+  optional `requireTypedMatch`). For standalone confirmations, import `ConfirmDialog` from
+  `@mechane-ai/elements/overlays` (`isOpen`, `onOpenChange`, `title`, `description`, `confirmLabel`, `tone`,
+  `requireTypedMatch`, `isPending`, `error`, `onConfirm`).
+- **Flat surfaces, zero card bloat.** Use `LinkCard` for destination link cards, `ActionCallout` for inline attention
+  strips, `Row` for aligned inline groups, and `Stack` for vertical spacing.
+
+### Shell & navigation
+
+Mount one `AppShell` around the router outlet. Supply `NavigationRail` in `rail` for persistent top-level area links
+(48px beside a 192px contextual sidebar; collapsing keeps the rail). Use `railFooter={{ navigation, menu }}` for
+persistent links such as Settings and the account menu, `sidebarControls` for the workspace picker, and `bottomBar` for
+workspace-wide controls such as `DevToolsBar` (`useDevToolsBar`). Navigation closes the phone drawer automatically; use
 `NavigationItem shouldCloseOnActivate={false}` for menu triggers.
 
-`AppShell shouldFocus` temporarily hides navigation while retaining its expansion state. `ViewStack.Panel` keeps
-inactive content mounted and measurable but removes it from keyboard and assistive-technology navigation. The
-application owns which view is active and when to unmount it; use this for a draft or reading position that must survive
-inspection. `WorkbenchScroll` requires an accessible `label`; its contents fill the pane, and table cells own their
-insets. Its `scrollRestorationId` identifies the actual scroll region for application-owned restoration. Layout wrappers
-leave sequential keyboard navigation to their controls. Tables and viewers add a named scroll stop when overflow needs
-one. Interactive charts have one Tab stop, a local datum cursor, and arrow-key inspection. Enter or Space activates
-supplied selection; Escape dismisses the readout while retaining the cursor.
+Use `SegmentedControl` from `/forms` strictly for 2–4 fixed views (never dynamic `.map` entity lists). Put global scope
+pickers in `AppShell.sidebarControls`, page scope pickers in `WorkspacePage` `scopeControl`, and filterable entity lists
+in `Combobox`, `SelectControl`, or `CollectionPage` filters. `Dialog.Popup` and `Popover.Popup` automatically reset
+`QueryFrameContext` so tables inside overlays never attach to an enclosing collection header.
 
-Change callbacks receive the UI SDK's change details after the value. `details.reason` names what happened, such as
-`input-change`, `clear-press` or `item-press`, and `details.source` says whether a pointer, the keyboard, an agent or
-code caused it. `Input` and `Textarea` `onValueChange`, a collection's `search.onChange` and `search.onSubmit`, a
-filter's `onChange`, `FilterChips` `onRemove`, a chart's `onSelectedChange` and a table's `onSortChange` and
-`onSelectionChange` all pass them.
+Change callbacks pass the UI SDK change details after the value (`details.reason` and `details.source`) on `Input`,
+`Textarea`, collection `search` / `filters`, `FilterChips`, charts, and table `onSortChange` / `onSelectionChange`.
 
-`Workbench` accepts an optional `inspector={{ label: 'Workspace', content: <WorkspaceFiles /> }}`. The application
-supplies the accessible name with the panel content and owns opening, closing, and focus restoration. The inspector
-replaces the main column at compact widths while keeping that column mounted.
+## Collections, clickable rows & `tableColumns`
 
-Use `CollectionPage` for a list and `CollectionSection` beneath an existing page title, both from `/collections`. Give
-the collection a read state and a query. It places search and filter controls beside the title and renders the matching
-placeholder and full-width rows. For a finite list, supply all authorized records and declare its searchable fields.
+Use `CollectionPage` for a primary list route and `CollectionSection` (`layout="fill"` inside tabs) for an embedded
+collection. Both fuse search and filter controls directly into the title header (or hoist them into the parent tab bar)
+and accept `ReadState<ReadonlyArray<Row>>` or `CollectionRead<Row>` in `read`. Reserve standalone `DataTable` strictly
+for small static breakdowns (`query={{ mode: 'static', reason }}`).
+
+- **Clickable-by-default `rowAction` (required).** Every `CollectionPage`, `CollectionSection`, and `DataTable` requires
+  `rowAction`. Link entity rows to their full-page `RecordPage.View` route with `rowAction={{ href }}` (preserving
+  middle-click, modifier-click, context menu, and single-Tab-stop arrow-key navigation), or pass
+  `rowAction={{ onAction }}`. Genuinely static reference tables must opt out explicitly with
+  `rowAction={{ mode: 'static', reason: '…' }}`.
+- **Declarative `tableColumns.*` factories.** Prefer `tableColumns` from `/collections` so every column gets its
+  semantic `role`, matching header/cell alignment, and truncation automatically:
+  - `primary` / `text` — start-aligned single-line identity and text with optional short `secondary` subtext (keep
+    `secondary` compact metadata or units — never multi-word prose sentences) and `shouldTruncate`.
+  - `status` / `badge` — semantic `<Status>` dot (`variant: 'status' | 'badge'`) or `<Badge>` pill.
+  - `identifier` / `copyId` — monospace identifiers and copyable IDs with optional per-row `copyLabel`.
+  - `number` — right-aligned tabular numerals with `format` (`Intl.NumberFormatOptions` or formatter) and optional short
+    `secondary` line.
+  - `timestamp` — right-aligned timestamps with `format: 'short' | 'relative'` and `tooltip`.
+  - `link` — inline `TextLink` cell (`isExternal` supported).
+  - `unsafeCell` — explicit escape hatch requiring a non-empty `reason`.
 
 ```tsx
-query={{
-  mode: 'local',
-  search: (item) => item.name,
-  filters: [{ id: 'status', label: 'Status', value: (item) => item.status }],
-}}
+import { CollectionPage, tableColumns } from '@mechane-ai/elements/collections';
+
+const columns = [
+  tableColumns.primary({ id: 'name', label: 'Run', text: (r: Run) => r.name, secondary: (r: Run) => r.model }),
+  tableColumns.status({ id: 'status', label: 'Status', value: (r: Run) => r.status, tone: (r: Run) => r.tone }),
+  tableColumns.number({
+    id: 'cost',
+    label: 'Cost',
+    value: (r: Run) => r.costUsd,
+    format: { style: 'currency', currency: 'USD' },
+  }),
+  tableColumns.timestamp({
+    id: 'updated',
+    label: 'Updated',
+    ms: (r: Run) => r.updatedAtMs,
+    format: 'relative',
+    tooltip: true,
+  }),
+];
+
+<CollectionPage
+  title="Runs"
+  columns={columns}
+  getRowId={(run) => run.id}
+  read={runsRead}
+  freshness={runsFreshness}
+  empty="No runs."
+  query={{
+    mode: 'local',
+    search: (run) => `${run.name} ${run.model}`,
+    filters: [{ id: 'status', label: 'Status', value: (run) => run.status }],
+  }}
+  rowAction={{ href: (run) => `/runs/${run.id}` }}
+/>;
 ```
 
-For paged records use `mode: 'controlled'` with query values and callbacks. Apply search and filters before server
-pagination. Use the lower-level `TableQueryFrame` with a frame-owned `DataTable` only when building a custom report
-whose controls govern several representations of the same result. A static table or unavailable capability requires a
-reason.
+Rows are 48px high by default and truncate text cleanly; pass `rowSizing="content"` for intentional multiline records.
+Use `DataTableText` when composing a custom primary + secondary string cell. `CardColumns` renders state-grouped cards
+with `onMoveCard` (no drag-and-drop), `Timeline` renders keyboard-navigable event streams, `Details` renders key/value
+record metadata (with `DetailsPlaceholder` while pending), and `MetricGrid` / `Metric` summarize key figures with
+`isLoading` geometry reservation.
 
-Each `DataTable` column declares a role: `primary`, `text`, `status`, `number`, `timestamp`, or `actions`. Roles own
-alignment and minimum sizing; the primary column uses available space. Headers and placeholders follow the same
-geometry. The table uses 48px rows by default and truncates text to preserve stable column and virtualization geometry.
-Set `rowSizing="content"` for records that need multiline cells; virtualization then measures those rows. Long content
-belongs in a detail view or a deliberately content-sized row, not behind a clipped control. Use `DataTableText` for a
-primary string and optional secondary string inside one cell; both text elements own their ellipsis. Arbitrary nested
-layouts do not inherit text truncation. Give dates and numeric values sufficient column width or explicit content
-sizing. The table owns its cell insets, so an enclosing page should not add another gutter around its rows. A table's
-row actions share one Tab stop. Arrow keys move by a row, Page Up and Page Down by ten, and Home and End reach the first
-and last supplied row, including rows the window has not rendered. With `selectedIds`, a row's checkbox toggles it,
-Shift and a click select the range from the row chosen before, and the header checkbox selects every supplied row. The
-control row above a table is one UI SDK toolbar: applied filter chips, find, filters and display share a Tab stop, and
-arrow keys move between them. `CollectionEnd` renders nothing when complete unless an explicit summary is supplied.
-`Timeline.Root` and `Timeline.Item` compose readable activity with supplied titles, icons, timestamps, metadata, and
-body content, without interpreting domain events. The events share one Tab stop on the UI SDK timeline, and arrow keys
-move between them.
+## Content viewers, AI & theming
 
-`CardColumns` shows records as cards in named columns, such as tasks by state. Supply `columns` with each column's
-records in display order, `getCard` to map a record onto a `CardSummary` (title, owner mark, status, metadata and
-actions), a stable `getCardId` and a `locale` for the counts. With `onMoveCard`, each card has a move menu that reports
-the card, its column and the destination; a card's `moveTargets` limits the destinations. There is no drag and drop.
-Columns scroll sideways when they do not fit, and each scrolls its cards inside a bounded height. Pass `status` while a
-read is pending or failed so an unloaded column never looks empty. Each card's move button is its own Tab stop. The
-application owns the records, who may move a card and the result of a move.
+### Structured content (`@mechane-ai/elements/content`)
 
-`CommandActivity` from `/ai` presents a collapsed Bash command with supplied execution state. Its `CommandDetails` body
-is also available for an existing trace disclosure. Supply command and output text separately, with explicit omission
-notices when a preview is shortened. Commands use Bash highlighting; output stays plain unless the application supplies
-a known `outputLanguage`. The embedded code and log variants share compact frames and separate copy controls. Keep
-overall `ReplyIndicator` progress below command activity.
+- **`JsonViewer`**: Inspectable JSON tree with `defaultExpandedDepth`, `maxDepth`, `maxEntries`, `maxHeight`,
+  `variant="default" | "embedded"`, and `allowRawToggle` + `defaultView="tree" | "code"` so readers can switch cleanly
+  between interactive tree inspection and copyable raw JSON.
+- **`ViewportFrame`**: Contained media, canvas, or embedded replay stage with
+  `aspectRatio="16/9" | "16/10" | "4/3" | "fill"`, `headerStart`, `headerEnd`, optional `notice`, and
+  `state="pending" | "ready" | "failed"` overlay `placeholder`.
+- **`Trace`, `LogViewer`, `StackTrace`, `MediaViewer`, `PlaybackBar`, `TimelineScrubber`, `TextMatch`**, plus focused
+  `/content/markdown`, `/content/code`, `/content/diff`, and `/content/tree` entries.
 
-`Message` reserves space for secondary actions and reveals them on hover and keyboard focus; touch devices keep them
-visible. `MessageAction` supplies a named icon button and tooltip. `MessageReactions`, passed to the `reactions` slot,
-shows reaction chips with counts that stay visible, and an add control that opens a menu of the emoji the application
-supplies. Both report one `onReactionToggle` request and change nothing until the application supplies new reactions.
-Keep errors, decisions, and current activity outside that action region. `MessageBoundary` groups expandable context
-between messages. `PromptInput` keeps its label accessible while integrating the submit control into the input frame.
-The application owns submission identity, acknowledgement, and draft retention.
+### Conversations & AI (`@mechane-ai/elements/ai`)
 
-`AgentAvatar` derives a repeatable shape and palette from a supplied seed, or renders an explicit appearance.
-`AgentAvatarPicker` accepts that appearance and reports changes; applications own storage. Keep the same seed for a
-record and store named choices rather than catalog indexes. Identity palettes remain separate from status colors.
+Compose transcripts with `Conversation` (`ConversationPlaceholder` while pending), `Message` (`MessageAction`,
+`MessageReactions`, `MessageBoundary`), `PromptInput` (`PromptInputPlaceholder`), `ReplyIndicator`, `CommandActivity` /
+`CommandDetails`, `Approval`, `Sources`, and `InlineCitation`.
 
-`MetricGrid layout="columns"` distributes supplied metrics by available container width. Its inline layout suits compact
-record summaries. `Metric` offers `statistic` and `headline` variants, a concise `detail`, and a passive `trend` slot.
-Use `isLoading` and `hasDetail` to reserve its value and qualification while the application loads data.
+### Themes, tokens, CSP & notifications
 
-Use a chart's `report` input for a self-contained analytical report with a compact caption, period summary and plot. The
-[chart guide](https://github.com/mechane-ai/mechane/blob/main/workspaces/core/docs/ui-charts.md#composition) explains
-summary choices, scoped actions and matching placeholders, with links to the maintained examples. Embedded charts use
-their ordinary frame within the containing region. The application owns periods, aggregates, coverage and read state.
-
-Keep full-width tables outside `PageInset` so their cell insets remain the only gutter. `PageSection` owns the inset for
-its optional `summary`. Pass the table as ordinary children. Its scroll viewport and the heading extend to both section
-edges. Wrap a standalone form or prose in `ReadingColumn` to set a centered reading measure. Absent, `null` and `false`
-summaries reserve no empty space. `ContentTabs` uses `defaultSelectedId` for an initial local choice. Give shareable
-views real links in the navigation slot on `PageLayout` or `RecordPage.Layout`. `SettingsSection` keeps wide tables
-inside their scroll region, and `SettingsRow` aligns labels and controls. Use `isPlaceholder` on a decorative row
-without a control ID; ready rows require a real `controlId` for their label. `FormActions` owns submission rows and
-their internal spacing. The enclosing section owns the gap before and after the actions.
-
-Elements 0.29 removes `ReportSection`. Move its metric summary into the explanatory chart's `report.summary` or
-`report.seriesValues`. Use ordinary `Stack` composition when content already belongs to an existing region.
-
-The default theme is light, with system fonts and a compact spacing scale. Import `themeProps` from
-`@mechane-ai/elements/theme` and spread `themeProps.light` or `themeProps.dark` onto the document root. Portaled content
-then inherits the same theme. The application owns the preference; no theme provider is required.
-
-`themeProps.dark` is a `className` and a `style`. A later spread with its own `className`, such as
-`{...themeProps.dark} {...stylex.props(styles.root)}`, replaces the theme's class without an error, and the page is half
-dark. Give the theme an element of its own, or join the class names:
+Wrap your app in `ThemeProvider` from `@mechane-ai/elements/theme` to persist `'system' | 'light' | 'dark'` preference
+and apply `themeProps` onto `document.documentElement` automatically so portaled menus, dialogs, and tooltips inherit
+the active theme. Read or change the preference anywhere with `useTheme()`, or apply themes manually in SSR shells with
+`applyDocumentTheme` / `themeProps`.
 
 ```tsx
-const theme = themeProps[isDark ? 'dark' : 'light'];
-const own = stylex.props(styles.root);
+import { SegmentedControl } from '@mechane-ai/elements/forms';
+import { ThemeProvider, useTheme } from '@mechane-ai/elements/theme';
 
-<div className={`${theme.className ?? ''} ${own.className ?? ''}`} style={{ ...theme.style, ...own.style }} />;
+function ThemeToggle() {
+  const { preference, setPreference } = useTheme();
+  return (
+    <SegmentedControl.Root value={preference} onValueChange={setPreference} aria-label="Theme">
+      <SegmentedControl.Item value="system">System</SegmentedControl.Item>
+      <SegmentedControl.Item value="light">Light</SegmentedControl.Item>
+      <SegmentedControl.Item value="dark">Dark</SegmentedControl.Item>
+    </SegmentedControl.Root>
+  );
+}
 ```
 
 For custom StyleX styles and themes, import variables from `@mechane-ai/elements/tokens.stylex` and compile-time
-constants from `@mechane-ai/elements/constants.stylex`. The archive preserves both defining paths. Variables retain the
-same names as the packaged CSS; constants need their source compiled with the consuming styles. The ordinary `/tokens`
-entry supplies runtime references and values for both groups.
+constants from `@mechane-ai/elements/constants.stylex`. The ordinary `/tokens` entry supplies compiled runtime token
+references for StyleX or CSS custom properties.
 
 With Vite and StyleX 0.19.1, configure the consumer as follows:
 
@@ -357,43 +376,53 @@ export default defineConfig({
 });
 ```
 
-The bundler alias uses compiled variable references without re-emitting defaults over the selected theme. StyleX still
-resolves the original defining path during compilation. Keep `/constants.stylex` direct so its metadata reaches the
-compiler. Consumer styles can then use `[conditions.coarsePointer]` from that entry, and
-`stylex.createTheme(colors, ...)` with `colors` from `/tokens.stylex`.
-
 When an application's Content Security Policy requires nonces, wrap its component tree in `CSPProvider` from
-`@mechane-ai/elements/csp` and pass the same request nonce used in its policy. Preserve that nonce during hydration. The
-application owns nonce generation and its security policy.
+`@mechane-ai/elements/csp` with the request nonce and preserve it through hydration.
 
-Mount one `Toaster` from `/feedback` and call its exported `toast` API with a plain-text object such as
-`toast.error({ title: 'Could not save' })`. The feedback family owns UI SDK toast behavior and Elements styling. Keep
-initial-read failures and field validation local; retained-content refresh failures can use one notification with Retry.
-Loading updates require a stable ID, and dismissal names its ID through `toast.dismiss({ id })`. Actions and loading
-notices persist. Keep titles, descriptions and action labels brief; longer explanations belong in the relevant view.
-Shared toasts bound visible text and wrap actions without narrowing the message. Opening a page or discovering
-background status does not warrant a notification. The application owns stable IDs and dismissal on recovery or
-navigation.
+Mount one `Toaster` from `/feedback` and call `toast` (`toast.error({ title: 'Could not save' })`) for consequential
+action outcomes or retained-content refresh failures. Keep initial-read failures and field validation inline.
 
-## Loading content
+## Async reads, caching & zero-CLS loading
 
-Use `AsyncRegion` from `/feedback` with an explicit `pending`, `ready`, or `failed` state and a destination-specific
-`placeholder`. Pending reserves that geometry immediately and reveals it after two seconds. Ready content enters in
-80ms; ready-at-mount and failed content appear immediately. Reduced motion removes the fades. There is no minimum
-loading duration, and ordinary callers do not configure timing.
+Use `ReadView` with `ReadState<T>` from `@mechane-ai/elements/feedback` (or pass `read` directly to `RecordPage.View`,
+`CollectionPage`, or `CollectionSection`). Combine or derive reads with `mapReadState` and `combineReadStates`.
 
-For a photo or image, set `presentation="image"` to show its placeholder immediately and reveal the ready image in
-200ms. Ready-at-mount images keep full opacity, including cached revisits. The supplied state covers the application's
-fetch and decode, and the reduced-motion preference removes the transition.
+- **Delayed reveal & zero CLS.** Pending reserves destination geometry immediately (`WorkspacePagePlaceholder`,
+  `DataTablePlaceholder`, `DetailsPlaceholder`, `ConversationPlaceholder`, `PromptInputPlaceholder`, `FieldPlaceholder`,
+  `ChartPlaceholder`, `MediaViewerPlaceholder`, `Metric isLoading`) and reveals decorative placeholders only after the
+  shared 2-second delay. Ready-at-mount and failed reads appear immediately; reduced motion disables fades.
+- **Quiet refresh & inline failure recovery.** Background refreshes keep authorized content, focus, and drafts mounted.
+  Failed initial reads render an inline `EmptyState` with `Retry`; failed refreshes over retained content render a
+  non-blocking stale-data banner with `Retry`.
+- **Persistent client cache (zero back-navigation flash).** Back page reads with `@tanstack/db` or
+  `@tanstack/query-core` / `@tanstack/react-query` instead of ephemeral `useState` + `useEffect` fetches so revisiting a
+  route renders cached data on the first frame with zero skeleton flash. Wrap routes in `LoadingScope` with the route
+  `identity` so cold dependent reads share one clock.
 
-Wrap a page in `LoadingScope` and pass its navigation `identity` to share one clock across dependent reads. Updating the
-identity resets pending presentation without remounting ready children. Use `initialStartedAt` only to preserve elapsed
-document loading time at hydration; later identities start their own clock. Keep refreshes in the ready state and retain
-their content, focus, and drafts; display progress or failure alongside the last result.
+## Verification & static guardrails
 
-Build placeholders from the same layouts as their destinations. `DataTablePlaceholder` accepts the real table's
-`DataTableColumnLayout` definitions and optional decorative cells. The async region owns the loading announcement; its
-placeholders must not contain interactive controls, invented records, or independent status announcements.
+Elements ships two automated enforcement layers for CI and local development:
+
+1. **Static AST check (`mechane-elements-check`)** — powered by `oxc-parser`, checking 16 rules including
+   `no-refresh-button`, `max-blocks-per-view`, `no-detached-table-query`, `no-panel-card-bloat`,
+   `no-prose-in-table-secondary`, `no-ephemeral-page-fetch`, `no-unsafe-import`, `no-unsafe-without-reason`,
+   `no-inline-style`, `no-adhoc-layout-classname`, `no-raw-html-controls`, `no-segmented-control-overcrowded`,
+   `no-dual-controlled-props`, `no-nested-page-archetypes`, and `no-ui-sdk-alongside-elements`:
+
+   ```sh
+   pnpm exec mechane-elements-check src
+   pnpm exec mechane-elements-check --max-unsafe=3 src   # ratchet /unsafe imports downward during migration
+   ```
+
+2. **DOM geometry & zero-flash verification (`@mechane-ai/elements/verify`)**:
+   - `verifyMechaneDocument(root?, options?)` — synchronous Vitest/JSDOM check covering full-bleed alignment,
+     `table-in-inset-bleed`, `chart-in-full-bleed`, `tab-bar-not-top-level`, `flush-tab-to-full-bleed-gap`,
+     `cell-alignment-mismatch`, `table-secondary-too-long`, `too-many-blocks`, `too-many-toolbar-actions`,
+     `refresh-button-in-toolbar`, `nested-page-archetype`, `panel-wrapping-data-surface`, and
+     `segmented-control-overcrowded`.
+   - `verifyMechanePage(page, options?)` + `formatVerifyReport(report)` — Playwright browser geometry verification.
+   - `verifyNavigationNoFlash(root?)` / `assertNoNavigationFlash(root?)` — asserts that revisiting a previously loaded
+     route renders zero `[aria-busy="true"]` or placeholder/skeleton nodes on the first frame.
 
 ## Charts and figures
 

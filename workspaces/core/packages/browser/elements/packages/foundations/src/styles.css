@@ -15,3 +15,12 @@
 :root:is(:fullscreen, :has(:fullscreen)) [data-mechane-shell-bottom-bar] {
   display: none;
 }
+
+@layer reset {
+  [data-mechane-viewport-stage] > :is(iframe, canvas, video) {
+    display: block;
+    width: 100%;
+    height: 100%;
+    border: 0;
+  }
+}

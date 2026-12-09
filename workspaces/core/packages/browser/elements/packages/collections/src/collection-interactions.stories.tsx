@@ -27,7 +27,13 @@ const query = {
   filters: [{ id: 'status', label: 'Status', value: (row: RecordRow) => row.status }],
 } as const;
 
-const table = { query, columns, getRowId: (row: RecordRow) => row.id, empty: 'No projects.' };
+const table = {
+  query,
+  columns,
+  getRowId: (row: RecordRow) => row.id,
+  rowAction: { href: (row: RecordRow) => `#projects/${row.id}`, label: (row: RecordRow) => `Open ${row.name}` },
+  empty: 'No projects.',
+};
 
 function CollectionExample({ state = 'ready', hasNavigation = false }: CollectionExampleProps): ReactNode {
   const [view, setView] = useState('projects');

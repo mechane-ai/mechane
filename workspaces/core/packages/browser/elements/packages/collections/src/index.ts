@@ -8,7 +8,7 @@ export type {
 export { CollectionPage, CollectionSection } from './collection-page.tsx';
 export { tableColumns } from './columns.tsx';
 export type { DataTableColumn, DataTableColumnLayout, DataTableColumnRole } from './data-table-layout.tsx';
-export type { DataTableWindow } from './data-table-rows.tsx';
+export type { DataTableWindow, RowInteraction, StaticRowAction } from './data-table-rows.tsx';
 export type { DataTableTextProps } from './data-table-text.tsx';
 export { DataTableText } from './data-table-text.tsx';
 export type { DataTableRowAction } from './data-table-trigger.tsx';
@@ -23,6 +23,8 @@ export type {
 } from './card-columns-model.ts';
 export type { CardColumnsProps } from './card-columns.tsx';
 export { CardColumns } from './card-columns.tsx';
+export type { DetailsPlaceholderProps } from './details.tsx';
+export { DetailsPlaceholder } from './details.tsx';
 export { Details } from './inspector.tsx';
 export { MetricGrid, Metric } from './metrics.tsx';
 export type { MetricChange, MetricGridProps, MetricProps } from './metrics.tsx';

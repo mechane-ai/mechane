@@ -52,6 +52,7 @@ export const StructuredOutput: Story = {
     <Stack>
       <JsonViewer
         label="Recorded request"
+        allowRawToggle
         value={{
           operation: 'inspect',
           status: 'complete',

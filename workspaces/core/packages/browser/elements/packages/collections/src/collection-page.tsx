@@ -1,12 +1,14 @@
 import * as stylex from '@stylexjs/stylex';
 import { ArrowLeft, CircleAlert } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
+import { createPortal } from 'react-dom';
 import { Button, IconButton, RouteLink } from '../../core/src/index.ts';
 import { SectionHeading } from '../../core/src/section-heading.tsx';
 import { AsyncRegion } from '../../feedback/src/async-region.tsx';
 import { EmptyState } from '../../feedback/src/index.ts';
 import type { FreshnessState, ReadState } from '../../feedback/src/index.ts';
 import { conditions } from '../../foundations/src/constants.stylex.ts';
+import { useTabBarActionsSlot } from '../../foundations/src/tab-bar-actions-context.tsx';
 import { colors, controls, spacing } from '../../foundations/src/tokens.stylex.ts';
 import { CollectionLayout } from '../../layout/src/collection-layout.tsx';
 import { PageLayout } from '../../layout/src/page-layout.tsx';
@@ -16,7 +18,7 @@ import { Popover } from '../../overlays/src/index.ts';
 import { CollectionToolbar } from './collection-controls.tsx';
 import type { CollectionFilter } from './collection-filters.tsx';
 import { TableRows } from './data-table-rows.tsx';
-import type { OptionalSelection, SortProperties, TableRowsProps } from './data-table-rows.tsx';
+import type { OptionalSelection, RowInteraction, SortProperties, TableRowsProps } from './data-table-rows.tsx';
 import { DataTablePlaceholder } from './data-table.tsx';
 import type { CollectionSearch } from './query-controls.tsx';
 import { controlledTableControls, useLocalTableQuery } from './table-query.tsx';
@@ -76,7 +78,6 @@ type CollectionProps<Row> = SortProperties<Row> &
     | 'getRowId'
     | 'empty'
     | 'filteredEmpty'
-    | 'rowAction'
     | 'activeRowId'
     | 'focusRowId'
     | 'onRowHighlightChange'
@@ -86,6 +87,7 @@ type CollectionProps<Row> = SortProperties<Row> &
     | 'footer'
     | 'endContent'
   > & {
+    readonly rowAction: RowInteraction<Row>;
     readonly title: string;
     readonly caption?: string;
     readonly read: CollectionReadInput<Row>;
@@ -112,6 +114,8 @@ export type CollectionSectionProps<Row> = CollectionProps<Row> & {
   readonly meta?: ReactNode;
   /** `flow` (default) sizes to content inside a record/tab; `fill` stretches to the full remaining viewport height. */
   readonly layout?: 'flow' | 'fill' | undefined;
+  /** Force rendering the section heading even when hosted in a tabbed view with a tab-bar actions slot. */
+  readonly showHeader?: boolean | undefined;
 };
 
 type Surface =
@@ -125,6 +129,7 @@ type Surface =
       readonly id: string | undefined;
       readonly meta: ReactNode;
       readonly layout: 'flow' | 'fill';
+      readonly showHeader: boolean | undefined;
     };
 
 type QueryResult<Row> = {
@@ -189,9 +194,10 @@ export function CollectionSection<Row extends object>({
   id,
   meta,
   layout = 'flow',
+  showHeader,
   ...props
 }: CollectionSectionProps<Row>): ReactNode {
-  return <Collection {...props} surface={{ kind: 'section', id, meta, layout }} />;
+  return <Collection {...props} surface={{ kind: 'section', id, meta, layout, showHeader }} />;
 }
 
 function Collection<Row extends object>(props: CollectionProps<Row> & { readonly surface: Surface }): ReactNode {
@@ -269,6 +275,7 @@ function CollectionFrame<Row extends object>({
     ...table
   } = collection;
 
+  const tabBarSlot = useTabBarActionsSlot();
   const isFillViewport = surface.kind === 'page' || surface.layout === 'fill';
   const window = suppliedWindow ?? (isFillViewport ? { height: 'fill' as const } : undefined);
   const viewport = window === undefined ? {} : { window };
@@ -399,14 +406,21 @@ function CollectionFrame<Row extends object>({
     );
   }
 
+  const shouldHoistActions = tabBarSlot !== null && surface.showHeader !== true;
+
   return (
     <div
+      data-mechane-surface="collection"
       data-mechane-bleed="full"
       data-mechane-block="collection"
       {...collectionControls.findRegion}
       {...stylex.props(surface.layout === 'fill' ? styles.sectionFill : styles.section)}
     >
-      <SectionHeading id={surface.id} title={title} meta={surface.meta} actions={headerActions} />
+      {shouldHoistActions ? (
+        createPortal(headerActions, tabBarSlot)
+      ) : (
+        <SectionHeading id={surface.id} title={title} meta={surface.meta} actions={headerActions} />
+      )}
       {surface.layout === 'fill' ? (
         <CollectionLayout header={chips}>{body}</CollectionLayout>
       ) : (

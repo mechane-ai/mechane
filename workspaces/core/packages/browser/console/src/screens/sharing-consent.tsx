@@ -1,9 +1,8 @@
 import { Button, Muted, Row, Stack, Subheading } from '@mechane-ai/elements';
-import { Details } from '@mechane-ai/elements/collections';
+import { Details, DetailsPlaceholder } from '@mechane-ai/elements/collections';
 import { toast } from '@mechane-ai/elements/feedback';
 import { Field, FormStatus, SelectControl } from '@mechane-ai/elements/forms';
 import { WorkspacePage } from '@mechane-ai/elements/layout';
-import { UnsafeSkeleton } from '@mechane-ai/elements/unsafe';
 import type { ConsoleData } from '@mechane/console-data';
 import { ConsoleTimestamp } from '@mechane/console-views';
 import { MembershipRole, SharingGrantDays } from '@mechane/protocol';
@@ -40,9 +39,7 @@ export function SharingConsent({ data, requestId, onCancel }: ConsentProps): Rea
             <ResourceView
               state={preview}
               label="Verifying sharing request"
-              placeholder={
-                <UnsafeSkeleton reason="Reserves sharing request details height while verifying" width={196} />
-              }
+              placeholder={<DetailsPlaceholder rows={4} label="Verifying sharing request" />}
             >
               {(request, notice) => (
                 <Stack>

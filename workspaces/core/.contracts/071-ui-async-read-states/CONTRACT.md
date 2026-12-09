@@ -55,12 +55,18 @@ skeleton or rebuild the data runtime to recover one read.
 
 Live reads refresh quietly in the background without manual Refresh, Reload, or Refetch buttons in page toolbars or
 headers. Surface live/syncing/reconnecting/stale/offline subscription health through `Freshness` (`FreshnessState`),
-which exposes `Retry` only when `stale` or `offline`. `ReadView` (and internal `AsyncRegion`) keeps usable rows, drafts,
-and focus mounted during quiet refreshes, and renders a non-blocking stale-data failure banner with inline `Retry` when
-a refresh fails over retained content. Use `mapReadState` and `combineReadStates` to derive or pair reads without
-dropping pending or failure metadata. Only inline failure states — an initial failed read, a stale-data failure banner
-or popover beside retained content, or pagination failure beside its controls — expose a `Retry` action. A long list
-must not put the only recovery affordance above the reader's visible region.
+which exposes `Retry` only when `stale` or `offline`. `ReadView` (and the `/unsafe` escape hatch `UnsafeAsyncRegion`)
+keeps usable rows, drafts, and focus mounted during quiet refreshes, and renders a non-blocking stale-data failure banner
+with inline `Retry` when a refresh fails over retained content. Use `mapReadState` and `combineReadStates` to derive or
+pair reads without dropping pending or failure metadata. Only inline failure states — an initial failed read, a
+stale-data failure banner or popover beside retained content, or pagination failure beside its controls — expose a
+`Retry` action. A long list must not put the only recovery affordance above the reader's visible region.
+
+Back page reads with a persistent client cache (`@tanstack/db` or `@tanstack/query-core` / `@tanstack/react-query`)
+rather than ephemeral component-local `useState`/`useEffect` fetches so revisiting a route renders cached data on the
+first frame with zero back-navigation skeleton flash. Verify route round-trips with `verifyNavigationNoFlash` /
+`assertNoNavigationFlash` from `@mechane-ai/elements/verify` and enforce cache-backed reads statically with
+`mechane-elements-check` (`mechane/no-ephemeral-page-fetch`).
 
 Sidebar navigation label enrichment is the narrow exception to refresh-failure presentation: a transient refresh
 failure may keep the usable native link and its last-known name without a separate error or retry control. An initial
@@ -69,8 +75,11 @@ exception does not apply to the opened record, activity, usage, or other result 
 
 Elements owns loading visibility and reveal motion in `feedback/src/async-region.tsx` and exposes the primary
 `ReadView` / `ReadState<T>` (plus `mapReadState`, `combineReadStates`, and `Freshness`) API from
-`@mechane-ai/elements/feedback`; low-level primitives (`UnsafeAsyncRegion`, `UnsafeContentReveal`, `UnsafeSkeleton`,
-`UnsafeSkeletonText`, `UnsafeSpinner`, `UnsafeButtonPlaceholder`, `UnsafeFieldPlaceholder`) live in
+`@mechane-ai/elements/feedback`; domain placeholders live beside their owners (`WorkspacePagePlaceholder` in `/layout`,
+`DataTablePlaceholder` and `DetailsPlaceholder` in `/collections`, `FieldPlaceholder` in `/feedback`,
+`ConversationPlaceholder` and `PromptInputPlaceholder` in `/ai`, `ChartPlaceholder` in `/charts`, and
+`MediaViewerPlaceholder` in `/content`); low-level primitives (`UnsafeAsyncRegion`, `UnsafeContentReveal`,
+`UnsafeSkeleton`, `UnsafeSkeletonText`, `UnsafeSpinner`, `UnsafeButtonPlaceholder`, `UnsafeFieldPlaceholder`) live in
 `@mechane-ai/elements/unsafe`. Use the shared `loading.delaySeconds`, `loading.placeholderMs`, and `loading.revealMs`
 definitions. Reserve the pending layout immediately and keep its decoration invisible until the delay expires. A result
 ends pending presentation as soon as it is available; neither the delay nor an unfinished placeholder fade imposes a
@@ -89,9 +98,10 @@ counts, or permissions that have not arrived.
 Start known independent activity demand alongside the primary reads, instead of mounting its first request after the
 page reveal. A warm primary view must still open immediately when that activity remains pending or fails.
 
-Only `resource.tsx` and `entrance.tsx` import `AsyncRegion` or `ContentReveal` in the Console. Only `routes/__root.tsx`
-imports `LoadingScope`. Screens and console-views compose static placeholders and consume the resource boundary;
-they do not add their own loading clock, delay, or reveal. Use named feedback imports so these owners remain explicit.
+Only `resource.tsx` and `entrance.tsx` import `ReadView` from `@mechane-ai/elements/feedback` (or `UnsafeAsyncRegion` /
+`UnsafeContentReveal` from `@mechane-ai/elements/unsafe`) in the Console. Only `routes/__root.tsx` imports
+`LoadingScope`. Screens and console-views compose static placeholders and consume the resource boundary; they do not add
+their own loading clock, delay, or reveal. Use named feedback and unsafe imports so these owners remain explicit.
 
 On a change of destination, remove the outgoing content and its actions from the changing region on the first
 rendered frame. Count a different record or view selected through the URL as a new destination. Keep shared shell
@@ -110,13 +120,14 @@ during refresh; loading visibility never owns the lifetime of a form or editor.
 Contract 113 still owns clearing data after an access or workspace change. Retaining a result during a refresh never
 authorizes showing data from another resource or viewer.
 
-TypeScript checks the required placeholder and `AsyncRegion`'s pending/ready/failed prop union. The registry checks
-Console loading imports, not rendered geometry or asynchronous behavior. In the packaged browser, hold startup and
-dependent reads separately, then verify one delay and one primary reveal. Compare viewport and composer bounds before
-and after ready; fail and recover a same-view refresh while preserving scroll, focus, and a draft.
+TypeScript checks the required placeholder and `ReadView`'s `ReadState<T>` (`pending` / `ready` / `failed`) prop union.
+The registry checks Console loading imports, not rendered geometry or asynchronous behavior. In the packaged browser,
+hold startup and dependent reads separately, then verify one delay and one primary reveal. Compare viewport and composer
+bounds before and after ready; fail and recover a same-view refresh while preserving scroll, focus, and a draft.
 Fail a first uncached mech or run read, allow a later server response to succeed, and recover through the visible retry.
 Verify the native query becomes ready without a browser reload. Repeat a failed retry while another cached view stays
-usable, then confirm cached populated and empty views still enter without a placeholder.
+usable, then confirm cached populated and empty views still enter without a placeholder (and pass
+`verifyNavigationNoFlash`).
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 

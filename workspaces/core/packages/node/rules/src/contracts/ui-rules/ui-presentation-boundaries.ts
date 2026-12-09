@@ -23,6 +23,7 @@ const entryPattern: (target: string) => string = (target) => {
 const FOUNDATION_ENTRIES = [
   'accessibility.ts',
   'visible-motion.ts',
+  'tab-bar-actions-context.tsx',
   'use-scroll-tab-index.ts',
   'use-row-window.ts',
   'control-state.ts',

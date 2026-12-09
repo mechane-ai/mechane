@@ -1,3 +1,5 @@
+export type { FieldPlaceholderProps } from './control-placeholders.tsx';
+export { FieldPlaceholder } from './control-placeholders.tsx';
 export { EmptyState } from './feedback.tsx';
 export type { FreshnessProps, FreshnessState } from './freshness.tsx';
 export { Freshness } from './freshness.tsx';

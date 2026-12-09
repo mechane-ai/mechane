@@ -130,7 +130,7 @@ export type MetricProps = Omit<ComponentProps<'div'>, 'children' | 'dangerouslyS
 };
 
 export function MetricGrid({ layout = 'inline', ...props }: MetricGridProps): ReactNode {
-  return <dl {...mergeProps(stylex.props(layouts[layout]), props)} />;
+  return <dl data-mechane-surface="metrics" {...mergeProps(stylex.props(layouts[layout]), props)} />;
 }
 
 export function Metric({

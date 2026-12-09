@@ -205,9 +205,14 @@ export function SpecimenDiff({
         columns={columns}
         read={{ state: 'ready', rows: visible }}
         getRowId={(row) => row.id}
-        {...(onSelectRow !== undefined && {
-          rowAction: { label: (row) => `Inspect ${row.id}`, onActivate: onSelectRow },
-        })}
+        rowAction={
+          onSelectRow === undefined
+            ? {
+                mode: 'static',
+                reason: 'Specimen rows show paired outputs inline when no inspector callback is wired.',
+              }
+            : { label: (row) => `Inspect ${row.id}`, onActivate: onSelectRow }
+        }
         query={{
           mode: 'local',
           search: (row) => `${row.prompt} ${row.expected} ${row.baselineOutput} ${row.candidateOutput} ${row.family}`,

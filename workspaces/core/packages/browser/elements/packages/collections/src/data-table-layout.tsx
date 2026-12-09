@@ -2,6 +2,7 @@ import * as stylex from '@stylexjs/stylex';
 import type { ReactNode } from 'react';
 import { conditions } from '../../foundations/src/constants.stylex.ts';
 import { tableStyles as styles } from './data-table-styles.ts';
+import { tableCellAlign, TableCellAlignContext } from './table-cell-align.ts';
 
 const compactTableQuery = conditions.compactTable.slice('@media '.length);
 const recordTextTypes: ReadonlySet<string> = new Set(['string', 'number']);
@@ -131,24 +132,27 @@ export function TableCellContent({
   readonly children: ReactNode;
 }): ReactNode {
   const geometry = columnGeometry[role];
+  const align = tableCellAlign(role);
   const shouldTruncateByDefault = isFixed && geometry.shouldTruncate;
   const shouldTruncateString = typeof children === 'string' && (shouldTruncate ?? shouldTruncateByDefault);
   const isTruncated = shouldTruncate === true || shouldTruncateString;
 
   return (
-    <span {...stylex.props(styles.cellViewport, !isFixed && styles.contentViewport)}>
-      <span
-        data-record-text={recordTextTypes.has(typeof children) || undefined}
-        title={typeof children === 'string' ? children : undefined}
-        {...stylex.props(
-          styles.cellContent,
-          isFixed && styles.fixedContent,
-          isFixed && !geometry.shouldTruncate && styles.readable,
-          isTruncated && styles.truncated,
-        )}
-      >
-        {children}
+    <TableCellAlignContext value={align}>
+      <span {...stylex.props(styles.cellViewport, !isFixed && styles.contentViewport)}>
+        <span
+          data-record-text={recordTextTypes.has(typeof children) || undefined}
+          title={typeof children === 'string' ? children : undefined}
+          {...stylex.props(
+            styles.cellContent,
+            isFixed && styles.fixedContent,
+            isFixed && !geometry.shouldTruncate && styles.readable,
+            isTruncated && styles.truncated,
+          )}
+        >
+          {children}
+        </span>
       </span>
-    </span>
+    </TableCellAlignContext>
   );
 }

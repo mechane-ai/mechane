@@ -78,6 +78,7 @@ function CollectionExample({ initialState = 'ready' }: { readonly initialState?:
       title="Records"
       read={read}
       getRowId={(row) => row.id}
+      rowAction={{ href: (row) => `#records/${row.id}`, label: (row) => `Open ${row.name}` }}
       columns={columns}
       query={{
         mode: 'local',

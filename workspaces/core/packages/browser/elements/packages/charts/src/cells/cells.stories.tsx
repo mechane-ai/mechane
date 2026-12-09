@@ -3,7 +3,7 @@ import * as stylex from '@stylexjs/stylex';
 import type { ReactNode } from 'react';
 import { DataTable } from '../../../collections/src/index.ts';
 import type { DataTableColumn } from '../../../collections/src/index.ts';
-import { themeProps } from '../../../foundations/src/theme.ts';
+import { themeProps } from '../../../foundations/src/theme.tsx';
 import { colors, spacing, typography } from '../../../foundations/src/tokens.stylex.ts';
 import { ToneScope } from '../figure/tone-scope.tsx';
 import { BarCell } from './bar-cell.tsx';
@@ -238,6 +238,10 @@ function ModelTable(): ReactNode {
     <ToneScope ids={models.map((model) => model.id)}>
       <DataTable
         query={{ mode: 'static', reason: 'Fixed example rows.' }}
+        rowAction={{
+          mode: 'static',
+          reason: 'Synthetic model evaluation matrix displays metrics without row drill-down.',
+        }}
         rows={models}
         columns={columns}
         getRowId={(model) => model.id}

@@ -1,8 +1,7 @@
 import { Button, Muted, Row, Stack, Subheading } from '@mechane-ai/elements';
-import { toast } from '@mechane-ai/elements/feedback';
+import { FieldPlaceholder, toast } from '@mechane-ai/elements/feedback';
 import { Field, SelectControl } from '@mechane-ai/elements/forms';
 import { Workbench, WorkbenchPage, WorkbenchScroll } from '@mechane-ai/elements/layout';
-import { UnsafeFieldPlaceholder } from '@mechane-ai/elements/unsafe';
 import type { ConsoleData } from '@mechane/console-data';
 import {
   DeploymentForm,
@@ -626,13 +625,7 @@ function PagedSelectField<Item>({
   }, [selectedId, onlyOptionValue, onSelect]);
 
   return (
-    <ResourceView
-      state={state}
-      label={loadingLabel}
-      placeholder={
-        <UnsafeFieldPlaceholder reason="Reserves paged select field height while options load" label={label} />
-      }
-    >
+    <ResourceView state={state} label={loadingLabel} placeholder={<FieldPlaceholder label={label} />}>
       {(page, notice) => {
         const nextCursor = page.next;
         const onNext = nextCursor === null || isPending ? undefined : () => onPagesChange([...pages, nextCursor]);

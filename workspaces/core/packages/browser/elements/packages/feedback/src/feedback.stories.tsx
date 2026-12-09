@@ -116,6 +116,10 @@ export const InlineMeasurements: Story = {
         },
       ]}
       query={{ mode: 'static', reason: 'Four synthetic measurements demonstrate inline meter formatting.' }}
+      rowAction={{
+        mode: 'static',
+        reason: 'Synthetic measurement breakdown displays inline meters without row navigation.',
+      }}
       rowSizing="content"
       getRowId={(record) => record.id}
       caption="Supplied measurement shares"
@@ -306,6 +310,10 @@ function ReadExample({
                 hideCaption
                 rows={records}
                 query={{ mode: 'static', reason: 'Three synthetic records demonstrate AsyncRegion loading states.' }}
+                rowAction={{
+                  mode: 'static',
+                  reason: 'Synthetic loading example rows illustrate AsyncRegion state without drill-down.',
+                }}
                 columns={recordColumns}
                 getRowId={(record) => record.name}
                 empty="No records"

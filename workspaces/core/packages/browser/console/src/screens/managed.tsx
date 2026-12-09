@@ -1,6 +1,6 @@
-import { Button, Status } from '@mechane-ai/elements';
+import { Button, Stack, Status } from '@mechane-ai/elements';
+import { FieldPlaceholder } from '@mechane-ai/elements/feedback';
 import { Workbench, WorkbenchScroll } from '@mechane-ai/elements/layout';
-import { UnsafeSkeleton } from '@mechane-ai/elements/unsafe';
 import type { ConsoleData, ManagedAgent } from '@mechane/console-data';
 import {
   CreateEnvironmentForm,
@@ -341,7 +341,13 @@ function SessionCreation({
     <ResourceView
       state={environments}
       label="Loading environments"
-      placeholder={<UnsafeSkeleton reason="Reserves environment form height while environments load" width={176} />}
+      placeholder={
+        <Stack>
+          <FieldPlaceholder label="Environment" />
+          <FieldPlaceholder label="Title (optional)" />
+          <FieldPlaceholder label="First message (optional)" isMultiline rows={3} />
+        </Stack>
+      }
     >
       {(page, notice) => (
         <>

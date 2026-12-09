@@ -1,13 +1,13 @@
 id: ui-page-surface-nesting
 language: Tsx
 severity: error
-message: 'Place the inset around prose or a form inside the page surface, such as `<WorkspacePage title="Profile" body={{ kind: "single", surface: <ReadingColumn>{form}</ReadingColumn> }} />` (074)'
+message: 'Place the inset around prose or a form inside the page surface, such as `<WorkspacePage title="Profile" body={{ kind: "single", bleed: "reading", surface: form }} />` (074)'
 files: ['packages/browser/**/*.tsx']
 utils:
   inset-export:
     regex: ^(PageInset|UnsafePageInset|ReadingColumn)$
   surface-export:
-    regex: ^(WorkspacePage|PageLayout|UnsafePageLayout|PageSection|UnsafePageSection|CollectionLayout|UnsafeCollectionLayout|CollectionPage|CollectionSection|Workbench|WorkbenchPage|FocusPage|AppShell)$
+    regex: ^(WorkspacePage|RecordPage|UnsafeRecordPage|PageLayout|UnsafePageLayout|PageSection|UnsafePageSection|CollectionLayout|UnsafeCollectionLayout|CollectionPage|CollectionSection|Workbench|WorkbenchPage|FocusPage|AppShell)$
   elements-entry:
     regex: ^['"]@mechane-ai/elements/(layout|collections|unsafe)['"]$
   elements-import:
@@ -49,7 +49,12 @@ utils:
             stopBy: end
   surface-tag:
     any:
-      - has: { field: name, kind: identifier, pattern: $SURFACE }
+      - any:
+          - has: { field: name, kind: identifier, pattern: $SURFACE }
+          - has:
+              field: name
+              kind: member_expression
+              has: { field: object, kind: identifier, pattern: $SURFACE }
         inside:
           kind: program
           stopBy: end
@@ -62,12 +67,22 @@ utils:
               - all:
                   - has: { field: name, matches: surface-export }
                   - has: { field: alias, pattern: $SURFACE }
-      - has:
-          field: name
-          kind: member_expression
-          all:
-            - has: { field: object, pattern: $SURFACE_NS }
-            - has: { field: property, matches: surface-export }
+      - any:
+          - has:
+              field: name
+              kind: member_expression
+              all:
+                - has: { field: object, pattern: $SURFACE_NS }
+                - has: { field: property, matches: surface-export }
+          - has:
+              field: name
+              kind: member_expression
+              has:
+                field: object
+                kind: member_expression
+                all:
+                  - has: { field: object, pattern: $SURFACE_NS }
+                  - has: { field: property, matches: surface-export }
         inside:
           kind: program
           stopBy: end

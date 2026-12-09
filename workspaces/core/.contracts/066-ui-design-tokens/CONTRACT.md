@@ -51,7 +51,8 @@ Shared variable roles live in `packages/browser/elements/packages/foundations/sr
 Literal conditions and constants live beside them in `constants.stylex.ts`; both are defining StyleX modules.
 The foundation's `pageGeometry` owns page insets, toolbar height, and section gaps for layout and collections.
 Keep those families independent; neither imports the other to obtain shared geometry. Other shell measurements belong to `elements/layout`.
-The supported themes are light and dark. Apply the chosen theme to the document root so portaled content inherits it.
+The supported themes are light and dark. Apply the chosen theme to the document root with `ThemeProvider` or `themeProps`
+from `@mechane-ai/elements/theme` so portaled content inherits it.
 Text uses the declared `textContrast` and `largeTextContrast` ratios against its actual
 surface, with WCAG 2.2 AA's exceptions for inactive controls and decorative text.
 
@@ -61,7 +62,8 @@ controls, including borders. Both use `controls.coarseTarget` for coarse pointer
 `typography.touchInputSize` remain shared. Native date and month fields follow the same density recipe.
 Keep multiline entry content-sized. Let wrapped labels or larger leading artwork grow instead of clipping them.
 Expose emphasis, intent and density through named variants, without arbitrary control size, padding or radius choices.
-`ButtonPlaceholder` and single-line `FieldPlaceholder` accept the same density as their loaded control.
+Single-line `FieldPlaceholder` (from `@mechane-ai/elements/feedback`), `DetailsPlaceholder` (from `@mechane-ai/elements/collections`),
+and `ConversationPlaceholder` (from `@mechane-ai/elements/ai`) match the geometry and density of their loaded counterparts.
 Pending and loaded compositions keep matching geometry.
 
 Choose compact controls explicitly for a compact chart caption or another documented dense composition.
@@ -104,37 +106,44 @@ The Console and ConsoleViews control-override rule resolves named Elements impor
 typed `xstyle` placement. The primitive's injected props, rendered native elements, and popup positioning styles remain valid.
 This rule does not resolve arbitrary stylesheet references or prove that a prop spread contains only composition data.
 
-Use one tab geometry for route links and local panels. `PageNavigation` and `Tabs` share the navigation family's
-`tab-styles.ts`; their semantics differ, not their typography, inset, height or selected indicator. Put adjacent
-view controls in `PageNavigation.actions`, outside the scrolling links. Do not nest page navigation in a padded
-collection toolbar. Embedded navigation belongs only inside a containing toolbar that already owns its separator.
+Use one tab geometry for route links and local panels. `PageNavigation` and the unified top sticky tab bars on
+`WorkspacePage` and `RecordPage.View` share the navigation family's `tab-styles.ts`; their semantics differ, not their
+typography, inset, height or selected indicator. Put adjacent view controls in `PageNavigation.actions` (or let a hosted
+`CollectionSection` hoist its search/filter controls into the tab-bar actions slot), outside the scrolling links. Do not
+nest page navigation in a padded collection toolbar. Embedded navigation belongs only inside a containing toolbar that
+already owns its separator.
 
-Compose page headers with `PageToolbar` and `ToolbarAction`, including navigation links and copy behavior through
-`render`. Use `RecordPage` for record bodies and `PageInset` for report sections inside an existing page frame.
-These components own page insets and section gaps. Use `FormActions` for form submission rows and `SettingsRow` for
-settings labels and their shared field column. The containing form owns separation above its actions.
+Compose page headers through the closed archetypes (`WorkspacePage`, `RecordPage.View`, `CollectionPage`,
+`CollectionSection`, `WorkbenchPage`) and their bounded typed `PageActions` (`create`, `navigate`, `export`, `copy`,
+`menu`, `action`, `destructive`), including navigation links and clipboard copy behavior. Use `RecordPage.View` for
+record bodies and `WorkspacePage` (`bleed: 'inset' | 'full' | 'reading'`) for report and workspace sections inside the
+page frame. These archetypes own page insets and section gaps. Use `FormActions` for form submission rows and
+`SettingsRow` for settings labels and their shared field column. The containing form owns separation above its actions.
 Do not repair these compositions with local gutters or action margins.
 
 Assign each edge one separator and each gutter one layout owner. A table owns its cell insets; its page does not add
-a second inset around rows. A reading column may constrain prose without constraining the toolbar or table.
-Use supported layout modes rather than negative margins or application selectors targeting component internals.
-The default children of `PageLayout`, `PageSection`, `RecordPage.Body`, and `WorkbenchScroll` span the available content pane.
-The outer edges of a section heading and its table meet both pane edges. Inset prose and forms locally with
-`PageInset`, or pass an inset summary in `PageSection.summary`. At desktop and phone widths, compare both
-edges of the rendered heading and table to the pane independently of their internal text insets.
+a second inset around rows. A reading column (`bleed: 'reading'` or `ReadingColumn`) may constrain prose without
+constraining the toolbar or table. Use supported layout modes rather than negative margins or application selectors
+targeting component internals. Full-bleed surfaces in `WorkspacePage` (`bleed: 'full'`), `CollectionPage`,
+`CollectionSection`, `RecordPage.View` (`bleed: 'full'`), and `WorkbenchScroll` span the available content pane.
+The outer edges of a collection header and its table meet both pane edges. Inset prose and forms locally with
+`bleed: 'reading'` or `bleed: 'inset'`, or pass an inset summary in `WorkspacePage`'s `summary-and-surface` body. At
+desktop and phone widths, compare both edges of the rendered heading and table to the pane independently of their
+internal text insets.
 
 Parent `Row` and `Stack` own alignment and gaps. Structural gaps use the shared 4px scale; borders and measured optical
 alignment have separate geometry. Detail titles and prose wrap without widening their container.
 
-Use the shared header-row recipe for `SectionHeading` and `CollectionToolbar`. A standard single-line row fits
-`pageGeometry.toolbarHeight`, including its separator; wrapping may grow it. Shell toolbar and navigation-cell rules
-do not consume the area used to centre their contents. Keep `pageGeometry`, `controls`, and `tableGeometry` independent
-by role, even where values match. The public `docs/visual-system.md#geometry-and-alignment` defines their relationships.
+Use the shared header-row recipe across `CollectionPage`, `CollectionSection`, `WorkspacePage`, `RecordPage.View`, and
+`WorkbenchPage`. A standard single-line row fits `pageGeometry.toolbarHeight`, including its separator; wrapping may grow
+it. Shell toolbar and navigation-cell rules do not consume the area used to centre their contents. Keep `pageGeometry`,
+`controls`, and `tableGeometry` independent by role, even where values match. The public
+`docs/visual-system.md#geometry-and-alignment` defines their relationships.
 
-Keep chart captions separate from page-level `SectionHeading`. A private chart heading uses the compact
-`reportGeometry.headerHeight` with explicitly compact actions; coarse pointers retain at least the standard header
-height. Keep its surface quiet, without a gray header fill. The chart report retains its one subtle outer frame.
-Page and collection headings remain standard even beside a compact chart caption.
+Keep chart captions separate from page-level headings (`UnsafeSectionHeading` is an `/unsafe` escape hatch). A private
+chart heading uses the compact `reportGeometry.headerHeight` with explicitly compact actions; coarse pointers retain at
+least the standard header height. Keep its surface quiet, without a gray header fill. The chart report retains its one
+subtle outer frame. Page and collection headings remain standard even beside a compact chart caption.
 
 Give the expanded sidebar header its inset at the slot, rather than in supplied branding or selectors. Use
 `NavigationSection` for group-label geometry. Keep collapsed rails and phone drawers within their supported layout;

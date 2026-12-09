@@ -3,15 +3,19 @@
 ## 1–2 blocks per view
 
 Lead with the action the reader came to take. Cap every screen or active tab to **1–2 blocks**: one primary surface, or
-one inset summary strip paired with one primary surface. When a destination needs more views, put them into
-`WorkspacePage` `body={{ kind: 'tabs' | 'route-tabs', ... }}` (`>= 2` tabs) or separate sidebar routes — never stack
-three or more vertical sections down one scrolling page or nest page archetypes inside each other.
+one inset summary strip paired with one primary surface. When a destination needs more views, put them into unified
+full-width sticky top tabs on `WorkspacePage` or `RecordPage.View` (`body={{ kind: 'tabs' | 'route-tabs', ... }}`,
+`>= 2` tabs) or separate sidebar routes — never stack three or more vertical sections down one scrolling page or nest
+page archetypes inside each other. Tabbed `RecordPage.View` allows zero `description`, `metrics`, or `hero` content
+above the tab bar; put compact metadata in `meta` and overview blocks inside the first tab.
 
 Separate dashboards (KPIs and charts in `WorkspacePage`) from full collection lists (`CollectionPage`) so each route has
-one clear job. Full-page `RecordPage.View` drill-down is mandatory: link each record to its detail route via
-`rowAction={{ href }}` so people can copy the address, open another tab, and return to their place. Right-edge slide-out
-inspector drawers and list pop-out panels are forbidden. Reserve `WorkbenchPage` / `Workbench` strictly for tasks that
-genuinely require simultaneous context, such as inspecting a trace while scrubbing its timeline.
+one clear job. Full-page `RecordPage.View` drill-down is mandatory and `rowAction` is required on every table: link each
+entity record to its detail route via `rowAction={{ href }}` so people can copy the address, open another tab, and
+return to their place (opt out explicitly with `rowAction={{ mode: 'static', reason }}` only for static reference
+tables). Keep `tableColumns.*` `secondary` subtext short and scannable — never multi-word prose sentences. Right-edge
+slide-out inspector drawers and list pop-out panels are forbidden. Reserve `WorkbenchPage` / `Workbench` strictly for
+tasks that genuinely require simultaneous context, such as inspecting a trace while scrubbing its timeline.
 
 Give an overview one representation of its records. A stream timeline places a normal table-weight label on its bar or
 beside its milestone. Short intervals keep their measured length. Open the source from the mark and put related
@@ -52,16 +56,23 @@ Never render unbounded entity lists (worlds, apps, tenants, projects) as `Segmen
 `AppShell.sidebarControls`, page scope pickers in `WorkspacePage` `scopeControl`, and filterable entity selectors in
 `Combobox`, `SelectControl`, or `CollectionPage` filters.
 
-Never flash `"None"`, `0`, or `EmptyState` while async data is pending. Wrap async surfaces in `ReadView` (from
-`/feedback`) — or pass `read` directly to `RecordPage.View` / `CollectionPage` / `CollectionSection` — with a
-placeholder matching the final rendered height (`WorkspacePagePlaceholder`, `ChartPlaceholder`, `DataTablePlaceholder`,
-`Metric isLoading`) so cold loads settle with zero layout shift.
+Never flash `"None"`, `0`, or `EmptyState` while async data is pending, and never flash skeletons on back-navigation to
+a previously visited route. Back reads with a persistent client cache (`@tanstack/db` or `@tanstack/query-core` /
+`@tanstack/react-query`) and wrap async surfaces in `ReadView` (from `/feedback`) — or pass `read` directly to
+`RecordPage.View` / `CollectionPage` / `CollectionSection` — with a placeholder matching the final rendered height
+(`WorkspacePagePlaceholder`, `DataTablePlaceholder`, `DetailsPlaceholder`, `ConversationPlaceholder`,
+`FieldPlaceholder`, `ChartPlaceholder`, `Metric isLoading`) so cold loads settle with zero layout shift.
 
 ## Automated checks
 
 Enforce these defaults in CI and local checks:
 
-- Static `oxc-parser` AST check (11 semantic rules): `pnpm exec mechane-elements-check src`
-- Synchronous Vitest/JSDOM DOM check: `verifyMechaneDocument(root?, options?)` from `@mechane-ai/elements/verify`
+- Static `oxc-parser` AST check (16 semantic rules, plus `--max-unsafe=<N>` migration ratchet):
+  `pnpm exec mechane-elements-check src`
+- Synchronous Vitest/JSDOM DOM check (including `table-secondary-too-long`, `tab-bar-not-top-level`,
+  `flush-tab-to-full-bleed-gap`, and `cell-alignment-mismatch`): `verifyMechaneDocument(root?, options?)` from
+  `@mechane-ai/elements/verify`
 - Live browser DOM geometry check: `verifyMechanePage(page, options?)` / `formatVerifyReport(report)` from
+  `@mechane-ai/elements/verify`
+- Cached route revisit check: `verifyNavigationNoFlash(root?)` / `assertNoNavigationFlash(root?)` from
   `@mechane-ai/elements/verify`

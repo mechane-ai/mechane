@@ -5,6 +5,7 @@
  * Every Unsafe* component requires a non-empty `reason` prop so deviations stay loud, grep-able, and reviewable.
  */
 
+import { createElement } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
 import {
   FilterChips as InternalCollectionFilterChips,
@@ -18,6 +19,7 @@ import type {
   CollectionToolbarProps,
   DisplayOptionsProps,
 } from '../../collections/src/collection-controls.tsx';
+import { CollectionFilters as InternalCollectionFilters } from '../../collections/src/collection-filters.tsx';
 import {
   CollectionEnd as InternalCollectionEnd,
   CollectionScroll as InternalCollectionScroll,
@@ -31,10 +33,14 @@ import { Inspector as InternalInspector } from '../../collections/src/inspector.
 import type { InspectorProps } from '../../collections/src/inspector.tsx';
 import { ListFooter as InternalListFooter } from '../../collections/src/list-footer.tsx';
 import { TableQueryFrame as InternalTableQueryFrame } from '../../collections/src/table-query.tsx';
-import { IconLink as InternalIconLink } from '../../core/src/actions.tsx';
+import { ConfirmButton as InternalConfirmButton, IconLink as InternalIconLink } from '../../core/src/actions.tsx';
 import { SectionHeading as InternalSectionHeading } from '../../core/src/section-heading.tsx';
 import type { SectionHeadingProps } from '../../core/src/section-heading.tsx';
-import { Columns as InternalColumns, Panel as InternalPanel } from '../../core/src/surfaces.tsx';
+import {
+  Columns as InternalColumns,
+  Panel as InternalPanel,
+  SurfaceLink as InternalSurfaceLink,
+} from '../../core/src/surfaces.tsx';
 import type { PanelProps } from '../../core/src/surfaces.tsx';
 import { Prose as InternalProse } from '../../core/src/text.tsx';
 import {
@@ -53,6 +59,7 @@ import {
   Spinner as InternalSpinner,
 } from '../../feedback/src/skeleton.tsx';
 import type { SkeletonProps, SkeletonTextProps, SpinnerProps } from '../../feedback/src/skeleton.tsx';
+import { Select as InternalSelect } from '../../forms/src/select.tsx';
 import { CollectionLayout as InternalCollectionLayout } from '../../layout/src/collection-layout.tsx';
 import type { CollectionLayoutProps } from '../../layout/src/collection-layout.tsx';
 import { FigureGrid as InternalFigureGrid } from '../../layout/src/figure-grid.tsx';
@@ -61,8 +68,13 @@ import { PageInset as InternalPageInset } from '../../layout/src/page-inset.tsx'
 import type { PageInsetProps } from '../../layout/src/page-inset.tsx';
 import { PageLayout as InternalPageLayout, PageSection as InternalPageSection } from '../../layout/src/page-layout.tsx';
 import { ToolbarAction as InternalToolbarAction } from '../../layout/src/page-toolbar.tsx';
+import { RecordPageParts as InternalRecordPageParts } from '../../layout/src/record-page.tsx';
+import { Resizable as InternalResizable } from '../../layout/src/resizable.tsx';
+import { ViewStack as InternalViewStack } from '../../layout/src/view-stack.tsx';
 import { ContentTabs as InternalContentTabs } from '../../navigation/src/content-tabs.tsx';
 import type { ContentTabsProps } from '../../navigation/src/content-tabs.tsx';
+import { Tabs as InternalTabs } from '../../navigation/src/tabs.tsx';
+import { Drawer as InternalDrawer } from '../../overlays/src/drawer.tsx';
 
 export type UnsafeEscapeProps = {
   /** Concrete justification for stepping outside standard Mechane archetypes. */
@@ -358,12 +370,116 @@ export function UnsafeFieldPlaceholder({ reason, ...props }: UnsafeFieldPlacehol
   return <InternalFieldPlaceholder {...props} />;
 }
 
-export { CollectionFilters as UnsafeCollectionFilters } from '../../collections/src/collection-filters.tsx';
+export type UnsafeConfirmButtonProps = ComponentProps<typeof InternalConfirmButton> & UnsafeEscapeProps;
+
+/** Escape hatch over standalone `ConfirmButton`. Prefer `ConfirmDialog` or `PageAction kind="destructive"`. */
+export function UnsafeConfirmButton({ reason, ...props }: UnsafeConfirmButtonProps): ReactNode {
+  assertReason('UnsafeConfirmButton', reason);
+
+  return <InternalConfirmButton {...props} />;
+}
+
+export type UnsafeSurfaceLinkProps = ComponentProps<typeof InternalSurfaceLink> & UnsafeEscapeProps;
+
+/** Escape hatch over `SurfaceLink`. Prefer `LinkCard` or `TextLink`. */
+export function UnsafeSurfaceLink({ reason, ...props }: UnsafeSurfaceLinkProps): ReactNode {
+  assertReason('UnsafeSurfaceLink', reason);
+
+  return <InternalSurfaceLink {...props} />;
+}
+
+export type UnsafeCollectionFiltersProps = ComponentProps<typeof InternalCollectionFilters> & UnsafeEscapeProps;
+
+/** Escape hatch over standalone `CollectionFilters`. Prefer `CollectionPage` or `CollectionSection`. */
+export function UnsafeCollectionFilters({ reason, ...props }: UnsafeCollectionFiltersProps): ReactNode {
+  assertReason('UnsafeCollectionFilters', reason);
+
+  return <InternalCollectionFilters {...props} />;
+}
+
+export type UnsafeSelectRootProps<Value = string> = ComponentProps<typeof InternalSelect.Root<Value>> &
+  UnsafeEscapeProps;
+
+function cloneWithoutReason<Props extends object>(props: Props & UnsafeEscapeProps): Props {
+  const target: Partial<Props> = {};
+  const copy = Object.assign(target, props);
+
+  Reflect.deleteProperty(copy, 'reason');
+
+  return copy;
+}
+
+function UnsafeSelectRoot<Value = string>(props: UnsafeSelectRootProps<Value>): ReactNode {
+  assertReason('UnsafeSelect.Root', props.reason);
+
+  return createElement(InternalSelect.Root<Value>, cloneWithoutReason(props));
+}
+
+/** Escape hatch over compound `Select`. Prefer `SelectControl` or `Combobox`. */
+export const UnsafeSelect = { ...InternalSelect, Root: UnsafeSelectRoot };
+
+export type UnsafeRecordPageLayoutProps<Item extends string = string> = ComponentProps<
+  typeof InternalRecordPageParts.Layout<Item>
+> &
+  UnsafeEscapeProps;
+
+function UnsafeRecordPageLayout<Item extends string = string>({
+  reason,
+  ...props
+}: UnsafeRecordPageLayoutProps<Item>): ReactNode {
+  assertReason('UnsafeRecordPage.Layout', reason);
+
+  return <InternalRecordPageParts.Layout<Item> {...props} />;
+}
+
+/** Escape hatch over compound `RecordPage` parts. Prefer `RecordPage.View`. */
+export const UnsafeRecordPage = { ...InternalRecordPageParts, Layout: UnsafeRecordPageLayout };
+
+export type UnsafeResizableRootProps = ComponentProps<typeof InternalResizable.Root> & UnsafeEscapeProps;
+
+function UnsafeResizableRoot({ reason, ...props }: UnsafeResizableRootProps): ReactNode {
+  assertReason('UnsafeResizable.Root', reason);
+
+  return <InternalResizable.Root {...props} />;
+}
+
+/** Escape hatch over compound `Resizable`. Prefer `Workbench` or `WorkbenchPage`. */
+export const UnsafeResizable = { ...InternalResizable, Root: UnsafeResizableRoot };
+
+export type UnsafeViewStackRootProps = ComponentProps<typeof InternalViewStack.Root> & UnsafeEscapeProps;
+
+function UnsafeViewStackRoot({ reason, ...props }: UnsafeViewStackRootProps): ReactNode {
+  assertReason('UnsafeViewStack.Root', reason);
+
+  return <InternalViewStack.Root {...props} />;
+}
+
+/** Escape hatch over `ViewStack`. Prefer `WorkspacePage` tabs or `RecordPage.View` tabs. */
+export const UnsafeViewStack = { ...InternalViewStack, Root: UnsafeViewStackRoot };
+
+export type UnsafeTabsRootProps<Value extends string = string> = ComponentProps<typeof InternalTabs.Root<Value>> &
+  UnsafeEscapeProps;
+
+function UnsafeTabsRoot<Value extends string = string>({ reason, ...props }: UnsafeTabsRootProps<Value>): ReactNode {
+  assertReason('UnsafeTabs.Root', reason);
+
+  return <InternalTabs.Root<Value> {...props} />;
+}
+
+/** Escape hatch over compound `Tabs`. Prefer `WorkspacePage` or `RecordPage.View` tabs. */
+export const UnsafeTabs = { ...InternalTabs, Root: UnsafeTabsRoot };
+
+export type UnsafeDrawerRootProps = ComponentProps<typeof InternalDrawer.Root> & UnsafeEscapeProps;
+
+function UnsafeDrawerRoot({ reason, ...props }: UnsafeDrawerRootProps): ReactNode {
+  assertReason('UnsafeDrawer.Root', reason);
+
+  return <InternalDrawer.Root {...props} />;
+}
+
+/** Escape hatch over compound `Drawer`. Prefer `AppShell` navigation or `RecordPage.View`. */
+export const UnsafeDrawer = { ...InternalDrawer, Root: UnsafeDrawerRoot };
+
 export { useLocalTableQuery as useUnsafeLocalTableQuery } from '../../collections/src/table-query.tsx';
 export { useCollectionControls as useUnsafeCollectionControls } from '../../collections/src/use-collection-controls.tsx';
-export { Select as UnsafeSelect } from '../../forms/src/select.tsx';
-export { RecordPageParts as UnsafeRecordPage } from '../../layout/src/record-page.tsx';
-export { Resizable as UnsafeResizable } from '../../layout/src/resizable.tsx';
-export { ViewStack as UnsafeViewStack } from '../../layout/src/view-stack.tsx';
-export { Tabs as UnsafeTabs } from '../../navigation/src/tabs.tsx';
-export { Drawer as UnsafeDrawer } from '../../overlays/src/drawer.tsx';
+export type { RecordPageAsideProps, RecordPageBodyProps, RecordPageInsetProps } from '../../layout/src/record-page.tsx';

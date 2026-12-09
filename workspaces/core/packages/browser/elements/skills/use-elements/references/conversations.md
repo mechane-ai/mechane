@@ -5,7 +5,9 @@ messages or decide permissions.
 
 ## The transcript
 
-Compose `Conversation.Root`, `Viewport`, `Content` and one `Item` per message, with `JumpToLatest` inside the root.
+Compose `Conversation.Root`, `Viewport`, `Content` and one `Item` per message, with `JumpToLatest` inside the root. Use
+`ConversationPlaceholder` and `PromptInputPlaceholder` from `@mechane-ai/elements/ai` to reserve transcript and composer
+geometry while a cold conversation loads.
 
 - Give the viewport a label and each item a stable `messageId`. Key the root by conversation identity.
 - A parent with a bounded height makes the transcript scroll. Without one it grows in page flow.
@@ -65,15 +67,16 @@ and any retry. The component never clears the text, so a failed send keeps its d
 
 ## Activity, approvals and sources
 
-| To show                             | Use                                                                |
-| ----------------------------------- | ------------------------------------------------------------------ |
-| A recorded shell command and output | `CommandActivity`                                                  |
-| Ordered recorded steps, nested runs | `Trace` from `/content`                                            |
-| Tool input and output               | `JsonViewer`, `CodeBlock`, `LogViewer`, `StackTrace`               |
-| A decision a person must make       | `Approval` with an identified request                              |
-| Where an answer came from           | `Sources` and `InlineCitation`                                     |
-| A file change                       | `DiffViewer` from `/content/diff`, `FileTree` from `/content/tree` |
-| Context use                         | `Meter` from `/feedback`, with `null` for unknown                  |
+| To show                             | Use                                                                     |
+| ----------------------------------- | ----------------------------------------------------------------------- |
+| A recorded shell command and output | `CommandActivity`                                                       |
+| Ordered recorded steps, nested runs | `Trace` from `/content`                                                 |
+| Tool input and output               | `JsonViewer` (`allowRawToggle`), `CodeBlock`, `LogViewer`, `StackTrace` |
+| Contained media or replay viewport  | `ViewportFrame` from `/content`                                         |
+| A decision a person must make       | `Approval` with an identified request                                   |
+| Where an answer came from           | `Sources` and `InlineCitation`                                          |
+| A file change                       | `DiffViewer` from `/content/diff`, `FileTree` from `/content/tree`      |
+| Context use                         | `Meter` from `/feedback`, with `null` for unknown                       |
 
 An `Approval` reports intent. Show it as settled only after the application acknowledges the outcome. A supplied summary
 is not a model's hidden reasoning, and a recorded command is not a live terminal. Label them as what they are.

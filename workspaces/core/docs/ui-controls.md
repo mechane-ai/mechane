@@ -21,9 +21,10 @@ replacing the choices never selects a different supplied value.
 ```
 
 The complete [select examples](../packages/browser/elements/packages/forms/src/select.stories.tsx) show labeled forms,
-disabled options, empty selection, changing options and compact density. Use compound `Select` for custom trigger
-content, rich option layouts, object values or multiple selection. Both compositions use the same selection
-implementation and control geometry. Density changes the trigger; popup options retain standard targets.
+disabled options, empty selection, changing options and compact density. Use `Combobox` for searchable, rich, or large
+option sets; compound `UnsafeSelect` lives in `@mechane-ai/elements/unsafe` for rare custom-trigger escape hatches.
+Single-line `FieldPlaceholder` is exported from `@mechane-ai/elements/feedback` to reserve field geometry during cold
+reads. Density changes the trigger; popup options retain standard targets.
 
 `Combobox` adds search to a finite option domain. Its single and multiple modes keep the selected record type in
 callbacks. Object values need stable identity and label/value conversion. Render options as named `Combobox.Item`
@@ -92,11 +93,12 @@ validation, committed values and required periods.
 
 ## Color scheme
 
-Import `themeProps` from `@mechane-ai/elements/theme`. Spread `themeProps.light` or `themeProps.dark` onto the document
-root. Components share the same spacing and type scale in both modes. The dark theme replaces the semantic tokens
-through StyleX and sets the native control color scheme. Light token values work without a theme class. The application
-owns preference persistence. Apply a theme to the document root so portaled menus, dialogs, and tooltips inherit it. A
-local themed wrapper is appropriate for an isolated preview, not a portal owner.
+Wrap your application root in `ThemeProvider` from `@mechane-ai/elements/theme` to persist `'system' | 'light' | 'dark'`
+preference and keep `document.documentElement` synchronized automatically so portaled menus, dialogs, and tooltips
+inherit the active theme. Read or update the preference anywhere with `useTheme()`. Components share the same spacing
+and type scale in both modes. The dark theme replaces the semantic tokens through StyleX and sets the native control
+color scheme. Light token values work without a theme class. For SSR document roots or isolated previews without a
+provider, use `applyDocumentTheme` or spread `themeProps.light` / `themeProps.dark` from `@mechane-ai/elements/theme`.
 
 StyleX consumers may still override roles through `@mechane-ai/elements/tokens.stylex`. Ordinary React consumers only
-need the package stylesheet and `themeProps`; they need no StyleX compiler or theme provider.
+need the package stylesheet and `ThemeProvider` (or `themeProps`); no StyleX compiler is required.
