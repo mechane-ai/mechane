@@ -1,7 +1,6 @@
 import { SandboxProvider } from '@mechane/deployment';
-import { MachineId } from '@mechane/records';
-import { WorkspaceSnapshot } from '@mechane/sandbox-store';
-import { GUEST_PORT, MachineObjectId, ManagedRuntimeSpec, NativeSnapshotReport } from '@mechane/sandbox-wire';
+import type { MachineId } from '@mechane/records';
+import { GUEST_PORT, MachineObjectId, NativeSnapshotReport } from '@mechane/sandbox-wire';
 import type { ManagedGuestReplacement, ManagedGuestReplacementReceipt } from '@mechane/sandbox-wire';
 import { serialCalls } from '@mechane/utilities';
 import { DurableObject } from 'cloudflare:workers';
@@ -9,6 +8,8 @@ import { Option, Result, Schema } from 'effect';
 import type { MachineIdInput, MachineProvider } from '../types.ts';
 import { CONTAINER_MACHINE_LABEL } from './container-machine.ts';
 import { containerProvider } from './container-provider.ts';
+import { MachineCall, normalizeMachineCall } from './machine-call.ts';
+import type { MachineCallInput } from './machine-call.ts';
 import { readSandboxSettings } from './read-sandbox-settings.ts';
 
 const MachineConfiguration = Schema.Struct({
@@ -18,13 +19,6 @@ const MachineConfiguration = Schema.Struct({
   ),
 });
 
-export const MachineCall = Schema.Struct({
-  machineId: MachineId,
-  checkpoint: Schema.OptionFromNullOr(WorkspaceSnapshot),
-  runtime: Schema.OptionFromOptionalKey(ManagedRuntimeSpec),
-});
-
-export type MachineCallInput = typeof MachineCall.Encoded;
 type RetirementRequest = Pick<typeof ManagedGuestReplacement.Encoded, 'machineId' | 'imageDigest'>;
 type MachineConnection = { readonly isConnected: boolean; readonly hasExited: boolean };
 
@@ -66,8 +60,8 @@ export class MachineObject extends DurableObject<unknown> {
     });
   }
 
-  async start({ machineId, checkpoint, runtime }: MachineCallInput): Promise<void> {
-    const decoded = Schema.decodeUnknownSync(MachineCall)({ machineId, checkpoint, runtime });
+  async start(input: MachineCallInput): Promise<void> {
+    const decoded = Schema.decodeUnknownSync(MachineCall)(normalizeMachineCall(input));
 
     await this.#calls.run({
       run: async () => {
@@ -77,8 +71,8 @@ export class MachineObject extends DurableObject<unknown> {
     });
   }
 
-  async stop({ machineId, checkpoint, runtime }: MachineCallInput): Promise<void> {
-    const decoded = Schema.decodeUnknownSync(MachineCall)({ machineId, checkpoint, runtime });
+  async stop(input: MachineCallInput): Promise<void> {
+    const decoded = Schema.decodeUnknownSync(MachineCall)(normalizeMachineCall(input));
 
     await this.#calls.run({ run: () => this.#provider.stop(decoded) });
   }
@@ -130,8 +124,8 @@ export class MachineObject extends DurableObject<unknown> {
     return { isConnected: Option.isSome(connection), hasExited: this.#exited.has(machineId) };
   }
 
-  async restoredWorkspace({ machineId, checkpoint, runtime }: MachineCallInput): Promise<boolean> {
-    const decoded = Schema.decodeUnknownSync(MachineCall)({ machineId, checkpoint, runtime });
+  async restoredWorkspace(input: MachineCallInput): Promise<boolean> {
+    const decoded = Schema.decodeUnknownSync(MachineCall)(normalizeMachineCall(input));
 
     if (Option.isNone(decoded.checkpoint)) {
       return false;

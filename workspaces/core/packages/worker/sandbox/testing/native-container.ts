@@ -14,6 +14,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { TestContext } from 'node:test';
 import { containerProvider } from '../src/providers/container-provider.ts';
+import { MachineCall, normalizeMachineCall } from '../src/providers/machine-call.ts';
 import type { ContainerProviderInput } from '../src/providers/types.ts';
 import { createManagedMachineController } from '../src/service/managed-machine-controller.ts';
 import type { MachineProvider, MachineStartInput } from '../src/types.ts';
@@ -707,5 +708,49 @@ await test(
     } finally {
       close();
     }
+  },
+);
+
+await test(
+  'MachineCall decoding accepts absent runtime, explicit undefined runtime, and pinned runtime_spec',
+  { timeout: 5000 },
+  () => {
+    const encode = Schema.encodeSync(MachineCall);
+    const decode = Schema.decodeUnknownSync(MachineCall);
+    const runtimeA = runtimeSpecFixture({
+      imageHex: '1',
+      digestHex: 'c',
+      toolVersion: '1.0.0',
+      webAccess: SandboxWebAccess.Packages,
+      hosts: ['alpha.example.org'],
+    });
+
+    const withoutRuntime = encode({ machineId, checkpoint: Option.none(), runtime: Option.none() });
+
+    assert.equal('runtime' in withoutRuntime, false);
+
+    const decodedAbsent = decode(normalizeMachineCall(withoutRuntime));
+
+    assert.equal(decodedAbsent.machineId, machineId);
+    assert.equal(Option.isNone(decodedAbsent.runtime), true);
+
+    const withExplicitUndefined = { ...withoutRuntime };
+
+    Object.defineProperty(withExplicitUndefined, 'runtime', { value: undefined, enumerable: true });
+    assert.equal('runtime' in withExplicitUndefined, true);
+
+    const normalizedWithUndefined = normalizeMachineCall(withExplicitUndefined);
+
+    assert.equal('runtime' in normalizedWithUndefined, false);
+
+    const decodedUndefined = decode(normalizedWithUndefined);
+
+    assert.equal(decodedUndefined.machineId, machineId);
+    assert.equal(Option.isNone(decodedUndefined.runtime), true);
+
+    const withRuntime = encode({ machineId, checkpoint: Option.none(), runtime: Option.some(runtimeA) });
+    const decodedPinned = decode(normalizeMachineCall(withRuntime));
+
+    assert.equal(Option.getOrThrow(decodedPinned.runtime).digest, runtimeA.digest);
   },
 );

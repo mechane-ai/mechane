@@ -3,7 +3,7 @@ import { NativeSnapshotReport } from '@mechane/sandbox-wire';
 import { Option, Result, Schema } from 'effect';
 import type { MachineIdInput, MachineProvider } from '../types.ts';
 import { httpGuest } from './http-guest.ts';
-import { MachineCall } from './machine-object.ts';
+import { MachineCall } from './machine-call.ts';
 import type { MachineObject } from './machine-object.ts';
 import { machineStartupTimeout } from './machine-startup-timeout.ts';
 
