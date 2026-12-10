@@ -1,4 +1,3 @@
-import { CopyValue } from '@mechane-ai/elements';
 import { EmptyState } from '@mechane-ai/elements/feedback';
 import { Workbench, WorkbenchScroll } from '@mechane-ai/elements/layout';
 import type { ConsoleData, ManagedSession, ReadRequest } from '@mechane/console-data';
@@ -7,6 +6,7 @@ import {
   ManagedEvidenceDetails,
   ManagedEvidenceList,
   ManagedEvidenceListPlaceholder,
+  ManagedEvidenceRecord,
   SessionPagination,
 } from '@mechane/console-views';
 import { consoleSessionEvidencePath, consoleSessionEvidenceViewerPath } from '@mechane/protocol';
@@ -25,6 +25,8 @@ import type { ConsoleLocation } from '../types.ts';
 
 type SessionScope = { readonly agentId: string; readonly sessionId: string; readonly workspaceId: string };
 
+type CaptureBack = { readonly backHref: string; readonly onBack: () => void };
+
 type EvidenceScreenProps = {
   readonly data: ConsoleData;
   readonly read: ResourceState<ManagedSession>;
@@ -40,68 +42,90 @@ export function ManagedSessionEvidence({ data, read, agentId, sessionId, locatio
 
   const request = useMemo(() => sessionEvidenceRead({ agentId, sessionId }, location), [agentId, sessionId, location]);
 
-  const isDetail = location.artifact !== undefined;
   const origin = history.sessionReaderOrigin;
-  const back = isDetail ? history.sessionGalleryOrigin : origin?.selection;
-  const steps = isDetail ? 1 : (origin?.steps ?? 0);
   const reader = useReaderPosition(data.scope, request?.id ?? 'missing-evidence');
+
+  if (location.artifact !== undefined) {
+    const gallery = history.sessionGalleryOrigin;
+    const destination = managedDestination({
+      ...gallery,
+      workspace: scope.workspaceId,
+      agent: agentId,
+      session: sessionId,
+      isSessionEvidence: true,
+    });
+
+    const back = {
+      backHref: router.buildLocation(destination).publicHref,
+      onBack: () => {
+        if (gallery !== undefined) {
+          router.history.go(-1);
+
+          return;
+        }
+
+        void router.navigate({
+          ...destination,
+          replace: true,
+          state: origin === undefined ? {} : { sessionReaderOrigin: origin },
+        });
+      },
+    };
+
+    if (read.kind === 'ready' && request?.kind === 'sessionArtifact') {
+      return (
+        <SessionCapture key={request.id} data={data} scope={scope} request={request} back={back} readerId={reader.id} />
+      );
+    }
+
+    return (
+      <ManagedEvidenceRecord {...back}>
+        <ResourceView state={read} label="Loading session evidence" placeholder={<EvidenceDetailsPlaceholder />}>
+          {() => <EmptyState title="Evidence link unavailable" />}
+        </ResourceView>
+      </ManagedEvidenceRecord>
+    );
+  }
 
   return (
     <ListPage
       kind="sessionEvidence"
       location={location}
-      showQuery={!isDetail}
       title={read.kind === 'ready' ? `Evidence · ${read.value.title ?? read.value.agentName}` : 'Evidence'}
       leading={
         <RouteLink
           {...managedDestination({
-            ...back,
+            ...origin?.selection,
             workspace: scope.workspaceId,
             agent: scope.agentId,
             session: scope.sessionId,
-            ...(isDetail ? { isSessionEvidence: true } : {}),
           })}
           replace
           onClick={(event) => {
             const isCommand = event.metaKey || event.ctrlKey;
             const isModified = isCommand || event.shiftKey || event.altKey;
 
-            if (back === undefined || event.button !== 0 || isModified) {
+            if (origin === undefined || event.button !== 0 || isModified) {
               return;
             }
 
             event.preventDefault();
-            router.history.go(-steps);
+            router.history.go(-origin.steps);
           }}
-          state={
-            isDetail && history.sessionReaderOrigin !== undefined
-              ? { sessionReaderOrigin: history.sessionReaderOrigin }
-              : {}
-          }
         >
-          {isDetail ? 'Back to evidence' : 'Back to session'}
+          Back to session
         </RouteLink>
       }
     >
-      <ResourceView
-        state={read}
-        label="Loading session evidence"
-        placeholder={isDetail ? <EvidenceDetailsPlaceholder /> : <ManagedEvidenceListPlaceholder />}
-      >
+      <ResourceView state={read} label="Loading session evidence" placeholder={<ManagedEvidenceListPlaceholder />}>
         {(_session, notice) => (
           <Workbench>
-            <WorkbenchScroll
-              label="Session evidence"
-              scrollRestorationId={reader.id}
-              bleed={request?.kind === 'sessionArtifact' ? 'inset' : 'full'}
-            >
+            <WorkbenchScroll label="Session evidence" scrollRestorationId={reader.id} bleed="full">
               {notice}
-              {request === undefined ? (
-                <EmptyState title="Evidence link unavailable" />
-              ) : request.kind === 'sessionEvidence' ? (
+              {request?.kind === 'sessionEvidence' ? (
                 <SessionCaptures data={data} location={location} scope={scope} request={request} />
               ) : (
-                <SessionCapture key={request.id} data={data} scope={scope} request={request} />
+                <EmptyState title="Evidence link unavailable" />
               )}
             </WorkbenchScroll>
           </Workbench>
@@ -156,12 +180,16 @@ function SessionCaptures({
 }
 
 function SessionCapture({
+  back,
+  readerId,
   data,
   request,
   scope,
 }: {
   readonly data: ConsoleData;
   readonly request: ReadRequest<'sessionArtifact'>;
+  readonly back: CaptureBack;
+  readonly readerId: string;
   readonly scope: SessionScope;
 }): ReactNode {
   const state = useSessionArtifact(data, request);
@@ -169,11 +197,17 @@ function SessionCapture({
   const [hasMediaFailed, setFailed] = useState(false);
   const path = { ...scope, artifactId: request.artifactId };
 
+  const evidenceLink = new URL(consoleSessionEvidenceViewerPath(path), globalThis.location.origin).href;
+
   return (
-    <ResourceView state={state} placeholder={<EvidenceDetailsPlaceholder />} label="Loading capture">
-      {(artifact, notice) => (
-        <>
-          {notice}
+    <ManagedEvidenceRecord
+      {...back}
+      readerId={readerId}
+      kind={state.kind === 'ready' ? state.value.kind : undefined}
+      evidenceLink={state.kind === 'ready' ? evidenceLink : undefined}
+    >
+      <ResourceView state={state} placeholder={<EvidenceDetailsPlaceholder />} label="Loading capture">
+        {(artifact) => (
           <ManagedEvidenceDetails
             artifact={artifact}
             contentSrc={consoleSessionEvidencePath({ ...path, includeContent: true })}
@@ -189,14 +223,8 @@ function SessionCapture({
               void Promise.allSettled([data.refresh(request)]);
             }}
           />
-          <CopyValue
-            label="evidence link"
-            value={new URL(consoleSessionEvidenceViewerPath(path), globalThis.location.origin).href}
-          >
-            Copy link
-          </CopyValue>
-        </>
-      )}
-    </ResourceView>
+        )}
+      </ResourceView>
+    </ManagedEvidenceRecord>
   );
 }

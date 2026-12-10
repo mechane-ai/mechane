@@ -64,6 +64,7 @@ export function ConsoleShell({
 
   return (
     <AppShell
+      mainId="main"
       bottomBar={isDevToolsVisible ? <DevToolsBar /> : null}
       sidebarHeader={<WorkspaceSwitcher workspaces={workspaces} workspaceId={workspaceId} onWorkspace={onWorkspace} />}
       sidebar={homeLink}

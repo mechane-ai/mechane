@@ -1,3 +1,4 @@
+import { toast } from '@mechane-ai/elements/feedback';
 import { problemMessage } from '@mechane/console-data';
 import { useRef, useState } from 'react';
 import { useScreenLifetime } from './use-screen-lifetime.ts';
@@ -47,4 +48,22 @@ export function useManagedCommand(options?: ManagedCommandOptions) {
   }
 
   return { pending, error, run };
+}
+
+type ManagedWrite = { readonly run: () => Promise<unknown>; readonly success: string };
+
+export function useManagedWrite({ run, success }: ManagedWrite): () => Promise<void> {
+  const isCurrent = useScreenLifetime();
+
+  return async () => {
+    try {
+      await run();
+    } catch (error) {
+      throw new Error(problemMessage(error), { cause: error });
+    }
+
+    if (isCurrent()) {
+      toast.success({ title: success });
+    }
+  };
 }

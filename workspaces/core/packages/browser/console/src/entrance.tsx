@@ -1,28 +1,35 @@
 import { Button, Heading, Muted, Stack, TextLink } from '@mechane-ai/elements';
 import { ReadView } from '@mechane-ai/elements/feedback';
 import { FocusPage } from '@mechane-ai/elements/layout';
+import { SkipLink } from '@mechane-ai/elements/navigation';
 import { signInPath } from '@mechane/protocol';
 import type { ReactNode } from 'react';
 
 export function ConsoleEntrance({ children }: { readonly children: ReactNode }): ReactNode {
   return (
-    <FocusPage>
-      <strong>mechane</strong>
-      {children}
-    </FocusPage>
+    <>
+      <SkipLink href="#main">Skip to content</SkipLink>
+      <FocusPage>
+        <strong>mechane</strong>
+        {children}
+      </FocusPage>
+    </>
   );
 }
 
 export function ConsolePending(): ReactNode {
   return (
-    <FocusPage>
-      <ReadView
-        read={{ status: 'pending' }}
-        label="Opening your workspace"
-        placeholder={<Muted>Opening workspace…</Muted>}
-        render={() => null}
-      />
-    </FocusPage>
+    <>
+      <SkipLink href="#main">Skip to content</SkipLink>
+      <FocusPage>
+        <ReadView
+          read={{ status: 'pending' }}
+          label="Opening your workspace"
+          placeholder={<Muted>Opening workspace…</Muted>}
+          render={() => null}
+        />
+      </FocusPage>
+    </>
   );
 }
 

@@ -1,4 +1,3 @@
-import { SkipLink } from '@mechane-ai/elements/navigation';
 import { createFileRoute } from '@tanstack/react-router';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Welcome } from '../entrance.tsx';
@@ -19,7 +18,6 @@ export const Route = createFileRoute('/welcome')({
                 <link rel="stylesheet" href={css} />
               </head>
               <body>
-                <SkipLink href="#main">Skip to content</SkipLink>
                 <Welcome />
               </body>
             </html>,

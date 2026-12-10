@@ -1,6 +1,5 @@
 import { TextLink } from '@mechane-ai/elements';
 import { EmptyState, LoadingScope, Toaster } from '@mechane-ai/elements/feedback';
-import { SkipLink } from '@mechane-ai/elements/navigation';
 import { ClientOnly, createRootRoute, HeadContent, Scripts, useRouterState } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
@@ -59,7 +58,6 @@ function Root({ children }: { readonly children: ReactNode }): ReactNode {
         <HeadContent />
       </head>
       <body>
-        <SkipLink href="#main">Skip to content</SkipLink>
         <LoadingScope identity={loadingIdentity}>
           <ClientOnly fallback={<ConsolePending />}>
             {children}

@@ -16,6 +16,8 @@ import {
   DeploymentForm,
   DeploymentList,
   DeploymentRunList,
+  ManagedEvidenceDetails,
+  ManagedEvidenceRecord,
   ManagedAgentList,
   ManagedListPlaceholder,
   ManagedSessionList,
@@ -26,13 +28,15 @@ import {
   SessionTranscript,
 } from '@mechane/console-views';
 import type { DeploymentItem } from '@mechane/console-views';
-import { Routine, WorkspaceList } from '@mechane/protocol';
+import { ConsoleSessionEvidenceArtifact, Routine, WorkspaceList } from '@mechane/protocol';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Schema } from 'effect';
 import { Bot, Settings } from 'lucide-react';
 import { useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
 import { ResourceView } from '../resource.tsx';
+import { ArchiveManagedResource } from '../screens/archive-managed-resource.tsx';
+import { RevokeSharing } from '../screens/sharing-grants.tsx';
 
 const meta = {
   title: 'Screens/Console',
@@ -531,3 +535,88 @@ function DeploymentCreationStory(): ReactNode {
 export const Deployments: Story = { render: () => <DeploymentsStory /> };
 
 export const DeploymentCreation: Story = { render: () => <DeploymentCreationStory /> };
+
+const failedCapture = Schema.decodeUnknownSync(ConsoleSessionEvidenceArtifact)({
+  artifact_id: '74178d55-4d87-4bdd-b393-c7ae01bc8418',
+  workspace_id: 'dca2ed60-d0a3-45f0-bbd1-6c7baef01512',
+  mech_id: '323952ad-9e99-474e-8435-1bb27d4789ac',
+  session_id: '6997bc0c-4589-43fe-a22b-58c0ef2bb49f',
+  execution_id: 'screenshot-1',
+  tool_call_id: 'call_screenshot',
+  turn_id: null,
+  kind: 'screenshot',
+  status: 'failed',
+  created_at: '2026-11-24T17:00:00Z',
+  completed_at: '2026-11-24T17:00:01Z',
+  descriptor: null,
+  failure_reason: 'The page closed before the screenshot was stored.',
+});
+
+export const CaptureFailure: Story = {
+  render: () => (
+    <StoryShell>
+      <ManagedEvidenceRecord
+        kind={failedCapture.kind}
+        backHref="#evidence"
+        evidenceLink={`https://example.test/evidence/${failedCapture.artifactId}`}
+      >
+        <ManagedEvidenceDetails
+          artifact={failedCapture}
+          contentSrc=""
+          mediaAttempt={0}
+          onMediaError={() => undefined}
+          onRetryMedia={() => undefined}
+        />
+      </ManagedEvidenceRecord>
+    </StoryShell>
+  ),
+};
+
+const WRITE_DELAY_MS = 500;
+
+function ConfirmedWritesStory(): ReactNode {
+  const [archiveAttempts, setArchiveAttempts] = useState(0);
+  const [revokeAttempts, setRevokeAttempts] = useState(0);
+
+  return (
+    <StoryShell>
+      <WorkspacePage
+        title="Agent settings"
+        body={{
+          kind: 'single',
+          surface: (
+            <>
+              <ArchiveManagedResource
+                kind="agent"
+                name={scout.name}
+                archive={async () => {
+                  setArchiveAttempts((previous) => previous + 1);
+                  await new Promise((resolve) => setTimeout(resolve, WRITE_DELAY_MS));
+
+                  if (archiveAttempts === 0) {
+                    throw new Error('Synthetic transport failure');
+                  }
+                }}
+              />
+              <RevokeSharing
+                agentId={scout.id}
+                revoke={async () => {
+                  setRevokeAttempts((previous) => previous + 1);
+                  await new Promise((resolve) => setTimeout(resolve, WRITE_DELAY_MS));
+
+                  if (revokeAttempts === 0) {
+                    throw new Error('Synthetic transport failure');
+                  }
+                }}
+              />
+              <output>Archive attempts {archiveAttempts}</output>
+              <output>Revoke attempts {revokeAttempts}</output>
+            </>
+          ),
+        }}
+      />
+    </StoryShell>
+  );
+}
+
+export const ConfirmedWrites: Story = { render: () => <ConfirmedWritesStory /> };

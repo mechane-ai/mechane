@@ -1,7 +1,8 @@
-import { CopyValue, Muted, Row, Stack, Subheading } from '@mechane-ai/elements';
+import { CopyValue, Stack } from '@mechane-ai/elements';
 import { DataTablePlaceholder, DataTableText, Details } from '@mechane-ai/elements/collections';
 import type { DataTableColumnLayout } from '@mechane-ai/elements/collections';
 import { EmptyState } from '@mechane-ai/elements/feedback';
+import { RecordPage } from '@mechane-ai/elements/layout';
 import { UnsafeDataTable } from '@mechane-ai/elements/unsafe';
 import type { ConsoleSessionEvidenceArtifact } from '@mechane/protocol';
 import { Option } from 'effect';
@@ -64,6 +65,34 @@ export function ManagedEvidenceList({
   );
 }
 
+export function ManagedEvidenceRecord({
+  kind,
+  backHref,
+  onBack,
+  readerId,
+  evidenceLink,
+  children,
+}: {
+  readonly kind?: ConsoleSessionEvidenceArtifact['kind'] | undefined;
+  readonly backHref: string;
+  readonly onBack?: (() => void) | undefined;
+  readonly readerId?: string | undefined;
+  readonly evidenceLink?: string | undefined;
+  readonly children: ReactNode;
+}): ReactNode {
+  return (
+    <RecordPage.View
+      backHref={backHref}
+      {...(onBack === undefined ? {} : { onBack })}
+      scrollRestorationId={readerId}
+      backLabel="Back to evidence"
+      title={kind === undefined ? 'Capture' : captureLabel(kind)}
+      action={evidenceLink === undefined ? undefined : { kind: 'copy', label: 'evidence link', value: evidenceLink }}
+      body={{ kind: 'single', content: children }}
+    />
+  );
+}
+
 export function ManagedEvidenceDetails({
   artifact,
   ...playback
@@ -72,31 +101,23 @@ export function ManagedEvidenceDetails({
 
   return (
     <Stack>
-      <Row>
-        <Subheading>{captureLabel(artifact.kind)}</Subheading>
-        <CaptureStatus status={artifact.status} />
-      </Row>
       <CaptureMedia artifact={artifact} {...playback} />
       <Details
         items={[
           { label: 'Artifact ID', value: <CopyValue label="artifact ID" value={artifact.artifactId} /> },
           { label: 'Requested', value: preciseTimeLabel(artifact.createdAt) },
+          ...(origin === undefined
+            ? [{ label: 'Execution origin', value: 'Not recorded' }]
+            : [
+                { label: 'Workspace', value: <CopyValue label="workspace ID" value={origin.workspaceId} /> },
+                { label: 'Environment', value: <CopyValue label="environment ID" value={origin.environmentId} /> },
+                { label: 'Session', value: <CopyValue label="session ID" value={origin.sessionId} /> },
+                { label: 'Work', value: <CopyValue label="work ID" value={origin.workId} /> },
+                { label: 'Generation', value: String(origin.generation) },
+                { label: 'Action', value: <CopyValue label="action ID" value={origin.actionId} /> },
+              ]),
         ]}
       />
-      {origin === undefined ? (
-        <Muted>Execution origin was not recorded.</Muted>
-      ) : (
-        <Details
-          items={[
-            { label: 'Workspace', value: <CopyValue label="workspace ID" value={origin.workspaceId} /> },
-            { label: 'Environment', value: <CopyValue label="environment ID" value={origin.environmentId} /> },
-            { label: 'Session', value: <CopyValue label="session ID" value={origin.sessionId} /> },
-            { label: 'Work', value: <CopyValue label="work ID" value={origin.workId} /> },
-            { label: 'Generation', value: String(origin.generation) },
-            { label: 'Action', value: <CopyValue label="action ID" value={origin.actionId} /> },
-          ]}
-        />
-      )}
     </Stack>
   );
 }

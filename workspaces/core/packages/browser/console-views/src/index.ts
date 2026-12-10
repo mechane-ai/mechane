@@ -7,7 +7,12 @@ export { SessionStatus } from './managed/session-status.tsx';
 export { SessionTranscript } from './managed/transcript.tsx';
 export { CreateEnvironmentForm, StartAgentForm } from './managed/setup.tsx';
 export { MechPinButton } from './mech-pin.tsx';
-export { ManagedEvidenceDetails, ManagedEvidenceList, ManagedEvidenceListPlaceholder } from './managed/evidence.tsx';
+export {
+  ManagedEvidenceDetails,
+  ManagedEvidenceList,
+  ManagedEvidenceListPlaceholder,
+  ManagedEvidenceRecord,
+} from './managed/evidence.tsx';
 export { ManagedFileList, ManagedFileListPlaceholder, UploadFileForm } from './managed/files.tsx';
 export { RoutineForm } from './managed/routine-form.tsx';
 export { RoutineList } from './managed/routines.tsx';

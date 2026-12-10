@@ -40,7 +40,7 @@ fi
 oxfmt --check packages/browser & p1=$!
 tsc -p tsconfig.browser.json --incremental --tsBuildInfoFile node_modules/.cache/tsc/browser.tsbuildinfo & p2=$!
 oxlint -c .oxlintrc.json packages/browser & p3=$!
-pnpm --filter @mechane/console exec mechane-elements-check --max-unsafe=4 ../console/src ../console-views/src & p4=$!
+packages/browser/console/node_modules/.bin/mechane-elements-check --max-unsafe=4 packages/browser/console/src packages/browser/console-views/src & p4=$!
 status=0
 for pid in $p1 $p2 $p3 $p4; do
   wait "$pid" || status=1
