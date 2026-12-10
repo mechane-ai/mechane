@@ -35,12 +35,14 @@ export function createManagedWorkerStore(context: StoreContext) {
 
       const result = await context.client.query<WorkCredential>(
         `UPDATE mechane.managed_work w SET effects_exposed=(w.effects_exposed OR $2='access')
-         FROM mechane.managed_sessions s WHERE s.workspace_id=w.workspace_id AND s.id=w.session_id
+         FROM mechane.managed_sessions s, mechane.managed_environments e
+         WHERE s.workspace_id=w.workspace_id AND s.id=w.session_id
+           AND e.workspace_id=w.workspace_id AND e.id=w.environment_id
            AND w.token_hash=$1 AND w.lease_until>clock_timestamp() AND ($2<>'access' OR mechane.workspace_allows_worker_effect(w.workspace_id,w.installation_owned))
            AND ($2='lifecycle' OR (s.archived_at IS NULL
              AND s.status<>'terminated' AND w.state IN ('starting','active','stopping')))
          RETURNING w.id AS "workId",w.lease_id AS "leaseId",w.workspace_id AS "workspaceId",w.environment_id AS "environmentId",
-                   w.session_id AS "sessionId",s.creator_id AS "principalId"`,
+                   e.is_installed AS "isInstalled",w.session_id AS "sessionId",s.creator_id AS "principalId"`,
         [digest, purpose],
       );
 

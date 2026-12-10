@@ -3,6 +3,7 @@ import { catalog } from '@mechane/protocol';
 import { HttpHeader, HttpMethod, HttpStatusCode, MediaType } from '@mechane/records';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { resolveEgressSettings } from '../src/egress-settings.ts';
 import { passEgress } from '../src/pass-egress.ts';
 import type { EgressVariables } from '../src/schemas.ts';
 
@@ -171,3 +172,63 @@ void test('Gateway preserves a scoped SDK result and confines its credential to 
 
   assert.equal(forwarded.length, EXPECTED_FORWARDED);
 });
+
+void test(
+  'Gateway props clamp web access to installation ceiling, validate hosts, and keep control-plane blocks unconditional',
+  { timeout: 5000 },
+  async (context) => {
+    const forwarded: Array<Request> = [];
+
+    context.mock.method(console, 'log', () => undefined);
+    context.mock.method(globalThis, 'fetch', async (input: RequestInfo | URL, init?: RequestInit) => {
+      forwarded.push(new Request(input, init));
+
+      return new Response('ok');
+    });
+
+    const clamped = resolveEgressSettings({
+      base: settings,
+      props: { webAccess: SandboxWebAccess.Public, hosts: ['allowed.example.org'] },
+    });
+
+    assert.equal(clamped.webAccess, SandboxWebAccess.Packages);
+    assert.deepEqual(clamped.hosts, ['allowed.example.org']);
+
+    const allowedPublic = await passEgress({
+      request: new Request('https://allowed.example.org/data', {
+        headers: { [HttpHeader.Host]: 'allowed.example.org' },
+      }),
+      settings: clamped,
+    });
+
+    assert.equal(allowedPublic.status, HttpStatusCode.Ok);
+    assert.equal(forwarded.length, 1);
+
+    const blockedPublic = await passEgress({
+      request: new Request('https://other.example.org/data', { headers: { [HttpHeader.Host]: 'other.example.org' } }),
+      settings: clamped,
+    });
+
+    assert.equal(blockedPublic.status, HttpStatusCode.Forbidden);
+
+    const narrowed = resolveEgressSettings({
+      base: { ...settings, webAccess: SandboxWebAccess.Public },
+      props: { webAccess: SandboxWebAccess.Packages, hosts: ['agents.example.com', 'alias.example.com'] },
+    });
+
+    assert.equal(narrowed.webAccess, SandboxWebAccess.Packages);
+
+    const blockedControlPlane = await passEgress({
+      request: new Request(new URL(catalog.listWorkspaces.path, ALIAS), {
+        headers: { [HttpHeader.Host]: 'alias.example.com' },
+      }),
+      settings: narrowed,
+    });
+
+    assert.equal(blockedControlPlane.status, HttpStatusCode.Forbidden);
+    assert.equal(forwarded.length, 1);
+
+    assert.throws(() => resolveEgressSettings({ base: settings, props: { hosts: ['127.0.0.1'] } }));
+    assert.throws(() => resolveEgressSettings({ base: settings, props: { hosts: ['bad host name'] } }));
+  },
+);

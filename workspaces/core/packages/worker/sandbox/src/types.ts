@@ -1,6 +1,11 @@
 import type { MachineId } from '@mechane/records';
 import type { ExecutionRow, ExecutionStatus, SandboxStore, WorkspaceSnapshot } from '@mechane/sandbox-store';
-import type { ExecutionEnvironment, GuestStatus, NativeSnapshotReport } from '@mechane/sandbox-wire';
+import type {
+  ExecutionEnvironment,
+  GuestStatus,
+  ManagedRuntimeSpec,
+  NativeSnapshotReport,
+} from '@mechane/sandbox-wire';
 import type { Duration, Option } from 'effect';
 import type { GuestAnswer } from './schemas.ts';
 
@@ -15,9 +20,14 @@ export type GuestRequestInput = { readonly path: string; readonly init: RequestI
 
 export type MachineIdInput = { readonly machineId: MachineId };
 
-export type MachineStartInput = MachineIdInput & { readonly checkpoint: Option.Option<WorkspaceSnapshot> };
+export type MachineRuntimeInput = { readonly runtime?: Option.Option<ManagedRuntimeSpec> };
+
+export type MachineStartInput = MachineIdInput &
+  MachineRuntimeInput & { readonly checkpoint: Option.Option<WorkspaceSnapshot> };
+
 export type MachineStopInput = MachineStartInput;
-export type MachineCheckpointInput = MachineIdInput & { readonly checkpoint: WorkspaceSnapshot };
+
+export type MachineCheckpointInput = MachineIdInput & MachineRuntimeInput & { readonly checkpoint: WorkspaceSnapshot };
 
 /** One machine's guest, reached by HTTP. */
 export type GuestTransport = { readonly fetch: (input: GuestRequestInput) => Promise<Response> };
@@ -40,7 +50,7 @@ export type GuestConnection = {
 /** Starts, reaches, and stops machines; mechane owns their workspace durability. */
 export type MachineProvider = {
   /** The declared tool manifest determines the bounded cold startup deadline. */
-  readonly startupTimeout: () => Duration.Duration;
+  readonly startupTimeout: (input?: MachineRuntimeInput) => Duration.Duration;
   /** Starts or rejoins the identity without resetting its files; capacity owns replacement. */
   readonly start: (input: MachineStartInput) => Promise<void>;
   /** Reads the machine's guest without allocating; none before it runs and after it stops. */

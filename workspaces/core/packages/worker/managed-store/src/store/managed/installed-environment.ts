@@ -18,9 +18,10 @@ export function createInstalledEnvironmentStore(context: StoreContext) {
            SELECT w.workspace_id, w.environment_id, w.session_id, w.created_at, w.id,
                   row_number() OVER (PARTITION BY w.workspace_id ORDER BY w.created_at,w.id) AS position
            FROM mechane.managed_work w JOIN mechane.workspaces space ON space.id=w.workspace_id
+           JOIN mechane.managed_environments e ON (e.workspace_id,e.id)=(w.workspace_id,w.environment_id)
            JOIN mechane.managed_sessions s ON (s.workspace_id,s.id)=(w.workspace_id,w.session_id)
            LEFT JOIN occupancy ON occupancy.workspace_id=w.workspace_id
-           WHERE w.environment_id='env_' || replace(w.workspace_id::text,'-','') AND (
+           WHERE e.is_installed AND (
              (w.effects_exposed AND w.lease_id IS NOT NULL AND (w.stopped_at IS NOT NULL OR w.lease_until<=now()))
              OR (s.archived_at IS NULL AND s.status<>'terminated' AND w.state IN ('queued','starting') AND (w.lease_until IS NULL OR w.lease_until<=now())
                AND NOT coalesce((space.policy->>'isSuspended')::boolean,false)

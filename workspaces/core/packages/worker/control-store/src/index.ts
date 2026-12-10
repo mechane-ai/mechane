@@ -14,14 +14,21 @@ export type {
   WorkspaceRecord,
 } from '@mechane/authority-store';
 export {
+  computeRuntimeDigest,
   deploymentRunErrors,
   DeploymentRunFailureError,
   deploymentSchedule,
-  isInstalledEnvironment,
   openGitTransfer,
+  RequestedEnvironmentRuntime,
+  resolveEnvironmentRuntime,
   workerSessionSkills,
 } from '@mechane/managed-store';
-export type { DeploymentRunError, DeploymentRunErrorType, InstalledSession } from '@mechane/managed-store';
+export type {
+  DeploymentRunError,
+  DeploymentRunErrorType,
+  InstallationRuntimeDefaults,
+  InstalledSession,
+} from '@mechane/managed-store';
 export { migrateControlStore, openControlStore } from './store/database.ts';
 export type { ControlStore } from './store/database.ts';
 export { postgresMigrations } from './store/schema-revision.ts';

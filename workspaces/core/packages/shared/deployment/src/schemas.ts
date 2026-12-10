@@ -28,6 +28,16 @@ export const LoopbackOrigin = Schema.URLFromString.check(
 
 export type LoopbackOrigin = typeof LoopbackOrigin.Type;
 
+const HOSTNAME_MAX_CHARS = 253;
+
+/** The DNS spelling accepted before destination policy rejects private and reserved hosts. */
+export const PublicHostname = Schema.String.check(
+  Schema.isMaxLength(HOSTNAME_MAX_CHARS),
+  Schema.isPattern(/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,63}$/u),
+);
+
+export type PublicHostname = typeof PublicHostname.Type;
+
 /** Model identities remain the upstream provider's opaque names. */
 export const ModelId = Schema.NonEmptyString;
 

@@ -1,5 +1,4 @@
 import type { SlotNamespace } from '@mechane/agent-slot';
-import { isInstalledEnvironment } from '@mechane/control-store';
 import type { ControlStore } from '@mechane/control-store';
 import { ManagedRuntimeError } from '@mechane/model-gateway';
 import { HttpStatusCode } from '@mechane/records';
@@ -49,7 +48,7 @@ export async function reconcileLostWork({ store, sessions, configuration, ...sco
     pending.map(async (loss) => {
       const actor = createManagedAgentRuntime(sessions, { workspaceId: loss.workspaceId, agentId: loss.agentId });
 
-      if (isInstalledEnvironment(loss) && configuration.sandbox.provider === 'cloudflare') {
+      if (loss.isInstalled && configuration.sandbox.provider === 'cloudflare') {
         const identity = { ...loss, configuration };
 
         for (

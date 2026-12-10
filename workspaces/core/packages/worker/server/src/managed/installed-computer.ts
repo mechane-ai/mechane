@@ -1,4 +1,3 @@
-import { isInstalledEnvironment } from '@mechane/control-store';
 import type { ControlStore, ManagedScope } from '@mechane/control-store';
 import { HttpHeader, HttpMethod, HttpStatusCode, MediaType } from '@mechane/records';
 import type { RuntimeConfiguration } from '@mechane/runtime';
@@ -59,9 +58,9 @@ export function privateComputerHeaders(configuration: RuntimeConfiguration): Hea
 }
 
 export async function sessionComputer(store: ControlStore, scope: ManagedScope, sessionId: string) {
-  const { agentId, environmentId } = await store.managed.sessions.runtimeBinding({ scope, id: sessionId });
+  const { agentId, environmentId, isInstalled } = await store.managed.sessions.runtimeBinding({ scope, id: sessionId });
 
-  return { workspaceId: scope.workspaceId, agentId, environmentId, sessionId };
+  return { workspaceId: scope.workspaceId, agentId, environmentId, isInstalled, sessionId };
 }
 
 async function resolveComputer(input: RequestScope & Endpoint) {
@@ -121,7 +120,7 @@ async function resolveComputer(input: RequestScope & Endpoint) {
 
   const session = await sessionComputer(store, scope, sessionId);
 
-  if (!isInstalledEnvironment(session)) {
+  if (!session.isInstalled) {
     throw new ManagedHttpError(HttpStatusCode.NotFound, 'This session has no installed computer');
   }
 

@@ -1,13 +1,18 @@
 import { NativeSnapshotId } from '@mechane/records';
 import { machineCacheRecords, WorkspaceSnapshot } from '@mechane/sandbox-store';
 import type { MachineCacheSnapshot } from '@mechane/sandbox-store';
-import { NativeSnapshotCaptureStatus, NativeSnapshotSelection } from '@mechane/sandbox-wire';
-import type { NativeSnapshotCapture, NativeSnapshotReport } from '@mechane/sandbox-wire';
+import {
+  deriveRuntimeImage,
+  NativeSnapshotCaptureStatus,
+  NativeSnapshotSelection,
+  SandboxTools,
+} from '@mechane/sandbox-wire';
+import type { ManagedRuntimeSpec, NativeSnapshotCapture, NativeSnapshotReport } from '@mechane/sandbox-wire';
 import { captureBefore, capturePromise } from '@mechane/utilities';
 import { DateTime, Duration, Option, Result, Schema } from 'effect';
 import { Hex } from 'effect/encoding';
 import { writeWorkspaceCacheFailed, writeWorkspaceCacheSaved } from '../output/write-sandbox-diagnostic.ts';
-import type { MachineCheckpointInput, MachineIdInput, MachineStartInput } from '../types.ts';
+import type { MachineCheckpointInput, MachineIdInput, MachineRuntimeInput, MachineStartInput } from '../types.ts';
 import { requireContainerMachine } from './container-machine.ts';
 import type { ContainerProviderInput } from './types.ts';
 
@@ -28,7 +33,7 @@ type WorkspaceCache = {
   readonly restoredWorkspace: (input: MachineCheckpointInput) => Promise<boolean>;
   readonly capture: (input: MachineCheckpointInput) => Promise<void>;
   readonly invalidateSelected: (input: MachineIdInput) => Promise<void>;
-  readonly rejected: (input: MachineIdInput) => Promise<ContainerStartupOptions>;
+  readonly rejected: (input: MachineIdInput & MachineRuntimeInput) => Promise<ContainerStartupOptions>;
   readonly report: (input: MachineIdInput) => Promise<Option.Option<NativeSnapshotReport>>;
 };
 
@@ -36,6 +41,8 @@ type Selection = { readonly status: NativeSnapshotSelection; readonly snapshot: 
 type SaveReportInput = { readonly value: NativeSnapshotReport };
 type InvalidateInput = MachineIdInput & { readonly status: NativeSnapshotSelection };
 type CaptureObservationInput = { readonly observation: NativeSnapshotCapture };
+
+type ResolvedRuntimeCache = { readonly effectiveImage: Option.Option<string>; readonly configurationKey: string };
 
 /** Native images cache a frozen committed home; the portable manifest remains its authority. */
 export function containerWorkspaceCache({
@@ -47,7 +54,25 @@ export function containerWorkspaceCache({
   configuration,
 }: CacheInput): WorkspaceCache {
   const records = machineCacheRecords({ storage });
-  const configurationKey = JSON.stringify({ image: nativeImage, instance, ...configuration });
+  const encodeTools = Schema.encodeSync(SandboxTools);
+
+  function resolveRuntime(runtime: Option.Option<ManagedRuntimeSpec>): ResolvedRuntimeCache {
+    const effectiveImage = deriveRuntimeImage({ installationImage: nativeImage, runtime });
+    const effectiveTools = Option.match(runtime, {
+      onNone: () => configuration.additionalTools,
+      onSome: (spec) => spec.additionalTools,
+    });
+    const configurationKey = JSON.stringify({
+      image: effectiveImage,
+      instance,
+      additionalTools: encodeTools(effectiveTools),
+      isBrowserSandboxDisabled: configuration.isBrowserSandboxDisabled,
+      trustedCertificatesPem: configuration.trustedCertificatesPem,
+      containerNetwork: configuration.containerNetwork,
+    });
+
+    return { effectiveImage, configurationKey };
+  }
 
   async function readReport(): Promise<Option.Option<NativeSnapshotReport>> {
     const promise = records.readReport();
@@ -62,7 +87,8 @@ export function containerWorkspaceCache({
     await capturePromise({ promise });
   }
 
-  async function key({ checkpoint }: MachineCheckpointInput): Promise<string> {
+  async function key({ checkpoint, runtime = Option.none() }: MachineCheckpointInput): Promise<string> {
+    const { configurationKey } = resolveRuntime(runtime);
     const encoded = Schema.encodeSync(WorkspaceSnapshot)(checkpoint);
     const json = JSON.stringify({ configurationKey, checkpoint: encoded });
     const bytes = new TextEncoder().encode(json);
@@ -72,10 +98,11 @@ export function containerWorkspaceCache({
     return Hex.encode(value);
   }
 
-  async function select({ machineId, checkpoint }: MachineStartInput): Promise<Selection> {
+  async function select({ machineId, checkpoint, runtime = Option.none() }: MachineStartInput): Promise<Selection> {
     const missing = Option.none<MachineCacheSnapshot>();
+    const { effectiveImage } = resolveRuntime(runtime);
 
-    if (Option.isNone(nativeImage)) {
+    if (Option.isNone(effectiveImage)) {
       return { status: NativeSnapshotSelection.Unavailable, snapshot: missing };
     }
 
@@ -89,7 +116,7 @@ export function containerWorkspaceCache({
       return { status: NativeSnapshotSelection.Missing, snapshot: missing };
     }
 
-    const expected = await key({ machineId, checkpoint: checkpoint.value });
+    const expected = await key({ machineId, checkpoint: checkpoint.value, runtime });
     const now = DateTime.nowUnsafe();
 
     if (DateTime.isGreaterThanOrEqualTo(now, cached.value.expiresAt)) {
@@ -103,8 +130,13 @@ export function containerWorkspaceCache({
     return { status: NativeSnapshotSelection.Selected, snapshot: cached };
   }
 
-  async function startup({ machineId, checkpoint }: MachineStartInput): Promise<ContainerStartupOptions> {
-    const selected = await select({ machineId, checkpoint });
+  async function startup({
+    machineId,
+    checkpoint,
+    runtime = Option.none(),
+  }: MachineStartInput): Promise<ContainerStartupOptions> {
+    const { effectiveImage, configurationKey } = resolveRuntime(runtime);
+    const selected = await select({ machineId, checkpoint, runtime });
     const selectedKey = Option.map(selected.snapshot, (value) => value.key);
     const previous = await readReport();
     const lastCapture = Option.flatMap(previous, (value) => value.capture);
@@ -117,11 +149,11 @@ export function containerWorkspaceCache({
       return { containerSnapshot: { id: selected.snapshot.value.snapshotId }, instance };
     }
 
-    if (Option.isNone(nativeImage)) {
+    if (Option.isNone(effectiveImage)) {
       return {};
     }
 
-    return { image: nativeImage.value, instance };
+    return { image: effectiveImage.value, instance };
   }
 
   async function report({ machineId }: MachineIdInput): Promise<Option.Option<NativeSnapshotReport>> {
@@ -148,14 +180,19 @@ export function containerWorkspaceCache({
     }
   }
 
-  async function rejected({ machineId }: MachineIdInput): Promise<ContainerStartupOptions> {
+  async function rejected({
+    machineId,
+    runtime = Option.none(),
+  }: MachineIdInput & MachineRuntimeInput): Promise<ContainerStartupOptions> {
     await invalidate({ machineId, status: NativeSnapshotSelection.Rejected });
 
-    if (Option.isNone(nativeImage)) {
+    const { effectiveImage } = resolveRuntime(runtime);
+
+    if (Option.isNone(effectiveImage)) {
       return {};
     }
 
-    return { image: nativeImage.value, instance };
+    return { image: effectiveImage.value, instance };
   }
 
   async function recordCapture({ observation }: CaptureObservationInput): Promise<void> {
@@ -164,13 +201,19 @@ export function containerWorkspaceCache({
     await capturePromise({ promise });
   }
 
-  async function restoredWorkspace({ machineId, checkpoint }: MachineCheckpointInput): Promise<boolean> {
-    if (Option.isNone(nativeImage)) {
+  async function restoredWorkspace({
+    machineId,
+    checkpoint,
+    runtime = Option.none(),
+  }: MachineCheckpointInput): Promise<boolean> {
+    const { effectiveImage } = resolveRuntime(runtime);
+
+    if (Option.isNone(effectiveImage)) {
       return false;
     }
 
     const active = await records.readSelection();
-    const expected = await key({ machineId, checkpoint });
+    const expected = await key({ machineId, checkpoint, runtime });
 
     if (Option.isNone(active) || active.value.machineId !== machineId || !Option.contains(active.value.key, expected)) {
       return false;
@@ -179,8 +222,14 @@ export function containerWorkspaceCache({
     return await requireContainerMachine({ container, machineId });
   }
 
-  async function captureCheckpoint({ machineId, checkpoint }: MachineCheckpointInput): Promise<void> {
-    if (Option.isNone(nativeImage)) {
+  async function captureCheckpoint({
+    machineId,
+    checkpoint,
+    runtime = Option.none(),
+  }: MachineCheckpointInput): Promise<void> {
+    const { effectiveImage, configurationKey } = resolveRuntime(runtime);
+
+    if (Option.isNone(effectiveImage)) {
       return;
     }
 
@@ -222,7 +271,7 @@ export function containerWorkspaceCache({
       return;
     }
 
-    const expected = await key({ machineId, checkpoint });
+    const expected = await key({ machineId, checkpoint, runtime });
 
     await recordCapture({ observation });
 
@@ -299,9 +348,9 @@ export function containerWorkspaceCache({
     }
   }
 
-  async function capture({ machineId, checkpoint }: MachineCheckpointInput): Promise<void> {
+  async function capture({ machineId, checkpoint, runtime = Option.none() }: MachineCheckpointInput): Promise<void> {
     const started = performance.now();
-    const promise = captureCheckpoint({ machineId, checkpoint });
+    const promise = captureCheckpoint({ machineId, checkpoint, runtime });
     const result = await capturePromise({ promise });
 
     if (Result.isSuccess(result)) {

@@ -17,9 +17,11 @@ export async function authorizeInstalledWork(context: StoreContext, credential: 
 
   const result = await context.client.query<Grant>(
     `UPDATE mechane.managed_work w SET effects_exposed=w.effects_exposed OR $3='tool'
-       FROM mechane.managed_installed_allocations a, mechane.managed_sessions s, mechane.workspaces space
+       FROM mechane.managed_installed_allocations a, mechane.managed_sessions s, mechane.workspaces space,
+            mechane.managed_environments e
       WHERE w.token_hash=$1 AND w.session_id=$2 AND w.installation_owned AND w.state='active'
-        AND w.lease_until>clock_timestamp() AND w.environment_id='env_' || replace(w.workspace_id::text,'-','')
+        AND w.lease_until>clock_timestamp()
+        AND (e.workspace_id,e.id)=(w.workspace_id,w.environment_id) AND e.is_installed
         AND (a.workspace_id,a.environment_id,a.session_id,a.work_id,a.lease_id)=
             (w.workspace_id,w.environment_id,w.session_id,w.id,w.lease_id)
         AND a.release_started_at IS NULL AND a.released_at IS NULL

@@ -103,14 +103,16 @@ export function machineCapacity({ store, provider, isAdmittingInstalled }: Machi
   async function stopReservation({
     held,
     checkpoint,
-  }: HeldInput & Pick<MachineStopInput, 'checkpoint'>): Promise<void> {
+    runtime,
+  }: HeldInput & Pick<MachineStopInput, 'checkpoint' | 'runtime'>): Promise<void> {
     // A failed stop retains its intent, so another request cannot allocate a replacement prematurely.
     save({ held: { ...held, phase: ReservationPhase.Stopping } });
 
     try {
       const cache = physicalCheckpoint({ checkpoint });
+      const selectedRuntime = runtime ?? store.workspace().runtimeSpec;
 
-      await provider.stop({ machineId: held.machineId, checkpoint: cache });
+      await provider.stop({ machineId: held.machineId, checkpoint: cache, runtime: selectedRuntime });
     } finally {
       await observeNativeSnapshot({ store, provider, machineId: held.machineId });
     }
@@ -129,14 +131,20 @@ export function machineCapacity({ store, provider, isAdmittingInstalled }: Machi
   async function startReservation({
     held,
     checkpoint,
-  }: HeldInput & Pick<MachineStartInput, 'checkpoint'>): Promise<void> {
+    runtime,
+  }: HeldInput & Pick<MachineStartInput, 'checkpoint' | 'runtime'>): Promise<void> {
     const cache = physicalCheckpoint({ checkpoint });
+    const selectedRuntime = runtime ?? store.workspace().runtimeSpec;
 
-    await provider.start({ machineId: held.machineId, checkpoint: cache });
+    await provider.start({ machineId: held.machineId, checkpoint: cache, runtime: selectedRuntime });
     save({ held: { ...held, phase: ReservationPhase.Held } });
   }
 
-  async function start({ machineId, checkpoint }: MachineStartInput): Promise<void> {
+  async function start({
+    machineId,
+    checkpoint,
+    runtime = store.workspace().runtimeSpec,
+  }: MachineStartInput): Promise<void> {
     await calls.run({
       run: async () => {
         requireOwner();
@@ -159,14 +167,14 @@ export function machineCapacity({ store, provider, isAdmittingInstalled }: Machi
           }
 
           if (held.machineId === machineId && held.phase === ReservationPhase.Starting) {
-            await startReservation({ held, checkpoint });
+            await startReservation({ held, checkpoint, runtime });
 
             return;
           }
 
           const cacheCheckpoint = Option.none();
 
-          await stopReservation({ held, checkpoint: cacheCheckpoint });
+          await stopReservation({ held, checkpoint: cacheCheckpoint, runtime });
         }
 
         const held: MachineReservation = {
@@ -176,19 +184,23 @@ export function machineCapacity({ store, provider, isAdmittingInstalled }: Machi
         };
 
         save({ held });
-        await startReservation({ held, checkpoint });
+        await startReservation({ held, checkpoint, runtime });
       },
     });
   }
 
-  async function stop({ machineId, checkpoint }: MachineStopInput): Promise<void> {
+  async function stop({
+    machineId,
+    checkpoint,
+    runtime = store.workspace().runtimeSpec,
+  }: MachineStopInput): Promise<void> {
     await calls.run({
       run: async () => {
         const held = reservation();
 
         if (Option.isSome(held)) {
           if (held.value.machineId === machineId) {
-            await stopReservation({ held: held.value, checkpoint });
+            await stopReservation({ held: held.value, checkpoint, runtime });
           }
 
           // A delayed stop cannot destroy the replacement occupying this container slot.
@@ -196,8 +208,9 @@ export function machineCapacity({ store, provider, isAdmittingInstalled }: Machi
         }
 
         const cache = physicalCheckpoint({ checkpoint });
+        const selectedRuntime = runtime ?? store.workspace().runtimeSpec;
 
-        await provider.stop({ machineId, checkpoint: cache });
+        await provider.stop({ machineId, checkpoint: cache, runtime: selectedRuntime });
       },
     });
   }
@@ -207,10 +220,12 @@ export function machineCapacity({ store, provider, isAdmittingInstalled }: Machi
       start,
       connect: provider.connect,
       stop,
-      startupTimeout: provider.startupTimeout,
+      startupTimeout: (input) => provider.startupTimeout({ runtime: input?.runtime ?? store.workspace().runtimeSpec }),
       isAbsent: provider.isAbsent,
       confirmsIdentity: provider.confirmsIdentity,
-      restoredWorkspace: async (input) => !isInstalled() && (await provider.restoredWorkspace(input)),
+      restoredWorkspace: async (input) =>
+        !isInstalled() &&
+        (await provider.restoredWorkspace({ ...input, runtime: input.runtime ?? store.workspace().runtimeSpec })),
       snapshotReport: provider.snapshotReport,
     },
     bindOwner,

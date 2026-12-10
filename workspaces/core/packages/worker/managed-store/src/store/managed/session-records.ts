@@ -39,6 +39,9 @@ export const SessionRow = Schema.Struct({
 });
 
 export type SessionRow = typeof SessionRow.Type;
+
+const JoinedSessionRow = Schema.Struct({ ...SessionRow.fields, environment_is_installed: Schema.Boolean });
+export type JoinedSessionRow = typeof JoinedSessionRow.Type;
 export type SessionIdentity = { readonly scope: ManagedScope; readonly id: string };
 export type SessionStatus = SessionRow['status'];
 const MILLISECONDS_PER_SECOND = 1000;
@@ -47,19 +50,25 @@ export async function findSession(
   context: StoreContext,
   { scope, id }: SessionIdentity,
   isUpdate = false,
-): Promise<SessionRow | undefined> {
+): Promise<JoinedSessionRow | undefined> {
   const values = [scope.workspaceId, scope.principalId, scope.isAdmin, id];
 
   async function query() {
     if (isUpdate) {
       return await context.client.query(
-        'SELECT * FROM mechane.managed_sessions WHERE workspace_id=$1 AND (creator_id=$2 OR $3::boolean) AND id=$4 FOR UPDATE',
+        `SELECT s.*, e.is_installed AS environment_is_installed
+         FROM mechane.managed_sessions s
+         JOIN mechane.managed_environments e ON (e.workspace_id,e.id)=(s.workspace_id,s.environment_id)
+         WHERE s.workspace_id=$1 AND (s.creator_id=$2 OR $3::boolean) AND s.id=$4 FOR UPDATE OF s`,
         values,
       );
     }
 
     return await context.client.query(
-      'SELECT * FROM mechane.managed_sessions WHERE workspace_id=$1 AND (creator_id=$2 OR $3::boolean) AND id=$4',
+      `SELECT s.*, e.is_installed AS environment_is_installed
+       FROM mechane.managed_sessions s
+       JOIN mechane.managed_environments e ON (e.workspace_id,e.id)=(s.workspace_id,s.environment_id)
+       WHERE s.workspace_id=$1 AND (s.creator_id=$2 OR $3::boolean) AND s.id=$4`,
       values,
     );
   }
@@ -70,14 +79,14 @@ export async function findSession(
     return;
   }
 
-  return Schema.decodeUnknownSync(SessionRow)(result.rows[0]);
+  return Schema.decodeUnknownSync(JoinedSessionRow)(result.rows[0]);
 }
 
 export async function readSession(
   context: StoreContext,
   identity: SessionIdentity,
   isUpdate = false,
-): Promise<SessionRow> {
+): Promise<JoinedSessionRow> {
   const session = await findSession(context, identity, isUpdate);
 
   if (session === undefined) {
@@ -127,7 +136,7 @@ export async function sessionDocument(context: StoreContext, row: SessionRow): P
 
 async function buildOpenDescriptor(
   context: StoreContext,
-  row: SessionRow,
+  row: JoinedSessionRow,
   initialEvents: ReadonlyArray<ManagedDocument>,
 ) {
   return {
@@ -140,6 +149,7 @@ async function buildOpenDescriptor(
     runtimeMechId: row.runtime_mech_id,
     threadId: row.thread_id,
     environmentId: row.environment_id,
+    isInstalled: row.environment_is_installed,
     agent: row.configuration.agent,
     memoryInstructions: describeMemoryMounts(row.configuration.resources),
     skillInstructions: await describeSkillMounts({
@@ -153,7 +163,7 @@ async function buildOpenDescriptor(
   };
 }
 
-export async function openDescriptor(context: StoreContext, row: SessionRow) {
+export async function openDescriptor(context: StoreContext, row: JoinedSessionRow) {
   if (row.initial_events === null) {
     return null;
   }
@@ -161,7 +171,7 @@ export async function openDescriptor(context: StoreContext, row: SessionRow) {
   return await buildOpenDescriptor(context, row, row.initial_events);
 }
 
-export async function reopenDescriptor(context: StoreContext, row: SessionRow) {
+export async function reopenDescriptor(context: StoreContext, row: JoinedSessionRow) {
   return await buildOpenDescriptor(context, row, []);
 }
 

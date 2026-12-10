@@ -135,7 +135,7 @@ export async function handleSessions(input: ManagedRequest): Promise<unknown> {
     return await sessionResources(input, id);
   }
 
-  const { runtime, environmentId } = await bindSessionRuntime(input, id);
+  const { runtime, environmentId, isInstalled } = await bindSessionRuntime(input, id);
   const target = { scope, id };
 
   switch (operation) {
@@ -186,7 +186,9 @@ export async function handleSessions(input: ManagedRequest): Promise<unknown> {
         await input.destroyInstalledSession({ workspaceId: scope.workspaceId, environmentId, sessionId: id });
       }
 
-      input.wakeInstalledSession({ workspaceId: scope.workspaceId, environmentId, sessionId: id });
+      if (isInstalled) {
+        input.wakeInstalledSession({ workspaceId: scope.workspaceId, environmentId, sessionId: id });
+      }
 
       return result;
     }

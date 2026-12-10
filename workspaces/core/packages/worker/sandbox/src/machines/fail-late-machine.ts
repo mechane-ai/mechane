@@ -10,7 +10,8 @@ const BOOTSTRAP_PHASES: ReadonlySet<StartupPhase> = new Set([StartupPhase.Contai
 
 /** An expired start never dispatches its pending command or resets its deadline on a later observation. */
 export async function failLateMachine({ store, provider, machineId, startedAt }: FailLateMachineInput): Promise<void> {
-  const timeout = provider.startupTimeout();
+  const runtime = store.workspace().runtimeSpec;
+  const timeout = provider.startupTimeout({ runtime });
   const bootDeadline = DateTime.addDuration(startedAt, timeout);
   const latest = store.latestStartup();
   const stored = Option.filter(latest, (value) => value.machineId === machineId);

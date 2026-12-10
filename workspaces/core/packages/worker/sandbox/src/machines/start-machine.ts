@@ -11,7 +11,8 @@ type StartMachineInput = ProviderStepInput & { readonly machine: LiveMachineRow 
 
 /** One startup budget covers the same physical machine through bootstrap, restore and reattachment. */
 export async function startMachine({ store, provider, machine }: StartMachineInput): Promise<void> {
-  const timeout = provider.startupTimeout();
+  const initialState = store.workspace();
+  const timeout = provider.startupTimeout({ runtime: initialState.runtimeSpec });
   const bootDeadline = DateTime.addDuration(machine.startedAt, timeout);
   const deadlineAt = DateTime.addDuration(bootDeadline, WORKSPACE_OPERATION_TIMEOUT);
 
@@ -29,7 +30,7 @@ export async function startMachine({ store, provider, machine }: StartMachineInp
   const started = performance.now();
   const state = store.workspace();
   const checkpoint = state.head;
-  const promise = provider.start({ machineId: machine.id, checkpoint });
+  const promise = provider.start({ machineId: machine.id, checkpoint, runtime: state.runtimeSpec });
   const result = await capturePromise({ promise });
   const finished = performance.now();
   const milliseconds = finished - started;

@@ -1160,6 +1160,9 @@ importers:
 
   packages/shared/sandbox-wire:
     dependencies:
+      '@mechane/deployment':
+        specifier: workspace:*
+        version: link:../deployment
       '@mechane/records':
         specifier: workspace:*
         version: link:../records
@@ -1221,6 +1224,9 @@ importers:
       '@mechane/authority-store':
         specifier: workspace:*
         version: link:../authority-store
+      '@mechane/deployment':
+        specifier: workspace:*
+        version: link:../../shared/deployment
       '@mechane/protocol':
         specifier: workspace:*
         version: link:../../shared/protocol
@@ -1230,6 +1236,9 @@ importers:
       '@mechane/sandbox-provider':
         specifier: workspace:*
         version: link:../../shared/sandbox-provider
+      '@mechane/sandbox-wire':
+        specifier: workspace:*
+        version: link:../../shared/sandbox-wire
       effect:
         specifier: 4.0.7
         version: 4.0.7

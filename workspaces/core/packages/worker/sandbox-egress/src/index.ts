@@ -4,3 +4,4 @@
  * @public
  */
 export { EgressGateway } from './egress-gateway.ts';
+export type { EgressGatewayProps } from './schemas.ts';

@@ -1,4 +1,3 @@
-import { isInstalledEnvironment } from '@mechane/control-store';
 import { HttpHeader, HttpStatusCode } from '@mechane/records';
 import {
   ManagedEventPageInput,
@@ -71,11 +70,7 @@ export async function handleEvents(input: ManagedRequest): Promise<unknown> {
       const accepted = await runtime.send(batch);
       const { workerSession, configuration } = input;
 
-      if (
-        workerSession !== undefined &&
-        isInstalledEnvironment(workerSession) &&
-        configuration.sandbox.provider === 'cloudflare'
-      ) {
+      if (workerSession !== undefined && workerSession.isInstalled && configuration.sandbox.provider === 'cloudflare') {
         for (const value of batch.events) {
           const decoded = Schema.decodeUnknownResult(InstalledToolResult)(value);
 

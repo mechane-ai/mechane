@@ -6,7 +6,7 @@ import {
   EvidenceQuery,
   RequestInvalid,
 } from '@mechane/protocol';
-import { EvidenceArtifactId, MachineId, SandboxOperationId } from '@mechane/records';
+import { EvidenceArtifactId, HttpStatusCode, MachineId, SandboxOperationId } from '@mechane/records';
 import type { BrowserCall, SandboxAlarm, SandboxStore } from '@mechane/sandbox-store';
 import {
   BackgroundWork,
@@ -36,6 +36,7 @@ import {
   InstalledToolRecovery,
   InstalledToolSubmission,
   ManagedGuestReplacement,
+  ManagedRuntimeSpec,
   OptionalExecutionEnvironment,
   ProcessHandle,
   ProcessId,
@@ -74,6 +75,7 @@ import {
 import type {
   InstalledProcessCompletion,
   ManagedGuestReplacementReceipt,
+  ManagedRuntimeSpecWire,
   ManagedWorkerClaimWire,
   RunExecutionInput,
 } from '@mechane/sandbox-wire';
@@ -163,6 +165,7 @@ type ManagedToolCheckpointInput = ManagedGeneration &
 type ManagedStartInput = ManagedGeneration & {
   readonly claim: ManagedWorkerClaimWire;
   readonly isToolDurabilityEnforced: boolean;
+  readonly runtime?: ManagedRuntimeSpecWire;
 };
 
 type ProcessSubmissionInput = typeof SandboxProcessSubmission.Encoded &
@@ -353,8 +356,18 @@ export class SandboxObject extends DurableObject<SandboxEnvironment> {
     Result.getOrThrow(failure);
   }
 
-  async managedStart({ generation, claim, isToolDurabilityEnforced }: ManagedStartInput): Promise<number> {
+  async managedStart({ generation, claim, isToolDurabilityEnforced, runtime }: ManagedStartInput): Promise<number> {
     this.#requireOwnerMode({ isInstalled: true });
+
+    let runtimeSpec = Option.none<ManagedRuntimeSpec>();
+
+    if (runtime !== undefined) {
+      runtimeSpec = Option.some(Schema.decodeUnknownSync(ManagedRuntimeSpec)(runtime));
+    }
+
+    if (!this.#store.bindRuntimeSpec({ runtimeSpec })) {
+      return HttpStatusCode.Conflict;
+    }
 
     return await this.#managed.start({ generation, claim, isToolDurabilityEnforced });
   }

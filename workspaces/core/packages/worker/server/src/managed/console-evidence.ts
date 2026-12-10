@@ -1,4 +1,3 @@
-import { isInstalledEnvironment } from '@mechane/control-store';
 import type { ControlStore, ManagedScope } from '@mechane/control-store';
 import { ConsoleSessionEvidencePage } from '@mechane/protocol';
 import { EvidenceArtifactId, HttpHeader, HttpMethod, HttpStatusCode, WorkspaceId } from '@mechane/records';
@@ -155,7 +154,7 @@ export async function readConsoleEvidence({
     return direct;
   }
 
-  const hasCloudflareProxy = isInstalledEnvironment(computer) && configuration.sandbox.provider === 'cloudflare';
+  const hasCloudflareProxy = computer.isInstalled && configuration.sandbox.provider === 'cloudflare';
 
   if (!hasCloudflareProxy) {
     if (route.resource === 'evidence') {

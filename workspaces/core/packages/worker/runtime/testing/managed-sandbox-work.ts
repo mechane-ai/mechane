@@ -8,6 +8,7 @@ import {
 import { Redacted, Schema } from 'effect';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { loadRuntimeConfiguration } from '../src/config.ts';
 import type { SandboxRuntimeConfiguration } from '../src/config.ts';
 import {
   destroySessionWorkspace,
@@ -20,6 +21,10 @@ const sandbox = {
   origin: 'https://sandbox.example.invalid',
   bearer: Redacted.make('fixture'),
   image: '',
+  guestImageDigest: null,
+  additionalTools: [],
+  webAccess: 'packages',
+  additionalHosts: [],
   workerIdleMs: null,
   tensorlake: { apiKey: null, baseUrl: '' },
   modal: { baseUrl: null, bearerToken: null, appName: '' },
@@ -78,3 +83,50 @@ await test('installed requests send the original allocation identity through the
     session,
   ]);
 });
+
+const HEX_LENGTH = 64;
+const GUEST_DIGEST = `sha256:${'a'.repeat(HEX_LENGTH)}`;
+
+await test(
+  'loadRuntimeConfiguration extracts guestImageDigest from MECHANE_CONTAINER_IMAGE and parses sandbox defaults',
+  { timeout: 5000 },
+  () => {
+    const baseEnvironment = {
+      MECHANE_DATABASE_URL: 'postgres://user:pass@127.0.0.1:5432/mechane',
+      MECHANE_CREDENTIAL_KEYRING: JSON.stringify({ current: 'v1', keys: { v1: 'f'.repeat(HEX_LENGTH) } }),
+      MECHANE_MODEL_UPSTREAM_URL: 'https://models.example.invalid',
+      MECHANE_MODEL_UPSTREAM_KEY: 'fixture-key',
+      MECHANE_MODEL_OFFERS: JSON.stringify([
+        {
+          id: 'openai/gpt-6.1-sol',
+          inputMicrosPerMillionTokens: 1,
+          outputMicrosPerMillionTokens: 1,
+          cacheReadMicrosPerMillionTokens: 1,
+          cacheWriteMicrosPerMillionTokens: 1,
+          contextWindowTokens: 128_000,
+          maxOutputTokens: 16_384,
+        },
+      ]),
+      MECHANE_ORIGIN: 'https://mechane.example.invalid',
+      MECHANE_SANDBOX_PROVIDER: 'cloudflare',
+      MECHANE_SANDBOX_ORIGIN: 'https://sandbox.example.invalid',
+      MECHANE_SANDBOX_SERVICE_KEY: 'sandbox-key',
+    };
+
+    const withImage = loadRuntimeConfiguration({
+      environment: {
+        ...baseEnvironment,
+        MECHANE_CONTAINER_IMAGE: `registry.cloudflare.com/acct/mechane-guest@${GUEST_DIGEST}`,
+        MECHANE_SANDBOX_HOSTS: JSON.stringify(['docs.example.org']),
+      },
+    });
+
+    assert.equal(withImage.sandbox.guestImageDigest, GUEST_DIGEST);
+    assert.deepEqual(withImage.sandbox.additionalHosts, ['docs.example.org']);
+    assert.equal(withImage.sandbox.webAccess, 'packages');
+
+    const withoutImage = loadRuntimeConfiguration({ environment: baseEnvironment });
+
+    assert.equal(withoutImage.sandbox.guestImageDigest, null);
+  },
+);

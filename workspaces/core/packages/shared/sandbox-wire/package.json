@@ -6,6 +6,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@mechane/deployment": "workspace:*",
     "@mechane/records": "workspace:*",
     "effect": "4.0.7"
   }

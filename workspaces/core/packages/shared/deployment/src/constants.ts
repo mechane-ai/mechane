@@ -37,3 +37,6 @@ export const OriginProtocol = { Secure: 'https:', Loopback: 'http:' } as const;
 export type OriginProtocol = (typeof OriginProtocol)[keyof typeof OriginProtocol];
 
 export const LOOPBACK_HOSTS: ReadonlySet<string> = new Set(['127.0.0.1', 'localhost', '[::1]']);
+
+/** Maximum number of explicit public egress hosts allowed on a sandbox runtime. */
+export const ADDITIONAL_HOSTS_MAX_COUNT = 64;

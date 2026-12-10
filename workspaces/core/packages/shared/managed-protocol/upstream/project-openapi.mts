@@ -130,6 +130,58 @@ function selfHostedFields(definitions: Map<string, Json>): void {
   for (const key of ['tools', 'skills', 'mcp_servers']) {
     overrides[key] = { anyOf: [requiredSchema(overrides, key), { type: 'null' }] };
   }
+
+  // Immutable installed runtimes extend self-hosted environments with pinned image, tools, and egress settings.
+  const selfHosted = object(object(definitions.get('BetaSelfHostedConfigParams'))['properties']);
+  const toolArchive = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['url', 'sha256', 'executable'],
+    properties: {
+      url: { type: 'string', minLength: 1 },
+      sha256: { type: 'string', minLength: 1 },
+      executable: { type: 'string', minLength: 1 },
+    },
+  };
+  const sandboxTool = {
+    type: 'object',
+    additionalProperties: false,
+    required: ['name', 'version', 'version_output', 'targets'],
+    properties: {
+      name: { type: 'string', minLength: 1 },
+      version: { type: 'string', minLength: 1 },
+      version_output: { type: 'string', minLength: 1 },
+      targets: {
+        type: 'object',
+        additionalProperties: false,
+        properties: { 'linux-x64': toolArchive, 'linux-arm64': toolArchive, 'darwin-arm64': toolArchive },
+      },
+    },
+  };
+  const runtimeNetworking = {
+    type: 'object',
+    additionalProperties: false,
+    properties: {
+      web_access: { anyOf: [{ type: 'string', enum: ['packages', 'public'] }, { type: 'null' }] },
+      additional_hosts: { anyOf: [{ type: 'array', items: { type: 'string' } }, { type: 'null' }] },
+    },
+  };
+  selfHosted['runtime'] = {
+    anyOf: [
+      {
+        type: 'object',
+        additionalProperties: false,
+        required: ['mode'],
+        properties: {
+          mode: { type: 'string', const: 'installed' },
+          image_digest: { anyOf: [{ type: 'string', minLength: 1 }, { type: 'null' }] },
+          additional_tools: { anyOf: [{ type: 'array', items: sandboxTool }, { type: 'null' }] },
+          networking: { anyOf: [runtimeNetworking, { type: 'null' }] },
+        },
+      },
+      { type: 'null' },
+    ],
+  };
 }
 
 type ManagedSchemas = {

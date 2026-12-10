@@ -3,6 +3,7 @@ import {
   MANAGED_WORK_DURABILITY_HEADER,
   MANAGED_WORK_DURABILITY_VERSION,
   MANAGED_WORK_PATH,
+  ManagedRuntimeSpec,
   ManagedSandboxWorkAction,
   ManagedWorkerClaim,
 } from '@mechane/sandbox-wire';
@@ -16,10 +17,13 @@ type Session = typeof ManagedWorkerSession.Type & { readonly workspaceId: string
 type Allocation = Session & { readonly generation: number };
 type LeaseAction = typeof ManagedSandboxWorkAction.Touch | typeof ManagedSandboxWorkAction.Release;
 
-type Command =
-  | Session
-  | (Allocation & { readonly action: LeaseAction })
-  | (Allocation & ManagedWorkerClaim & { readonly action: typeof ManagedSandboxWorkAction.Start });
+type StartCommand = Allocation &
+  ManagedWorkerClaim & {
+    readonly runtime?: ManagedRuntimeSpec;
+    readonly action: typeof ManagedSandboxWorkAction.Start;
+  };
+
+type Command = Session | (Allocation & { readonly action: LeaseAction }) | StartCommand;
 
 type RequestInput = Connection & { readonly method: HttpMethod; readonly command: Command };
 
@@ -46,8 +50,13 @@ function encodeCommand({ command }: Pick<RequestInput, 'command'>): string {
 
   if (action === ManagedSandboxWorkAction.Start) {
     const claim = Schema.encodeSync(ManagedWorkerClaim)(command);
+    const payload: Record<string, unknown> = { workspaceId, generation, ...claim, action };
 
-    return JSON.stringify({ workspaceId, generation, ...claim, action });
+    if (command.runtime !== undefined) {
+      payload['runtime'] = Schema.encodeSync(ManagedRuntimeSpec)(command.runtime);
+    }
+
+    return JSON.stringify(payload);
   }
 
   return JSON.stringify({ ...session, generation, action });
@@ -82,12 +91,14 @@ async function deliverManagedAction(input: RequestInput, expected: HttpStatusCod
   }
 }
 
+type StartManagedWorkerInput = Connection & Allocation & ManagedWorkerClaim & { readonly runtime?: ManagedRuntimeSpec };
+
 export async function startManagedSandboxWorker({
   sandbox,
   workspaceId,
   generation,
   ...claim
-}: Connection & Allocation & ManagedWorkerClaim): Promise<boolean> {
+}: StartManagedWorkerInput): Promise<boolean> {
   const command = { workspaceId, generation, ...claim, action: ManagedSandboxWorkAction.Start };
 
   const status = await requestManagedWorkspace({ sandbox, command, method: HttpMethod.Post });

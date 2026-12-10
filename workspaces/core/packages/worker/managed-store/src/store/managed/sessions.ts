@@ -78,6 +78,7 @@ export function createManagedSessionStore(context: StoreContext, keyring: Creden
       return {
         agentId: row.agent_id,
         environmentId: row.environment_id,
+        isInstalled: row.environment_is_installed,
         pendingOpen: await openDescriptor(context, row),
       };
     },

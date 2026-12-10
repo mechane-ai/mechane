@@ -38,7 +38,7 @@ export function hostProvider({
   isBrowserSandboxDisabled,
   trustedCertificatesPem,
 }: HostProviderInput): MachineProvider {
-  const start: MachineProvider['start'] = async ({ machineId }) => {
+  const start: MachineProvider['start'] = async ({ machineId, runtime = Option.none() }) => {
     await hostMachine({
       launcherOrigin,
       launcherKey,
@@ -46,6 +46,7 @@ export function hostProvider({
       isBrowserSandboxDisabled,
       trustedCertificatesPem,
       machineId,
+      runtime,
       method: HttpMethod.Put,
     });
   };
@@ -117,7 +118,14 @@ export function hostProvider({
     launcherFailure({ url, step: LauncherStep.Stop, status: response.status, reason: 'machine stop is not confirmed' });
   };
 
-  const startupTimeout: MachineProvider['startupTimeout'] = () => machineStartupTimeout({ tools: additionalTools });
+  const startupTimeout: MachineProvider['startupTimeout'] = (input) => {
+    const effectiveTools = Option.match(input?.runtime ?? Option.none(), {
+      onNone: () => additionalTools,
+      onSome: (spec) => spec.additionalTools,
+    });
+
+    return machineStartupTimeout({ tools: effectiveTools });
+  };
 
   const isAbsent: MachineProvider['isAbsent'] = async ({ machineId }) => {
     const machine = await hostMachine({
@@ -153,6 +161,7 @@ async function hostMachine({
   isBrowserSandboxDisabled,
   trustedCertificatesPem,
   machineId,
+  runtime,
   method,
 }: HostReportInput): Promise<HostMachine> {
   const url = machineUrl({ launcherOrigin, machineId });
@@ -164,17 +173,25 @@ async function hostMachine({
 
   if (method === HttpMethod.Put) {
     const browserCertificateFile = Option.none();
-
     const identity = MachineId.make(machineId);
+    const selectedRuntime = runtime ?? Option.none();
+    const effectiveTools = Option.match(selectedRuntime, {
+      onNone: () => additionalTools,
+      onSome: (spec) => spec.additionalTools,
+    });
+    const runtimeDigest = Option.map(selectedRuntime, (spec) => spec.digest);
+    const imageDigest = Option.flatMap(selectedRuntime, (spec) => spec.imageDigest);
 
     const encoded = Schema.encodeSync(StartJson)({
       environment: {
         machineId: identity,
         scope: GuestScope.Process,
-        additionalTools,
+        additionalTools: effectiveTools,
         isBrowserSandboxDisabled,
         browserCertificateFile,
         trustedCertificatesPem,
+        runtimeDigest,
+        imageDigest,
       },
     });
 

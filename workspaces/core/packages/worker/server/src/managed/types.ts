@@ -29,6 +29,7 @@ export type ManagedRequest = {
     readonly workspaceId: string;
     readonly sessionId: string;
     readonly environmentId: string;
+    readonly isInstalled: boolean;
     readonly workId: string;
     readonly leaseId: string;
   };

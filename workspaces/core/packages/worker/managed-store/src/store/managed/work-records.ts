@@ -2,7 +2,6 @@ import { managedId, StoredText, StoredTimestamp } from '@mechane/authority-store
 import type { StoreContext } from '@mechane/authority-store';
 import { Schema } from 'effect';
 import { createHash, randomBytes } from 'node:crypto';
-import { isInstalledEnvironment } from './installed-session.ts';
 import type { InstalledSession } from './installed-session.ts';
 
 export const WORK_TOKEN_PREFIX = 'sk-ant-req-';
@@ -21,6 +20,7 @@ export type WorkCredential = {
   readonly principalId: string;
   readonly sessionId: string;
   readonly environmentId: string;
+  readonly isInstalled: boolean;
   readonly workId: string;
   readonly leaseId: string;
 };
@@ -105,9 +105,11 @@ export async function registerManagedSessionWork(
   transaction: StoreContext,
   input: SessionWork,
 ): Promise<InstalledDemand | null> {
-  const live = await transaction.client.query<{ readonly environment_id: string }>(
-    `SELECT environment_id FROM mechane.managed_sessions
-     WHERE workspace_id=$1 AND id=$2 AND archived_at IS NULL AND status<>'terminated' FOR SHARE`,
+  const live = await transaction.client.query<{ readonly environment_id: string; readonly is_installed: boolean }>(
+    `SELECT s.environment_id, e.is_installed
+     FROM mechane.managed_sessions s
+     JOIN mechane.managed_environments e ON (e.workspace_id,e.id)=(s.workspace_id,s.environment_id)
+     WHERE s.workspace_id=$1 AND s.id=$2 AND s.archived_at IS NULL AND s.status<>'terminated' FOR SHARE OF s`,
     [input.workspaceId, input.sessionId],
   );
 
@@ -145,7 +147,7 @@ export async function registerManagedSessionWork(
   const target = { ...input, environmentId: session.environment_id };
   const row = ready.rows[0];
 
-  if (row !== undefined && isInstalledEnvironment(target)) {
+  if (row !== undefined && session.is_installed) {
     if (row.isReady || row.isRecoveringLease) {
       return { ...target, isRecoveringLease: row.isRecoveringLease };
     }

@@ -1,4 +1,4 @@
-import { EXECUTION_VARIABLES } from '@mechane/sandbox-wire';
+import { EXECUTION_VARIABLES, GUEST_VARIABLES } from '@mechane/sandbox-wire';
 import type { ExecutionEnvironment, ExecutionRequest } from '@mechane/sandbox-wire';
 import { Option, Record, Redacted } from 'effect';
 import { delimiter, join } from 'node:path';
@@ -30,12 +30,22 @@ export function bindShellAccess({ base, access }: BoundEnvironment): Readonly<Re
 
 export function shellEnvironment({ request, settings }: ShellEnvironmentInput): Readonly<Record<string, string>> {
   const localCommands = join(settings.home, '.local', 'bin');
+  const runtimeVariables: Record<string, string> = {};
+
+  if (Option.isSome(settings.runtimeDigest)) {
+    runtimeVariables[GUEST_VARIABLES.runtimeDigest] = settings.runtimeDigest.value;
+  }
+
+  if (Option.isSome(settings.imageDigest)) {
+    runtimeVariables[GUEST_VARIABLES.imageDigest] = settings.imageDigest.value;
+  }
 
   const base = {
     PATH: [localCommands, settings.path].join(delimiter),
     HOME: settings.home,
     ...EXECUTION_VARIABLES,
     ...certificateEnvironment(settings),
+    ...runtimeVariables,
   };
 
   const access = Option.getOrElse(request.environment, () => ({ variables: {}, secrets: {} }));

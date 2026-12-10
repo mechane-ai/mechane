@@ -1,4 +1,5 @@
 import { SandboxContainerNetwork } from '@mechane/deployment';
+import type { EgressGatewayProps } from '@mechane/sandbox-egress';
 import { ContainerStartupStep } from '../output/write-container-startup-timing.ts';
 import type { MachineIdInput } from '../types.ts';
 import { CONTAINER_MACHINE_LABEL } from './container-machine.ts';
@@ -9,6 +10,7 @@ type StartContainerInput = Pick<ContainerProviderInput, 'container' | 'gateway' 
   MachineIdInput & {
     readonly environment: Readonly<Record<string, string>>;
     readonly startup: ContainerStartupOptions;
+    readonly egressProps: EgressGatewayProps;
   };
 
 /** Intercepts must precede startup and hostname rules must precede the HTTP catch-all. */
@@ -19,6 +21,7 @@ export async function startContainer({
   containerNetwork,
   machineId,
   startup,
+  egressProps,
 }: StartContainerInput): Promise<void> {
   const labels = { [CONTAINER_MACHINE_LABEL]: machineId };
 
@@ -32,7 +35,7 @@ export async function startContainer({
 
       return;
     case SandboxContainerNetwork.Gateway: {
-      const outbound = gateway();
+      const outbound = gateway(egressProps);
 
       await observeContainerStartup({
         machineId,

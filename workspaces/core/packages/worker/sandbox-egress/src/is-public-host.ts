@@ -1,5 +1,5 @@
+import { PublicHostname } from '@mechane/deployment';
 import { Result, Schema } from 'effect';
-import { PublicHostname } from './schemas.ts';
 
 const PRIVATE_SUFFIXES = [
   'localhost',

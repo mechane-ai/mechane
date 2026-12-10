@@ -4,6 +4,8 @@ import {
   BrowserSandboxDisabledVariable,
   GUEST_VARIABLES,
   GuestScope,
+  ImageDigestVariable,
+  RuntimeDigestVariable,
   SandboxToolsVariable,
   TrustedCertificatesVariable,
 } from '@mechane/sandbox-wire';
@@ -29,6 +31,8 @@ export const GuestEnvironment = renamedWireStruct({
     isBrowserSandboxDisabled: BrowserSandboxDisabledVariable,
     browserCertificateFile: BrowserCertificateVariable,
     trustedCertificatesPem: TrustedCertificatesVariable,
+    runtimeDigest: RuntimeDigestVariable,
+    imageDigest: ImageDigestVariable,
   },
   renames: {
     machineId: GUEST_VARIABLES.machineId,
@@ -40,6 +44,8 @@ export const GuestEnvironment = renamedWireStruct({
     isBrowserSandboxDisabled: GUEST_VARIABLES.isBrowserSandboxDisabled,
     browserCertificateFile: GUEST_VARIABLES.browserCertificateFile,
     trustedCertificatesPem: GUEST_VARIABLES.trustedCertificatesPem,
+    runtimeDigest: GUEST_VARIABLES.runtimeDigest,
+    imageDigest: GUEST_VARIABLES.imageDigest,
   },
 });
 

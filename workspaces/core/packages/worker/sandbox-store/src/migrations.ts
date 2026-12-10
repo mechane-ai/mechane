@@ -138,4 +138,7 @@ export const MIGRATIONS: ReadonlyArray<Migration> = [
         AND json_extract(result, '$.delivered') IS NULL
     `);
   },
+  ({ sql }) => {
+    sql.exec('ALTER TABLE sandbox_workspace ADD COLUMN runtime_spec TEXT');
+  },
 ];

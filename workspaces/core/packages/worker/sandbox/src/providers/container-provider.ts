@@ -1,6 +1,14 @@
 import { SandboxContainerNetwork } from '@mechane/deployment';
 import { MachineId } from '@mechane/records';
-import { GATEWAY_CERTIFICATE, GuestScope, GuestStart } from '@mechane/sandbox-wire';
+import type { EgressGatewayProps } from '@mechane/sandbox-egress';
+import {
+  deriveRuntimeImage,
+  extractImageDigest,
+  GATEWAY_CERTIFICATE,
+  GuestScope,
+  GuestStart,
+} from '@mechane/sandbox-wire';
+import type { ManagedRuntimeSpec, SandboxTools } from '@mechane/sandbox-wire';
 import { capturePromise } from '@mechane/utilities';
 import { Duration, Option, Result, Schema } from 'effect';
 import { CONTAINER_INACTIVITY } from '../constants.ts';
@@ -82,9 +90,23 @@ export function containerProvider({
     void state.blockConcurrencyWhile(restoreTimeout);
   }
 
+  function resolveTools(runtime?: Option.Option<ManagedRuntimeSpec>): SandboxTools {
+    return Option.match(runtime ?? Option.none(), {
+      onNone: () => additionalTools,
+      onSome: (spec) => spec.additionalTools,
+    });
+  }
+
+  function resolveEgressProps(runtime?: Option.Option<ManagedRuntimeSpec>): EgressGatewayProps {
+    return Option.match(runtime ?? Option.none(), {
+      onNone: () => ({}),
+      onSome: (spec) => ({ webAccess: spec.networking.webAccess, hosts: [...spec.networking.additionalHosts] }),
+    });
+  }
+
   return {
-    startupTimeout: () => machineStartupTimeout({ tools: additionalTools }),
-    start: async ({ machineId, checkpoint }) => {
+    startupTimeout: (input) => machineStartupTimeout({ tools: resolveTools(input?.runtime) }),
+    start: async ({ machineId, checkpoint, runtime }) => {
       const identity = MachineId.make(machineId);
 
       expectedStops.delete(identity);
@@ -99,22 +121,43 @@ export function containerProvider({
         return;
       }
 
+      const selectedRuntime = runtime ?? Option.none();
+      const effectiveTools = resolveTools(selectedRuntime);
+      const effectiveImage = deriveRuntimeImage({ installationImage: nativeImage, runtime: selectedRuntime });
+      const runtimeDigest = Option.map(selectedRuntime, (spec) => spec.digest);
+
+      const runtimeImageDigest = Option.flatMap(selectedRuntime, (spec) => spec.imageDigest);
+      const fallbackImageDigest = extractImageDigest({ image: effectiveImage });
+      const imageDigest = Option.orElse(runtimeImageDigest, () => fallbackImageDigest);
+
       const environment = Schema.encodeSync(GuestStart)({
         machineId: identity,
         scope: GuestScope.Container,
-        additionalTools,
+        additionalTools: effectiveTools,
         isBrowserSandboxDisabled,
         browserCertificateFile,
         trustedCertificatesPem,
+        runtimeDigest,
+        imageDigest,
       });
+
+      const egressProps = resolveEgressProps(selectedRuntime);
 
       const startup = await observeContainerStartup({
         machineId,
         step: ContainerStartupStep.Cache,
-        run: () => cache.startup({ machineId, checkpoint }),
+        run: () => cache.startup({ machineId, checkpoint, runtime: selectedRuntime }),
       });
 
-      const start = startContainer({ container, gateway, environment, containerNetwork, machineId, startup });
+      const start = startContainer({
+        container,
+        gateway,
+        environment,
+        containerNetwork,
+        machineId,
+        startup,
+        egressProps,
+      });
       const started = await capturePromise({ promise: start });
 
       if (Result.isFailure(started)) {
@@ -124,13 +167,21 @@ export function containerProvider({
           Result.getOrThrow(started);
         }
 
-        const portable = await cache.rejected({ machineId });
+        const portable = await cache.rejected({ machineId, runtime: selectedRuntime });
 
         if (container.running) {
           Result.getOrThrow(started);
         }
 
-        await startContainer({ container, gateway, environment, containerNetwork, machineId, startup: portable });
+        await startContainer({
+          container,
+          gateway,
+          environment,
+          containerNetwork,
+          machineId,
+          startup: portable,
+          egressProps,
+        });
       }
 
       watchStartup({ machineId: identity });
@@ -158,7 +209,7 @@ export function containerProvider({
     },
     restoredWorkspace: cache.restoredWorkspace,
     snapshotReport: cache.report,
-    stop: async ({ machineId, checkpoint }) => {
+    stop: async ({ machineId, checkpoint, runtime = Option.none() }) => {
       const identity = MachineId.make(machineId);
 
       const isRunning = await requireContainerMachine({ container, machineId: identity });
@@ -168,7 +219,7 @@ export function containerProvider({
       }
 
       if (Option.isSome(checkpoint)) {
-        await cache.capture({ machineId, checkpoint: checkpoint.value });
+        await cache.capture({ machineId, checkpoint: checkpoint.value, runtime });
       }
 
       expectedStops.add(identity);

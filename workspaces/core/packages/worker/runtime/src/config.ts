@@ -1,10 +1,20 @@
 import type { CredentialKeyring } from '@mechane/control-store';
-import { OriginProtocol, SecureOrigin, ServiceOrigin } from '@mechane/deployment';
+import {
+  ADDITIONAL_HOSTS_MAX_COUNT,
+  OriginProtocol,
+  PublicHostname,
+  SANDBOX_VARIABLES,
+  SandboxWebAccess,
+  SecureOrigin,
+  ServiceOrigin,
+} from '@mechane/deployment';
 import { assertDistinctModelIdentifiers, gatewayCredentials, OffersSchema } from '@mechane/model-gateway';
 import type { GatewayCredentials, ModelOffer } from '@mechane/model-gateway';
 import { SHA256_PATTERN } from '@mechane/records';
 import type { PluggableSandboxProvider } from '@mechane/sandbox-provider';
-import { Predicate, Record, Redacted, Schema } from 'effect';
+import { extractImageDigest, SandboxToolsVariable } from '@mechane/sandbox-wire';
+import type { ImageDigest, SandboxTools } from '@mechane/sandbox-wire';
+import { Effect, Option, Predicate, Record, Redacted, Schema } from 'effect';
 import { readManagedGitSettings } from './managed/git/settings.ts';
 import type { ManagedGitSettings } from './managed/git/settings.ts';
 import { readManagedMcpSettings } from './managed/mcp/settings.ts';
@@ -64,6 +74,10 @@ export type SandboxRuntimeConfiguration = {
   readonly origin: string;
   readonly bearer: Redacted.Redacted;
   readonly image: string;
+  readonly guestImageDigest: ImageDigest | null;
+  readonly additionalTools: SandboxTools;
+  readonly webAccess: SandboxWebAccess;
+  readonly additionalHosts: ReadonlyArray<PublicHostname>;
   readonly workerIdleMs: number | null;
   readonly tensorlake: { readonly apiKey: Redacted.Redacted | null; readonly baseUrl: string };
   readonly modal: {
@@ -288,19 +302,42 @@ function resolveWorkerIdleMs(environment: RuntimeEnvironment): number | null {
   return parsed;
 }
 
+const SandboxHostsVariable = Schema.fromJsonString(
+  Schema.Array(PublicHostname).check(Schema.isMaxLength(ADDITIONAL_HOSTS_MAX_COUNT)),
+).pipe(Schema.withDecodingDefaultKey(Effect.succeed('[]')));
+
+const SandboxWebAccessVariable = Schema.Enum(SandboxWebAccess).pipe(
+  Schema.withDecodingDefaultKey(Effect.succeed(SandboxWebAccess.Packages)),
+);
+
+const InstallationSandboxDefaults = Schema.Struct({
+  [SANDBOX_VARIABLES.sandboxTools]: SandboxToolsVariable,
+  [SANDBOX_VARIABLES.sandboxHosts]: SandboxHostsVariable,
+  [SANDBOX_VARIABLES.sandboxWebAccess]: SandboxWebAccessVariable,
+});
+
 function loadSandboxConfiguration(environment: RuntimeEnvironment): SandboxRuntimeConfiguration {
   const provider = resolveSandboxProvider(environment);
+  const containerImage = optionalString(environment, 'MECHANE_CONTAINER_IMAGE');
 
-  const image =
-    optionalString(environment, 'MECHANE_SANDBOX_IMAGE') ??
-    optionalString(environment, 'MECHANE_CONTAINER_IMAGE') ??
-    DEFAULT_SANDBOX_IMAGE;
+  const image = optionalString(environment, 'MECHANE_SANDBOX_IMAGE') ?? containerImage ?? DEFAULT_SANDBOX_IMAGE;
+  const decodedDefaults = Schema.decodeUnknownResult(InstallationSandboxDefaults)(environment);
+
+  if (decodedDefaults._tag === 'Failure') {
+    throw new Error('Invalid runtime sandbox defaults');
+  }
+
+  const defaults = decodedDefaults.success;
 
   return {
     provider,
     origin: resolveSandboxOrigin(environment, provider),
     bearer: resolveSandboxBearer(environment, provider),
     image,
+    guestImageDigest: Option.getOrNull(extractImageDigest({ image: Option.fromNullishOr(containerImage) })),
+    additionalTools: defaults[SANDBOX_VARIABLES.sandboxTools],
+    webAccess: defaults[SANDBOX_VARIABLES.sandboxWebAccess],
+    additionalHosts: defaults[SANDBOX_VARIABLES.sandboxHosts],
     workerIdleMs: resolveWorkerIdleMs(environment),
     tensorlake: resolveTensorlakeSettings(environment, provider),
     modal: resolveModalSettings(environment, provider),

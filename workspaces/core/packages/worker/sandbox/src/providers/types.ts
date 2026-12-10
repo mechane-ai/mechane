@@ -1,7 +1,7 @@
 import type { SandboxContainerNetwork } from '@mechane/deployment';
-import type { EgressGateway } from '@mechane/sandbox-egress';
+import type { EgressGateway, EgressGatewayProps } from '@mechane/sandbox-egress';
 import type { machineCacheRecords } from '@mechane/sandbox-store';
-import type { SandboxTools } from '@mechane/sandbox-wire';
+import type { ManagedRuntimeSpec, SandboxTools } from '@mechane/sandbox-wire';
 import type { Option, Redacted } from 'effect';
 import type { MachineIdInput } from '../types.ts';
 
@@ -16,7 +16,7 @@ export type ContainerProviderInput = {
   readonly onStartupExit: (input: MachineIdInput) => void;
   readonly container: Container;
   readonly state: ContainerState;
-  readonly gateway: () => Fetcher;
+  readonly gateway: (props: EgressGatewayProps) => Fetcher;
   readonly containerNetwork: SandboxContainerNetwork;
   readonly additionalTools: SandboxTools;
   readonly isBrowserSandboxDisabled: boolean;
@@ -46,4 +46,5 @@ export type HostProviderInput = {
 };
 
 /** A machine's request to the host launcher, which starts the machine once and reports it after, or stops it. */
-export type HostMachineInput = HostProviderInput & MachineIdInput;
+export type HostMachineInput = HostProviderInput &
+  MachineIdInput & { readonly runtime?: Option.Option<ManagedRuntimeSpec> };
