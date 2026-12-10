@@ -1,4 +1,4 @@
-import { Button, Heading, Muted, Stack, TextLink } from '@mechane-ai/elements';
+import { Heading, LinkCard, Muted, Stack, TextLink } from '@mechane-ai/elements';
 import { ReadView } from '@mechane-ai/elements/feedback';
 import { FocusPage } from '@mechane-ai/elements/layout';
 import { SkipLink } from '@mechane-ai/elements/navigation';
@@ -41,9 +41,7 @@ export function Welcome({ returnTo = '/console' }: { readonly returnTo?: string 
           <Heading>Run your agents on mechane</Heading>
           <Muted>Use the Claude Managed Agents SDK to start sessions and schedule work.</Muted>
         </Stack>
-        <Button variant="solid" render={<a href={signInPath({ returnTo })} />}>
-          Continue with GitHub →
-        </Button>
+        <LinkCard title="Continue with GitHub" href={signInPath({ returnTo })} />
         <TextLink href="https://github.com/mechane-ai/mechane/blob/main/workspaces/core/docs/migrate-managed-agents.md">
           Migrate from Claude Managed Agents
         </TextLink>

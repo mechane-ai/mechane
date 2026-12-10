@@ -221,8 +221,8 @@ importers:
   packages/browser/console:
     dependencies:
       '@mechane-ai/elements':
-        specifier: 0.120.0
-        version: 0.120.0(@shikijs/themes@4.6.0)(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@7.2.0)
+        specifier: 0.130.0
+        version: 0.130.0(@shikijs/themes@4.6.0)(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@7.2.0)
       '@mechane/console-data':
         specifier: workspace:*
         version: link:../console-data
@@ -339,8 +339,8 @@ importers:
   packages/browser/console-views:
     dependencies:
       '@mechane-ai/elements':
-        specifier: 0.120.0
-        version: 0.120.0(@shikijs/themes@4.6.0)(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)
+        specifier: 0.130.0
+        version: 0.130.0(@shikijs/themes@4.6.0)(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)
       '@mechane/protocol':
         specifier: workspace:*
         version: link:../../shared/protocol
@@ -2261,8 +2261,8 @@ packages:
       '@types/react': '>=16'
       react: '>=16'
 
-  '@mechane-ai/elements@0.120.0':
-    resolution: {integrity: sha512-N0w00dtP7N+NNPuVei/b1G+8CEYz4gFbm00Uf5f6ledgXWOcvGyrg0FR7cXSREiH8tqrld34NIJ1Qt99zyklvw==}
+  '@mechane-ai/elements@0.130.0':
+    resolution: {integrity: sha512-HaL82aToJrpgSbLGbHfrB/OUOAlX4G/3CDaQbrWVUZYQdEXsAeW+lRa70FwHCon7Z/3yKi4Lt1Hu5lxuCulAhw==}
     hasBin: true
     peerDependencies:
       '@types/react': ^19.3.0
@@ -4364,14 +4364,14 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@ui-sdk/core@0.1.0-beta.13':
-    resolution: {integrity: sha512-URjk9hqdc/cZKDtw6Gb9NqjY48U8l0EgoP4d5ghlooa3av+GrR0iSmsav133UU4oelcuKIO1ZPJ4j7gIPMr1Vg==}
+  '@ui-sdk/core@0.1.0-beta.24':
+    resolution: {integrity: sha512-TuWtM1As1YzkciHUqEgdNho7KbhPYa23LDHAHZTc+Yo+epnKhEYP9EHJxHJaBc0DNqzkAueF+cnNnWSebCIKTQ==}
 
-  '@ui-sdk/react@0.1.0-beta.13':
-    resolution: {integrity: sha512-Gz85tAcPJHwnv90WMIAtED3fDamqVD3F3FF3uKsA/TsL+KbaeHSgX1gGdIpNcnzkmDO8YZk9aZBKgCFgpaCcHA==}
+  '@ui-sdk/react@0.1.0-beta.24':
+    resolution: {integrity: sha512-6vYEgrOlZV+pj9JD4+f2WSAgLlq1ILoX6COdzfB0dawks/mnlcOUWGRVlWJd2mFVYkf5YMfMA841D6rrrCPHcA==}
     peerDependencies:
       '@types/react': '>=19.2.10'
-      '@ui-sdk/core': ^0.1.0-beta.13
+      '@ui-sdk/core': ^0.1.0-beta.24
       react: '>=19'
       react-dom: '>=19'
     peerDependenciesMeta:
@@ -8436,14 +8436,14 @@ snapshots:
       '@types/react': 19.3.0
       react: 19.3.1
 
-  '@mechane-ai/elements@0.120.0(@shikijs/themes@4.6.0)(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)':
+  '@mechane-ai/elements@0.130.0(@shikijs/themes@4.6.0)(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)':
     dependencies:
       '@pierre/diffs': 1.6.4(@shikijs/themes@4.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@pierre/highlights': 0.4.0
       '@stylexjs/stylex': 0.19.1
       '@tanstack/react-table': 9.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@ui-sdk/core': 0.1.0-beta.13
-      '@ui-sdk/react': 0.1.0-beta.13(@types/react@19.3.0)(@ui-sdk/core@0.1.0-beta.13)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@ui-sdk/core': 0.1.0-beta.24
+      '@ui-sdk/react': 0.1.0-beta.24(@types/react@19.3.0)(@ui-sdk/core@0.1.0-beta.24)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react: 1.66.0(@types/react@19.3.0)(react@19.3.1)
       oxc-parser: 0.156.0
       react: 19.3.1
@@ -8456,14 +8456,14 @@ snapshots:
       - '@shikijs/themes'
       - supports-color
 
-  '@mechane-ai/elements@0.120.0(@shikijs/themes@4.6.0)(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@7.2.0)':
+  '@mechane-ai/elements@0.130.0(@shikijs/themes@4.6.0)(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@7.2.0)':
     dependencies:
       '@pierre/diffs': 1.6.4(@shikijs/themes@4.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@pierre/highlights': 0.4.0
       '@stylexjs/stylex': 0.19.1
       '@tanstack/react-table': 9.3.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@ui-sdk/core': 0.1.0-beta.13
-      '@ui-sdk/react': 0.1.0-beta.13(@types/react@19.3.0)(@ui-sdk/core@0.1.0-beta.13)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@ui-sdk/core': 0.1.0-beta.24
+      '@ui-sdk/react': 0.1.0-beta.24(@types/react@19.3.0)(@ui-sdk/core@0.1.0-beta.24)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       lucide-react: 1.66.0(@types/react@19.3.0)(react@19.3.1)
       oxc-parser: 0.156.0
       react: 19.3.1
@@ -10138,11 +10138,11 @@ snapshots:
   '@typescript/typescript-win32-x64@7.0.2':
     optional: true
 
-  '@ui-sdk/core@0.1.0-beta.13': {}
+  '@ui-sdk/core@0.1.0-beta.24': {}
 
-  '@ui-sdk/react@0.1.0-beta.13(@types/react@19.3.0)(@ui-sdk/core@0.1.0-beta.13)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@ui-sdk/react@0.1.0-beta.24(@types/react@19.3.0)(@ui-sdk/core@0.1.0-beta.24)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@ui-sdk/core': 0.1.0-beta.13
+      '@ui-sdk/core': 0.1.0-beta.24
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
     optionalDependencies:
