@@ -7,9 +7,11 @@
   },
   "dependencies": {
     "@mechane/authority-store": "workspace:*",
+    "@mechane/deployment": "workspace:*",
     "@mechane/protocol": "workspace:*",
     "@mechane/records": "workspace:*",
     "@mechane/sandbox-provider": "workspace:*",
+    "@mechane/sandbox-wire": "workspace:*",
     "effect": "4.0.7",
     "fflate": "0.8.3",
     "yaml": "2.9.1"

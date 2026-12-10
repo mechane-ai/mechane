@@ -196,7 +196,17 @@ export {
   ManagedWorkerClaim,
   type ManagedWorkerClaimWire,
   ManagedWorkerSession,
+  ManagedWorkerStart,
 } from './managed-work.ts';
+export {
+  deriveRuntimeImage,
+  extractImageDigest,
+  ImageDigest,
+  ImageDigestVariable,
+  ManagedRuntimeSpec,
+  type ManagedRuntimeSpecWire,
+  RuntimeDigestVariable,
+} from './managed-runtime.ts';
 
 export { ManagedGitIdentity, managedGitIdentityPath } from './managed-git.ts';
 export { readGitOperation } from './managed-git-route.ts';

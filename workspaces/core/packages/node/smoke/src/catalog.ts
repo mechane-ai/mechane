@@ -30,6 +30,7 @@ import { attachedMemoryGuidesProvider } from './managed-agents/attached-memory-g
 import { coordinatorReceivesChildReport } from './managed-agents/coordinator-receives-child-report.ts';
 import { coordinatorRevisitsSelf } from './managed-agents/coordinator-revisits-self.ts';
 import { gitResourceCredentialsStayPrivate } from './managed-agents/git-resource-credentials-stay-private.ts';
+import { immutableRuntimeEnvironments } from './managed-agents/immutable-runtime-environments.ts';
 import { largeEventReplays } from './managed-agents/large-event-replays.ts';
 import { managedAgentLifecycle } from './managed-agents/managed-agent-lifecycle.ts';
 import { managedDeploymentsScheduleAndRun } from './managed-agents/managed-deployments.ts';
@@ -227,6 +228,14 @@ export const CATALOG = [
     regression:
       'mounted files fail to materialize in containers or /workspace/outputs escapes, duplicates, or fails export',
     run: installedWorkerMountsAndExportsFiles,
+  },
+  {
+    family: 'compute',
+    guarantee:
+      'immutable installed environments freeze validated runtime configuration and boot sessions with distinct pinned tool versions and digests',
+    regression:
+      'immutable environments allow config mutation, bypass egress ceilings or image attestation, issue external worker keys, or mix pinned runtime tools across sessions',
+    run: immutableRuntimeEnvironments,
   },
   {
     family: 'context',

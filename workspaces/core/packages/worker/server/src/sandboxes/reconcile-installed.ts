@@ -2,7 +2,8 @@ import type { ControlStore, InstalledSession } from '@mechane/control-store';
 import type { RuntimeConfiguration } from '@mechane/runtime';
 import { releaseManagedSandboxWorker, startManagedSandboxWorker, touchManagedSandboxWorker } from '@mechane/runtime';
 import type { PluggableSandboxProvider } from '@mechane/sandbox-provider';
-import { Duration } from 'effect';
+import { deriveRuntimeImage } from '@mechane/sandbox-wire';
+import { Duration, Option } from 'effect';
 import { awaitInstalledProgress } from './await-installed-progress.ts';
 import { resolveSandboxBackend } from './provider-dispatch.ts';
 
@@ -136,6 +137,11 @@ export async function resumeInstalledStartup(
 
   if (backend.kind === 'adapter') {
     const existing = await store.managed.worker.allocations.status(scope);
+    const derivedImage = deriveRuntimeImage({
+      installationImage: Option.some(configuration.sandbox.image),
+      runtime: Option.fromNullishOr(grant.runtimeSpec),
+    });
+    const image = Option.getOrElse(derivedImage, () => configuration.sandbox.image);
 
     const handle = await backend.adapter.startOrResume({
       workspaceId,
@@ -145,7 +151,7 @@ export async function resumeInstalledStartup(
       workId: grant.workId,
       workSecret: grant.workSecret,
       apiOrigin,
-      image: configuration.sandbox.image,
+      image,
       existingSandboxId: existing?.providerSandboxId ?? null,
       snapshotId: existing?.snapshotId ?? null,
     });
@@ -162,18 +168,22 @@ export async function resumeInstalledStartup(
     return false;
   }
 
-  const isLost = await startManagedSandboxWorker({
+  const startRequest: Parameters<typeof startManagedSandboxWorker>[0] = {
     workspaceId,
     environmentId,
     sessionId,
     generation,
-    ...grant,
+    workId: grant.workId,
+    workSecret: grant.workSecret,
     apiOrigin,
+    sandbox: configuration.sandbox,
     ...(configuration.sandbox.workerIdleMs !== null && {
       maxIdle: Duration.millis(configuration.sandbox.workerIdleMs),
     }),
-    sandbox: configuration.sandbox,
-  });
+    ...(grant.runtimeSpec !== null && { runtime: grant.runtimeSpec }),
+  };
+
+  const isLost = await startManagedSandboxWorker(startRequest);
 
   return isLost && (await expireLostInstalledAllocation({ store, configuration }, scope));
 }

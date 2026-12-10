@@ -56,6 +56,8 @@ export const GUEST_VARIABLES = {
   isBrowserSandboxDisabled: 'MECHANE_GUEST_BROWSER_SANDBOX_DISABLED',
   browserCertificateFile: 'MECHANE_GUEST_BROWSER_CERTIFICATE',
   trustedCertificatesPem: 'MECHANE_GUEST_TRUSTED_CERTIFICATES_PEM',
+  runtimeDigest: 'MECHANE_RUNTIME_DIGEST',
+  imageDigest: 'MECHANE_IMAGE_DIGEST',
 } as const;
 
 /**

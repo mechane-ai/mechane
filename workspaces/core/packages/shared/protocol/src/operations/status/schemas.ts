@@ -1,4 +1,4 @@
-import { wireStruct } from '@mechane/records';
+import { SHA256_DIGEST_PATTERN, wireStruct } from '@mechane/records';
 import { Release, Revision } from '@mechane/releases';
 import { Schema } from 'effect';
 import { SERVICE } from './constants.ts';
@@ -8,9 +8,16 @@ export const Health = Schema.Struct({ service: Schema.Literal(SERVICE), release:
 
 export type Health = typeof Health.Type;
 
-/** Readiness confirms the running release and the applied product database schema. */
+const GuestImageDigest = Schema.String.check(Schema.isPattern(SHA256_DIGEST_PATTERN));
+
+/** Readiness confirms the running release, applied database schema, and optional container guest digest. */
 export const Readiness = wireStruct({
-  fields: { release: Release, runtimeRevision: Revision, storageRevision: Schema.Int },
+  fields: {
+    release: Release,
+    runtimeRevision: Revision,
+    storageRevision: Schema.Int,
+    guestImageDigest: Schema.optionalKey(GuestImageDigest),
+  },
 });
 
 export type Readiness = typeof Readiness.Type;

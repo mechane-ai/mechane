@@ -58,6 +58,7 @@ export async function authenticateManagedResourceWorker({ store, request, isTool
     workspaceId: caller.workspaceId,
     sessionId: caller.sessionId,
     environmentId: caller.environmentId,
+    isInstalled: caller.isInstalled,
     workId: caller.workId,
     leaseId: caller.leaseId,
     scope,

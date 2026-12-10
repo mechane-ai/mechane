@@ -60,7 +60,7 @@ async function openSessionObject({
     isArchived: descriptor.isArchived,
   });
 
-  if (!descriptor.isArchived) {
+  if (!descriptor.isArchived && descriptor.isInstalled) {
     wakeInstalledSession({ workspaceId: descriptor.workspaceId, environmentId: descriptor.environmentId, sessionId });
   }
 }
@@ -116,7 +116,7 @@ export async function bindSessionRuntime(
     await openSessionObject({ runtime: raw, sessionId, descriptor: pending, wakeInstalledSession });
     await catalog.confirmOpen(target);
 
-    return { runtime: raw, environmentId: binding.environmentId };
+    return { runtime: raw, environmentId: binding.environmentId, isInstalled: binding.isInstalled };
   }
 
   const runtime = withLazyRecovery(raw, async () => {
@@ -125,7 +125,7 @@ export async function bindSessionRuntime(
     await openSessionObject({ runtime: raw, sessionId, descriptor, wakeInstalledSession });
   });
 
-  return { runtime, environmentId: binding.environmentId };
+  return { runtime, environmentId: binding.environmentId, isInstalled: binding.isInstalled };
 }
 
 export async function getSessionRuntime(input: SessionAccess, sessionId: string) {

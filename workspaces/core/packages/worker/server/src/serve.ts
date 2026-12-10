@@ -62,12 +62,16 @@ export function createServer({
     configuration,
     authentication,
     health: () => ({ service: SERVICE, release: RELEASE }),
-    readiness: async () =>
-      Schema.encodeSync(Readiness)({
-        release: RELEASE,
-        runtimeRevision,
-        storageRevision: await store.schemaRevision(),
-      }),
+    readiness: async () => {
+      const storageRevision = await store.schemaRevision();
+      const guestImageDigest = configuration.sandbox.guestImageDigest;
+
+      if (guestImageDigest !== null) {
+        return Schema.encodeSync(Readiness)({ release: RELEASE, runtimeRevision, storageRevision, guestImageDigest });
+      }
+
+      return Schema.encodeSync(Readiness)({ release: RELEASE, runtimeRevision, storageRevision });
+    },
   });
 
   const git = createManagedGitHandler({ store, configuration });

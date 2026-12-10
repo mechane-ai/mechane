@@ -4,11 +4,27 @@ import { HttpHeader, HttpMethod, HttpStatusCode } from '@mechane/records';
 import { managedPageQuery } from './page-query.ts';
 import type { ManagedRequest } from './types.ts';
 
+type EnvironmentKeyStore = Pick<ControlStore['managed']['worker']['environments'], 'issueKey' | 'revokeKey'>;
+type EnvironmentOperationStore = Pick<
+  ControlStore['managed']['worker']['environments'],
+  'create' | 'list' | 'get' | 'update' | 'archive' | 'remove'
+>;
+
 type KeyRequest = {
   readonly request: Request;
-  readonly store: ControlStore;
+  readonly store: { readonly managed: { readonly worker: { readonly environments: EnvironmentKeyStore } } };
   readonly peerAddress: string | null;
   readonly authenticate: (request: Request, peerAddress: string | null) => Promise<ManagedScope>;
+};
+
+type EnvironmentOperationInput = Pick<ManagedRequest, 'operation' | 'params' | 'query' | 'body' | 'scope'> & {
+  readonly configuration: {
+    readonly sandbox: Pick<
+      ManagedRequest['configuration']['sandbox'],
+      'guestImageDigest' | 'additionalTools' | 'webAccess' | 'additionalHosts'
+    >;
+  };
+  readonly store: { readonly managed: { readonly worker: { readonly environments: EnvironmentOperationStore } } };
 };
 
 const KeyPath = /^\/internal\/managed\/environments\/([^/]+)\/keys(?:\/([^/]+))?$/u;
@@ -45,11 +61,26 @@ export async function handleManagedEnvironmentKeys({ request, store, peerAddress
   throw new ManagedStoreError(HttpStatusCode.NotFound, 'Environment key operation not found.');
 }
 
-export async function handleEnvironmentOperation({ operation, params, query, body, scope, store }: ManagedRequest) {
+export async function handleEnvironmentOperation({
+  operation,
+  params,
+  query,
+  body,
+  scope,
+  store,
+  configuration,
+}: EnvironmentOperationInput) {
   const environments = store.managed.worker.environments;
 
   if (operation === 'beta_create_environment_v1_environments_post') {
-    return await environments.create({ scope, body });
+    const installationDefaults = {
+      guestImageDigest: configuration.sandbox.guestImageDigest,
+      additionalTools: configuration.sandbox.additionalTools,
+      webAccess: configuration.sandbox.webAccess,
+      additionalHosts: configuration.sandbox.additionalHosts,
+    };
+
+    return await environments.create({ scope, body, installationDefaults });
   }
 
   if (operation === 'beta_list_environments_v1_environments_get') {

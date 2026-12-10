@@ -3,9 +3,11 @@ import {
   MANAGED_WORK_DURABILITY_HEADER,
   MANAGED_WORK_DURABILITY_VERSION,
   ManagedGuestReplacement,
+  ManagedRuntimeSpec,
   ManagedSandboxWorkAction,
   ManagedWorkerAllocation,
   ManagedWorkerClaim,
+  ManagedWorkerStart,
 } from '@mechane/sandbox-wire';
 import { Schema } from 'effect';
 import { boundManagedSandbox, InstalledSession } from './managed-sandbox.ts';
@@ -23,7 +25,7 @@ const Action = Schema.Union([
   }),
   Schema.Struct({
     ...AllocationFields,
-    ...ManagedWorkerClaim.fields,
+    ...ManagedWorkerStart.fields,
     action: Schema.Literal(ManagedSandboxWorkAction.Start),
   }),
   Schema.Struct({
@@ -55,9 +57,16 @@ export async function serveManagedWork({ request, environment }: LaunchInput): P
   switch (command.action) {
     case ManagedSandboxWorkAction.Start: {
       const claim = Schema.encodeSync(ManagedWorkerClaim)(command);
-
       const version = request.headers.get(MANAGED_WORK_DURABILITY_HEADER);
       const isToolDurabilityEnforced = version === MANAGED_WORK_DURABILITY_VERSION;
+
+      if (command.runtime !== undefined) {
+        const runtime = Schema.encodeSync(ManagedRuntimeSpec)(command.runtime);
+
+        return new Response(null, {
+          status: await stub.managedStart({ generation, claim, isToolDurabilityEnforced, runtime }),
+        });
+      }
 
       return new Response(null, { status: await stub.managedStart({ generation, claim, isToolDurabilityEnforced }) });
     }

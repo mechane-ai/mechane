@@ -1,5 +1,5 @@
 import type { SlotNamespace } from '@mechane/agent-slot';
-import { isInstalledEnvironment, openControlStore } from '@mechane/control-store';
+import { openControlStore } from '@mechane/control-store';
 import type { ControlStore, InstalledSession } from '@mechane/control-store';
 import type { RuntimeConfiguration } from '@mechane/runtime';
 import { Redacted } from 'effect';
@@ -61,24 +61,28 @@ function scheduleDelivery({ execution, work, ...target }: SessionDelivery): void
 
 export function installedSessionWake({ configuration, sessions, execution }: WakeInput) {
   return (session: InstalledSession): void => {
-    if (isInstalledEnvironment(session)) {
-      const work = runWithServerStore(configuration, async (store) => {
-        const context = { store, configuration, sessions };
-        const { hasReleasedCapacity } = await dispatchInstalledSession({ ...context, ...session });
+    const work = runWithServerStore(configuration, async (store) => {
+      const isInstalled = await store.managed.worker.environments.isInstalled(session);
 
-        if (hasReleasedCapacity) {
-          await dispatchPending(context);
-        }
-      });
+      if (!isInstalled) {
+        return;
+      }
 
-      scheduleDelivery({
-        execution,
-        workspaceId: session.workspaceId,
-        sessionId: session.sessionId,
-        operation: 'dispatch',
-        work,
-      });
-    }
+      const context = { store, configuration, sessions };
+      const { hasReleasedCapacity } = await dispatchInstalledSession({ ...context, ...session });
+
+      if (hasReleasedCapacity) {
+        await dispatchPending(context);
+      }
+    });
+
+    scheduleDelivery({
+      execution,
+      workspaceId: session.workspaceId,
+      sessionId: session.sessionId,
+      operation: 'dispatch',
+      work,
+    });
   };
 }
 

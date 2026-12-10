@@ -1,13 +1,18 @@
 import { RecordId, RecordText, Sequence } from '@mechane/records';
+import { ManagedRuntimeSpec } from '@mechane/sandbox-wire';
 import { decodeOne } from '@mechane/store';
 import type { RecordsInput } from '@mechane/store';
-import { Schema } from 'effect';
+import { Option, Schema } from 'effect';
 import { WorkspaceCheckpoint, WorkspaceRecovery, WorkspaceRestoration, WorkspaceSnapshot } from './schemas.ts';
+
+const RuntimeSpecJson = Schema.fromJsonString(ManagedRuntimeSpec);
 
 /** The selected provider and all durable workspace transfer and recovery state. */
 const StoredWorkspaceState = Schema.Struct({
   /** Absent until the sandbox first chooses its provider. */
   provider: Schema.OptionFromNullOr(RecordText),
+  /** Absent for mutable default workspaces; write-once for immutable installed runtimes. */
+  runtimeSpec: Schema.OptionFromNullOr(RuntimeSpecJson),
   activitySequence: Sequence,
   lastActivityAt: Schema.OptionFromNullOr(Schema.DateTimeUtcFromMillis),
   automaticAt: Schema.OptionFromNullOr(Schema.DateTimeUtcFromMillis),
@@ -27,10 +32,12 @@ const StoredWorkspaceState = Schema.Struct({
 type WorkspaceState = typeof StoredWorkspaceState.Type;
 
 type BindProviderInput = { readonly provider: string };
+type BindRuntimeSpecInput = { readonly runtimeSpec: Option.Option<ManagedRuntimeSpec> };
 
 type WorkspaceBindings = {
   readonly workspace: () => WorkspaceState;
   readonly bindProvider: (input: BindProviderInput) => void;
+  readonly bindRuntimeSpec: (input: BindRuntimeSpecInput) => boolean;
   readonly replaceProvider: (input: BindProviderInput) => void;
   readonly clearWorkspace: () => void;
 };
@@ -39,7 +46,7 @@ type WorkspaceBindings = {
 export function workspaceBindings({ sql }: RecordsInput): WorkspaceBindings {
   const workspace: WorkspaceBindings['workspace'] = () => {
     const cursor = sql.exec(
-      "SELECT provider, activity_sequence AS activitySequence, last_activity_at_ms AS lastActivityAt, automatic_at_ms AS automaticAt, checkpoint_error AS checkpointError, head, file_checkpoint AS checkpoint, restoration, recovery, (SELECT generation FROM workspace_retirements WHERE generation IS NOT json_extract(sandbox_workspace.head, '$.archive.baseline.generation') AND generation IS NOT json_extract(sandbox_workspace.recovery, '$.generation') AND generation NOT IN (SELECT json_extract(record, '$.recovery.generation') FROM workspace_restores WHERE json_extract(record, '$.shouldRetainArtifacts') = 1) ORDER BY rowid LIMIT 1) AS retired FROM sandbox_workspace WHERE slot = 1",
+      "SELECT provider, runtime_spec AS runtimeSpec, activity_sequence AS activitySequence, last_activity_at_ms AS lastActivityAt, automatic_at_ms AS automaticAt, checkpoint_error AS checkpointError, head, file_checkpoint AS checkpoint, restoration, recovery, (SELECT generation FROM workspace_retirements WHERE generation IS NOT json_extract(sandbox_workspace.head, '$.archive.baseline.generation') AND generation IS NOT json_extract(sandbox_workspace.recovery, '$.generation') AND generation NOT IN (SELECT json_extract(record, '$.recovery.generation') FROM workspace_restores WHERE json_extract(record, '$.shouldRetainArtifacts') = 1) ORDER BY rowid LIMIT 1) AS retired FROM sandbox_workspace WHERE slot = 1",
     );
 
     return decodeOne({ cursor, schema: StoredWorkspaceState });
@@ -47,6 +54,37 @@ export function workspaceBindings({ sql }: RecordsInput): WorkspaceBindings {
 
   const bindProvider: WorkspaceBindings['bindProvider'] = ({ provider }) => {
     sql.exec('UPDATE sandbox_workspace SET provider = ? WHERE slot = 1 AND provider IS NULL', provider);
+  };
+
+  const bindRuntimeSpec: WorkspaceBindings['bindRuntimeSpec'] = ({ runtimeSpec }) => {
+    const existing = workspace().runtimeSpec;
+
+    if (Option.isSome(existing)) {
+      if (Option.isNone(runtimeSpec)) {
+        return false;
+      }
+
+      const encode = Schema.encodeSync(RuntimeSpecJson);
+
+      return encode(existing.value) === encode(runtimeSpec.value);
+    }
+
+    if (Option.isNone(runtimeSpec)) {
+      return true;
+    }
+
+    const machines = sql.exec('SELECT count(*) AS count FROM machines');
+    const machineCount = decodeOne({ cursor: machines, schema: Schema.Struct({ count: Schema.Int }) }).count;
+
+    if (machineCount > 0) {
+      return false;
+    }
+
+    const encoded = Schema.encodeSync(RuntimeSpecJson)(runtimeSpec.value);
+
+    sql.exec('UPDATE sandbox_workspace SET runtime_spec = ? WHERE slot = 1 AND runtime_spec IS NULL', encoded);
+
+    return true;
   };
 
   const replaceProvider: WorkspaceBindings['replaceProvider'] = ({ provider }) => {
@@ -62,5 +100,5 @@ export function workspaceBindings({ sql }: RecordsInput): WorkspaceBindings {
     );
   };
 
-  return { workspace, bindProvider, replaceProvider, clearWorkspace };
+  return { workspace, bindProvider, bindRuntimeSpec, replaceProvider, clearWorkspace };
 }

@@ -1,7 +1,6 @@
 import { countHeldSandboxes, createWorkspaceRecords, managedId } from '@mechane/authority-store';
 import type { StoreContext } from '@mechane/authority-store';
 import { reserveInstalledAllocation } from './installed-allocations.ts';
-import { isInstalledEnvironment } from './installed-session.ts';
 import { installedWorkCredential } from './installed-work-credential.ts';
 import type { InstalledSigning } from './installed-work-credential.ts';
 import type { WorkEnvironment } from './work-records.ts';
@@ -12,11 +11,16 @@ type InstalledClaim = WorkEnvironment &
 const STARTUP_TTL_SECONDS = 300;
 
 export async function claimInstalledWork(context: StoreContext, input: InstalledClaim) {
-  if (!isInstalledEnvironment(input)) {
-    return null;
-  }
-
   return await context.atomic(async (transaction) => {
+    const target = await transaction.client.query<{ readonly is_installed: boolean }>(
+      'SELECT is_installed FROM mechane.managed_environments WHERE workspace_id=$1 AND id=$2',
+      [input.workspaceId, input.environmentId],
+    );
+
+    if (target.rows[0]?.is_installed !== true) {
+      return null;
+    }
+
     await transaction.client.query("SELECT pg_advisory_xact_lock(hashtext('mechane-machine-capacity'))");
 
     const policy = await createWorkspaceRecords(transaction).getRuntimePolicy(input);

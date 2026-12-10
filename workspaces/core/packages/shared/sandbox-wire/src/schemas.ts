@@ -24,6 +24,7 @@ import {
   ExecutionEnvironmentRequired,
   OptionalExecutionEnvironment,
 } from './execution-environment.ts';
+import { ImageDigestVariable, RuntimeDigestVariable } from './managed-runtime.ts';
 import { SandboxToolsVariable } from './tools/schemas.ts';
 
 /** Stable command identity survives workflow retries and never becomes a filesystem path. */
@@ -174,6 +175,8 @@ export const GuestStart = renamedWireStruct({
     isBrowserSandboxDisabled: BrowserSandboxDisabledVariable,
     browserCertificateFile: BrowserCertificateVariable,
     trustedCertificatesPem: TrustedCertificatesVariable,
+    runtimeDigest: RuntimeDigestVariable,
+    imageDigest: ImageDigestVariable,
   },
   renames: {
     machineId: GUEST_VARIABLES.machineId,
@@ -182,6 +185,8 @@ export const GuestStart = renamedWireStruct({
     isBrowserSandboxDisabled: GUEST_VARIABLES.isBrowserSandboxDisabled,
     browserCertificateFile: GUEST_VARIABLES.browserCertificateFile,
     trustedCertificatesPem: GUEST_VARIABLES.trustedCertificatesPem,
+    runtimeDigest: GUEST_VARIABLES.runtimeDigest,
+    imageDigest: GUEST_VARIABLES.imageDigest,
   },
 });
 

@@ -1,5 +1,7 @@
 import type { StoreContext } from '@mechane/authority-store';
 import type { PluggableSandboxProvider } from '@mechane/sandbox-provider';
+import type { ManagedRuntimeSpec } from '@mechane/sandbox-wire';
+import { decodeManagedRuntimeSpec } from './environment-runtime.ts';
 import type { InstalledAllocation, InstalledSession } from './installed-session.ts';
 import { installedWorkCredential } from './installed-work-credential.ts';
 import type { InstalledSigning } from './installed-work-credential.ts';
@@ -20,7 +22,13 @@ type AllocationState = ProviderState & {
 
 type Generation = { readonly generation: number };
 type AllocationCheck = InstalledAllocation & ProviderState & { readonly action: 'start' | 'touch' | 'release' };
-type StartingWork = { readonly workId: string; readonly leaseId: string; readonly tokenHash: string };
+type StartingWork = {
+  readonly workId: string;
+  readonly leaseId: string;
+  readonly tokenHash: string;
+  readonly runtimeSpec: unknown;
+  readonly runtimeDigest: string | null;
+};
 type ReleaseTarget = InstalledSession & { readonly generation?: number };
 type CheckBatch = { readonly maxRows: number; readonly release?: ReleaseTarget };
 
@@ -142,9 +150,11 @@ export function createInstalledAllocationStore(context: StoreContext) {
     },
     async resumeStartup(input: InstalledAllocation & InstalledSigning) {
       const result = await context.client.query<StartingWork>(
-        `SELECT w.id AS "workId",w.lease_id AS "leaseId",w.token_hash AS "tokenHash"
+        `SELECT w.id AS "workId",w.lease_id AS "leaseId",w.token_hash AS "tokenHash",
+                e.runtime_spec AS "runtimeSpec",e.runtime_digest AS "runtimeDigest"
          FROM mechane.managed_installed_allocations a JOIN mechane.managed_work w
            ON a.work_id=w.id AND a.lease_id=w.lease_id
+         JOIN mechane.managed_environments e ON e.workspace_id=a.workspace_id AND e.id=a.environment_id
          JOIN mechane.managed_sessions s ON s.workspace_id=a.workspace_id AND s.id=a.session_id
            AND s.environment_id=a.environment_id AND s.status<>'terminated' AND s.archived_at IS NULL
          WHERE a.workspace_id=$1 AND a.environment_id=$2 AND a.session_id=$3 AND a.generation=$4
@@ -165,7 +175,13 @@ export function createInstalledAllocationStore(context: StoreContext) {
         return null;
       }
 
-      return { workId: row.workId, workSecret: credential.secret };
+      let runtimeSpec: ManagedRuntimeSpec | null = null;
+
+      if (row.runtimeSpec !== null && row.runtimeDigest !== null) {
+        runtimeSpec = decodeManagedRuntimeSpec({ spec: row.runtimeSpec, digest: row.runtimeDigest });
+      }
+
+      return { workId: row.workId, workSecret: credential.secret, runtimeSpec };
     },
     async expireLost(input: InstalledAllocation): Promise<void> {
       await context.client.query(

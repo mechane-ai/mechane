@@ -9,6 +9,7 @@ import {
   SHA256_PATTERN,
 } from '@mechane/records';
 import { Duration, Schema } from 'effect';
+import { ManagedRuntimeSpec } from './managed-runtime.ts';
 import { SANDBOX_SERVICE_PREFIX } from './service.ts';
 
 export const MANAGED_WORK_PATH = [SANDBOX_SERVICE_PREFIX, 'managed-work'].join('/');
@@ -76,3 +77,10 @@ export const ManagedWorkerClaim = Schema.Struct({
 
 export type ManagedWorkerClaim = typeof ManagedWorkerClaim.Type;
 export type ManagedWorkerClaimWire = typeof ManagedWorkerClaim.Encoded;
+
+export const ManagedWorkerStart = Schema.Struct({
+  ...ManagedWorkerClaim.fields,
+  runtime: Schema.optionalKey(ManagedRuntimeSpec),
+});
+
+export type ManagedWorkerStart = typeof ManagedWorkerStart.Type;

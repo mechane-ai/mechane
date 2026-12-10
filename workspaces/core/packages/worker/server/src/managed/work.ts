@@ -272,7 +272,11 @@ export async function handleManagedWorkOperation(input: WorkRequest): Promise<Wo
       }
 
       if (stopped.state === 'stopped') {
-        input.wakeInstalledSession({ workspaceId: target.workspaceId, environmentId, sessionId: stopped.data.id });
+        const isInstalled = await worker.environments.isInstalled({ workspaceId: target.workspaceId, environmentId });
+
+        if (isInstalled) {
+          input.wakeInstalledSession({ workspaceId: target.workspaceId, environmentId, sessionId: stopped.data.id });
+        }
       }
 
       return { workspaceId: target.workspaceId, value: stopped };

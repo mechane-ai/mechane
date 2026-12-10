@@ -2511,7 +2511,94 @@
       "type": "object"
     },
     "BetaSelfHostedConfigParams": {
-      "properties": { "type": { "type": "string", "const": "self_hosted" } },
+      "properties": {
+        "type": { "type": "string", "const": "self_hosted" },
+        "runtime": {
+          "anyOf": [
+            {
+              "type": "object",
+              "additionalProperties": false,
+              "required": ["mode"],
+              "properties": {
+                "mode": { "type": "string", "const": "installed" },
+                "image_digest": { "anyOf": [{ "type": "string", "minLength": 1 }, { "type": "null" }] },
+                "additional_tools": {
+                  "anyOf": [
+                    {
+                      "type": "array",
+                      "items": {
+                        "type": "object",
+                        "additionalProperties": false,
+                        "required": ["name", "version", "version_output", "targets"],
+                        "properties": {
+                          "name": { "type": "string", "minLength": 1 },
+                          "version": { "type": "string", "minLength": 1 },
+                          "version_output": { "type": "string", "minLength": 1 },
+                          "targets": {
+                            "type": "object",
+                            "additionalProperties": false,
+                            "properties": {
+                              "linux-x64": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": ["url", "sha256", "executable"],
+                                "properties": {
+                                  "url": { "type": "string", "minLength": 1 },
+                                  "sha256": { "type": "string", "minLength": 1 },
+                                  "executable": { "type": "string", "minLength": 1 }
+                                }
+                              },
+                              "linux-arm64": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": ["url", "sha256", "executable"],
+                                "properties": {
+                                  "url": { "type": "string", "minLength": 1 },
+                                  "sha256": { "type": "string", "minLength": 1 },
+                                  "executable": { "type": "string", "minLength": 1 }
+                                }
+                              },
+                              "darwin-arm64": {
+                                "type": "object",
+                                "additionalProperties": false,
+                                "required": ["url", "sha256", "executable"],
+                                "properties": {
+                                  "url": { "type": "string", "minLength": 1 },
+                                  "sha256": { "type": "string", "minLength": 1 },
+                                  "executable": { "type": "string", "minLength": 1 }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    { "type": "null" }
+                  ]
+                },
+                "networking": {
+                  "anyOf": [
+                    {
+                      "type": "object",
+                      "additionalProperties": false,
+                      "properties": {
+                        "web_access": {
+                          "anyOf": [{ "type": "string", "enum": ["packages", "public"] }, { "type": "null" }]
+                        },
+                        "additional_hosts": {
+                          "anyOf": [{ "type": "array", "items": { "type": "string" } }, { "type": "null" }]
+                        }
+                      }
+                    },
+                    { "type": "null" }
+                  ]
+                }
+              }
+            },
+            { "type": "null" }
+          ]
+        }
+      },
       "additionalProperties": false,
       "type": "object",
       "required": ["type"]

@@ -6,6 +6,7 @@ type LossLookup = WorkEnvironment & { readonly sessionId?: string; readonly maxR
 type LostLease = WorkEnvironment & {
   readonly sessionId: string;
   readonly agentId: string;
+  readonly isInstalled: boolean;
   readonly workId: string;
   readonly leaseId: string;
 };
@@ -15,8 +16,10 @@ export function createWorkLossStore(context: StoreContext) {
     async pending(input: LossLookup) {
       const result = await context.client.query<LostLease>(
         `SELECT w.id AS "workId",w.workspace_id AS "workspaceId",w.environment_id AS "environmentId",
-             w.session_id AS "sessionId",s.agent_id AS "agentId",w.lease_id AS "leaseId"
-         FROM mechane.managed_work w JOIN mechane.managed_sessions s ON s.id=w.session_id AND s.workspace_id=w.workspace_id
+             w.session_id AS "sessionId",s.agent_id AS "agentId",e.is_installed AS "isInstalled",w.lease_id AS "leaseId"
+         FROM mechane.managed_work w
+         JOIN mechane.managed_sessions s ON s.id=w.session_id AND s.workspace_id=w.workspace_id
+         JOIN mechane.managed_environments e ON (e.workspace_id,e.id)=(w.workspace_id,w.environment_id)
          WHERE w.workspace_id=$1 AND w.environment_id=$2 AND ($3::text IS NULL OR w.session_id=$3)
            AND w.effects_exposed AND w.lease_id IS NOT NULL AND (w.stopped_at IS NOT NULL OR w.lease_until<=clock_timestamp())
            AND NOT EXISTS (

@@ -9,13 +9,19 @@ export { deploymentMigrationSql } from './store/managed/deployment-schema.ts';
 export { pluggableSandboxMigrationSql } from './store/managed/evidence-schema.ts';
 export { managedFilesMigrationSql } from './store/managed/file-schema.ts';
 export { openGitTransfer } from './store/managed/git-transfer.ts';
+export { immutableEnvironmentMigrationSql } from './store/managed/immutable-environment-schema.ts';
 export { installedAllocationMigrationSql } from './store/managed/installed-allocations-schema.ts';
 export {
   installedEnvironmentMigrationSql,
   personalEnvironmentMigrationSql,
   sandboxNameMigrationSql,
 } from './store/managed/installed-environment-schema.ts';
-export { isInstalledEnvironment } from './store/managed/installed-session.ts';
+export {
+  computeRuntimeDigest,
+  RequestedEnvironmentRuntime,
+  resolveEnvironmentRuntime,
+} from './store/managed/environment-runtime.ts';
+export type { InstallationRuntimeDefaults } from './store/managed/environment-runtime.ts';
 export type { InstalledSession } from './store/managed/installed-session.ts';
 export { memoryMigrationSql } from './store/managed/memory-schema.ts';
 export { managedOidcMigrationSql } from './store/managed/oidc-schema.ts';

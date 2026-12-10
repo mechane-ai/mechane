@@ -1,9 +1,15 @@
-import { SandboxContainerNetwork } from '@mechane/deployment';
+import { SandboxContainerNetwork, SandboxWebAccess } from '@mechane/deployment';
 import { HttpStatusCode, MachineId, RecordId } from '@mechane/records';
+import type { EgressGatewayProps } from '@mechane/sandbox-egress';
 import type { WorkspaceSnapshot } from '@mechane/sandbox-store';
-import { NativeSnapshotCaptureStatus, NativeSnapshotSelection } from '@mechane/sandbox-wire';
+import {
+  GUEST_VARIABLES,
+  ManagedRuntimeSpec,
+  NativeSnapshotCaptureStatus,
+  NativeSnapshotSelection,
+} from '@mechane/sandbox-wire';
 import { serialCalls } from '@mechane/utilities';
-import { Deferred, Duration, Effect, Option } from 'effect';
+import { Deferred, Duration, Effect, Option, Schema } from 'effect';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { TestContext } from 'node:test';
@@ -11,6 +17,7 @@ import { containerProvider } from '../src/providers/container-provider.ts';
 import type { ContainerProviderInput } from '../src/providers/types.ts';
 import { createManagedMachineController } from '../src/service/managed-machine-controller.ts';
 import type { MachineProvider, MachineStartInput } from '../src/types.ts';
+import { sqliteStore } from './store/sqlite-store.ts';
 
 const machineId = MachineId.make('d0649924-d872-4d32-9ec7-23e663c81cd0');
 const input: Readonly<MachineStartInput> = { machineId, checkpoint: Option.none<WorkspaceSnapshot>() };
@@ -31,6 +38,7 @@ type FixtureInput = {
   readonly captureError?: Error;
   readonly capture?: () => Promise<ContainerSnapshot>;
   readonly shouldFailDiagnosticWrites?: boolean;
+  readonly containerNetwork?: SandboxContainerNetwork;
 };
 
 type ControllerLifecycle = Omit<Parameters<typeof createManagedMachineController>[0], 'storage'>;
@@ -39,6 +47,8 @@ type NativeFixture = {
   readonly openController: (lifecycle: ControllerLifecycle) => ReturnType<typeof createManagedMachineController>;
   readonly provider: MachineProvider;
   readonly snapshotError: Error;
+  readonly startedOptions: ReadonlyArray<ContainerStartupOptions>;
+  readonly gatewayProps: ReadonlyArray<EgressGatewayProps>;
   readonly counts: () => {
     readonly starts: number;
     readonly destroys: number;
@@ -60,6 +70,7 @@ function createNativeFixture({
   captureError,
   capture,
   shouldFailDiagnosticWrites = false,
+  containerNetwork = SandboxContainerNetwork.Direct,
 }: FixtureInput = {}): NativeFixture {
   let running = isRunning;
   let activeLabels = labels;
@@ -72,6 +83,8 @@ function createNativeFixture({
   let stopped = Deferred.makeUnsafe<void>();
   const observations: Array<Promise<unknown>> = [];
   const stored = new Map<string, unknown>();
+  const startedOptions: Array<ContainerStartupOptions> = [];
+  const gatewayProps: Array<EgressGatewayProps> = [];
 
   const container: Container = {
     images: {},
@@ -103,6 +116,7 @@ function createNativeFixture({
     },
     start: (options = {}) => {
       startRequests += 1;
+      startedOptions.push(options);
 
       assert.equal(running, false, 'a live instance cannot start twice');
 
@@ -140,15 +154,9 @@ function createNativeFixture({
     getTcpPort: () => {
       throw new Error('guest identity is unavailable');
     },
-    interceptOutboundHttp: async () => {
-      throw new Error('direct fixture does not intercept HTTP');
-    },
-    interceptOutboundHttps: async () => {
-      throw new Error('direct fixture does not intercept HTTPS');
-    },
-    interceptAllOutboundHttp: async () => {
-      throw new Error('direct fixture does not intercept HTTP');
-    },
+    interceptOutboundHttp: async () => undefined,
+    interceptOutboundHttps: async () => undefined,
+    interceptAllOutboundHttp: async () => undefined,
     snapshotContainer: async () => {
       if (captureError !== undefined) {
         throw captureError;
@@ -201,10 +209,17 @@ function createNativeFixture({
     onStartupExit: () => {
       assert.equal(container.running, false);
     },
-    gateway: () => {
-      throw new Error('direct network needs no gateway');
+    gateway: (props) => {
+      gatewayProps.push(props);
+
+      return {
+        fetch: async () => new Response(null),
+        connect: () => {
+          throw new Error('gateway fixture does not open raw sockets');
+        },
+      };
     },
-    containerNetwork: SandboxContainerNetwork.Direct,
+    containerNetwork,
     additionalTools: [],
     isBrowserSandboxDisabled: true,
     trustedCertificatesPem: Option.none(),
@@ -216,6 +231,8 @@ function createNativeFixture({
     openController: (lifecycle) => createManagedMachineController({ ...lifecycle, storage }),
     provider,
     snapshotError,
+    startedOptions,
+    gatewayProps,
     counts: () => ({ starts, destroys, inspections, snapshotStarts, startRequests }),
     settle: async () => {
       await Promise.all(observations);
@@ -554,3 +571,141 @@ await test('an installed worker retry keeps the first negotiated result transpor
     assert.equal(await afterHandoff.start(retry), HttpStatusCode.Accepted);
   }
 });
+
+const decodeRuntimeSpec = Schema.decodeUnknownSync(ManagedRuntimeSpec);
+
+function runtimeSpecFixture({
+  imageHex,
+  digestHex,
+  toolVersion,
+  webAccess,
+  hosts,
+}: {
+  readonly imageHex: string;
+  readonly digestHex: string;
+  readonly toolVersion: string;
+  readonly webAccess: SandboxWebAccess;
+  readonly hosts: ReadonlyArray<string>;
+}) {
+  return decodeRuntimeSpec({
+    mode: 'installed',
+    image_digest: `sha256:${imageHex.repeat(DIGEST_CHARACTERS)}`,
+    additional_tools: [
+      {
+        name: 'pincheck',
+        version: toolVersion,
+        version_output: `pincheck ${toolVersion}`,
+        targets: {
+          'linux-x64': {
+            url: `https://tools.example.invalid/pincheck-${toolVersion}.tar.xz`,
+            sha256: imageHex.repeat(DIGEST_CHARACTERS),
+            executable: 'pincheck',
+          },
+        },
+      },
+    ],
+    networking: { web_access: webAccess, additional_hosts: hosts },
+    digest: `sha256:${digestHex.repeat(DIGEST_CHARACTERS)}`,
+  });
+}
+
+await test(
+  'concurrent sessions with distinct runtime_spec boot distinct images, tools, egress props, and snapshot cache keys',
+  { timeout: 5000 },
+  async () => {
+    const runtimeA = runtimeSpecFixture({
+      imageHex: '1',
+      digestHex: 'c',
+      toolVersion: '1.0.0',
+      webAccess: SandboxWebAccess.Packages,
+      hosts: ['alpha.example.org'],
+    });
+
+    const runtimeB = runtimeSpecFixture({
+      imageHex: '2',
+      digestHex: 'd',
+      toolVersion: '2.0.0',
+      webAccess: SandboxWebAccess.Public,
+      hosts: ['beta.example.org'],
+    });
+
+    const sessionA = createNativeFixture({ containerNetwork: SandboxContainerNetwork.Gateway });
+    const sessionB = createNativeFixture({ containerNetwork: SandboxContainerNetwork.Gateway });
+
+    await Promise.all([
+      sessionA.provider.start({ ...saved, runtime: Option.some(runtimeA) }),
+      sessionB.provider.start({ ...saved, runtime: Option.some(runtimeB) }),
+    ]);
+
+    const [startA] = sessionA.startedOptions;
+    const [startB] = sessionB.startedOptions;
+
+    assert.ok(startA !== undefined && startB !== undefined);
+    assert.equal(startA.image, `registry.example.invalid/qualified@sha256:${'1'.repeat(DIGEST_CHARACTERS)}`);
+    assert.equal(startB.image, `registry.example.invalid/qualified@sha256:${'2'.repeat(DIGEST_CHARACTERS)}`);
+    assert.equal(startA.env?.[GUEST_VARIABLES.runtimeDigest], runtimeA.digest);
+    assert.equal(startB.env?.[GUEST_VARIABLES.runtimeDigest], runtimeB.digest);
+    assert.equal(startA.env?.[GUEST_VARIABLES.imageDigest], Option.getOrThrow(runtimeA.imageDigest));
+    assert.equal(startB.env?.[GUEST_VARIABLES.imageDigest], Option.getOrThrow(runtimeB.imageDigest));
+    assert.ok((startA.env?.[GUEST_VARIABLES.additionalTools] ?? '').includes('1.0.0'));
+    assert.ok((startB.env?.[GUEST_VARIABLES.additionalTools] ?? '').includes('2.0.0'));
+    assert.deepEqual(sessionA.gatewayProps, [{ webAccess: SandboxWebAccess.Packages, hosts: ['alpha.example.org'] }]);
+    assert.deepEqual(sessionB.gatewayProps, [{ webAccess: SandboxWebAccess.Public, hosts: ['beta.example.org'] }]);
+
+    await sessionA.provider.stop({ ...saved, runtime: Option.some(runtimeA) });
+    await sessionA.settle();
+
+    // Starting the same checkpoint under a different runtime_spec must miss the snapshot cache.
+    await sessionA.provider.start({ ...saved, runtime: Option.some(runtimeB) });
+
+    const report = Option.getOrThrow(await sessionA.provider.snapshotReport({ machineId }));
+
+    assert.equal(report.selection, NativeSnapshotSelection.Incompatible);
+    assert.equal(
+      sessionA.startedOptions.at(-1)?.image,
+      `registry.example.invalid/qualified@sha256:${'2'.repeat(DIGEST_CHARACTERS)}`,
+    );
+
+    await sessionA.provider.stop({ ...input, runtime: Option.some(runtimeB) });
+    await sessionB.provider.stop({ ...input, runtime: Option.some(runtimeB) });
+    await sessionA.settle();
+    await sessionB.settle();
+  },
+);
+
+await test(
+  'SandboxStore persists runtime_spec write-once and rejects mismatched or missing specs',
+  { timeout: 5000 },
+  () => {
+    const { store, close } = sqliteStore();
+
+    try {
+      const runtimeA = runtimeSpecFixture({
+        imageHex: '1',
+        digestHex: 'c',
+        toolVersion: '1.0.0',
+        webAccess: SandboxWebAccess.Packages,
+        hosts: ['alpha.example.org'],
+      });
+
+      const runtimeB = runtimeSpecFixture({
+        imageHex: '2',
+        digestHex: 'd',
+        toolVersion: '2.0.0',
+        webAccess: SandboxWebAccess.Packages,
+        hosts: ['beta.example.org'],
+      });
+
+      assert.equal(store.bindRuntimeSpec({ runtimeSpec: Option.some(runtimeA) }), true);
+      assert.equal(store.bindRuntimeSpec({ runtimeSpec: Option.some(runtimeA) }), true);
+      assert.equal(store.bindRuntimeSpec({ runtimeSpec: Option.some(runtimeB) }), false);
+      assert.equal(store.bindRuntimeSpec({ runtimeSpec: Option.none() }), false);
+
+      const persisted = store.workspace().runtimeSpec;
+
+      assert.equal(Option.getOrThrow(persisted).digest, runtimeA.digest);
+    } finally {
+      close();
+    }
+  },
+);

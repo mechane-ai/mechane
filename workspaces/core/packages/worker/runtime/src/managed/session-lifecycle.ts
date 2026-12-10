@@ -1,6 +1,6 @@
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context';
 import type { Harness, Tx } from '@earendil-works/pi-durable';
-import { isInstalledEnvironment, ManagedStoreError } from '@mechane/control-store';
+import { ManagedStoreError } from '@mechane/control-store';
 import type { ControlStore, InstalledSession } from '@mechane/control-store';
 import { ManagedRuntimeError } from '@mechane/model-gateway';
 import { serialCalls } from '@mechane/utilities';
@@ -162,7 +162,15 @@ export function createManagedSessionLifecycle(options: LifecycleOptions) {
         sessionId: input.sessionId,
       };
 
-      if (isInstalledEnvironment(session)) {
+      const isInstalled = await options.withControl(async (store) => {
+        if (await store.managed.worker.environments.isInstalled(session)) {
+          return true;
+        }
+
+        return (await store.managed.worker.allocations.status(session)) !== null;
+      });
+
+      if (isInstalled) {
         await options.destroyInstalledWorkspace(session);
       }
 

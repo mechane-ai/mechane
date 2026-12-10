@@ -440,6 +440,7 @@
     "GET /api/v1/readiness output.release",
     "GET /api/v1/readiness output.runtime_revision",
     "GET /api/v1/readiness output.storage_revision",
+    "GET /api/v1/readiness output.guest_image_digest",
     "GET /api/v1/workspaces output.workspaces",
     "GET /api/v1/workspaces output.workspaces[].id",
     "GET /api/v1/workspaces output.workspaces[].name",
@@ -859,6 +860,8 @@
     "MECHANE_GUEST_BROWSER_SANDBOX_DISABLED",
     "MECHANE_GUEST_BROWSER_CERTIFICATE",
     "MECHANE_GUEST_TRUSTED_CERTIFICATES_PEM",
+    "MECHANE_RUNTIME_DIGEST",
+    "MECHANE_IMAGE_DIGEST",
     "MECHANE_INSTALL_FOLDER"
   ]
 }

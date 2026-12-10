@@ -3,7 +3,6 @@ import type { ManagedScope, StoreContext } from '@mechane/authority-store';
 import { HttpStatusCode } from '@mechane/records';
 import { Schema } from 'effect';
 import { createHash, randomBytes } from 'node:crypto';
-import { isInstalledEnvironment } from './installed-session.ts';
 
 type EnvironmentKeyRequest = { readonly scope: ManagedScope; readonly id: string };
 type EnvironmentKeyRevocation = EnvironmentKeyRequest & { readonly keyId: string };
@@ -28,8 +27,26 @@ export function createEnvironmentKeyStore(context: StoreContext) {
     async issueKey({ scope, id }: EnvironmentKeyRequest) {
       requireEnvironmentAdmin(scope);
 
-      if (isInstalledEnvironment({ workspaceId: scope.workspaceId, environmentId: id })) {
+      const target = await context.client.query<{
+        readonly is_installed: boolean;
+        readonly archived_at: string | null;
+      }>('SELECT is_installed, archived_at FROM mechane.managed_environments WHERE workspace_id=$1 AND id=$2', [
+        scope.workspaceId,
+        id,
+      ]);
+
+      const found = target.rows[0];
+
+      if (found === undefined) {
+        throw new ManagedStoreError(HttpStatusCode.NotFound, 'Active environment not found.');
+      }
+
+      if (found.is_installed) {
         throw new ManagedStoreError(HttpStatusCode.Conflict, 'The installation manages workers for this environment.');
+      }
+
+      if (found.archived_at !== null) {
+        throw new ManagedStoreError(HttpStatusCode.NotFound, 'Active environment not found.');
       }
 
       const keyId = managedId('etok');
@@ -39,7 +56,7 @@ export function createEnvironmentKeyStore(context: StoreContext) {
       const result = await context.client.query(
         `INSERT INTO mechane.managed_environment_keys (id,workspace_id,environment_id,token_digest)
          SELECT $3, workspace_id, id, $4 FROM mechane.managed_environments
-         WHERE workspace_id=$1 AND id=$2 AND archived_at IS NULL FOR SHARE RETURNING expires_at`,
+         WHERE workspace_id=$1 AND id=$2 AND archived_at IS NULL AND NOT is_installed FOR SHARE RETURNING expires_at`,
         [scope.workspaceId, id, keyId, tokenDigest],
       );
 

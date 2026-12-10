@@ -1,17 +1,13 @@
-import { OriginProtocol, SANDBOX_VARIABLES, SandboxWebAccess, SecureOrigin } from '@mechane/deployment';
+import {
+  ADDITIONAL_HOSTS_MAX_COUNT,
+  OriginProtocol,
+  PublicHostname,
+  SANDBOX_VARIABLES,
+  SandboxWebAccess,
+  SecureOrigin,
+} from '@mechane/deployment';
 import { renamedWireStruct } from '@mechane/records';
 import { Effect, Schema } from 'effect';
-
-const HOSTNAME_MAX_CHARS = 253;
-const ADDITIONAL_HOSTS_MAX_COUNT = 64;
-
-/** The DNS spelling accepted before destination policy rejects private and reserved hosts. */
-export const PublicHostname = Schema.String.check(
-  Schema.isMaxLength(HOSTNAME_MAX_CHARS),
-  Schema.isPattern(/^(?:[a-z0-9](?:[a-z0-9-]*[a-z0-9])?\.)+[a-z]{2,63}$/u),
-);
-
-export type PublicHostname = typeof PublicHostname.Type;
 
 const AdditionalHosts = Schema.fromJsonString(
   Schema.Array(PublicHostname).check(Schema.isMaxLength(ADDITIONAL_HOSTS_MAX_COUNT)),
@@ -20,6 +16,14 @@ const AdditionalHosts = Schema.fromJsonString(
 const InstallationHosts = Schema.fromJsonString(Schema.Array(PublicHostname)).pipe(
   Schema.withDecodingDefaultKey(Effect.succeed('[]')),
 );
+
+/** Optional per-container egress overrides passed via `state.exports.EgressGateway({ props })`. */
+export const EgressGatewayProps = Schema.Struct({
+  webAccess: Schema.optionalKey(Schema.Enum(SandboxWebAccess)),
+  hosts: Schema.optionalKey(Schema.Array(PublicHostname).check(Schema.isMaxLength(ADDITIONAL_HOSTS_MAX_COUNT))),
+});
+
+export type EgressGatewayProps = typeof EgressGatewayProps.Type;
 
 /** The canonical application can receive leased worker operations. Installation aliases remain private. */
 export const EgressVariables = renamedWireStruct({

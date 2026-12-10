@@ -29,6 +29,7 @@ const CONTAINER_SCENARIO_NAMES: ReadonlySet<string> = new Set([
   'executionGrantIsCurrentAndTransient',
   'installedCapacityProtectsPhysicalMachines',
   'installedWorkerMountsAndExportsFiles',
+  'immutableRuntimeEnvironments',
   'installedWorkerRecoversInterruptedCommand',
   'largeHomeSurvivesRestore',
   'recordingFailurePreservesEnvironment',
@@ -47,6 +48,7 @@ const LIFECYCLE_CORE_NAMES: ReadonlySet<string> = new Set([
 const COMPUTE_INSTALLED_NAMES: ReadonlySet<string> = new Set([
   'installedWorkerRecoversInterruptedCommand',
   'installedWorkerMountsAndExportsFiles',
+  'immutableRuntimeEnvironments',
   'installedWorkerFinishesInterruptedTool',
 ]);
 

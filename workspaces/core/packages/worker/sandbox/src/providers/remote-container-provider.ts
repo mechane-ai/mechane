@@ -20,14 +20,21 @@ export function remoteContainerProvider({ machine, tools, onStartupExit }: Remot
   const encode = Schema.encodeSync(MachineCall);
 
   return {
-    startupTimeout: () => machineStartupTimeout({ tools }),
-    start: ({ machineId, checkpoint }) => {
-      const encoded = encode({ machineId, checkpoint });
+    startupTimeout: (input) => {
+      const effectiveTools = Option.match(input?.runtime ?? Option.none(), {
+        onNone: () => tools,
+        onSome: (spec) => spec.additionalTools,
+      });
+
+      return machineStartupTimeout({ tools: effectiveTools });
+    },
+    start: ({ machineId, checkpoint, runtime }) => {
+      const encoded = encode({ machineId, checkpoint, runtime: runtime ?? Option.none() });
 
       return machine.start(encoded);
     },
-    stop: ({ machineId, checkpoint }) => {
-      const encoded = encode({ machineId, checkpoint });
+    stop: ({ machineId, checkpoint, runtime }) => {
+      const encoded = encode({ machineId, checkpoint, runtime: runtime ?? Option.none() });
 
       return machine.stop(encoded);
     },
@@ -40,9 +47,9 @@ export function remoteContainerProvider({ machine, tools, onStartupExit }: Remot
 
       return Result.getOrThrow(decoded);
     },
-    restoredWorkspace: ({ machineId, checkpoint }) => {
+    restoredWorkspace: ({ machineId, checkpoint, runtime }) => {
       const selected = Option.some(checkpoint);
-      const encoded = encode({ machineId, checkpoint: selected });
+      const encoded = encode({ machineId, checkpoint: selected, runtime: runtime ?? Option.none() });
 
       return machine.restoredWorkspace(encoded);
     },
