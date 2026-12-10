@@ -47,6 +47,29 @@ const routes = generated.routes.map(({ multipart, body, method, path, query, ope
 /** Methods, paths, and operation names recorded in the release wire inventory. */
 export const managedOperations = routes.map(({ route: { method, path, operation } }) => ({ method, path, operation }));
 
+function decodeParamValue(segment: string, raw: string): Option.Option<string> {
+  if (raw.length === 0 || raw.includes('\\')) {
+    return Option.none();
+  }
+
+  // Provider-prefixed model IDs (e.g. anthropic/claude-sonnet-5.5) are URL-encoded as %2F in a single path segment.
+  if (segment === '{model_id}') {
+    const decoded = raw.replaceAll(/%2[fF]/gu, '/');
+
+    if (decoded.includes('%') || decoded.includes('..') || decoded.startsWith('/') || decoded.endsWith('/')) {
+      return Option.none();
+    }
+
+    return Option.some(decoded);
+  }
+
+  if (raw.includes('%')) {
+    return Option.none();
+  }
+
+  return Option.some(raw);
+}
+
 function matchParams({ segments, actual }: MatchInput): Option.Option<Params> {
   if (segments.length !== actual.length) {
     return Option.none();
@@ -62,11 +85,13 @@ function matchParams({ segments, actual }: MatchInput): Option.Option<Params> {
     }
 
     if (segment.startsWith('{')) {
-      if (value.value.length === 0 || value.value.includes('%') || value.value.includes('\\')) {
+      const decoded = decodeParamValue(segment, value.value);
+
+      if (Option.isNone(decoded)) {
         return Option.none();
       }
 
-      params[segment.slice(1, -1)] = value.value;
+      params[segment.slice(1, -1)] = decoded.value;
     } else if (segment !== value.value) {
       return Option.none();
     }

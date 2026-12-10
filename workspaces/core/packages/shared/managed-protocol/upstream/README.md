@@ -13,9 +13,9 @@ server.
 From `workspaces/core`, run `node packages/shared/managed-protocol/upstream/generate-requests.mjs` to regenerate
 [the HTTP and webhook inventory](compatibility-matrix.json), runtime request schemas and sandbox tool inputs. Pass
 `--check` to verify the three outputs and Worker handler coverage. An unknown upstream route family stops generation.
-Classify its routes in [route coverage](route-coverage.mts) and review their user-visible behavior. Messages, Models and
-named organization administration families belong to other Claude APIs. The inventory includes organization webhook and
-tunnel endpoints because hosted agents can depend on them. It also records outbound webhook events separately from HTTP
+Classify its routes in [route coverage](route-coverage.mts) and review their user-visible behavior. Messages and named
+organization administration families belong to other Claude APIs. The inventory includes organization webhook and tunnel
+endpoints because hosted agents can depend on them. It also records outbound webhook events separately from HTTP
 operations. Update the feature reference for new capabilities and exclusions.
 
 The request projection includes documented self-hosted MCP identity fields and nullable session override lists.

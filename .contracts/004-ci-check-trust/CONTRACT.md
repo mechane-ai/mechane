@@ -68,7 +68,10 @@ for browser checks and at most 90 seconds for full static checks.
 Complete provider qualification runs with its release path, while `@mechane-ai/elements` builds and publishes to npm
 from its standalone repository (`mechane-ai/mechane-elements-factory` / `mechane-ai/elements`). The Check workflow
 starts no runtime services and uploads no release assets.
-It grants read-only contents and Actions access, pins third-party actions, and restores no cache.
+It grants read-only contents, Actions, and pull-request access, pins third-party actions, and restores no cache.
+On `main` pushes whose non-browser check scope matches a merged same-repository pull request with the exact same Git
+tree (`HEAD^{tree}`), zero commits behind the push predecessor, and a completed passing `Check` run, the selector emits
+`scope=verified` and skips repeating identical checks while preserving the normal fallback whenever any check fails.
 Concurrency cancels only superseded pull-request runs. Manual and push runs use distinct groups.
 The owned checks reject unpinned third-party actions, local action paths outside `.github/actions`, and workflows without `permissions`.
 The pinned actionlint validator checks every workflow's GitHub Actions syntax and expression contexts, including manual

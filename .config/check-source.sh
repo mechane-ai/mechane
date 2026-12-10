@@ -149,6 +149,36 @@ if [[ -n "$base" && "$base" != "$head" ]] && verified=$(checked_base "$base"); t
   fi
 fi
 
+# On main pushes, skip re-running identical checks when a same-repo PR already passed Check on this exact tree.
+pr_checked_tree() {
+  local head_tree pr_head pr_tree behind runs
+  head_tree=$(git rev-parse 'HEAD^{tree}') || return 1
+  pr_head=$(gh api "repos/$GITHUB_REPOSITORY/commits/$head/pulls" |
+    jq -er --arg repo "$GITHUB_REPOSITORY_ID" '[.[]
+      | select(.merged_at != null and .base.ref == "main"
+        and (.base.repo.id | tostring) == $repo
+        and (.head.repo.id | tostring) == $repo)
+      | .head.sha] | first // empty') || return 1
+  [[ "$pr_head" =~ ^[0-9a-f]{40}$ ]] || return 1
+  pr_tree=$(gh api "repos/$GITHUB_REPOSITORY/git/commits/$pr_head" --jq '.tree.sha') || return 1
+  [[ "$pr_tree" == "$head_tree" ]] || return 1
+  behind=$(gh api "repos/$GITHUB_REPOSITORY/compare/$EVENT_BASE...$pr_head" --jq '.behind_by') || return 1
+  [[ "$behind" == '0' ]] || return 1
+  runs=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/check.yml/runs?event=pull_request&head_sha=$pr_head&status=success&per_page=16" |
+    jq -er --arg repo "$GITHUB_REPOSITORY_ID" --arg sha "$pr_head" 'any(.workflow_runs[];
+      .path == ".github/workflows/check.yml" and .event == "pull_request"
+      and .head_sha == $sha and .status == "completed" and .conclusion == "success"
+      and (.repository.id | tostring) == $repo and (.head_repository.id | tostring) == $repo)') || return 1
+  [[ "$runs" == 'true' ]]
+}
+
+if [[ "${GITHUB_EVENT_NAME:-}" == push && "${GITHUB_REF:-}" == refs/heads/main && "$scope" != browser ]] &&
+  [[ ${EVENT_BASE:-} =~ ^[0-9a-f]{40}$ ]] && pr_checked_tree; then
+  scope=verified
+  check_provider=false
+  check_tofu=false
+fi
+
 infrastructure_tools=''
 if [[ "$check_provider" == true ]]; then
   infrastructure_tools=go

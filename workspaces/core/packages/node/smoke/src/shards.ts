@@ -5,6 +5,7 @@ const HALF_DIVISOR = 2;
 export const SMOKE_SHARDS = [
   'auth',
   'managed-core',
+  'managed-deployments',
   'managed-advanced',
   'lifecycle-context',
   'lifecycle-core',
@@ -12,6 +13,7 @@ export const SMOKE_SHARDS = [
   'lifecycle-recovery',
   'console',
   'compute-installed',
+  'compute-installed-work',
   'compute-execution',
   'compute-capacity',
   'compute-browser',
@@ -45,8 +47,11 @@ const LIFECYCLE_CORE_NAMES: ReadonlySet<string> = new Set([
   'remoteToolGrantsHonorPolicy',
 ]);
 
-const COMPUTE_INSTALLED_NAMES: ReadonlySet<string> = new Set([
-  'installedWorkerRecoversInterruptedCommand',
+const MANAGED_DEPLOYMENTS_NAMES: ReadonlySet<string> = new Set(['managedDeploymentsScheduleAndRun']);
+
+const COMPUTE_INSTALLED_NAMES: ReadonlySet<string> = new Set(['installedWorkerRecoversInterruptedCommand']);
+
+const COMPUTE_INSTALLED_WORK_NAMES: ReadonlySet<string> = new Set([
   'installedWorkerMountsAndExportsFiles',
   'immutableRuntimeEnvironments',
   'installedWorkerFinishesInterruptedTool',
@@ -84,7 +89,7 @@ export function parseSmokeShard(value: string): SmokeShard {
 }
 
 function scenariosForShard({ catalog, shard }: ShardSelectionInput): ReadonlyArray<Scenario> {
-  const managed = catalog.filter(({ family }) => family === 'managed');
+  const managed = catalog.filter(({ family, run }) => family === 'managed' && !MANAGED_DEPLOYMENTS_NAMES.has(run.name));
   const managedMidpoint = Math.ceil(managed.length / HALF_DIVISOR);
 
   switch (shard) {
@@ -92,6 +97,8 @@ function scenariosForShard({ catalog, shard }: ShardSelectionInput): ReadonlyArr
       return catalog.filter(({ family }) => family === 'auth');
     case 'managed-core':
       return managed.slice(0, managedMidpoint);
+    case 'managed-deployments':
+      return catalog.filter(({ run }) => MANAGED_DEPLOYMENTS_NAMES.has(run.name));
     case 'managed-advanced':
       return managed.slice(managedMidpoint);
     case 'lifecycle-context':
@@ -106,6 +113,8 @@ function scenariosForShard({ catalog, shard }: ShardSelectionInput): ReadonlyArr
       return catalog.filter(({ family }) => family === 'console');
     case 'compute-installed':
       return catalog.filter(({ run }) => COMPUTE_INSTALLED_NAMES.has(run.name));
+    case 'compute-installed-work':
+      return catalog.filter(({ run }) => COMPUTE_INSTALLED_WORK_NAMES.has(run.name));
     case 'compute-execution':
       return catalog.filter(({ run }) => COMPUTE_EXECUTION_NAMES.has(run.name));
     case 'compute-capacity':

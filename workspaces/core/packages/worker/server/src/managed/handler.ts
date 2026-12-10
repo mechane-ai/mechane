@@ -17,6 +17,7 @@ import { ManagedHttpError } from './http-error.ts';
 import { installedCommandEnvironment } from './installed-command-environment.ts';
 import { handleInstalledComputer, matchInstalledComputer } from './installed-computer.ts';
 import { handleMemory } from './memory.ts';
+import { handleModels } from './models.ts';
 import { decodeManagedQuery } from './request-input.ts';
 import { scopedManagedRequest } from './scope.ts';
 import type { ManagedServiceCredentials } from './service-credentials.ts';
@@ -50,6 +51,10 @@ async function execute(path: string, input: ManagedRequest): Promise<unknown> {
 
   if (path.startsWith('/v1/memory_stores')) {
     return await handleMemory(input);
+  }
+
+  if (path.startsWith('/v1/models')) {
+    return handleModels(input);
   }
 
   if (path.startsWith('/v1/vaults')) {

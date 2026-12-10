@@ -988,6 +988,22 @@
     },
     {
       "method": "GET",
+      "path": "/v1/models/{model_id}",
+      "beta": true,
+      "operation": "beta_models_get",
+      "status": "implemented",
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/models",
+      "beta": true,
+      "operation": "beta_models_list",
+      "status": "implemented",
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
+    },
+    {
+      "method": "GET",
       "path": "/v1/environments/{environment_id}/work/poll",
       "beta": true,
       "operation": "beta_poll_work_v1_environments__environment_id__work_poll_get",
@@ -1161,6 +1177,22 @@
       "operation": "list_skills_v1_skills_get",
       "status": "excluded_self_hosted",
       "reason": "Managed Agents serves skills through the beta routes."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/models/{model_id}",
+      "beta": false,
+      "operation": "models_get",
+      "status": "implemented",
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
+    },
+    {
+      "method": "GET",
+      "path": "/v1/models",
+      "beta": false,
+      "operation": "models_list",
+      "status": "implemented",
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",

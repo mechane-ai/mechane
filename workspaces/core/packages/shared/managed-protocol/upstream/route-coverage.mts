@@ -5,6 +5,7 @@ const implementedFamilies: ReadonlySet<string> = new Set([
   'environments',
   'files',
   'memory_stores',
+  'models',
   'sessions',
   'skills',
   'vaults',
@@ -14,7 +15,6 @@ const implementedFamilies: ReadonlySet<string> = new Set([
 // Explicit families make a new upstream product surface a review decision, including under /organizations.
 const otherApiFamilies: ReadonlySet<string> = new Set([
   'messages',
-  'models',
   'organizations/analytics',
   'organizations/api_keys',
   'organizations/claude_tag',
@@ -73,7 +73,10 @@ export function classifyUpstreamPath(key: string): RouteCoverage | undefined {
     return undefined;
   }
 
-  const served = beta && implementedFamilies.has(family);
+  const isModels = family === 'models';
+  const implemented = implementedFamilies.has(family) && (isModels || beta);
+  // Models routes share one canonical path without ?beta=true; the server accepts both beta and non-beta calls.
+  const served = isModels ? !beta : implemented;
   let reason = excludedFamilies.get(family);
 
   if (path.endsWith('/mcp_oauth_validate') && family === 'vaults') {
@@ -86,7 +89,7 @@ export function classifyUpstreamPath(key: string): RouteCoverage | undefined {
     return { path, beta, served, status: 'excluded_self_hosted', reason };
   }
 
-  if (served) {
+  if (implemented) {
     return {
       path,
       beta,

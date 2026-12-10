@@ -44,6 +44,20 @@ function candidateOfferAliases(offer: ModelOffer): ReadonlyArray<string> {
   return [...explicit, publicId];
 }
 
+export function managedOfferAliases(offers: ReadonlyArray<ModelOffer>, offer: ModelOffer): ReadonlyArray<string> {
+  const aliases: Array<string> = [];
+  const seen = new Set<string>([offer.id]);
+
+  for (const candidate of candidateOfferAliases(offer)) {
+    if (!seen.has(candidate) && resolveManagedModel(offers, candidate) === offer) {
+      seen.add(candidate);
+      aliases.push(candidate);
+    }
+  }
+
+  return aliases;
+}
+
 export function managedModelDefinitions(offers: ReadonlyArray<ModelOffer>): ReadonlyArray<ModelOffer> {
   const definitions = [...offers];
   const registered = new Set(offers.map((offer) => offer.id));

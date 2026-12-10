@@ -1,5 +1,7 @@
 {
   "operations": [
+    "GET /v1/models",
+    "GET /v1/models/{model_id}",
     "POST /v1/files",
     "GET /v1/files",
     "GET /v1/files/{file_id}",

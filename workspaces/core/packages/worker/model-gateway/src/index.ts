@@ -3,7 +3,7 @@ export { gatewayCredentials } from './gateway-credential-settings.ts';
 export type { GatewayCredentials } from './gateway-credential-settings.ts';
 export { RawUsage } from './gateway.ts';
 export { rejectRedirect } from './http.ts';
-export { resolveManagedModel } from './managed-offers.ts';
+export { managedOfferAliases, resolveManagedModel } from './managed-offers.ts';
 export { managedModelSettings, pinnedModelSettings } from './managed-options.ts';
 export { supportsManagedSystemMessages } from './managed-system-message.ts';
 export { managedModelError, parseModelRefusal } from './model-error.ts';

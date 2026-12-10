@@ -15,6 +15,14 @@ const supportedVersions: ReadonlySet<string> = new Set(['2026-10-21', '2023-06-0
 export function requireManagedHeaders(request: Request, path: string): void {
   const version = request.headers.get(HttpHeader.AnthropicVersion) ?? '';
 
+  if (path.startsWith('/v1/models')) {
+    if (version.length > 0 && !supportedVersions.has(version)) {
+      throw new ManagedHttpError(HttpStatusCode.BadRequest, 'An unsupported anthropic-version was supplied');
+    }
+
+    return;
+  }
+
   if (!supportedVersions.has(version)) {
     throw new ManagedHttpError(HttpStatusCode.BadRequest, 'An unsupported or missing anthropic-version was supplied');
   }

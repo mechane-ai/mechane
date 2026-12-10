@@ -1,6 +1,31 @@
 {
   "routes": [
     {
+      "method": "GET",
+      "path": "/v1/models",
+      "operation": "models_list",
+      "query": {
+        "before_id": { "type": "string" },
+        "after_id": { "type": "string" },
+        "limit": { "type": "integer", "maximum": 1000, "minimum": 1 },
+        "lifecycle[]": {
+          "type": "array",
+          "items": { "type": "string", "enum": ["active", "deprecated", "retired"] },
+          "maxItems": 3
+        }
+      },
+      "body": null,
+      "multipart": false
+    },
+    {
+      "method": "GET",
+      "path": "/v1/models/{model_id}",
+      "operation": "models_get",
+      "query": {},
+      "body": null,
+      "multipart": false
+    },
+    {
       "method": "POST",
       "path": "/v1/files",
       "operation": "beta_upload_file_v1_files_post",
