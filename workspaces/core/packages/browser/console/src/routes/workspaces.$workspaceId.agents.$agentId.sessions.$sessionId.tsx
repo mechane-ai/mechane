@@ -3,5 +3,5 @@ import { sessionSearch } from '../managed-navigation.ts';
 
 export const Route = createFileRoute('/workspaces/$workspaceId/agents/$agentId/sessions/$sessionId')({
   validateSearch: sessionSearch,
-  head: () => ({ meta: [{ title: 'Session · Mechane Console' }] }),
+  head: () => ({ meta: [{ title: 'Session · mechane Console' }] }),
 });

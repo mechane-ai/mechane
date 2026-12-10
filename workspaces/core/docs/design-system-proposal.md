@@ -1,20 +1,21 @@
-# Mechane design system proposal
+# mechane design system proposal
 
 > Historical design record, November 2026. The UI SDK migration and the December 8, 2026 split of `@mechane-ai/elements`
 > to [`mechane-ai/mechane-elements-factory`](https://github.com/mechane-ai/mechane-elements-factory) (public mirror
 > [`mechane-ai/elements`](https://github.com/mechane-ai/elements)) supersede the in-repo package layout, release tags,
-> and interaction-library choices below. Use the [Elements component guide](components.md), its family guides, and the
-> [package exports](https://github.com/mechane-ai/elements/blob/main/package.json) for current implementation guidance.
+> and interaction-library choices below. Use the [mechane elements component guide](components.md), its family guides,
+> and the [package exports](https://github.com/mechane-ai/elements/blob/main/package.json) for current implementation
+> guidance.
 
-Status: accepted, November 3, 2026. This records the initial design and adoption decisions behind Elements by Mechane
-and its Console consumers. The later [UI expansion](ui-capability-proposal.md) supersedes the source layout and
+Status: accepted, November 3, 2026. This records the initial design and adoption decisions behind mechane elements and
+its Console consumers. The later [UI expansion](ui-capability-proposal.md) supersedes the source layout and
 Console-consumer prerequisite below. The [component guide](components.md) describes supported APIs, and the
 [Console guide](console.md) describes the shipped application. The collection API has since consolidated comparable
 records on `DataTable`; the proposed `Table` parts below are retired.
 
-The design system should make a new screen feel like the rest of Mechane with little custom styling. Controls share
+The design system should make a new screen feel like the rest of mechane with little custom styling. Controls share
 interaction behavior, typography, spacing, and states. Layout and chart components remain useful without importing
-Mechane resources, authentication, or network clients.
+mechane resources, authentication, or network clients.
 
 ## Package ownership
 
@@ -30,9 +31,9 @@ packages/browser/
 
 `@mechane-ai/elements` is one independently versioned package. Tokens depend on StyleX; controls own Base UI
 integration. Its `layout` and `charts` modules consume tokens and controls without depending on each other.
-`console-views` combines them with Mechane records. `console` connects those views to `console-data` and routing.
+`console-views` combines them with mechane records. `console` connects those views to `console-data` and routing.
 
-The public name is **Elements by Mechane**, installed as `@mechane-ai/elements`. Its root exposes controls; `/layout`,
+The public name is **mechane elements**, installed as `@mechane-ai/elements`. Its root exposes controls; `/layout`,
 `/charts`, `/tokens`, and `/styles.css` expose the other cohesive surfaces. Keep one source package in this repository
 and publish compiled ESM, declarations, and CSS with independent npm releases (historically `elements-v` tags in this
 monorepo; now released from `mechane-ai/mechane-elements-factory` / `mechane-ai/elements`). Ordinary external React
@@ -40,8 +41,8 @@ applications need no StyleX compiler. The direct `/tokens.stylex` export support
 and placement styles. The [package README](https://github.com/mechane-ai/elements/blob/main/README.md) owns installation
 and customization guidance.
 
-A future `@softmax/design-system` may wrap Elements by Mechane for its own branding and compositions. Softmax
-applications would import only that adapter. This extraction makes no Softmax code or deployment changes.
+A future `@softmax/design-system` may wrap mechane elements for its own branding and compositions. Softmax applications
+would import only that adapter. This extraction makes no Softmax code or deployment changes.
 
 Keep normal named package exports. Group files by their component family when several files share a responsibility;
 avoid a folder containing only an implementation and a forwarding index. Use one maintained implementation of each
@@ -52,7 +53,7 @@ Tokens need a direct definition export, such as `@mechane-ai/elements/tokens.sty
 application and Storybook compiler before moving every consumer. CSS variable references are not numeric inputs for visx
 geometry. [StyleX variable imports](https://stylexjs.com/docs/learn/theming/using-variables/)
 
-Sidebar geometry belongs to `elements/layout`. A workspace switcher and Mechane branding belong to `console-views`.
+Sidebar geometry belongs to `elements/layout`. A workspace switcher and mechane branding belong to `console-views`.
 Generic text, table cells, copy controls, and metrics belong to `ui`. The request timeline becomes a generic Waterfall
 in `ui/charts`, with request labels and evidence mapping in `console-views`.
 
@@ -90,7 +91,7 @@ state options. Preserve event details instead of reducing every callback to a ge
 [Base UI customization](https://base-ui.com/react/handbook/customization)
 
 Use `render` for composition. Styled wrappers must preserve incoming event handlers, refs, classes, and styles. Apply
-Mechane's StyleX styles through a documented merge policy. Use Base UI's existing composition helpers where appropriate;
+mechane's StyleX styles through a documented merge policy. Use Base UI's existing composition helpers where appropriate;
 do not build a general component factory. A composed tooltip and dialog trigger is a useful browser acceptance case.
 [Base UI composition](https://base-ui.com/react/handbook/composition)
 
@@ -177,7 +178,7 @@ Keep the domain outside the chart API.
 [visx XYChart](https://github.com/airbnb/visx/blob/master/packages/visx-xychart/README.md)
 
 Waterfall accepts explicit interval, point, and unavailable geometry, with labels and controlled selection. A
-`RequestWaterfall` composition maps Mechane requests into those records. It owns refusal labels, links, timing units,
+`RequestWaterfall` composition maps mechane requests into those records. It owns refusal labels, links, timing units,
 and the distinction between settlement and inference time. Unknown values remain unknown; a missing endpoint must not be
 replaced with the current time to fabricate a completed duration.
 
@@ -200,7 +201,7 @@ Automated checks do not establish complete accessibility. Keep reusable stories 
 assertion for every state. Retain automated interaction checks only for a consequential gap in existing coverage.
 [Storybook accessibility](https://storybook.js.org/docs/writing-tests/accessibility-testing)
 
-Public documentation explains the components through Mechane-owned examples. Keep private reference screenshots and
+Public documentation explains the components through mechane-owned examples. Keep private reference screenshots and
 research outside the public export. The component catalog describes availability honestly; planned components are not
 documented as callable exports.
 
@@ -212,7 +213,7 @@ contracts as the new package owners are implemented. Proposed rules become requi
 
 | Invariant                                                                       | Owning check                                                                                                 |
 | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
-| UI imports no Mechane protocol, session, storage, or network implementation.    | Declared dependency edges and dependency-cruiser. Keep Base UI and visx imports with their UI owners.        |
+| UI imports no mechane protocol, session, storage, or network implementation.    | Declared dependency edges and dependency-cruiser. Keep Base UI and visx imports with their UI owners.        |
 | Shared visual roles have one owner; interactive wrappers preserve composition.  | TypeScript, focused syntax checks where stable, and browser review of compiled styles and composed controls. |
 | Every production export and dependency has a real consumer.                     | Existing knip checks in both modes. Stories alone do not justify unused product APIs.                        |
 | Charts and collection views preserve the scope and uncertainty of their inputs. | Existing console evidence contract, reviewed adapters, and representative browser scenarios.                 |
@@ -258,7 +259,7 @@ boundaries; a favorable review of the changed files alone does not establish lib
 | [ui-component-usage-guidance](https://github.com/macromackie/tenet-contracts/blob/01e7ac85f524a5446d04941e7db895af0b24f817/contracts/ui-component-usage-guidance/CONTRACT.md)               | Public components and their catalog guidance           | Purpose, recommended composition, and consumer responsibilities beside the component.                      |
 | [ui-storybook-component-checks](https://github.com/macromackie/tenet-contracts/blob/01e7ac85f524a5446d04941e7db895af0b24f817/contracts/ui-storybook-component-checks/CONTRACT.md)           | Component stories and Storybook configuration          | Synthetic meaningful states, the application compiler, and explicitly selected consequential interactions. |
 
-Scope presentation purity to the generic libraries. Mechane resource views may continue to use shared Mechane types
+Scope presentation purity to the generic libraries. mechane resource views may continue to use shared mechane types
 under contract 113; adopting it must not force a duplicate model for every API record. Keep intrinsic option matching
 inside the adopted selection primitive distinct from filtering or sorting a server collection.
 
@@ -274,20 +275,20 @@ application commands exist; native menu and tab behavior already belongs to the 
 
 Record these decisions under `Local adaptations`, quoting the upstream clauses they replace when adoption occurs:
 
-| Upstream restriction                                                    | Proposed Mechane adaptation                                                                                                                                                             | Reason                                                                                                       |
+| Upstream restriction                                                    | Proposed mechane adaptation                                                                                                                                                             | Reason                                                                                                       |
 | ----------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------ |
 | Public prop types exclude third-party UI types.                         | Allow types derived from the chosen Base UI primitives and React native attributes. Keep query, database, transport, and visx implementation types out of generic UI props.             | Preserve refs, event details, generics, and upstream composition without manually copying every native prop. |
 | Public components reject unrestricted style inputs.                     | Make named variants and constrained root placement the application API. Preserve class/style transport needed by Base UI composition; application code may not restyle internal states. | A trigger must keep injected classes and positioning while the design system retains visual ownership.       |
 | A catalog exposes generated agent-query metadata and a query interface. | Use ordinary Storybook documentation and story metadata initially. Add a supported upstream query integration only with a real consumer.                                                | The catalog should not require a custom registry, metadata service, or parallel source of truth.             |
 | API choices include a finite icon-name catalog.                         | Keep the adopted Lucide vocabulary and shared sizing. Introduce an icon-name registry only if a feature accepts icon names as data.                                                     | Current screens do not need another name mapping over Lucide.                                                |
 | Pending view headings, actions, and content reveal together.            | Render the neutral public shell immediately; reveal each independently authorized resource region with its own state.                                                                   | Preserve the existing initial render and independent resource reads without showing invented permissions.    |
-| Stories may add plays for a primary interaction.                        | Every retained play must also meet Mechane's consequential-regression retention rule and use an approved runner.                                                                        | A primary interaction alone is insufficient justification for a permanent test.                              |
+| Stories may add plays for a primary interaction.                        | Every retained play must also meet mechane's consequential-regression retention rule and use an approved runner.                                                                        | A primary interaction alone is insufficient justification for a permanent test.                              |
 
 The independent-reveal adaptation above was superseded by the November 5, 2026 loading decision. Contract 071 now
 coordinates a page's heading, actions, and primary content under one loading clock. Optional reads remain independent.
 The [visual system guide](visual-system.md#loading-without-movement) describes the accepted presentation.
 
-Mechane-owned interactive controls reject mixed controlled/default values and require their change callback. Preserve
+mechane-owned interactive controls reject mixed controlled/default values and require their change callback. Preserve
 explicit read-only modes where the upstream control supports them. Exercise invalid prop combinations with temporary
 compiler probes; retain a compile-time assertion only for a consequential gap under the same test-curation policy.
 
@@ -315,7 +316,7 @@ keyboard activation, focus return, positioning, and merged styles in the built b
 
 Write `ui-waterfall-charts` for generic interval, point, and unavailable geometry. It requires one time scale, stable
 row identity, controlled selection, and a textual way to inspect the same values. Unknown endpoints cannot manufacture a
-completed bar. Contract 113 continues to define what Mechane's reservation and settlement timestamps mean.
+completed bar. Contract 113 continues to define what mechane's reservation and settlement timestamps mean.
 
 Keep shell dimensions, outer-border ownership, list/detail layout, and the shared local/cloud release in contract 113.
 Update its package map and remove its obsolete four-package count. Move generic obligations to their new owner rather
@@ -344,7 +345,7 @@ and incomplete coverage instead of treating an empty report as proof. No model r
 ## Verification without test proliferation
 
 The current `test-curation` and `test-assertion-integrity` rules remain the retention policy. Their upstream texts are
-unchanged between v11.0.0 and v13.0.1. Mechane additionally keeps no unit suite or mocked product tests, and requires
+unchanged between v11.0.0 and v13.0.1. mechane additionally keeps no unit suite or mocked product tests, and requires
 maintainer approval for smoke catalog changes.
 
 Extend those rules' scopes to cover browser stories, TSX, catalog configuration, browser verification fixtures, and
@@ -397,7 +398,7 @@ desktop density. Values remain in their token owner; screenshots do not become a
 
 Use WCAG 2.2 AA text contrast as the baseline: 4.5:1 for ordinary text and 3:1 for qualifying large text, with its
 stated exceptions. Review actual foreground/surface pairs in the supported light theme. Use a declared 44-pixel
-coarse-pointer target for standalone controls as a Mechane design choice; this is stronger than the 24-pixel AA minimum,
+coarse-pointer target for standalone controls as a mechane design choice; this is stronger than the 24-pixel AA minimum,
 which has spacing and other exceptions.
 [Text contrast](https://www.w3.org/WAI/WCAG22/Understanding/contrast-minimum.html) ·
 [Pointer targets](https://www.w3.org/WAI/WCAG22/Understanding/target-size-minimum.html)
@@ -408,7 +409,7 @@ asset delivery. Report any narrower remaining verification gap with its scope in
 
 ## Distribution and acceptance
 
-These packages remain part of the open-source Mechane source tree and versioned Console release. A separate npm product
+These packages remain part of the open-source mechane source tree and versioned Console release. A separate npm product
 is unnecessary for the dashboard. If another repository later consumes the UI independently, qualify its CSS build, peer
 dependencies, export surface, and release policy for that consumer.
 
@@ -417,7 +418,7 @@ notices together. Confirm the public export includes those sources and notices. 
 configuration may be required to build them.
 
 The same compiled assets continue to run through local and hosted Node services. OpenTofu keeps installing the versioned
-Mechane release. This work adds no frontend service, database, or installation setting.
+mechane release. This work adds no frontend service, database, or installation setting.
 
 Acceptance uses the current screens and real workflows: create/edit forms, workspace switching, navigation, request
 selection, and copying evidence. Check desktop and phone layouts, keyboard-only operation, zoom, reduced motion, pending

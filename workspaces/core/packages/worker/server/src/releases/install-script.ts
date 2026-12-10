@@ -12,13 +12,13 @@ fail() {
 case "$(uname -s)" in
 Linux) platform=linux ;;
 Darwin) platform=darwin ;;
-*) fail "Mechane publishes no CLI for the system $(uname -s)" ;;
+*) fail "mechane publishes no CLI for the system $(uname -s)" ;;
 esac
 
 case "$(uname -m)" in
 x86_64 | amd64) arch=x64 ;;
 aarch64 | arm64) arch=arm64 ;;
-*) fail "Mechane publishes no CLI for the processor $(uname -m)" ;;
+*) fail "mechane publishes no CLI for the processor $(uname -m)" ;;
 esac
 
 field() {

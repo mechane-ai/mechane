@@ -1,6 +1,6 @@
 # @mechane/deployment
 
-Shared endpoint validation, model identities, and sandbox configuration names used by Mechane clients and compute. The
+Shared endpoint validation, model identities, and sandbox configuration names used by mechane clients and compute. The
 Node runtime owns its application settings, credential keyring, model rates, and admission policy.
 
 ## Use
@@ -14,4 +14,4 @@ loopback launcher. `SandboxProvider` names those two supported compute boundarie
 ## Ownership
 
 `constants.ts` owns shared variable names and provider choices. `schemas.ts` owns their endpoint and identity schemas.
-This package imports no platform APIs or other Mechane packages.
+This package imports no platform APIs or other mechane packages.

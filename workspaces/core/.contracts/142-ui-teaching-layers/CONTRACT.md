@@ -50,7 +50,7 @@ agent starts moves its param as the agent. `validateLessonPlan` accepts a lesson
 each part with the question it answers and one example. A tutor reads and acts through the UI SDK agent bridge and
 nothing else.
 
-Import another Elements family only through its public entry file. Each teaching folder's `index.ts` is a public
+Import another mechane elements family only through its public entry file. Each teaching folder's `index.ts` is a public
 entry of the package and lists everything an application may use. Add no dependency for typesetting, drawing or
 motion: the application supplies a math typesetter as a function, and math without one shows its source.
 

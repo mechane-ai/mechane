@@ -37,7 +37,7 @@ export type GuestConnection = {
   readonly execute: (input: ExecuteMachineInput) => Promise<GuestAnswer>;
 };
 
-/** Starts, reaches, and stops machines; Mechane owns their workspace durability. */
+/** Starts, reaches, and stops machines; mechane owns their workspace durability. */
 export type MachineProvider = {
   /** The declared tool manifest determines the bounded cold startup deadline. */
   readonly startupTimeout: () => Duration.Duration;

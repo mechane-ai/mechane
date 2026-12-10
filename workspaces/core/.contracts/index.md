@@ -5,7 +5,7 @@ These rules govern `workspaces/core` after the [repository contracts](../../../.
 v13.0.1. Each one's `governs` narrow it and its **Local adaptations** state this product's choices.
 The rule registry, [`@mechane/rules`](../packages/node/rules/src/index.ts), holds each value a tool
 enforces once and generates every tool's configuration and the block that ends each contract's adaptations. Contracts
-from 101 are Mechane's own.
+from 101 are mechane's own.
 
 ## Boundaries
 
@@ -123,7 +123,7 @@ from 101 are Mechane's own.
 
 - [Notification feedback](133-ui-notification-feedback/CONTRACT.md): concise application-owned outcomes through one supported toast API.
 
-## Mechane
+## mechane
 
 - [Package layers](101-package-layers/CONTRACT.md): each package's layer, lane and consumers, from `dependencies.json`.
 - [Rule registry](110-rule-registry/CONTRACT.md): every enforced value and rule declared once, and every configuration generated.
@@ -141,11 +141,11 @@ from 101 are Mechane's own.
 - [Managed files and mounts](138-managed-files-and-mounts/CONTRACT.md): R2-backed workspace files, safe download headers, canonical workspace mount containment, and lease-scoped session output export.
 - [PostgreSQL Hyperdrive pooling](139-postgres-hyperdrive-pooling/CONTRACT.md): uncached TLS-required Hyperdrive pooling with bounded per-isolate `pg` connection ceilings.
 - [Data display](140-ui-data-display/CONTRACT.md): one plot kernel, shared figure props, and one meaning per visual channel across chart families.
-- [Domain kits](141-ui-domain-kits/CONTRACT.md): domain components composed from the Elements families through public entries, with no marks of their own.
+- [Domain kits](141-ui-domain-kits/CONTRACT.md): domain components composed from the mechane elements families through public entries, with no marks of their own.
 - [Teaching layers](142-ui-teaching-layers/CONTRACT.md): lessons, scenes and articles on one store, one clock and the plot kernel, with states described and motion supplied.
 - [Durable agent runtime](124-durable-agent-runtime/CONTRACT.md): one Pi execution owner, guarded tools, and metered provider attempts.
 - [Notification and communication boundaries](125-channel-delivery/CONTRACT.md): generic authenticated producers and explicit addressed communication tools.
-- [Structured presentation](126-structured-presentation/CONTRACT.md): explicit public messages with one bounded catalog and an Elements renderer.
+- [Structured presentation](126-structured-presentation/CONTRACT.md): explicit public messages with one bounded catalog and an mechane elements renderer.
 
 - [Managed processes](127-managed-processes/CONTRACT.md): machine-bound processes, checkpoint suspension, and explicit lifetime.
 - [Browser control](128-browser-control/CONTRACT.md): native Chromium actions, isolated profiles, bounded observations, and replay safety.

@@ -20,7 +20,7 @@ export type DirectEvidenceUploadInput = {
   readonly transport?: typeof fetch | undefined;
 };
 
-/** Streams a screenshot or recording straight to Mechane's direct R2 evidence endpoint with SHA-256 verification. */
+/** Streams a screenshot or recording straight to mechane's direct R2 evidence endpoint with SHA-256 verification. */
 export async function uploadSessionEvidence({
   apiOrigin,
   sessionId,

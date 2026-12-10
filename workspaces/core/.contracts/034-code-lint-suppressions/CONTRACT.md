@@ -51,7 +51,7 @@ on its single in-memory storage adapter. This test boundary does not admit asser
 Allow those same rules one site each at the SQLite fixture adapter described in contract 017. The registry budgets
 count these specific adapters and the existing `wireKeys` assertion.
 
-Two `max-params` suppressions belong to the shared Bash executor declaration and its Mechane runtime callback.
+Two `max-params` suppressions belong to the shared Bash executor declaration and its mechane runtime callback.
 They preserve Pi's command, options, and context arguments while adding the current native tool API for durable joins.
 
 Directive forms: `// oxlint-disable-next-line rule -- reason`, which names every rule that reports its one site, as the two of `wireKeys`' type assertion do; a reason comment, or the doc comment that states the reason, on the line above `// ast-grep-ignore: rule`; `// jscpd:ignore-start -- reason` with `// jscpd:ignore-end`; `/** @public -- consumer */` for knip; a knip ignore entry with a reason comment beside it.

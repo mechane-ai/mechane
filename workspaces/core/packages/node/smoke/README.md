@@ -11,7 +11,7 @@ Layer 6 · node lane · plain dialect · no consumers
 Start Docker, then run `mise -C workspaces/core run smoke` with the pinned tools. Source checks build the guest and
 compile the Worker; Console and full source runs use Vite, and non-Console cases need no built UI assets. The host CLI
 runs from source. No provider account or paid model is required. The model and GitHub authentication fixtures are actual
-local HTTP services; Mechane's implementation is never mocked.
+local HTTP services; mechane's implementation is never mocked.
 
 The sandbox service runs on a separate celld host and executes real commands in Docker containers. Restarting the
 application preserves this host. Environment scenarios check execution receipts, workspace recovery, and transient
@@ -60,10 +60,10 @@ request. `inventory` lists upstream operations. Verify the official CLI against 
 published guide documents the differences between hosted and self-hosted deployments.
 [Feature differences](https://platform.claude.com/docs/en/managed-agents/self-hosted/differences)
 
-### Compare hosted Claude Managed Agents with Mechane
+### Compare hosted Claude Managed Agents with mechane
 
 For a release candidate or SDK upgrade, run the migration example against two isolated workspaces. Use a hosted
-Anthropic environment and a Mechane environment prepared for the same workload. Set `HOSTED_API_KEY`,
+Anthropic environment and a mechane environment prepared for the same workload. Set `HOSTED_API_KEY`,
 `HOSTED_ENVIRONMENT_ID`, `HOSTED_MODEL`, `MECHANE_ORIGIN`, `MECHANE_API_KEY`, `MECHANE_ENVIRONMENT_ID`, and
 `MECHANE_MODEL`. Supply `HOSTED_WORKSPACE_ID` or `MECHANE_WORKSPACE_ID` when the installation requires a workspace
 header. From the repository root run:

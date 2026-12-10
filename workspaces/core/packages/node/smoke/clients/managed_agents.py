@@ -2,7 +2,7 @@
 # requires-python = ">=3.10"
 # dependencies = ["anthropic==2.10.0", "jsonschema==4.25.1"]
 # ///
-"""Check the published SDK and its wire schema against an explicit local Mechane endpoint."""
+"""Check the published SDK and its wire schema against an explicit local mechane endpoint."""
 
 import argparse
 import gzip

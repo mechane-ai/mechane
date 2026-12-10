@@ -9,7 +9,7 @@ governs: ["packages/worker/runtime/**", "packages/worker/server/**"]
 ### Rules
 
 Keep platform verification, subscriptions, parsing, formatting, attachments, and delivery receipts in the integration
-owner. Mechane accepts session events. Chat SDK platform adapters belong with the provider integration.
+owner. mechane accepts session events. Chat SDK platform adapters belong with the provider integration.
 A platform event is not a privileged model instruction. Installation policy decides which verified events to deliver.
 
 Authenticate the application before admitting events to its agent session. Verify current authority to the session

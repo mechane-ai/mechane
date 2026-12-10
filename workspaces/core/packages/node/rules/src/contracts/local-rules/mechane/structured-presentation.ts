@@ -1,7 +1,10 @@
 import { ADOPTED, CRUISER_DEFAULTS } from '@mechane/rule-shapes';
 import type { ContractEnforcement } from '@mechane/rule-shapes';
 
-/** The product registry maps the shared catalog to Elements without coupling Elements to Mechane records. */
+/**
+ * The product registry maps the shared catalog to mechane elements without coupling mechane elements to mechane
+ * records.
+ */
 export const structuredPresentation = {
   values: {},
   rules: [

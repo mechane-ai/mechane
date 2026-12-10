@@ -8,7 +8,7 @@ governs: ["packages/browser/console/**","packages/browser/console-views/**"]
 
 ### Rules
 
-Use the Elements `toast` API for notifications. The feedback family owns UI SDK toast integration.
+Use the mechane elements `toast` API for notifications. The feedback family owns UI SDK toast integration.
 Supply plain-text titles and descriptions, with at most one labelled action. Put longer explanations in the relevant view.
 Keep compact text and actions readable at narrow widths and enlarged text sizes.
 
@@ -33,10 +33,10 @@ Review the consuming application's trigger: does this outcome need interruption,
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 
-- dependency-cruiser `ui-toast-vendor-owner` (133): enforced: Import Elements notifications, such as `import { toast } from "@mechane-ai/elements/feedback"`; UI SDK toast primitives belong to the notification family (133)
+- dependency-cruiser `ui-toast-vendor-owner` (133): enforced: Import mechane elements notifications, such as `import { toast } from "@mechane-ai/elements/feedback"`; UI SDK toast primitives belong to the notification family (133)
 
 <!-- End of the generated block. -->
 
-## The Elements feedback family owns toast integration.
+## The mechane elements feedback family owns toast integration.
 
 Derived from this contract’s Rules and Local adaptations.

@@ -44,7 +44,7 @@ Search logs, audit records, and metadata responses for key secrets.
 
 ### Local adaptations
 
-Mechane issues its `mk_` keys through browser-approved device requests. The Postgres auth store keeps token hashes,
+mechane issues its `mk_` keys through browser-approved device requests. The Postgres auth store keeps token hashes,
 principal ownership, purpose, name, expiry, and revocation. A device request fixes its purpose and requested lifetime
 before approval. The browser reviews those values before approving. Pending device requests allow 24 hours.
 An API key cannot approve another key.
@@ -61,7 +61,7 @@ tokens, sign-in state, and API keys in the same trusted auth store with separate
 Resolve keys and current membership against Postgres on every request. There is no separate key-cache authority.
 Revocation is permanent and effective on the next request. Token lifetime defaults and maximums are validated server
 settings; changing them does not change an issued key's expiry. An upstream authentication failure never tells the
-client to discard its otherwise valid Mechane key.
+client to discard its otherwise valid mechane key.
 
 Charge public sign-in/device traffic and failed credential resolution to the shared address allowance. Resolve a key
 or browser session and its owner's eligibility before classifying it as authenticated work. Successful authenticated

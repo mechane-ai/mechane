@@ -1,4 +1,4 @@
-# Run your own Mechane
+# Run your own mechane
 
 Applications use the Anthropic Managed Agents SDK or the `ant` CLI against the installation's origin. Create an agent
 for the persistent identity and a session for each conversation or task. Two sessions can both receive input while the
@@ -7,7 +7,7 @@ to the session, thread and tool call that requested it.
 
 Each session has its own history and computer. Attach a memory store to share knowledge across sessions. Create a
 Managed Agents deployment (`/v1/deployments`) to start a fresh pinned session on a five-field POSIX cron schedule or on
-demand. A [Mechane routine](notifications.md#schedule-a-routine) wakes an existing session at a fixed interval. Install
+demand. A [mechane routine](notifications.md#schedule-a-routine) wakes an existing session at a fixed interval. Install
 tools and skills in the session to work with external services.
 
 The installation runs a Cloudflare application Worker, Console assets, Durable Objects, a checkpoint bucket and
@@ -94,22 +94,22 @@ configure the direct assertion callback with these settings.
 | Setting                                 | Value                                                                              |
 | --------------------------------------- | ---------------------------------------------------------------------------------- |
 | `MECHANE_MODEL_ASSERTION_URL`           | Operator-owned HTTPS callback URL such as `https://identity.example.com/inference` |
-| `MECHANE_MODEL_ASSERTION_BEARER`        | Secret binding that authenticates Mechane to the callback                          |
+| `MECHANE_MODEL_ASSERTION_BEARER`        | Secret binding that authenticates mechane to the callback                          |
 | `MECHANE_MODEL_ASSERTION_METADATA_KEYS` | Optional JSON list of session metadata keys, such as `["tenant"]`                  |
 
-Mechane posts the version 1 inference request to the callback. Its `principal` identifies the session creator. OIDC
+mechane posts the version 1 inference request to the callback. Its `principal` identifies the session creator. OIDC
 sessions carry their issuer and subject, server-key sessions carry `cma` and `server`, and Console sessions carry
 `mechane` and their principal ID. Treat forwarded metadata as caller-authored. Each listed key is immutable after
 session creation, including when the caller omitted it.
 
 Return HTTP 200 with `{"assertion":"<short-lived gateway bearer>"}`. The model gateway must accept the returned bearer
-directly. Mechane requests a fresh assertion for every provider attempt and keeps it in memory for that call. Configure
+directly. mechane requests a fresh assertion for every provider attempt and keeps it in memory for that call. Configure
 an assertion supplier that issues a gateway-ready credential when your identity provider needs a token exchange.
 [Managed Agents inference provider](https://platform.claude.com/docs/en/managed-agents/self-hosted/inference-provider#short-lived-tokens)
 
 ## Memory version retention
 
-Mechane keeps each memory revision for at least 30 days. For a memory that still exists, it keeps its five latest
+mechane keeps each memory revision for at least 30 days. For a memory that still exists, it keeps its five latest
 revisions regardless of age and always preserves the current revision. The scheduled Worker removes older history in
 batches. Deleting a memory keeps its recent version history available through the version API. Deleting its entire store
 removes the store and its history. Export versions before the retention window ends if you need longer history.
@@ -121,7 +121,7 @@ Set `MECHANE_MODEL_UPSTREAM_URL` to the gateway. Each entry in `MECHANE_MODEL_OF
 and its billing rates. Set `protocol` on an offer to `anthropic-messages` for a gateway that accepts the Anthropic
 Messages API. Offers without a protocol use Chat Completions. The name supplied by a client must resolve to one
 configured offer. The gateway's reported model must match that offer. Set `cacheWriteOneHourMicrosPerMillionTokens` when
-one-hour cache writes have a different price. Mechane reserves at the higher cache-write rate and uses the reported
+one-hour cache writes have a different price. mechane reserves at the higher cache-write rate and uses the reported
 duration to settle the charge.
 
 For an offer that accepts effort, list its `efforts` and optionally select a `defaultEffort` from that list. Fast mode
@@ -172,12 +172,12 @@ command access below. Refreshing a token with the same trusted OIDC identity pre
 
 ## Register exo for read-only automation sharing
 
-Configure the Mechane application Worker secret `MECHANE_EXO_CLIENT_SECRET` with a high-entropy value and install the
+Configure the mechane application Worker secret `MECHANE_EXO_CLIENT_SECRET` with a high-entropy value and install the
 same value in the exo server's secret store. Setting this secret enables the registered client `exo`. The default
 `MECHANE_EXO_ORIGIN` is `https://exo.systems`. To use a separate trusted exo installation, set this binding to its
 origin. The registered callback is that origin plus `/v1/oauth/mechane/callback`.
 
-Configure exo to use this Mechane installation's public origin. Enable browser sign-in for workspace owners. Start a
+Configure exo to use this mechane installation's public origin. Enable browser sign-in for workspace owners. Start a
 connection in exo and check the destination and resource selection in the [Console](console.md#share-an-agent-with-exo).
 The consent request lasts 24 hours. exo exchanges a single-use, five-minute authorization code from its server using the
 client secret and the PKCE verifier. Its resulting credential grants read access for 30 days. Each connection has its
@@ -279,7 +279,7 @@ not establish Cloudflare container parity.
 
 ## Use
 
-Use the Mechane CLI to issue a principal key for your installation. Select an unused path in a private directory.
+Use the mechane CLI to issue a principal key for your installation. Select an unused path in a private directory.
 
 ```sh
 export MECHANE_ORIGIN=https://agents.example.com
@@ -331,7 +331,7 @@ example, this issuer grants developer access to engineers and administrator acce
 ]
 ```
 
-Clients send a signed token as `Authorization: Bearer <token>`. Mechane obtains public signing keys through HTTPS
+Clients send a signed token as `Authorization: Bearer <token>`. mechane obtains public signing keys through HTTPS
 discovery. To pin the key source, set `jwks_uri` to a trusted HTTPS endpoint or supply a public `jwks` document in the
 issuer entry. Keep the issuer name, URL, and subject claim stable, since they identify the creator. The highest matching
 role wins. Unmatched groups receive 403 unless the issuer defines `default_role`.
@@ -339,5 +339,5 @@ role wins. Unmatched groups receive 403 unless the issuer defines `default_role`
 Administrators can manage every resource in the installation. Developers and users can manage what they create, read
 shared environments, and run sessions there. Only administrators manage environments and their keys. Set
 `MECHANE_REFUSE_SERVER_API_KEY=true` with at least one issuer to require OIDC for Managed Agents API requests. With no
-server key or issuers configured, the API accepts Mechane member credentials. The browser console uses its workspace
+server key or issuers configured, the API accepts mechane member credentials. The browser console uses its workspace
 login. Outbound credentials agents present to MCP servers have their own configuration.

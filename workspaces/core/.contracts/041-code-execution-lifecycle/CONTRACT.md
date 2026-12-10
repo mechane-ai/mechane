@@ -39,7 +39,7 @@ Run the existing lifecycle tests; a passing type check does not establish recove
 
 ### Local adaptations
 
-Pi owns durable tasks, inbox placement, compaction, and recovery in each MechObject. Mechane records immutable
+Pi owns durable tasks, inbox placement, compaction, and recovery in each MechObject. mechane records immutable
 notifications and effect receipts through Pi transactions. One actor alarm reconciles native work, durable wakes,
 and receipt recovery. Do not hold Postgres transactions or HTTP requests open while waiting for a model or human
 decision. Contract 124 owns the activation rules.

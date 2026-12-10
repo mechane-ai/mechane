@@ -37,7 +37,7 @@ explicit omission notices supplied by the application. Render known languages wi
 stdout remains recorded text. Do not render an empty source viewer as pending command output.
 
 Use one token-based theme bridge for vendor content, including its Shadow DOM, so light and dark match the surrounding
-Mechane controls. Keep vendor implementation types and worker configuration out of the public component API.
+mechane controls. Keep vendor implementation types and worker configuration out of the public component API.
 
 ### Checks
 

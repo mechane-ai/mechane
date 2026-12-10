@@ -132,7 +132,7 @@ function AboutSettings(): ReactNode {
           Documentation
         </TextLink>
         <TextLink href="/console/THIRD_PARTY_LICENSES.txt">Open-source notices</TextLink>
-        <Muted>Mechane</Muted>
+        <Muted>mechane</Muted>
       </Stack>
     </SettingsSection>
   );

@@ -66,7 +66,7 @@ HTTP methods, status codes, header names and media types are SC-12's sets in `@m
 Each is declared alone in its concept constants file: `http-method.constants.ts`, `http-status.constants.ts`, `http-header.constants.ts` and `media-type.constants.ts`.
 The status set keeps the name `HttpStatusCode`, under the accepted code standard.
 The registry loads this contract's `assets/ast-grep/rules`.
-`http-method-literals-typescript` reports a method literal, and `http-status-literals-typescript` a status code under a status name, outside the declaring files and the shipped test patterns, which in Mechane match only `packages/node/testing`.
+`http-method-literals-typescript` reports a method literal, and `http-status-literals-typescript` a status code under a status name, outside the declaring files and the shipped test patterns, which in mechane match only `packages/node/testing`.
 ast-grep `testing-http-method-literals` and `testing-http-status-literals` (SC-12) copy the two shipped rules for `packages/node/testing` alone, since SC-12 exempts no test code, and each entry pins its shipped rule's hash.
 ast-grep `http-literal` (SC-12) reports what the shipped rules do not read: a header name and a media type.
 It also reports a status code under another status-named key, such as `expectedStatus`.

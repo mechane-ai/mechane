@@ -1,10 +1,10 @@
-# Mechane
+# mechane
 
-Mechane runs persistent agents in sandbox computers. Give an agent a job, reconnect to its session, and inspect what its
+mechane runs persistent agents in sandbox computers. Give an agent a job, reconnect to its session, and inspect what its
 tools did in the Console or CLI.
 
-Mechane implements the supported parts of Anthropic’s hosted Claude Managed Agents API. An application can keep
-Anthropic’s SDK or `ant` CLI and send new work to a Mechane installation. Recreate the resources your application uses
+mechane implements the supported parts of Anthropic’s hosted Claude Managed Agents API. An application can keep
+Anthropic’s SDK or `ant` CLI and send new work to a mechane installation. Recreate the resources your application uses
 at the destination. Existing sessions stay at their original service.
 [Migration guide](workspaces/core/docs/migrate-managed-agents.md) ·
 [Supported features and exclusions](workspaces/core/docs/managed-agents-compatibility.md)
@@ -54,9 +54,9 @@ own commands and committed home files.
 Install immutable, qualified Worker, Console, guest, and database-tool artifacts. Operators do not rebuild application
 source. Infrastructure configuration and runtime workspace records have separate owners.
 
-## Elements
+## elements
 
-[Elements by Mechane](https://github.com/mechane-ai/elements) is the reusable React design system behind the Console.
+[mechane elements](https://github.com/mechane-ai/elements) is the reusable React design system behind the Console.
 
 ```sh
 pnpm add @mechane-ai/elements react react-dom
@@ -84,6 +84,6 @@ preserves required third-party attribution.
 
 ## License
 
-Mechane's original source is available under [Apache-2.0](LICENSE). [NOTICE](NOTICE) retains attribution for copied
+mechane's original source is available under [Apache-2.0](LICENSE). [NOTICE](NOTICE) retains attribution for copied
 third-party materials. Downloaded dependencies keep their own licenses. The software license grants no general right to
-Mechane trademarks.
+mechane trademarks.

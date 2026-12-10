@@ -1,7 +1,7 @@
 import type { StoreContext } from '@mechane/authority-store';
 
 const RETENTION_DAYS = 30;
-// Anthropic documents a recent-version floor without stating its size. Mechane keeps five for every live memory.
+// Anthropic documents a recent-version floor without stating its size. mechane keeps five for every live memory.
 const LIVE_HISTORY_ROWS = 5;
 const PRUNE_MAX_ROWS = 100;
 

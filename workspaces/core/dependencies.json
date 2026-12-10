@@ -467,7 +467,7 @@
     "confines": ["@tanstack/db", "@tanstack/db-sqlite-persistence-core", "@tanstack/query-core"]
   },
   "@mechane/console-views": {
-    "owns": "Mechane resource views and user interactions without network or session ownership",
+    "owns": "mechane resource views and user interactions without network or session ownership",
     "layer": 6,
     "lane": "browser",
     "dialect": "plain",

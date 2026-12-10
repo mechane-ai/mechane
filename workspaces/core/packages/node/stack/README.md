@@ -140,5 +140,5 @@ recognized state directory and refuses existing owner records, Worker locks, or 
 resources or bypasses failed shutdown recovery. Select a different `MECHANE_LOCAL_STATE_DIR` to keep existing data.
 
 The public fixture and lifecycle types live in [types.ts](src/types.ts); the lower-level Worker launcher options live in
-[celld/types.ts](src/celld/types.ts). External fixtures implement provider protocols. All Mechane operations use the
+[celld/types.ts](src/celld/types.ts). External fixtures implement provider protocols. All mechane operations use the
 application Worker and its actual stores.

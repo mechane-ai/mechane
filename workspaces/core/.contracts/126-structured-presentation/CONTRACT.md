@@ -10,7 +10,7 @@ governs: ["packages/shared/presentation/**", "packages/shared/client/**", "packa
 
 Declare the supported json-render catalog and complete spec validator once in `@mechane/presentation`.
 Derive types from that native schema. The Console's React registry consumes the validated spec. Platform renderers live
-with their integration owner and may map the catalog without introducing another Mechane spec or authority model.
+with their integration owner and may map the catalog without introducing another mechane spec or authority model.
 
 Managed Agents session events use Anthropic's documented content blocks. Keep card fields out of those envelopes and
 render Markdown text as text content. External deliveries publish only through the integration's communication tool
@@ -20,8 +20,8 @@ Bound nodes, text, nesting, collections, and media before retaining a complete p
 with each published message. Reject invalid complete specs without creating blank success or repeating agent work.
 Treat any provisional renderer state as provisional rather than a durable published message.
 
-The Console registry composes Mechane Elements and the native json-render React renderer. Product-neutral visual
-primitives stay in Elements. Catalog names select only registered components, never modules, HTML, scripts, credentials,
+The Console registry composes mechane elements and the native json-render React renderer. Product-neutral visual
+primitives stay in mechane elements. Catalog names select only registered components, never modules, HTML, scripts, credentials,
 or arbitrary network requests. Validate link protocols and escape supplied text.
 
 Keep the catalog static. `Actions` groups HTTPS navigation links; it cannot execute operations. Reject event handlers,

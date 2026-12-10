@@ -44,7 +44,7 @@ Keep chart textual alternatives static and noninteractive. Inspection and select
 
 Tab through the rendered page, then Shift+Tab back. Can each stop operate a control, inspect a chart, read a tab panel,
 or scroll otherwise unreachable content? Inspect fitting and overflowing tables and viewers at the same widths.
-Use `foundations/src/use-scroll-tab-index.ts` for Elements scroll regions, including conditionally mounted disclosures.
+Use `foundations/src/use-scroll-tab-index.ts` for mechane elements scroll regions, including conditionally mounted disclosures.
 
 Operate each changed control with a pointer and with Tab, Shift+Tab, arrow keys, Enter, Space, and Escape as applicable.
 Inspect each changed control's role, accessible name, and state in the accessibility tree.
@@ -55,9 +55,9 @@ Run the repository's automated accessibility checks where they exist; they do no
 
 ### Local adaptations
 
-UI SDK owns interactive control behavior. Elements wrappers preserve native form semantics and typed callbacks.
+UI SDK owns interactive control behavior. mechane elements wrappers preserve native form semantics and typed callbacks.
 UI SDK owns notification stacking, timing, dismissal, and keyboard access. Mount one Toaster per application; report
-each operation through one feedback owner. Elements owns the toast's shared typography, color, geometry, and motion.
+each operation through one feedback owner. mechane elements owns the toast's shared typography, color, geometry, and motion.
 Keep toast titles and descriptions brief, bounded to two visible lines each, with short action labels. Actions must not
 compress the message into a narrow column. Wrap actions instead, preserving keyboard access and touch targets.
 Opening a page does not warrant a notification. Put background status and durable diagnostics in their owning view.

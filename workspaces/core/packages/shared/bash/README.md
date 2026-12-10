@@ -1,6 +1,6 @@
-# Bash by Mechane
+# Bash by mechane
 
-Pi's native Bash registration, bound to a caller's working directory and executor. Mechane and Cogent supply durable
+Pi's native Bash registration, bound to a caller's working directory and executor. mechane and Cogent supply durable
 command identity, authorization, execution, and recovery.
 
 ```ts

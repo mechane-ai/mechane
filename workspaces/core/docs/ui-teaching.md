@@ -6,10 +6,10 @@ for plans, checks and the part guide, and `/lesson/agent` for tutor tools, the l
 package CSS once, as the [component guide](components.md) describes.
 
 Applications own what a lesson says, its numbers, where progress is saved beyond local storage, the math typesetter and
-the MDX compiler. Elements owns the lesson store, the motion, the diagram geometry, the essay structure and the agent
-tools. The rules are [contract 142](../.contracts/142-ui-teaching-layers/CONTRACT.md). Diagrams draw on the plot kernel
-under [contract 140](../.contracts/140-ui-data-display/CONTRACT.md), so [charts](ui-charts.md) and scenes share tones,
-readout and the keyboard cursor.
+the MDX compiler. mechane elements owns the lesson store, the motion, the diagram geometry, the essay structure and the
+agent tools. The rules are [contract 142](../.contracts/142-ui-teaching-layers/CONTRACT.md). Diagrams draw on the plot
+kernel under [contract 140](../.contracts/140-ui-data-display/CONTRACT.md), so [charts](ui-charts.md) and scenes share
+tones, readout and the keyboard cursor.
 
 ## Entries
 
@@ -359,7 +359,7 @@ maps Markdown elements to the article's typography and every teaching part to it
 `summary`, spread onto `Essay`.
 
 The application brings its own MDX compiler, such as `@mdx-js/rollup`, and a typesetter passed as `math`. Add no
-dependency to Elements for either.
+dependency to mechane elements for either.
 
 Start from the starter:
 

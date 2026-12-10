@@ -136,7 +136,7 @@ export function managedInputContent(event: ManagedWireObject): UserInput {
   if (event['type'] === 'session.thread_status_terminated') {
     const threadId = decodeString(event['session_thread_id']);
 
-    return [{ type: 'text', text: `Mechane runtime: delegated thread ${threadId} terminated.` }];
+    return [{ type: 'text', text: `mechane runtime: delegated thread ${threadId} terminated.` }];
   }
 
   if (event['type'] === 'session.thread_status_idle') {
@@ -146,7 +146,7 @@ export function managedInputContent(event: ManagedWireObject): UserInput {
     switch (reason) {
       case 'refusal':
       case 'retries_exhausted':
-        return [{ type: 'text', text: `Mechane runtime: delegated thread ${threadId} stopped (${reason}).` }];
+        return [{ type: 'text', text: `mechane runtime: delegated thread ${threadId} stopped (${reason}).` }];
       default:
         return invalid('Only a failed delegated thread status can resume its coordinator.');
     }

@@ -1,6 +1,6 @@
-# Move a hosted Claude Managed Agents application to Mechane
+# Move a hosted Claude Managed Agents application to mechane
 
-Keep your Anthropic SDK or `ant` CLI and use Mechane as the destination for Managed Agents calls. Move the app's
+Keep your Anthropic SDK or `ant` CLI and use mechane as the destination for Managed Agents calls. Move the app's
 configuration and resources first, then switch new work to the destination. Existing sessions and transcripts remain
 available from their original service.
 
@@ -34,7 +34,7 @@ principal that will create sessions in production when verifying environment and
 The [runnable example](../packages/node/smoke/clients/managed-migration.mjs) uses the stock Anthropic TypeScript SDK.
 Point it at a disposable workspace with an existing environment. It creates an agent, sends a message, and exercises
 scheduled and manual deployment runs. The agent and deployment belong to the example; the environment is supplied by the
-caller. After repository setup, run it from the repository root against a local Mechane installation:
+caller. After repository setup, run it from the repository root against a local mechane installation:
 
 ```sh
 export MIGRATION_MODEL="$MODEL_ID"
@@ -46,7 +46,7 @@ For a remote origin, add `--allow-remote`. To compare both providers, run the
 [comparison script](../packages/node/smoke/clients/compare-managed-migration.sh) from the repository root. It runs the
 same application against both destinations and compares the observed behavior. Set `HOSTED_API_KEY`,
 `HOSTED_ENVIRONMENT_ID` and `HOSTED_MODEL` for the Anthropic test workspace. Set `MECHANE_ORIGIN`, `MECHANE_API_KEY`,
-`MECHANE_ENVIRONMENT_ID` and `MECHANE_MODEL` for the Mechane test workspace. These runs create resources and consume the
+`MECHANE_ENVIRONMENT_ID` and `MECHANE_MODEL` for the mechane test workspace. These runs create resources and consume the
 selected workspaces' budgets.
 
 ```sh
@@ -69,8 +69,8 @@ error.
 3. Observe one scheduled run and the result in the system where the agent acts. To roll back, pause the destination
    schedule, account for in-flight work, and resume the source.
 
-Use a [Mechane routine](notifications.md#schedule-a-routine) when a timer should deliver another message to the **same**
-session. This is a Mechane extension. Use a deployment when each occurrence should start a new session.
+Use a [mechane routine](notifications.md#schedule-a-routine) when a timer should deliver another message to the **same**
+session. This is a mechane extension. Use a deployment when each occurrence should start a new session.
 
 [Anthropic scheduled deployments](https://platform.claude.com/docs/en/managed-agents/scheduled-deployments) ·
-[Mechane Console deployment controls](console.md#deployments)
+[mechane Console deployment controls](console.md#deployments)

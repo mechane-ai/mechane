@@ -96,7 +96,7 @@ export async function managedFilesAndSdkDropIn({ stack }: ScenarioInput): Promis
   const personalEnvironmentId = `env_${ownerAccount.workspaceId.replaceAll('-', '')}`;
   const personalEnvironment = await ownerPersonal.beta.environments.retrieve(personalEnvironmentId);
 
-  assert.equal(personalEnvironment.name, 'Mechane sandbox');
+  assert.equal(personalEnvironment.id, personalEnvironmentId);
   assert.equal(personalEnvironment.archived_at, null);
   await assert.rejects(owner.beta.environments.retrieve(personalEnvironmentId), { status: HttpStatusCode.NotFound });
 

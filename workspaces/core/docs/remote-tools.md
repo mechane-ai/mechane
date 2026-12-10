@@ -1,7 +1,7 @@
 # Remote MCP tools
 
 A workspace owner registers a Model Context Protocol (MCP) connection and grants each mech an explicit set of tools. The
-native MCP client discovers definitions; Mechane registers permitted schemas as Pi tools. Every fresh invocation checks
+native MCP client discovers definitions; mechane registers permitted schemas as Pi tools. Every fresh invocation checks
 current grants, generation-observed notifications, and the actor's execution fence. A stale decision can return
 `not_started` without calling the remote service.
 
@@ -30,7 +30,7 @@ permission by itself, and an explicit mutating hint refuses the tool.
 
 Choose `idempotent_free` to also approve free writes whose MCP metadata explicitly sets `readOnlyHint: false` and
 `idempotentHint: true`. Grant only the intended operation names. A lost response can mean the write committed; inspect
-the service before deciding whether another invocation is safe. Mechane retains the original uncertain receipt rather
+the service before deciding whether another invocation is safe. mechane retains the original uncertain receipt rather
 than automatically calling again. This policy does not authorize paid or non-idempotent writes.
 
 ## Grant
@@ -58,4 +58,4 @@ are available.
 
 The [MCP integration](../packages/worker/runtime/src/managed/mcp/client.ts) and its
 [limits](../packages/worker/runtime/src/tools/constants.ts) own supported transport behavior. Native SDK definitions
-stay upstream; Mechane owns connection policy, credential resolution, attribution, and receipts.
+stay upstream; mechane owns connection policy, credential resolution, attribution, and receipts.

@@ -19,7 +19,7 @@ export const TokenPrefix = {
 
 export type TokenPrefix = (typeof TokenPrefix)[keyof typeof TokenPrefix];
 
-/** The HTTP authorization scheme with which a request carries a Mechane key. */
+/** The HTTP authorization scheme with which a request carries a mechane key. */
 export const BEARER_SCHEME = 'Bearer';
 
 /** How many random bytes follow a token's prefix, as URL-safe base64 without padding. */
@@ -34,7 +34,7 @@ const BASE64_CHARS_PER_GROUP = 4;
 /** The source of the pattern of a token's random part: the URL-safe base64 of its bytes, without padding. */
 const TOKEN_RANDOM_PATTERN = `[A-Za-z0-9_-]{${Math.ceil((TOKEN_RANDOM_BYTES * BASE64_CHARS_PER_GROUP) / BYTES_PER_BASE64_GROUP)}}`;
 
-/** A Mechane key: its prefix, then its random part. */
+/** A mechane key: its prefix, then its random part. */
 export const KEY_TOKEN_PATTERN: Readonly<RegExp> = new RegExp(`^${TokenPrefix.Key}${TOKEN_RANDOM_PATTERN}$`);
 
 export const SERVICE_KEY_TOKEN_PATTERN: Readonly<RegExp> = new RegExp(

@@ -69,7 +69,7 @@ The stack's startup probe, the smoke's burst of raw requests and the live releas
 This replaces "A fixed path, such as `/health`, also comes from its operation's path function" for those programs.
 Deviation (D9, served patterns): the guest and the host launcher parse a path by splitting it against `GuestSegment`, the segment set their builders write, rather than matching a pattern derived from the builder. This replaces "When the repository serves an operation's route, derive the route pattern that the server matches and the operation's path function from one declaration" for those two servers.
 Deviation (AS-02): the lint does not load the shipped `request-paths` rules.
-They find a builder by a `-paths` file stem that no Mechane file has, and they report generated comment and attribute text that is no request path.
+They find a builder by a `-paths` file stem that no mechane file has, and they report generated comment and attribute text that is no request path.
 This replaces "Where the repository's lint can load the configuration in this contract's `assets/` folder, load it from the repository's own lint configuration" and "The shipped files mark paths files by a stem that ends in `-paths`, and a repository that declares another pattern may override it".
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->

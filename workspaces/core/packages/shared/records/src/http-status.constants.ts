@@ -1,5 +1,5 @@
 /**
- * The HTTP status codes Mechane sends and reads, named for the code since `Status` names a lifecycle. A status another
+ * The HTTP status codes mechane sends and reads, named for the code since `Status` names a lifecycle. A status another
  * system answers, which no member bounds, is a measured `Schema.Int`.
  */
 export const HttpStatusCode = {

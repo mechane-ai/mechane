@@ -1,4 +1,4 @@
-# Mechane Console
+# mechane Console
 
 Open `/console` on the installation and sign in with its configured GitHub identity. The Console uses the same workspace
 membership as the CLI. It neither creates a browser API key nor grants installation administration.
@@ -47,14 +47,14 @@ on-demand run, **Edit** to update configuration or schedules, **Pause** / **Unpa
 runs with links to their sessions.
 
 Choose a deployment for recurring work that needs a fresh session each time. To continue one existing conversation at
-fixed intervals, create a [Mechane routine](notifications.md#schedule-a-routine) from the agent instead.
+fixed intervals, create a [mechane routine](notifications.md#schedule-a-routine) from the agent instead.
 
 Command outcomes, transient errors, refresh failures on retained data, and local storage recovery report through the
 shared root `Toaster` and `toast` API from `@mechane-ai/elements/feedback` rather than inline warning or error bars.
 
 ## Share an agent with exo
 
-Start a Mechane connection from an agent or calendar source in exo. Sign in to the Mechane Console and choose a
+Start a mechane connection from an agent or calendar source in exo. Sign in to the mechane Console and choose a
 workspace you own. Check the displayed exo origin and destination workspace before choosing an agent. Select the
 individual routines and deployments exo may read. Choose an access duration and select **Share read-only access**. The
 default is 30 days and the longest option is three years (1,095 days). Leave both lists empty to share the agent’s
@@ -62,7 +62,7 @@ identity alone. Cancel closes the request without granting access. If a request 
 
 The grant covers schedule metadata and the latest 50 run receipts for each selection. Routine receipts can identify
 occurrences in an existing session. Deployment runs start fresh sessions and can be manual or scheduled. Prompts,
-session content and files stay private. Scheduling, running and pausing remain Mechane operations.
+session content and files stay private. Scheduling, running and pausing remain mechane operations.
 
 Workspace owners can open **Settings → Shared automations** to inspect the destination, selected IDs and expiry.
 **Revoke access** disconnects that grant immediately. To change the selection or expiration of an existing grant,

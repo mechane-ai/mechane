@@ -24,3 +24,14 @@ INSERT INTO mechane.managed_environments(id, workspace_id, creator_id, name)
   FROM mechane.workspaces WHERE personal_owner_id IS NOT NULL
   ON CONFLICT (id) DO NOTHING;
 `;
+
+/** Apply the current default name to new installed environments and preserve existing names. */
+export const sandboxNameMigrationSql = `
+CREATE OR REPLACE FUNCTION mechane.install_sandbox_environment() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  INSERT INTO mechane.managed_environments(id, workspace_id, creator_id, name)
+    VALUES ('env_' || replace(NEW.id::text, '-', ''), NEW.id, NEW.creator_id, 'mechane sandbox');
+  RETURN NEW;
+END;
+$$;
+`;

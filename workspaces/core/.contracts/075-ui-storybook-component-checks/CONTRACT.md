@@ -40,7 +40,7 @@ Inspect changed stories in every supported theme, at a narrow viewport, and with
 `mechane-ai/elements`). Console owns a separate catalog here for application screen examples, using the same React and
 StyleX settings as its build.
 The private `@mechane/catalog` development package owns Console's shared runner, theme controls, and StyleX plugin settings.
-It accepts catalog inputs and imports no Elements or application code. Production modules may not import this package.
+It accepts catalog inputs and imports no mechane elements or application code. Production modules may not import this package.
 Stories are maintained developer documentation with fixed synthetic inputs. Their fixtures are limited to the states
 they explain; extra browser probes and their fixtures remain disposable development evidence.
 Catalog-only dependencies stay development dependencies, and stories never enter production package exports.
@@ -55,7 +55,7 @@ must guard a consequential regression missed by existing coverage and use an app
 A primary interaction alone does not justify an assertion. Do not add play functions or automatic test tags as a
 catalog default. A future retained play must be selected explicitly.
 
-The repository keeps its one runtime smoke suite, no unit suite, and no mocks of Mechane product code.
+The repository keeps its one runtime smoke suite, no unit suite, and no mocks of mechane product code.
 For automated UI checks, static AST grammar (`mechane-elements-check`) and synchronous JSDOM verification
 (`verifyMechaneDocument`) are the default local and CI gates under
 [010-verification-budget](../../../../.contracts/010-verification-budget/CONTRACT.md). Playwright and Chromium checks

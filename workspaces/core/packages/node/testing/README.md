@@ -16,5 +16,5 @@ Layer 5 · node lane · plain dialect · consumers: smoke
 - `wait-for.ts` polls an observable state with a deadline. Provider and HTTP gates establish execution order.
 
 The stack belongs to the caller. Helpers neither restart it implicitly nor start competing stacks. They do not import
-runtime stores, invoke private implementation functions, or replace Mechane dependencies. Temporary files remain in the
+runtime stores, invoke private implementation functions, or replace mechane dependencies. Temporary files remain in the
 stack's private state directory, and credential checks identify a leaking surface without printing its secret.

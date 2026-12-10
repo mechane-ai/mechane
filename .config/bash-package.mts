@@ -14,7 +14,7 @@ export function buildBashPackage(source: string, destination: string) {
   const root = resolve(source);
   const output = resolve(destination);
   const git = (...args: string[]) => execFileSync('git', ['-C', root, ...args], { encoding: 'utf8' }).trim();
-  assert.equal(git('status', '--porcelain'), '', 'Build Bash by Mechane from a clean public checkout');
+  assert.equal(git('status', '--porcelain'), '', 'Build Bash by mechane from a clean public checkout');
   const commit = git('rev-parse', 'HEAD');
   const core = join(root, 'workspaces/core');
   const sourcePackage = join(core, 'packages/shared/bash');
@@ -45,7 +45,7 @@ export function buildBashPackage(source: string, destination: string) {
     commit,
     version: manifest.version,
     versionDeclaration: bashVersionDeclaration,
-    body: `Bash by Mechane ${manifest.version}\n\nPi native Bash binding from public source ${commit}. The archive contains compiled ESM and TypeScript declarations with exact Pi dependencies. Install the archive as @mechane-ai/bash.`,
+    body: `Bash by mechane ${manifest.version}\n\nPi native Bash binding from public source ${commit}. The archive contains compiled ESM and TypeScript declarations with exact Pi dependencies. Install the archive as @mechane-ai/bash.`,
     assets: [{ path: archive, name, sha256: createHash('sha256').update(bytes).digest('hex'), bytes: bytes.length }],
   };
   writeFileSync(join(output, 'bash-release.json'), JSON.stringify(release, null, 2) + '\n');

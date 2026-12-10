@@ -1,5 +1,5 @@
 # `null` or `undefined` in an owned type, or a schema whose Type holds one; a dependency's generic decides its own
-# type arguments, and a Mechane generic's are owned types.
+# type arguments, and a mechane generic's are owned types.
 id: nullable-type
 language: TypeScript
 severity: error
@@ -23,7 +23,7 @@ ignores:
     'packages/worker/{agent-slot/src,authority-store/src,managed-store/src,model-gateway/src,runtime,server/src,control-store/src,sandbox/testing,sandbox-egress/testing}/**',
   ]
 utils:
-  # The type arguments a generic that no Mechane module declares takes, which follow that dependency's own types: the
+  # The type arguments a generic that no mechane module declares takes, which follow that dependency's own types: the
   # TypeScript library's and each dependency's that a site passes `null` or `undefined` today.
   dependency-type-arguments:
     kind: type_arguments

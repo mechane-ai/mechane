@@ -44,11 +44,11 @@ strictly for small static breakdown or reference tables (`query={{ mode: 'static
 toolbars. Use `CollectionPage` or `CollectionSection` for every searchable or filterable collection so query controls
 attach to the title header or parent tab bar.
 
-| Owner                                  | Query mode   | Use                                                                                                                                                |
-| -------------------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `CollectionPage` / `CollectionSection` | `local`      | Supply the complete rows, a searchable string accessor and filter dimensions. Elements derives choices, filters rows and then applies windowing.   |
-| `CollectionPage` / `CollectionSection` | `controlled` | Supply current search and filter controls with change callbacks. The application queries the entire result and resets paging when criteria change. |
-| `DataTable`                            | `static`     | Give a concrete `reason` for a fixed breakdown or reference display without search or filters.                                                     |
+| Owner                                  | Query mode   | Use                                                                                                                                                      |
+| -------------------------------------- | ------------ | -------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `CollectionPage` / `CollectionSection` | `local`      | Supply the complete rows, a searchable string accessor and filter dimensions. mechane elements derives choices, filters rows and then applies windowing. |
+| `CollectionPage` / `CollectionSection` | `controlled` | Supply current search and filter controls with change callbacks. The application queries the entire result and resets paging when criteria change.       |
+| `DataTable`                            | `static`     | Give a concrete `reason` for a fixed breakdown or reference display without search or filters.                                                           |
 
 To omit only search or only filtering on a collection, replace that capability with `{ reason: '…' }` and explain the
 specific reason. Legacy standalone query primitives (`UnsafeDataTable`, `UnsafeTableQueryFrame`,

@@ -1,6 +1,6 @@
 # Deploy the Cloudflare application
 
-Cloudflare hosts one Mechane application Worker, Console assets, Mech and Sandbox Durable Objects, container guests, and
+Cloudflare hosts one mechane application Worker, Console assets, Mech and Sandbox Durable Objects, container guests, and
 the R2 checkpoint bucket. Standard Postgres holds shared control data. Pi and each Mech actor own durable execution.
 Follow [self-hosting](self-hosting.md) for the complete installation procedure.
 
@@ -16,7 +16,7 @@ public routing, resource bindings, and the control-change delivery schedule. Its
 [variables](../infrastructure/modules/cloudflare/variables.tf) define settings, secret references, capacity, and
 environment tools.
 
-The Mechane provider verifies qualification, modules, Console assets, and the guest image before activating the version.
+The mechane provider verifies qualification, modules, Console assets, and the guest image before activating the version.
 Keep one deployment writer and review plans for unintended replacement. Operators deploy compiled bytes without building
 application source.
 

@@ -54,7 +54,7 @@ module.exports = {
     {
       name: 'ui-sdk-element-owner',
       comment:
-        'Compose Elements controls, such as `Button` from `@mechane-ai/elements`; the family owns UI SDK behavior',
+        'Compose mechane elements controls, such as `Button` from `@mechane-ai/elements`; the family owns UI SDK behavior',
       severity: 'error',
       from: { path: '^packages/browser/' },
       to: { path: 'node_modules/@ui-sdk/' },
@@ -72,7 +72,7 @@ module.exports = {
     {
       name: 'ui-toast-vendor-owner',
       comment:
-        'Import Elements notifications, such as `import { toast } from "@mechane-ai/elements/feedback"`; UI SDK toast primitives belong to the notification family (133)',
+        'Import mechane elements notifications, such as `import { toast } from "@mechane-ai/elements/feedback"`; UI SDK toast primitives belong to the notification family (133)',
       severity: 'error',
       from: { path: '^packages/browser/' },
       to: { path: 'node_modules/@ui-sdk/(?:react|core)/(?:dist/)?toast(?:/|[.]|$)' },

@@ -139,7 +139,7 @@ changes workspace ordering.
 
 Compose every screen with the shared frame and toolbar. The frame owns presentation state for the sidebar and mobile
 drawer; screens own their resource operations and toolbar actions. Keep lists flush with the content edges and use
-the shared detail container for resource details and forms. Keep shell measurements with the Elements layout family
+the shared detail container for resource details and forms. Keep shell measurements with the mechane elements layout family
 and shared colors and typography with foundations. The shell owns outer separators; child actions own only their internal dividers.
 Navigation controls expose their names in collapsed and mobile states. Storybook examples use the same frame and
 presentation components as the application. Generic component requirements belong to contracts 065–075 and 114–115.
@@ -183,7 +183,7 @@ The admission invalidation broadcast in `console-data/src/console-data.ts` permi
 argument and its channel is already origin-scoped. Its decoded payload identifies the principal and affected resource
 scope. It carries access invalidation, never replicated records or Query state.
 
-The route owns page loading identity, `resource.tsx` owns read-state presentation, and Elements owns the visibility
+The route owns page loading identity, `resource.tsx` owns read-state presentation, and mechane elements owns the visibility
 clock and reveal. Coordinate the reads needed for the current heading, actions, and primary content at the application
 owner. Independent activity and auxiliary reads do not gate that view. Use contract 071's required placeholder and
 shared timing policy throughout startup, page entry, and resource navigation; a screen does not invent another loader.

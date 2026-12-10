@@ -13,23 +13,13 @@ import { randomUUID } from 'node:crypto';
 
 const EXPECTED_EXPORTED_VERSIONS = 2;
 
-async function findSandboxEnvironmentId(client: Anthropic): Promise<string> {
-  for await (const environment of client.beta.environments.list()) {
-    if (environment.name === 'Mechane sandbox') {
-      return environment.id;
-    }
-  }
-
-  throw new Error('The installation did not publish its sandbox environment');
-}
-
 /** Boots a real container, reads a mounted file, exports `/workspace/outputs/`, rejects symlinks, and deduplicates. */
 export async function installedWorkerMountsAndExportsFiles({ stack }: ScenarioInput): Promise<void> {
   const { github } = requireFixtures(stack);
   const marker = randomUUID();
   const account = await createAccount({ stack, login: github.users.owner.login });
   const client = new Anthropic({ apiKey: account.token, baseURL: stack.origin.origin, maxRetries: 0 });
-  const environmentId = await findSandboxEnvironmentId(client);
+  const environmentId = `env_${stack.bootstrapWorkspaceId.replaceAll('-', '')}`;
   const inputBody = `mounted-brief-${marker}\n`;
   const initialOutputBody = `report-initial-${marker}\n`;
   const updatedOutputBody = `report-updated-${marker}\n`;

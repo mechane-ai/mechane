@@ -5,7 +5,7 @@ and pending tool calls. Threads within a session share its worker environment. A
 sessions need to share knowledge. The installation's sandbox and an external worker both implement the Managed Agents
 environment work protocol.
 
-The agent chooses commands and follows the repository's instructions. Mechane provides tools and current authority; it
+The agent chooses commands and follows the repository's instructions. mechane provides tools and current authority; it
 does not prescribe coding, review, merge, or deployment stages.
 
 ## Access
@@ -24,7 +24,7 @@ grant takes effect on the next command. Agents with delegated threads share a se
 receive an empty command environment grant. External workers provision their own command credentials.
 
 Configure application CLIs through their ordinary environment settings. In Softmax, the installation supplies Nexus CLI
-and its service identity. Nexus owns application access, approval requests, and provider credential issuance. Mechane
+and its service identity. Nexus owns application access, approval requests, and provider credential issuance. mechane
 does not contain a GitHub App issuer or a Nexus request-service adapter. Application scopes and provider token expiry
 remain with that authority owner; GitHub repository protection still decides whether a merge is allowed.
 
@@ -58,8 +58,8 @@ general access to the installation’s control plane. The gateway forwards the w
 installation’s canonical origin. The application checks the active lease and session on each request. Development
 servers use loopback inside their own sandbox.
 
-Personal and shared workspaces both list the installed **Mechane sandbox** environment. Publishing that environment
-creates a selection for future sessions. Compute starts when an authorized session needs it, subject to the workspace’s
+New personal and shared workspaces list an installed environment named **mechane sandbox**. Select the installed
+environment when creating a session. Compute starts when an authorized session needs it, subject to the workspace’s
 budget and sandbox policy.
 
 The installed worker starts in `/workspace`. Its backing directory lives under the guest home, so checkouts, uncommitted
@@ -269,4 +269,4 @@ this guide into a release receipt.
 
 The coding flow starts with a real Slack request and ends with a verified deployed revision in that thread. Keep the
 checked PR head, merge, release, and deployed revision in the delivery work record. The repository owns its build and
-release instructions; Mechane owns generic execution, identity, and durable recovery.
+release instructions; mechane owns generic execution, identity, and durable recovery.

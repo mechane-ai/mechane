@@ -7,7 +7,7 @@ Layer 5 · node lane · effect dialect · consumers: checks
 ## Layout
 
 - `src/` reads declared operations, CLI names, migration hashes, and table names.
-- `src/fields/` reads the field names and record forms of Mechane-owned schemas.
+- `src/fields/` reads the field names and record forms of mechane-owned schemas.
 
 ## Use
 

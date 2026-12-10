@@ -8,7 +8,7 @@
       "beta": true,
       "operation": "BetaAddResource",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -16,7 +16,7 @@
       "beta": true,
       "operation": "BetaArchiveAgent",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -24,7 +24,7 @@
       "beta": true,
       "operation": "BetaArchiveCredential",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -32,7 +32,7 @@
       "beta": true,
       "operation": "BetaArchiveDeployment",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -48,7 +48,7 @@
       "beta": true,
       "operation": "BetaArchiveMemoryStore",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -56,7 +56,7 @@
       "beta": true,
       "operation": "BetaArchiveSession",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -64,7 +64,7 @@
       "beta": true,
       "operation": "BetaArchiveSessionThread",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -88,7 +88,7 @@
       "beta": true,
       "operation": "BetaArchiveVault",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -104,7 +104,7 @@
       "beta": true,
       "operation": "BetaCreateAgent",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -112,7 +112,7 @@
       "beta": true,
       "operation": "BetaCreateCredential",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -120,7 +120,7 @@
       "beta": true,
       "operation": "BetaCreateDeployment",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -144,7 +144,7 @@
       "beta": true,
       "operation": "BetaCreateMemory",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -152,7 +152,7 @@
       "beta": true,
       "operation": "BetaCreateMemoryStore",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -160,7 +160,7 @@
       "beta": true,
       "operation": "BetaCreateSession",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -200,7 +200,7 @@
       "beta": true,
       "operation": "BetaCreateVault",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "DELETE",
@@ -208,7 +208,7 @@
       "beta": true,
       "operation": "BetaDeleteCredential",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "DELETE",
@@ -216,7 +216,7 @@
       "beta": true,
       "operation": "BetaDeleteMemory",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "DELETE",
@@ -224,7 +224,7 @@
       "beta": true,
       "operation": "BetaDeleteMemoryStore",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "DELETE",
@@ -232,7 +232,7 @@
       "beta": true,
       "operation": "BetaDeleteResource",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "DELETE",
@@ -240,7 +240,7 @@
       "beta": true,
       "operation": "BetaDeleteSession",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "DELETE",
@@ -256,7 +256,7 @@
       "beta": true,
       "operation": "BetaDeleteVault",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -264,7 +264,7 @@
       "beta": true,
       "operation": "BetaGetAgent",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -272,7 +272,7 @@
       "beta": true,
       "operation": "BetaGetCredential",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -280,7 +280,7 @@
       "beta": true,
       "operation": "BetaGetDeployment",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -288,7 +288,7 @@
       "beta": true,
       "operation": "BetaGetDeploymentRun",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -304,7 +304,7 @@
       "beta": true,
       "operation": "BetaGetMemory",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -312,7 +312,7 @@
       "beta": true,
       "operation": "BetaGetMemoryStore",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -320,7 +320,7 @@
       "beta": true,
       "operation": "BetaGetMemoryVersion",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -328,7 +328,7 @@
       "beta": true,
       "operation": "BetaGetResource",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -336,7 +336,7 @@
       "beta": true,
       "operation": "BetaGetSession",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -344,7 +344,7 @@
       "beta": true,
       "operation": "BetaGetSessionThread",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -376,7 +376,7 @@
       "beta": true,
       "operation": "BetaGetVault",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -384,7 +384,7 @@
       "beta": true,
       "operation": "BetaListAgentVersions",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -392,7 +392,7 @@
       "beta": true,
       "operation": "BetaListAgents",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -400,7 +400,7 @@
       "beta": true,
       "operation": "BetaListCredentials",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -408,7 +408,7 @@
       "beta": true,
       "operation": "BetaListDeploymentRuns",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -416,7 +416,7 @@
       "beta": true,
       "operation": "BetaListDeployments",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -432,7 +432,7 @@
       "beta": true,
       "operation": "BetaListEvents",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -440,7 +440,7 @@
       "beta": true,
       "operation": "BetaListMemories",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -448,7 +448,7 @@
       "beta": true,
       "operation": "BetaListMemoryStores",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -456,7 +456,7 @@
       "beta": true,
       "operation": "BetaListMemoryVersions",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -464,7 +464,7 @@
       "beta": true,
       "operation": "BetaListResources",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -472,7 +472,7 @@
       "beta": true,
       "operation": "BetaListSessionThreadEvents",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -480,7 +480,7 @@
       "beta": true,
       "operation": "BetaListSessionThreads",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -488,7 +488,7 @@
       "beta": true,
       "operation": "BetaListSessions",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -520,7 +520,7 @@
       "beta": true,
       "operation": "BetaListVaults",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -528,7 +528,7 @@
       "beta": true,
       "operation": "BetaPauseDeployment",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -536,7 +536,7 @@
       "beta": true,
       "operation": "BetaRedactMemoryVersion",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -560,7 +560,7 @@
       "beta": true,
       "operation": "BetaRunDeploymentNow",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -568,7 +568,7 @@
       "beta": true,
       "operation": "BetaSendEvents",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -576,7 +576,7 @@
       "beta": true,
       "operation": "BetaStreamSessionEvents",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -584,7 +584,7 @@
       "beta": true,
       "operation": "BetaStreamSessionThreadEvents",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -592,7 +592,7 @@
       "beta": true,
       "operation": "BetaUnpauseDeployment",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -600,7 +600,7 @@
       "beta": true,
       "operation": "BetaUpdateAgent",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -608,7 +608,7 @@
       "beta": true,
       "operation": "BetaUpdateCredential",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -616,7 +616,7 @@
       "beta": true,
       "operation": "BetaUpdateDeployment",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -624,7 +624,7 @@
       "beta": true,
       "operation": "BetaUpdateMemory",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -632,7 +632,7 @@
       "beta": true,
       "operation": "BetaUpdateMemoryStore",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -640,7 +640,7 @@
       "beta": true,
       "operation": "BetaUpdateResource",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -648,7 +648,7 @@
       "beta": true,
       "operation": "BetaUpdateSession",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -664,7 +664,7 @@
       "beta": true,
       "operation": "BetaUpdateVault",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -728,7 +728,7 @@
       "beta": true,
       "operation": "beta_acknowledge_work_v1_environments__environment_id__work__work_id__ack_post",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -744,7 +744,7 @@
       "beta": true,
       "operation": "beta_archive_environment_v1_environments__environment_id__archive_post",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -768,7 +768,7 @@
       "beta": true,
       "operation": "beta_create_environment_v1_environments_post",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -784,7 +784,7 @@
       "beta": true,
       "operation": "beta_create_skill_v1_skills_post",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -792,7 +792,7 @@
       "beta": true,
       "operation": "beta_create_skill_version_v1_skills__skill_id__versions_post",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "DELETE",
@@ -800,7 +800,7 @@
       "beta": true,
       "operation": "beta_delete_environment_v1_environments__environment_id__delete",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "DELETE",
@@ -808,7 +808,7 @@
       "beta": true,
       "operation": "beta_delete_file_v1_files__file_id__delete",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "DELETE",
@@ -824,7 +824,7 @@
       "beta": true,
       "operation": "beta_delete_skill_v1_skills__skill_id__delete",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "DELETE",
@@ -832,7 +832,7 @@
       "beta": true,
       "operation": "beta_delete_skill_version_v1_skills__skill_id__versions__version__delete",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -840,7 +840,7 @@
       "beta": true,
       "operation": "beta_download_file_v1_files__file_id__content_get",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -848,7 +848,7 @@
       "beta": true,
       "operation": "beta_download_skill_version_content_v1_skills__skill_id__versions__version__content_get",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -864,7 +864,7 @@
       "beta": true,
       "operation": "beta_get_environment_stats_v1_environments__environment_id__work_stats_get",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -872,7 +872,7 @@
       "beta": true,
       "operation": "beta_get_environment_v1_environments__environment_id__get",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -880,7 +880,7 @@
       "beta": true,
       "operation": "beta_get_file_metadata_v1_files__file_id__get",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -896,7 +896,7 @@
       "beta": true,
       "operation": "beta_get_skill_v1_skills__skill_id__get",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -904,7 +904,7 @@
       "beta": true,
       "operation": "beta_get_skill_version_v1_skills__skill_id__versions__version__get",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -920,7 +920,7 @@
       "beta": true,
       "operation": "beta_get_work_v1_environments__environment_id__work__work_id__get",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -936,7 +936,7 @@
       "beta": true,
       "operation": "beta_list_environments_v1_environments_get",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -944,7 +944,7 @@
       "beta": true,
       "operation": "beta_list_files_v1_files_get",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -960,7 +960,7 @@
       "beta": true,
       "operation": "beta_list_skill_versions_v1_skills__skill_id__versions_get",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -968,7 +968,7 @@
       "beta": true,
       "operation": "beta_list_skills_v1_skills_get",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -984,7 +984,7 @@
       "beta": true,
       "operation": "beta_list_work_v1_environments__environment_id__work_get",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "GET",
@@ -992,7 +992,7 @@
       "beta": true,
       "operation": "beta_poll_work_v1_environments__environment_id__work_poll_get",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -1000,7 +1000,7 @@
       "beta": true,
       "operation": "beta_record_heartbeat_v1_environments__environment_id__work__work_id__heartbeat_post",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -1032,7 +1032,7 @@
       "beta": true,
       "operation": "beta_stop_work_v1_environments__environment_id__work__work_id__stop_post",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -1040,7 +1040,7 @@
       "beta": true,
       "operation": "beta_update_environment_v1_environments__environment_id__post",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -1056,7 +1056,7 @@
       "beta": true,
       "operation": "beta_update_work_v1_environments__environment_id__work__work_id__post",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",
@@ -1064,7 +1064,7 @@
       "beta": true,
       "operation": "beta_upload_file_v1_files_post",
       "status": "implemented",
-      "reason": "Implemented in Mechane. See the migration guide for configuration and behavioral differences."
+      "reason": "Implemented in mechane. See the migration guide for configuration and behavioral differences."
     },
     {
       "method": "POST",

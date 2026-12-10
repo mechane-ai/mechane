@@ -9,7 +9,7 @@ import { AstGrepRuleId } from '../schemas.ts';
 import type { RuleFile } from '../types.ts';
 import { installedFiles } from './installed-files.ts';
 
-/** The language of the files Mechane lints, whose rules among an installed folder's the registry reads. */
+/** The language of the files mechane lints, whose rules among an installed folder's the registry reads. */
 const LINTED_LANGUAGE = 'TypeScript';
 
 /** JSX assets are qualified individually rather than upgrading every installed counterpart. */

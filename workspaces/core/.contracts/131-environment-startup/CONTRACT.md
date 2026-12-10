@@ -61,7 +61,7 @@ cannot fail startup or retirement. A rejected snapshot clears its selected ident
 fallback still requires positive native absence and retains the original startup budget.
 
 Console and CLI consume the same single report, including optional recorded process status. An unavailable process
-observation is distinct from a successful empty list. Reuse Console's canonical environment record and Elements presentation.
+observation is distinct from a successful empty list. Reuse Console's canonical environment record and mechane elements presentation.
 Present startup separately from saved-file durability. Draw completed timing intervals only with recorded endpoints;
 ongoing phases remain explicitly open. Preserve ready content during refresh and display failures immediately.
 

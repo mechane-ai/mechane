@@ -45,7 +45,7 @@ call, and input digest separately. A retry finds that receipt; a different input
 
 Runtime domain IDs are serializable strings; the domain protocol keeps its branded schemas at the wire boundary.
 The browser's public conversation owner retains the serializable message IDs returned by the server.
-Use the same ID when projecting a domain record to a UI row. Mechane Elements accepts caller-supplied opaque string
+Use the same ID when projecting a domain record to a UI row. mechane elements accepts caller-supplied opaque string
 identities without creating records or deriving domain fields from them.
 
 The authenticated runtime compares the receiving Durable Object ID to its expected address in

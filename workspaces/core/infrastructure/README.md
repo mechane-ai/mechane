@@ -1,4 +1,4 @@
-# Mechane infrastructure
+# mechane infrastructure
 
 Operators deploy one Cloudflare application Worker with Mech, Sandbox and Machine Durable Objects, Console assets, a
 checkpoint bucket, and a container application. Postgres owns shared control data. Each installation consumes qualified

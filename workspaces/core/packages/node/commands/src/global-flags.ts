@@ -26,7 +26,7 @@ export const GLOBAL_FLAGS = {
   origin: {
     kind: FlagKind.Text,
     summary: [
-      'the Mechane deployment to call, such as a local stack at http://127.0.0.1:9876,',
+      'the mechane deployment to call, such as a local stack at http://127.0.0.1:9876,',
       `and ${DEFAULT_ORIGIN} when neither this flag nor its variable names one`,
     ].join(' '),
     variable: Option.some(ORIGIN_VARIABLE),

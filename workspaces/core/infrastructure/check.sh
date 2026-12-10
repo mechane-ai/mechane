@@ -31,7 +31,7 @@ if [ -n "$published_provider" ] && (
   cd "$infrastructure_check/module" &&
     sh "$source_directory/infrastructure/examples/cloudflare/setup-provider.sh" "$provider_version"
 ); then
-  printf 'Using signed published Mechane provider.\n'
+  printf 'Using signed published mechane provider.\n'
   export TF_CLI_CONFIG_FILE="$infrastructure_check/module/.mechane/tofurc"
 else
   if [ -n "$published_provider" ]; then

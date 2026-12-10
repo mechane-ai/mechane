@@ -66,7 +66,7 @@ export const acceptStatic = Effect.fn('acceptStatic')(function* ({
 
   if (
     publishedProvider !== null &&
-    staticEntry.contents.split('\n').includes('Using signed published Mechane provider.')
+    staticEntry.contents.split('\n').includes('Using signed published mechane provider.')
   ) {
     providerRecord = { published_provider: publishedProvider };
   }

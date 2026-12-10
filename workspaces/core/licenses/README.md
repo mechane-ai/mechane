@@ -1,6 +1,6 @@
 # Distribution licenses
 
-These files preserve notices shipped with Mechane artifacts. `apache-2.0.js` contains the Mechane notice and Apache-2.0
+These files preserve notices shipped with mechane artifacts. `apache-2.0.js` contains the mechane notice and Apache-2.0
 text. `effect.js` and `semver.js` retain their installed packages' notices. The CLI embeds this directory. The guest and
 its installed CLI each carry notices from their own bundle's dependency graph, including the Anthropic SDK and its
 vendored query serializer.
@@ -44,5 +44,5 @@ instructions are in Bun's [WebKit](https://github.com/oven-sh/bun/blob/bun-v1.4.
 To rebuild with modified runtime libraries, check out Bun at `bun-v1.4.4` and follow its build instructions. Then, from
 `packages/node/cli`, run
 `PATH_TO_MODIFIED_BUN build src/main.ts --compile --asset=../../../licenses --outfile dist/mechane`. Official release
-stamping and cross-target compilation belong to the release task. Keep the matching Mechane source tag, lockfile,
+stamping and cross-target compilation belong to the release task. Keep the matching mechane source tag, lockfile,
 runtime source, and rebuild instructions alongside binary distributions.

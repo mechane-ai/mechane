@@ -25,8 +25,8 @@ case ${1:-} in
   *) usage >&2; exit 2 ;;
 esac
 
-: "${MECHANE_COMPUTER_SOCKET:?requires a running Mechane session}"
-: "${MECHANE_COMPUTER_TICKET:?requires a running Mechane session}"
+: "${MECHANE_COMPUTER_SOCKET:?requires a running mechane session}"
+: "${MECHANE_COMPUTER_TICKET:?requires a running mechane session}"
 
 method=$1
 resource=$2

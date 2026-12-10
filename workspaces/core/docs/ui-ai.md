@@ -3,7 +3,7 @@
 Import the AI presentation parts from `@mechane-ai/elements/ai` and the package stylesheet from
 `@mechane-ai/elements/styles.css`. These components render supplied records and commands. They do not import a model
 SDK, start runs, store messages, or decide permissions. They use the same typography, borders, controls, and spacing as
-the rest of Elements by Mechane.
+the rest of mechane elements.
 
 ## Conversations
 
@@ -83,7 +83,7 @@ capacity uses `Meter` with `null` for unknown usage and an explicit display labe
 The catalog covers the current [shadcn AI Elements](https://ui.shadcn.com/docs/ai-elements) patterns through a small set
 of behavior owners. A recipe composes supported parts rather than introducing another execution state machine.
 
-| Reference pattern | Mechane composition                                                     | Catalog example                               |
+| Reference pattern | mechane composition                                                     | Catalog example                               |
 | ----------------- | ----------------------------------------------------------------------- | --------------------------------------------- |
 | Chat              | Conversation, Message, Markdown, PromptInput                            | AI / Conversation / Chat                      |
 | Message           | Author, metadata, content, attachment and action slots                  | AI / Conversation / Message parts             |

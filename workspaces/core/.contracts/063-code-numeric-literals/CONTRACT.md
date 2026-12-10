@@ -49,7 +49,7 @@ The numbers 0 and 1 may stay bare anywhere, and so may -1, which negates 1.
 ast-grep `magic-number` (SC-11) reports every other number outside an object property's value, an array or type index, an enumeration member and a type alias's whole value or union member.
 A parameter's default is no named constant, and each constant holds one literal, so a constants file is not exempt whole.
 The rule moved here from contract 028.
-Mechane declares no test-file pattern, so the smoke and its support name their numbers too.
+mechane declares no test-file pattern, so the smoke and its support name their numbers too.
 A `const` declared directly in a callback of the module's exported `MIGRATIONS` array may hold one numeric literal as its whole value, such as `const maximumRows = 10_000`, so the immutable step's hash covers its guard limit. This allowance excludes other functions and arrays, nested helpers, reassignable bindings, derived arithmetic and bare call arguments or comparisons. It does not exempt a migration file or callback from the rule.
 
 Deviation (SC-11, the accepted code standard for span constants): a module constant whose whole value is one unit call of one literal, such as `SANDBOX_IDLE = Duration.minutes(15)`, or one literal count of a unit constant, such as `OUTPUT_TAIL_BYTES = 50 * BYTES_PER_KIBIBYTE`, names that number in its unit.

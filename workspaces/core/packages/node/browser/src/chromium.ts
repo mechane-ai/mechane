@@ -59,7 +59,7 @@ export const startChromium = Effect.fn('startChromium')(function* ({
       args: [
         '-A',
         '-n',
-        'Mechane gateway',
+        'mechane gateway',
         '-t',
         'C,,',
         '-i',

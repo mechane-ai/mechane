@@ -1,7 +1,7 @@
-# Mechane provider
+# mechane provider
 
-The Mechane OpenTofu provider installs Workers and Cloudflare Containers from immutable releases. Use the
-[Mechane installation module](https://github.com/mechane-ai/mechane) for the application, Console, and environments. The
+The mechane OpenTofu provider installs Workers and Cloudflare Containers from immutable releases. Use the
+[mechane installation module](https://github.com/mechane-ai/mechane) for the application, Console, and environments. The
 official Cloudflare provider owns Worker identities, custom domains, and R2.
 
 Set `CLOUDFLARE_API_TOKEN` in the process environment. The token needs Workers and Containers access, plus Secrets Store
@@ -81,9 +81,9 @@ resource replacement resumes installation and preparation while retaining the im
 
 An apply verifies accepted application identities and settings. Durable Object-scheduled applications have no image
 rollout; image and configuration changes require retiring affected machines before activating their new owner. Verify a
-cold sandbox through Mechane after installation to prove actual startup and file restoration.
+cold sandbox through mechane after installation to prove actual startup and file restoration.
 
-The provider version is declared in [release.json](release.json) and advances independently of Mechane service releases.
+The provider version is declared in [release.json](release.json) and advances independently of mechane service releases.
 The installation module pins the provider version it requires.
 
 The schema 0 to 1 state upgrade retains image, Worker, version, deployment, and namespace identities. It removes the old

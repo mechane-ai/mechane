@@ -93,7 +93,7 @@ export async function preparePostgresTls(input: TlsInput): Promise<PostgresTls> 
         '-addext',
         'keyUsage=critical,keyCertSign,cRLSign',
         '-subj',
-        '/CN=Mechane local development',
+        '/CN=mechane local development',
       ]);
     }
 

@@ -1,12 +1,12 @@
 # Hosted Claude Managed Agents compatibility
 
-Mechane targets applications built for **Anthropic-hosted Claude Managed Agents**. For each supported feature the
+mechane targets applications built for **Anthropic-hosted Claude Managed Agents**. For each supported feature the
 application uses the stock SDK or CLI. This page covers behavior, setup, and exclusions that affect migration. The
 [operation matrix](../packages/shared/managed-protocol/upstream/compatibility-matrix.json) lists HTTP operations from
 the [pinned SDK specification](../packages/shared/managed-protocol/upstream/README.md). See the
 [migration guide](migrate-managed-agents.md) to move an application.
 
-| Hosted feature                           | Mechane behavior                                                                                                                                                                                                  | Migration action                                                                                                                                                                                |
+| Hosted feature                           | mechane behavior                                                                                                                                                                                                  | Migration action                                                                                                                                                                                |
 | ---------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Agents, sessions and events              | Versioned agents, separate session histories, tool results, interrupts and live streams use the Managed Agents API. A named agent has one active execution slot across its sessions.                              | Recreate agents and use their destination IDs. Send tool results to their originating session and thread. Open a fresh stream, list retained history, and deduplicate by event ID on reconnect. |
 | Cloud environments                       | The environment API accepts `self_hosted`. The installation can supply a managed sandbox or accept an external worker.                                                                                            | Select a destination environment. Provision its dependencies and network access and issue destination worker credentials.                                                                       |
@@ -19,17 +19,17 @@ the [pinned SDK specification](../packages/shared/managed-protocol/upstream/READ
 | Dreams, hosted tunnels and user profiles | These hosted feature families are explicitly excluded.                                                                                                                                                            | Use reachable, authorized MCP endpoints where applicable. An application that requires dreams or hosted profile operations needs a different implementation for those calls.                    |
 
 Anthropic documents differences between its own hosted and self-hosted products. Some features absent from its
-self-hosted product, including scheduled deployments and beta file uploads, have implementations in Mechane. Use the
-Mechane operation matrix and the installation's capabilities to choose how to migrate.
+self-hosted product, including scheduled deployments and beta file uploads, have implementations in mechane. Use the
+mechane operation matrix and the installation's capabilities to choose how to migrate.
 
 ## Repeated local times
 
 A daily `30 1 * * *` deployment in `America/Los_Angeles` illustrates a scheduling difference. When clocks move back,
-Anthropic documents two runs at 1:30 a.m. Mechane schedules the first occurrence and skips the second. Both services
+Anthropic documents two runs at 1:30 a.m. mechane schedules the first occurrence and skips the second. Both services
 skip a local time that disappears when clocks move forward. Check whether your job needs both occurrences before
 cutover. A UTC schedule avoids the clock change and shifts relative to local time as the offset changes.
 [Anthropic scheduling behavior](https://platform.claude.com/docs/en/managed-agents/scheduled-deployments) ·
-[Mechane scheduling tests](../packages/worker/server/testing/managed-deployments.ts)
+[mechane scheduling tests](../packages/worker/server/testing/managed-deployments.ts)
 
 ## Behavior checks
 

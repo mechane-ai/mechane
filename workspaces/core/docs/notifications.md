@@ -49,7 +49,7 @@ and timezone, then list deployment runs to find the session created for each occ
 
 ## Authorize exo work
 
-A workspace owner can authorize exo to wake an existing session from the Mechane CLI. Sign in with the owner account and
+A workspace owner can authorize exo to wake an existing session from the mechane CLI. Sign in with the owner account and
 choose a new target file in a private directory:
 
 ```sh
@@ -68,12 +68,12 @@ grant. A direct issue shows the owner the credential once. The [exo CLI skill](h
 describes how the agent claims a work run.
 
 The credential authorizes a wake carrying an exo work run ID for that session. The agent still needs its own exo session
-to claim and complete the work. A retry with the same wake occurrence returns the previous admission. The Mechane
+to claim and complete the work. A retry with the same wake occurrence returns the previous admission. The mechane
 session admits a wake when it can accept the message. exo owns the work schedule and tracks completion.
 
 ### Review wake requests in a paired chat
 
-Pair from the local CLI environment that will relay choices from your chat. Sign in to Mechane once with a workspace
+Pair from the local CLI environment that will relay choices from your chat. Sign in to mechane once with a workspace
 owner account, then start pairing for the exact session:
 
 ```sh
@@ -92,7 +92,7 @@ one-time code.
 When acting as the relay in a chat host:
 
 1. Read the exact request ID printed by `wake-authorize`. Run
-   `mechane --output json session wake-review "$SESSION_ID" "$REQUEST_ID"` on the paired host and the same Mechane
+   `mechane --output json session wake-review "$SESSION_ID" "$REQUEST_ID"` on the paired host and the same mechane
    origin.
 2. For a pending request, show the workspace, session, agent, request ID, grant duration, and expiration from the
    result. In Codex hosts with an in-chat choice tool, open the native form with **Approve** and **Deny** buttons. Wait
@@ -120,7 +120,7 @@ mechane routine resume "$ROUTINE_ID"
 ```
 
 Supply a fresh UUID with `--routine-id` on create or `--occurrence-id` on run to bind subsequent retries to the same
-request. Each wake carries its occurrence UUID in the session message. Mechane replaces `{{occurrence_id}}` in the
+request. Each wake carries its occurrence UUID in the session message. mechane replaces `{{occurrence_id}}` in the
 instructions with that value. A lost admission reply reuses the same event identity. A busy session holds one pending
 wake. When it becomes available the schedule skips missed intervals and keeps its original minute cadence. A pause
 cancels waiting wakes. Run explicitly to wake a paused routine once. Resume starts a fresh interval.

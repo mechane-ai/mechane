@@ -4,7 +4,7 @@ Slack access belongs to the installation's integration service. In Softmax, Nexu
 configured mech recipient, and sends a generic [notification](notifications.md). The mech then uses Nexus CLI or MCP
 tools to read the thread, react, post, or request application access.
 
-Mechane has no Slack app, channel-binding API, signing secret, bot token, formatter, or automatic response handler. A
+mechane has no Slack app, channel-binding API, signing secret, bot token, formatter, or automatic response handler. A
 notification does not require a reply. The agent's instructions can ask it to acknowledge promptly, but every visible
 reaction and message comes from an explicit tool call.
 
@@ -12,7 +12,7 @@ reaction and message comes from an explicit tool call.
 
 The integration owns the Slack app's scopes, event subscriptions, audience policy, and bot membership. It verifies raw
 Slack signatures and stable actor identity before selecting a recipient. Its notification producer credential is bound
-to explicit Mechane workspace and mech IDs. The installation owner supplies that credential and the agent's application
+to explicit mechane workspace and mech IDs. The installation owner supplies that credential and the agent's application
 CLI configuration without putting platform secrets into notification content.
 
 Keep a dedicated coding channel separate from an existing Factory DM. Configuring one recipient does not grant

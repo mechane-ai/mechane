@@ -11,7 +11,7 @@ const RENAMES = { agentId: 'agent-id', granteePrincipalId: 'grantee-principal-id
 const IDENTITY = {
   arguments: [
     { name: 'agent-id', summary: 'the Managed Agent ID from ant beta:agents list' },
-    { name: 'grantee-principal-id', summary: 'the Mechane principal that starts the authorized sessions' },
+    { name: 'grantee-principal-id', summary: 'the mechane principal that starts the authorized sessions' },
   ],
   shape: CommandShape.Document,
 } as const;

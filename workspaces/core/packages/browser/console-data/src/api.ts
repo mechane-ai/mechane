@@ -136,7 +136,7 @@ export function problemMessage(error: unknown): string {
   }
 
   if (error instanceof OriginUnreachable) {
-    return 'Could not reach this Mechane installation. Check the connection and try again.';
+    return 'Could not reach this mechane installation. Check the connection and try again.';
   }
 
   if (isTransientReadFailure(error)) {

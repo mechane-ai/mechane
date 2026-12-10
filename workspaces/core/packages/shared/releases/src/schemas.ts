@@ -7,7 +7,7 @@ export const Revision = Schema.String.check(Schema.isPattern(REVISION_PATTERN));
 
 export type Revision = typeof Revision.Type;
 
-/** A release of Mechane, which the server reports and each CLI binary is stamped with. */
+/** A release of mechane, which the server reports and each CLI binary is stamped with. */
 export const Release = Schema.String.check(Schema.isPattern(RELEASE_PATTERN));
 
 export type Release = typeof Release.Type;

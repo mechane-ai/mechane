@@ -358,7 +358,7 @@ function mechaneInspection({ report, raw, caseId }: MechaneInspectionInput): Eva
     trials,
     caseId,
     notices: [
-      'Historical Mechane reports are read-only summaries. Stage completion, cleanup, frozen inputs, and complete usage accounting are unavailable.',
+      'Historical mechane reports are read-only summaries. Stage completion, cleanup, frozen inputs, and complete usage accounting are unavailable.',
     ],
   });
 }

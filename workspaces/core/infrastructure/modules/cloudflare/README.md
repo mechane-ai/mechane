@@ -13,8 +13,8 @@ execution.
 | Component                                                                             | Owner                        |
 | ------------------------------------------------------------------------------------- | ---------------------------- |
 | Worker identity, observability, domains, control-delivery schedule, checkpoint bucket | Official Cloudflare provider |
-| Worker modules, ASSETS, bindings, Durable Object exports, active version              | Mechane provider             |
-| Verified guest image and DO-scheduled compute application                             | Mechane provider             |
+| Worker modules, ASSETS, bindings, Durable Object exports, active version              | mechane provider             |
+| Verified guest image and DO-scheduled compute application                             | mechane provider             |
 | Postgres, installation settings, secret references, migration commands                | Installation owner           |
 
 Required inputs are `account_id`, `domain`, `qualification`, and `secrets`. The permanent `name` defaults to

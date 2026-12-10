@@ -42,7 +42,7 @@ Review changed presentation event handlers and lifecycle code for requests, pers
 `@mechane-ai/elements` lives in its standalone repository (`mechane-ai/mechane-elements-factory`, public mirror
 `mechane-ai/elements`) and is consumed here from npm. Its fifteen families share one manifest, version, build, and
 stylesheet upstream; `console` and `console-views` compose its public entries instead of importing UI SDK internals
-directly. `console-views` may use Mechane records and domain formatting under contract 113. A resource view does not
+directly. `console-views` may use mechane records and domain formatting under contract 113. A resource view does not
 need a duplicate type for each shared API record.
 
 The family graph permits these dependencies:
@@ -88,15 +88,15 @@ Give each implementation library one job inside its owning family:
 | StyleX | `foundations/src/tokens.stylex.ts` defines shared visual roles; components own their styles. |
 | TanStack Table | `collections` models prepared rows; the UI SDK virtualizer bounds their rendered window. |
 | Pierre Highlights and Diffs | `content` owns tokenization and diff rendering. |
-| Streamdown | `content` parses supplied Markdown through Elements renderers. |
+| Streamdown | `content` parses supplied Markdown through mechane elements renderers. |
 | Plot kernel | `charts` owns scales, ticks, paths and layouts over UI SDK number helpers, and renders geometry from supplied presentation records. |
 
 `AgentAvatar` owns its finite catalog of original identity glyphs. Their stable names are presentation data, not a
 second control-icon vocabulary. The forms picker reports an appearance choice; the application owns its persistence.
 
-Implement new interactive Elements with UI SDK or compose other Elements. Keep one owner for each interaction.
+Build new interactive components in mechane elements with UI SDK or compose existing components. Keep one owner for each interaction.
 Use semantic HTML and StyleX for static output. Record any specialist behavior retained by a family with the
-capability and browser check it requires. Product code imports Elements public entries.
+capability and browser check it requires. Product code imports mechane elements public entries.
 
 The application supplies resource reads, mutations, routing, permissions, and record-to-presentation mappings.
 The `/theme` entry exports both `ThemeProvider` / `useTheme` / `applyDocumentTheme` and low-level `themeProps` so apps
@@ -111,7 +111,7 @@ from synthetic inputs. Lazy loading renderer code and packaged assets is compone
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 
-- dependency-cruiser `ui-sdk-element-owner` (065): enforced: Compose Elements controls, such as `Button` from `@mechane-ai/elements`; the family owns UI SDK behavior
+- dependency-cruiser `ui-sdk-element-owner` (065): enforced: Compose mechane elements controls, such as `Button` from `@mechane-ai/elements`; the family owns UI SDK behavior
 
 <!-- End of the generated block. -->
 

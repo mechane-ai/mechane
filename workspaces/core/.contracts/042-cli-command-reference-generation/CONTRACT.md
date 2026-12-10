@@ -37,7 +37,7 @@ Build each reference consumer without the program's build toolchain.
 
 ### Local adaptations
 
-Use the installed Anthropic `ant` CLI for portable agent, session, and environment operations. The Mechane command
+Use the installed Anthropic `ant` CLI for portable agent, session, and environment operations. The mechane command
 model owns operator authentication, installation administration, and inspection of retained records through
 `mechane history`. Evaluate compatibility by pointing the stock client at the installation with
 `ANTHROPIC_BASE_URL` and an installation key and running a public lifecycle there.

@@ -1,7 +1,7 @@
 import { ADOPTED, CRUISER_DEFAULTS } from '@mechane/rule-shapes';
 import type { ContractEnforcement } from '@mechane/rule-shapes';
 
-/** Integrations authenticate platform events before submitting generic notifications to Mechane. */
+/** Integrations authenticate platform events before submitting generic notifications to mechane. */
 export const channelDelivery = {
   values: {},
   rules: [

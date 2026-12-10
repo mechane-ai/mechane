@@ -1,11 +1,11 @@
 output "origin" {
-  description = "Origin for Mechane's CLI, SDK, and runtime API."
+  description = "Origin for mechane's CLI, SDK, and runtime API."
   value       = local.origin
   depends_on  = [cloudflare_workers_custom_domain.service]
 }
 
 output "version" {
-  description = "Installed public Mechane release."
+  description = "Installed public mechane release."
   value       = local.installation.version
 }
 

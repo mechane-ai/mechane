@@ -31,7 +31,7 @@ export function Welcome({ returnTo = '/console' }: { readonly returnTo?: string 
     <ConsoleEntrance>
       <Stack>
         <Stack isCompact>
-          <Heading>Run your agents on Mechane</Heading>
+          <Heading>Run your agents on mechane</Heading>
           <Muted>Use the Claude Managed Agents SDK to start sessions and schedule work.</Muted>
         </Stack>
         <Button variant="solid" render={<a href={signInPath({ returnTo })} />}>

@@ -92,7 +92,7 @@ export function classifyUpstreamPath(key: string): RouteCoverage | undefined {
       beta,
       served,
       status: 'implemented',
-      reason: 'Implemented in Mechane. See the migration guide for configuration and behavioral differences.',
+      reason: 'Implemented in mechane. See the migration guide for configuration and behavioral differences.',
     };
   }
 

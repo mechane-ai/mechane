@@ -24,7 +24,7 @@ Keep data-layer types, such as query builders, database collections, and transpo
 
 Guard a consequential rejected combination with a compile-time assertion such as `@ts-expect-error` rather than prose alone.
 
-Elements notifications accept plain text and a labelled action through their own API. Keep implementation-library options private. Collection interaction inputs contain supplied values, callbacks and generic icon content.
+mechane elements notifications accept plain text and a labelled action through their own API. Keep implementation-library options private. Collection interaction inputs contain supplied values, callbacks and generic icon content.
 
 ### Checks
 
@@ -40,7 +40,7 @@ Ordinary React composition and inferred framework return types remain allowed un
 
 The upstream clause "Export the package's own prop and value types, and keep third-party component, chart,
 positioning, and animation library types out of exported props." is replaced by this boundary: public props may
-describe supported Elements behavior and extend React native attributes. Keep SDK-specific types behind the Elements entry when callers only need a value or an action. Keep query, database, transport, and renderer
+describe supported mechane elements behavior and extend React native attributes. Keep SDK-specific types behind the mechane elements entry when callers only need a value or an action. Keep query, database, transport, and renderer
 implementation types private. Preserve upstream refs, event details, and generic record types.
 
 The upstream clause "Type catalogued choices such as icon names as a finite union of stable names, and keep the
@@ -51,8 +51,8 @@ The upstream clause "Allow an empty prop value only where the component renders 
 and type it as `code-typescript-effect-absent-values` requires." uses ordinary React `null` and `undefined` here.
 That Effect contract is not adopted for browser props.
 
-Mechane-owned interactive controls reject mixed controlled/default inputs and require the controlled change callback.
-An explicit upstream read-only mode may omit the callback. Native inputs retain their native events, and Elements
+mechane-owned interactive controls reject mixed controlled/default inputs and require the controlled change callback.
+An explicit upstream read-only mode may omit the callback. Native inputs retain their native events, and mechane elements
 controls retain their typed change callbacks.
 
 The upstream clause "Guard a consequential rejected combination with a compile-time assertion such as
@@ -69,7 +69,7 @@ No rule of the registry decides this contract; review does.
 
 Derived from this contract’s Rules and Local adaptations.
 
-## Mechane-owned interactive controls accept either controlled or default inputs.
+## mechane-owned interactive controls accept either controlled or default inputs.
 
 Derived from this contract’s Rules and Local adaptations.
 

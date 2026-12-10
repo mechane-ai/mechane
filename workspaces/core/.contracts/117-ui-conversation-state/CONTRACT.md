@@ -69,7 +69,7 @@ Read the latest status event to determine whether that session needs action. The
 `Working now` and `Waiting for agent` labels. Browsing a different session never grants that session the slot.
 
 Restore the saved reader position before rendering a ready session when the user returns through browser history.
-TanStack Router owns the saved position; Elements accepts the offset. A link to a processed event selects its
+TanStack Router owns the saved position; mechane elements accepts the offset. A link to a processed event selects its
 stable event ID and timestamp cutoff. Preserve its original session and offer a return to the live conversation.
 
 Reserve the viewport and composer in the initial pending layout. Loading and ready use the same flex and scroll owners.

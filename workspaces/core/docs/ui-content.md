@@ -11,7 +11,7 @@ Applications supply text, files, and callbacks. They own fetching, redaction, pe
 ## Markdown and links
 
 [Markdown](https://github.com/mechane-ai/elements/blob/main/packages/content/src/markdown/markdown.tsx) uses Streamdown
-for completed and incomplete Markdown. Every styled block uses Mechane components or styles; there is no Streamdown
+for completed and incomplete Markdown. Every styled block uses mechane components or styles; there is no Streamdown
 stylesheet dependency. Fenced code uses CodeBlock. Streaming updates preserve partial fences without adding
 token-by-token announcements.
 
@@ -56,7 +56,7 @@ failed initialization, and oversized inputs retain the supplied patch or files. 
 original input also remains available in a disclosure beneath rendered changes. Source changes rebuild the parsed diff,
 and the adapter does not assign a stale worker cache key.
 
-The [Pierre bridge](https://github.com/mechane-ai/elements/blob/main/packages/content/src/pierre-theme.ts) maps Mechane
+The [Pierre bridge](https://github.com/mechane-ai/elements/blob/main/packages/content/src/pierre-theme.ts) maps mechane
 tokens into lexical colors and Shadow DOM styles. Highlights includes its WebAssembly bytes in its module. Renderer
 imports resolve through the package; there is no external grammar or asset CDN. Production builds must retain their
 dynamic chunks.

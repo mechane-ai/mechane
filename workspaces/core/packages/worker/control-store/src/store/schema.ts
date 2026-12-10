@@ -13,6 +13,7 @@ import {
   pluggableSandboxMigrationSql,
   reviewClientMigrationSql,
   routineMigrationSql,
+  sandboxNameMigrationSql,
   sharingMigrationSql,
   skillMigrationSql,
   vaultMigrationSql,
@@ -533,4 +534,5 @@ $policy$;
   { version: 27, rollout: 'rolling', sql: exoWakeGrantDaysMigrationSql },
   { version: 28, rollout: 'rolling', sql: reviewClientMigrationSql },
   { version: 29, rollout: 'rolling', sql: approvalWindowMigrationSql },
+  { version: 30, rollout: 'rolling', sql: sandboxNameMigrationSql },
 ] as const;

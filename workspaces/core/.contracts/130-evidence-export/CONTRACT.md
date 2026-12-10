@@ -15,7 +15,7 @@ must derive that scope from its admitted session. Resolve the owner's ready capt
 bytes. Foreign, absent, pending and failed captures cannot become ready exports.
 
 Copy the durable original through the private sandbox transport, without public URLs, object keys, or member credentials.
-Keep provider upload APIs, credential issuance, and scope policy outside Mechane. Generic credential custody belongs
+Keep provider upload APIs, credential issuance, and scope policy outside mechane. Generic credential custody belongs
 to the workspace vault. Validate the guest's bounded bytes against the saved digest
 and byte count before atomically replacing a fixed artifact file under its home. Never accept a caller-selected path.
 Use the command gate so copying cannot race a frozen home checkpoint. Clean up temporary files after each attempt.

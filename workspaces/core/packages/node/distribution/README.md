@@ -1,4 +1,4 @@
-# Mechane distribution
+# mechane distribution
 
 Builds immutable Worker, Console, guest, database-tool, and CLI artifacts for one clean public source revision.
 Operators install the compiled bytes without rebuilding source. This is a Node program at layer 7.

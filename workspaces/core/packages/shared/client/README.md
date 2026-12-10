@@ -1,6 +1,6 @@
 # @mechane/client
 
-Mechane uses the official Anthropic SDK for the Managed Agents API. This package supplies the Console's browser binding,
+mechane uses the official Anthropic SDK for the Managed Agents API. This package supplies the Console's browser binding,
 the client for native installation operations, and shared presentation helpers.
 
 ## Managed Agents

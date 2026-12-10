@@ -249,7 +249,7 @@
           "consumers": ["@mechane/edge", "@mechane/pages", "@mechane/app"]
         },
         "@mechane/harness": {
-          "owns": "The pi adapter: a mech's harness, conversations, prompt sections and metered models, behind Mechane-named ports",
+          "owns": "The pi adapter: a mech's harness, conversations, prompt sections and metered models, behind mechane-named ports",
           "layer": 3,
           "lane": "worker",
           "dialect": "plain",
@@ -1095,7 +1095,7 @@
       "name": "mech",
       "members": {
         "@mechane/harness": {
-          "owns": "The pi adapter: a mech's harness, conversations, prompt sections and metered models, behind Mechane-named ports",
+          "owns": "The pi adapter: a mech's harness, conversations, prompt sections and metered models, behind mechane-named ports",
           "layer": 3,
           "lane": "worker",
           "dialect": "plain",
@@ -1483,7 +1483,7 @@
           "consumers": ["@mechane/rules"]
         },
         "@mechane/local-rules": {
-          "owns": "The registry's entries of Mechane's own contracts, the package layers, the rule registry and the code style, and of the factory's repository contracts",
+          "owns": "The registry's entries of mechane's own contracts, the package layers, the rule registry and the code style, and of the factory's repository contracts",
           "layer": 2,
           "lane": "node",
           "dialect": "data",

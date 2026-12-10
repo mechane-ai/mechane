@@ -1,4 +1,4 @@
-/** The header names Mechane sends and reads, in the lower case `Headers` stores them in. */
+/** The header names mechane sends and reads, in the lower case `Headers` stores them in. */
 export const HttpHeader = {
   Accept: 'accept',
   Allow: 'allow',

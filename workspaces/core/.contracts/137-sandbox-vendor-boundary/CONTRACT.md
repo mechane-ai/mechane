@@ -23,7 +23,7 @@ unmodified `ant beta:worker` clients remain interchangeable.
 ### Checks
 
 Verify via dependency-cruiser that managed runtime and server modules import no concrete sandbox implementation or
-vendor SDK. Qualify unmodified `ant beta:worker` and Mechane's own worker agent against the same environment work
+vendor SDK. Qualify unmodified `ant beta:worker` and mechane's own worker agent against the same environment work
 endpoints.
 
 ### Local adaptations

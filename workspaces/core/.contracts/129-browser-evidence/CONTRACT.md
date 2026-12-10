@@ -49,7 +49,7 @@ checkout observation does not prove which revision a remote page serves. Model l
 
 Keep capture completion separate from application test success and deployed-revision verification. Put durable viewer
 links in PRs through ordinary authorized application operations. Provider-specific attachment publication belongs to
-the application CLI, outside Mechane. Unavailable native attachments never authorize another credential or public
+the application CLI, outside mechane. Unavailable native attachments never authorize another credential or public
 disclosure implicitly. An explicitly approved provider copy has an independent access and revocation lifecycle.
 
 ### Checks

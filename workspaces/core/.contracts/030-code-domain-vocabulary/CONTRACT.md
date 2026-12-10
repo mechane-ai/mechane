@@ -35,7 +35,7 @@ messages, tool calls, stream parts, or task identifiers to simulate the retired 
 
 | Word | Meaning | Replaced words |
 | --- | --- | --- |
-| installation | One deployed Mechane service and its global configuration | — |
+| installation | One deployed mechane service and its global configuration | — |
 | workspace | The membership and allowance boundary containing mechs | — |
 | principal | A stable authenticated identity that can hold memberships | — |
 | mech | The product's named agent identity with one durable execution owner across sessions | — |

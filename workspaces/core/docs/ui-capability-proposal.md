@@ -1,18 +1,18 @@
-# Elements by Mechane capability proposal
+# mechane elements capability proposal
 
 > Historical design record, November 2026. The UI SDK migration and the December 8, 2026 split of `@mechane-ai/elements`
 > to `mechane-ai/mechane-elements-factory` (public mirror
 > [`mechane-ai/elements`](https://github.com/mechane-ai/elements)) supersede the interaction-library choices, table
-> APIs, and in-repo ownership guidance below. Use the [Elements component guide](components.md), its family guides, and
-> the [package exports](https://github.com/mechane-ai/elements/blob/main/package.json) for current implementation
-> guidance.
+> APIs, and in-repo ownership guidance below. Use the [mechane elements component guide](components.md), its family
+> guides, and the [package exports](https://github.com/mechane-ai/elements/blob/main/package.json) for current
+> implementation guidance.
 
 Status: accepted November 3, 2026. Scott requested the full expansion with one published package and internal modules.
 The [component guide](components.md), family guides, and package exports describe the implemented API. This document
 records the capability choices and their ownership, not a second API registry.
 
 The library covers application controls, rich content, agent interfaces, and analytical graphics. Each area uses
-Mechane's compact Tinker-inspired typography, spacing, borders, focus treatment, and color roles. Applications supply
+mechane's compact Tinker-inspired typography, spacing, borders, focus treatment, and color roles. Applications supply
 records and commands. Components present those records and report interactions.
 
 ## Package boundaries
@@ -28,7 +28,7 @@ workspace or npm packages.
 | `@mechane-ai/elements/collections`                                    | Tables, collection controls, commands, and date selection.                 | TanStack Table, Virtual, Hotkeys, and DayPicker behind owned APIs. |
 | `@mechane-ai/elements/content`                                        | Markdown, structured values, and recorded output.                          | Core controls and a shared Markdown renderer.                      |
 | `@mechane-ai/elements/content/link`                                   | Safe destinations independent of the Markdown renderer.                    | Shared content policy.                                             |
-| `@mechane-ai/elements/content/code`, `/content/diff`, `/content/tree` | Source, changes, and file navigation.                                      | Pierre behind typed Mechane components.                            |
+| `@mechane-ai/elements/content/code`, `/content/diff`, `/content/tree` | Source, changes, and file navigation.                                      | Pierre behind typed mechane components.                            |
 | `@mechane-ai/elements/ai`                                             | Conversations, prompt composition, agent activity, and maintained recipes. | Core, collections, and content. No model SDK or transport.         |
 | `@mechane-ai/elements/charts` and its family subpaths                 | Temporal, categorical, distribution, matrix, and relationship graphics.    | Core tokens and selected visx modules.                             |
 
@@ -36,7 +36,7 @@ workspace or npm packages.
 workspaces/core/packages/browser/
   console/              TanStack Start and application composition
   console-data/         APIs, TanStack DB, query state, and commands
-  console-views/        Mechane records and screen composition
+  console-views/        mechane records and screen composition
   ui/                   @mechane-ai/elements
     packages/
       ai/src/
@@ -61,7 +61,7 @@ The existing `/layout`, `/charts`, and token imports remain in this package. Sim
 `/collections`, giving collection ownership one place. There is one Waterfall implementation. Internal folders appear
 with real source; no package-per-component or general widget registry is introduced.
 
-A future `@softmax/design-system` can expose selected Mechane components and Softmax-specific compositions. Softmax
+A future `@softmax/design-system` can expose selected mechane components and Softmax-specific compositions. Softmax
 applications would import that facade. This implementation includes no Softmax or Nexus source migration.
 
 ## General components
@@ -113,13 +113,13 @@ duplicate Card API, and Drawer does not need a Sheet alias.
 
 Use [Pierre Highlights](https://diffs.com/highlights) as the preferred supported-language highlighter and
 [Pierre Diffs](https://diffs.com/docs) for file and patch rendering. Use actual
-[Pierre Trees](https://trees.software/docs) behind Mechane's FileTree rather than rebuilding virtualization and keyboard
+[Pierre Trees](https://trees.software/docs) behind mechane's FileTree rather than rebuilding virtualization and keyboard
 navigation.
 
 Pierre integration has specific boundaries:
 
-- Mechane owns the visible header, actions, density and tokens. Pierre owns lexing, diff geometry and tree mechanics.
-- A small internal adapter maps Mechane CSS variables into Pierre's theme and Shadow DOM styling interface.
+- mechane owns the visible header, actions, density and tokens. Pierre owns lexing, diff geometry and tree mechanics.
+- A small internal adapter maps mechane CSS variables into Pierre's theme and Shadow DOM styling interface.
 - Source appears as escaped text before highlighting loads. Unsupported languages and failed highlighting preserve that
   readable text. No external grammar service or CDN is required.
 - Renderer modules include their WebAssembly assets in the consuming build. SSR emits plain source. Hosted and local
@@ -131,7 +131,7 @@ Pierre integration has specific boundaries:
 - Public props describe files, patches, paths and annotations. Ordinary consumers do not manipulate a Pierre model or
   configure a worker pool. There is no speculative interchangeable-renderer plugin API.
 
-[Streamdown](https://streamdown.ai/docs) handles incomplete Markdown through Mechane's custom renderers and styles. Code
+[Streamdown](https://streamdown.ai/docs) handles incomplete Markdown through mechane's custom renderers and styles. Code
 fences use Pierre through CodeBlock. The Nexus react-markdown integration informed completed-text presentation;
 streaming fences and partial syntax use the shared content renderer.
 
@@ -141,11 +141,11 @@ later required, has an explicit origin and sandbox policy; an arbitrary JSX eval
 
 ## AI coverage through primitives and recipes
 
-The current [shadcn AI Elements](https://ui.shadcn.com/docs/ai-elements) direction is composition. Mechane can cover the
+The current [shadcn AI Elements](https://ui.shadcn.com/docs/ai-elements) direction is composition. mechane can cover the
 same workflows through a smaller set of maintained behavior owners. A recipe is a documented composition of public
 parts; it is not automatically another exported stateful component.
 
-| Reference pattern | Mechane equivalent                                                    | Form                                                                      |
+| Reference pattern | mechane equivalent                                                    | Form                                                                      |
 | ----------------- | --------------------------------------------------------------------- | ------------------------------------------------------------------------- |
 | Chat              | Conversation, Message and a controlled PromptInput.                   | Public behavior families plus a complete screen recipe.                   |
 | Message           | Author/content/actions, Markdown, attachments and activity slots.     | Public family.                                                            |
@@ -181,7 +181,7 @@ when earlier history arrives or a response grows. Message IDs remain stable. Upd
 steal focus. Prompt submission respects composition input, supports multiline entry, and keeps the draft when submission
 fails. Stop and retry are supplied commands with explicit pending state.
 
-The UI package does not own the AI SDK runtime, Mechane client records, or a transport. Application integrations map
+The UI package does not own the AI SDK runtime, mechane client records, or a transport. Application integrations map
 native SDK messages onto its public presentation inputs. There is no second generic agent protocol in the UI package.
 Examples may show integrations as application-owned code.
 
@@ -227,7 +227,7 @@ The interpretability compositions are:
 These proposals draw on [Neuronpedia](https://docs.neuronpedia.org/sparse-autoencoders/feature-dashboards),
 [CircuitsVis](https://github.com/TransformerLensOrg/CircuitsVis), and
 [Circuit Tracing](https://www.transformer-circuits.pub/2025/attribution-graphs/methods.html). They do not imply that
-Mechane currently produces these datasets.
+mechane currently produces these datasets.
 
 SVG is the initial renderer for bounded charts. Dense scatter plots and matrices need measured workloads before a Canvas
 or WebGL renderer is selected. Aggregation and downsampling are explicit, with original values available for inspection.
@@ -298,8 +298,8 @@ There is no new parallel rule registry or checker for every prose guideline.
 
 One Storybook catalog discovers all package-local examples. Each family has a recommended composition and meaningful
 states: long content, empty, loading, error, narrow layout and keyboard use where relevant. Synthetic examples cover
-streaming, diff/tree updates, missing chart values and linked selection. The catalog remains usable without Mechane
-services or production records. Its public documentation uses Mechane examples, not authenticated Tinker captures.
+streaming, diff/tree updates, missing chart values and linked selection. The catalog remains usable without mechane
+services or production records. Its public documentation uses mechane examples, not authenticated Tinker captures.
 
 Retained checks follow the existing [test-curation contract](../../../.contracts/001-test-curation/CONTRACT.md). Stories
 do not acquire automatic play tests. No unit suite or product mocks are added. Temporary browser and compiler probes can
@@ -312,7 +312,7 @@ pointer/keyboard/touch. A small set of packaged screens can exercise these toget
 every component/variant combination or assertions on generated CSS classes.
 
 The published archive needs independent React-consumer checks for ESM, declarations, CSS, theme inheritance, SSR, lazy
-worker/Wasm assets and dependency isolation. The Mechane integration additionally uses the packaged local and hosted
+worker/Wasm assets and dependency isolation. The mechane integration additionally uses the packaged local and hosted
 application. Aggregate charts require correctly defined API data; a chart over a recent event page must not present
 itself as an installation-wide total.
 
@@ -321,6 +321,6 @@ Useful temporary workload probes include a 1 MB source file, a 10,000-path tree,
 should guide rendering budgets and any Canvas work before a general renderer abstraction is considered.
 
 The package retains the existing checked-artifact and npm provenance workflow. Its existing npm trust applies to the
-same package name, so this expansion adds no separate publishing identities or package-specific login process. Mechane's
+same package name, so this expansion adds no separate publishing identities or package-specific login process. mechane's
 installation release remains independent from the UI package version. Borrowed implementation code retains its upstream
 copyright and license notices; package notices describe the actual shipped dependencies.

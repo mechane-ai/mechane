@@ -14,7 +14,7 @@ environment setup, resources and IDs in the migration guide. Publish field restr
 installation requirements and explicit exclusions in the feature reference. Cover session events and outbound delivery
 as well as request paths. Use the self-hosted profile to explain individual differences.
 
-For scheduled deployments, match the hosted session lifecycle or document the specific exception. Mechane interval
+For scheduled deployments, match the hosted session lifecycle or document the specific exception. mechane interval
 routines are an extension that wakes an existing session. Each deployment run creates a fresh session on successful
 dispatch. Keep the external
 schema and stable resource IDs independent of private database keys, operator authentication and native trace IDs.

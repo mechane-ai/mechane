@@ -25,7 +25,7 @@ export const KeyName = PrintableName.check(Schema.isBetweenLength(1, KEY_NAME_MA
 
 export type KeyName = typeof KeyName.Type;
 
-/** A Mechane key; it stays redacted until the code that sends or saves it reads its value. */
+/** A mechane key; it stays redacted until the code that sends or saves it reads its value. */
 export const KeyToken = Schema.RedactedFromValue(Schema.String.check(Schema.isPattern(KEY_TOKEN_PATTERN)));
 
 export type KeyToken = typeof KeyToken.Type;

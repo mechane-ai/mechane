@@ -411,7 +411,7 @@ depends = ["smoke:prepare"]
 run = "node packages/node/checks/src/main.ts run-target smoke:managed"
 
 [tasks."migration:compare"]
-description = "Run the stock SDK migration example on explicit Anthropic and Mechane test workspaces"
+description = "Run the stock SDK migration example on explicit Anthropic and mechane test workspaces"
 run = "sh packages/node/smoke/clients/compare-managed-migration.sh"
 
 [tasks."smoke:runs"]

@@ -100,6 +100,6 @@ package_directory="$mirror/registry.opentofu.org/mechane-ai/mechane"
 mkdir -p "$package_directory"
 mv "$temporary/$archive" "$package_directory/$archive"
 mv "$temporary/tofurc" .mechane/tofurc
-printf 'Verified Mechane provider %s for %s_%s with signing key %s.\n' \
+printf 'Verified mechane provider %s for %s_%s with signing key %s.\n' \
   "$version" "$operating_system" "$architecture" "$fingerprint"
 printf 'Run OpenTofu with TF_CLI_CONFIG_FILE set to: %s/.mechane/tofurc\n' "$configuration_directory"

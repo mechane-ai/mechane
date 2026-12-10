@@ -130,7 +130,7 @@ func (r *workerReleaseResource) ValidateConfig(ctx context.Context, request reso
 		response.Diagnostics.AddAttributeError(path.Root("qualification_sha256"), "Invalid qualification digest", "Use the complete lowercase hexadecimal qualification receipt digest.")
 	}
 	if !config.TrafficPercentage.IsNull() && !config.TrafficPercentage.IsUnknown() && config.TrafficPercentage.ValueFloat64() != 100 {
-		response.Diagnostics.AddAttributeError(path.Root("traffic_percentage"), "Exclusive deployment required", "A Mechane release must receive 100 percent of traffic.")
+		response.Diagnostics.AddAttributeError(path.Root("traffic_percentage"), "Exclusive deployment required", "A mechane release must receive 100 percent of traffic.")
 	}
 	if !config.OperationTimeoutSeconds.IsNull() && !config.OperationTimeoutSeconds.IsUnknown() && (config.OperationTimeoutSeconds.ValueInt64() < 30 || config.OperationTimeoutSeconds.ValueInt64() > 1800) {
 		response.Diagnostics.AddAttributeError(path.Root("operation_timeout_seconds"), "Invalid operation deadline", "Set the deadline between 30 and 1800 seconds.")

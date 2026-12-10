@@ -19,6 +19,8 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: ${{ github.event_name == 'pull_request' && 17 || 0 }}
+      - name: Check product spelling
+        run: node .config/check-brand.mjs
       - name: Select source checks
         id: plan
         env:

@@ -1,6 +1,6 @@
 ---
 name: 141-ui-domain-kits
-description: "Compose a domain kit from the Elements families; a kit adds arrangement and words, never a mark."
+description: "Compose a domain kit from the mechane elements families; a kit adds arrangement and words, never a mark."
 governs: ["packages/browser/console-views/src/**","packages/browser/console/src/**"]
 ---
 
@@ -8,7 +8,7 @@ governs: ["packages/browser/console-views/src/**","packages/browser/console/src/
 
 ### Rules
 
-Build a kit component from the Elements families: charts, table cells, collections, layout, forms, overlays, feedback
+Build a kit component from the mechane elements families: charts, table cells, collections, layout, forms, overlays, feedback
 and content. A kit decides which figures answer a domain question, how they are arranged, which share a tone scope and
 linked inspection, and what the words say. It draws no SVG and adds no mark, color, scale, axis or gesture. A figure the
 library lacks is added to a chart family under the data display contract and then used.
@@ -52,6 +52,6 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## A domain kit composes Elements families.
+## A domain kit composes mechane elements families.
 
 Derived from this contract’s Rules and Local adaptations.

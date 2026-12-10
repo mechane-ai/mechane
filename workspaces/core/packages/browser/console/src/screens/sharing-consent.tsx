@@ -48,7 +48,7 @@ export function SharingConsent({ data, requestId, onCancel }: ConsentProps): Rea
                     items={[
                       { label: 'Application', value: new URL(request.redirectUri).origin },
                       { label: 'exo workspace', value: request.exoWorkspaceId },
-                      { label: 'Mechane workspace', value: data.workspace.name },
+                      { label: 'mechane workspace', value: data.workspace.name },
                       { label: 'Approve before', value: <ConsoleTimestamp value={request.expiresAt} /> },
                     ]}
                   />
@@ -72,7 +72,7 @@ export function SharingConsent({ data, requestId, onCancel }: ConsentProps): Rea
                     )
                   ) : (
                     <Stack>
-                      <Muted>Choose a Mechane workspace you own to share an agent.</Muted>
+                      <Muted>Choose a mechane workspace you own to share an agent.</Muted>
                       <Button onClick={onCancel}>Cancel</Button>
                     </Stack>
                   )}

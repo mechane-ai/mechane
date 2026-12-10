@@ -1,4 +1,4 @@
-# Operate Mechane
+# Operate mechane
 
 Keep one infrastructure declaration, state owner, and deployment writer per installation. Preserve the Worker identity,
 Durable Object namespaces, checkpoint bucket, database, and encryption keys across application updates.
@@ -110,7 +110,7 @@ For a Managed Agents session, inspect its event history and original tool call a
 the external operation completed before sending a result or another input. See
 [session recovery](notifications.md#reconnect).
 
-Workspace owners can inspect native records from before the cutover using their Mechane key or Console sign-in. List the
+Workspace owners can inspect native records from before the cutover using their mechane key or Console sign-in. List the
 workspace's saved mechs with `GET /api/operator/workspaces/WORKSPACE_ID/mechs`. Under each `MECH_ID`, read `turns`,
 `history`, and `evidence` for recorded activity. Read `held-work` for unfinished admissions and `archived-completions`
 for verified late receipts. Preserve the original IDs when reconciling them with external effects. Pending work in the

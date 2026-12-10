@@ -1,4 +1,4 @@
-# Elements components
+# mechane elements components
 
 Use the component catalog in [`mechane-ai/elements`](https://github.com/mechane-ai/elements) (developed in
 `mechane-ai/mechane-elements-factory` and consumed here from npm as `@mechane-ai/elements`) to choose a maintained
@@ -15,15 +15,15 @@ callable APIs.
 
 One npm package contains fifteen families: foundations, core, forms, overlays, feedback, navigation, layout,
 collections, content, AI, charts, kits, teaching, unsafe, and verify. Its manifest and named entry-point exports define
-the API. Colocated stories explain use; there is no parallel component registry. Mechane consumes published
+the API. Colocated stories explain use; there is no parallel component registry. mechane consumes published
 `@mechane-ai/elements` releases from npm into its Console build.
 
-UI SDK is the interaction layer for Elements. Build with public Elements components first. Inside Elements, choose the
-matching UI SDK primitive or compose an existing SDK-backed component. A specialized interaction such as inspecting a
-chart or querying a collection can define its own UI SDK primitive. Native document structure and passive text need no
-agent action. Table computation, chart geometry, Markdown, source highlighting and streaming scroll each retain their
-specialized renderer or algorithm. Base UI remains behind narrow utilities such as CSP-provider compatibility; apps
-consume Elements entry points. See the
+UI SDK is the interaction layer for mechane elements. Build with public mechane elements components first. Inside
+mechane elements, choose the matching UI SDK primitive or compose an existing SDK-backed component. A specialized
+interaction such as inspecting a chart or querying a collection can define its own UI SDK primitive. Native document
+structure and passive text need no agent action. Table computation, chart geometry, Markdown, source highlighting and
+streaming scroll each retain their specialized renderer or algorithm. Base UI remains behind narrow utilities such as
+CSP-provider compatibility; apps consume mechane elements entry points. See the
 [UI presentation contract](../.contracts/065-ui-presentation-boundaries/CONTRACT.md) for the maintained import boundary.
 
 Applications can explicitly connect to the SDK runtime through `createAgent` from `@mechane-ai/elements/agent`. Supply
@@ -218,11 +218,11 @@ viewport control reviews the same examples at narrow widths. Open disclosures an
 trigger does not show the panel's layout. Source disclosures use the same Collapsible as activity views. Cartesian Chart
 data actions open the shared Dialog with keyboard focus return.
 
-`pnpm --filter @mechane/console build-storybook` uses the application’s React and StyleX compiler settings (Elements’
-own Storybook catalog builds in `mechane-ai/mechane-elements-factory`). Stories are developer documentation: the preview
-removes the inherited test tag, and no play assertion runs by default. Add a retained interaction check only for a
-consequential gap under the repository’s test-curation rules. Browser acceptance against the packaged Console remains
-necessary for application wiring and real requests.
+`pnpm --filter @mechane/console build-storybook` uses the application’s React and StyleX compiler settings (mechane
+elements’ own Storybook catalog builds in `mechane-ai/mechane-elements-factory`). Stories are developer documentation:
+the preview removes the inherited test tag, and no play assertion runs by default. Add a retained interaction check only
+for a consequential gap under the repository’s test-curation rules. Browser acceptance against the packaged Console
+remains necessary for application wiring and real requests.
 
 The Collection interactions catalog composes the shared search/filter mechanics with a page title, navigation and a
 table. Review its pending, failed and ready states at the same width. The application retains the query and read state;

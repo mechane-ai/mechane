@@ -60,7 +60,7 @@ No lint rule requires a default case, a final `else` or an `if` in place of a sh
 
 Deviation (§5.2, EF-14): the lint does not extend the file this contract ships under `assets/`.
 Its `prefer-switch` needs `eslint-plugin-unicorn` through `jsPlugins` and reads only `else if` chains, which the rules above already rule out.
-The file also turns off 16 type-aware rules that Mechane's categories run, and it allows a default case beside every member, which EF-14 forbids.
+The file also turns off 16 type-aware rules that mechane's categories run, and it allows a default case beside every member, which EF-14 forbids.
 This replaces "Where the repository's lint can load the configuration in this contract's `assets/` folder, extend it from the repository's own lint configuration".
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->

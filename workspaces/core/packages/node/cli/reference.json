@@ -1,12 +1,12 @@
 {
   "schema_version": 4,
   "program": "mechane",
-  "release": "0.33.126",
+  "release": "0.33.127",
   "flags": [
     {
       "name": "origin",
       "kind": "text",
-      "summary": "the Mechane deployment to call, such as a local stack at http://127.0.0.1:9876, and https://mechane.ai when neither this flag nor its variable names one",
+      "summary": "the mechane deployment to call, such as a local stack at http://127.0.0.1:9876, and https://mechane.ai when neither this flag nor its variable names one",
       "variable": "MECHANE_ORIGIN"
     },
     {
@@ -338,7 +338,7 @@
         },
         {
           "name": "grantee-principal-id",
-          "summary": "the Mechane principal that starts the authorized sessions"
+          "summary": "the mechane principal that starts the authorized sessions"
         }
       ]
     },
@@ -365,7 +365,7 @@
         },
         {
           "name": "grantee-principal-id",
-          "summary": "the Mechane principal that starts the authorized sessions"
+          "summary": "the mechane principal that starts the authorized sessions"
         }
       ]
     },
@@ -385,7 +385,7 @@
         },
         {
           "name": "grantee-principal-id",
-          "summary": "the Mechane principal that starts the authorized sessions"
+          "summary": "the mechane principal that starts the authorized sessions"
         }
       ]
     },

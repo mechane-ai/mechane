@@ -15,7 +15,7 @@ export const Route = createRootRoute({
       { charSet: 'utf8' },
       { property: 'csp-nonce' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-      { title: 'Mechane Console' },
+      { title: 'mechane Console' },
     ],
     links: [
       { rel: 'stylesheet', href: css },

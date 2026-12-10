@@ -1,4 +1,4 @@
-# Elements visual system
+# mechane elements visual system
 
 Accepted November 5, 2026 after Nexus adoption exposed inconsistent page composition. The goal is compact, quiet
 software whose controls behave predictably. Tinker inspired the visual direction. Its branding and private data are not
@@ -178,10 +178,10 @@ Related forms, finite breakdowns and selected-record details can stay together. 
 within their sections. Use `PageNavigation` for standalone route links, and `WorkspacePage` / `RecordPage.View` `tabs`
 or `route-tabs` for unified top-level tabbed views (`UnsafeContentTabs` and `UnsafeViewStack` live in `/unsafe`).
 
-UI SDK owns control semantics, overlay behavior and the toast lifecycle. Elements supplies StyleX recipes and its
-plain-text notification API. A missing initial result needs a local error with a way to retry. A failed refresh keeps
-the last usable content and reports once. A mutation reports at its operation owner. Each error has one visible recovery
-path. See the [feedback guide](ui-feedback.md).
+UI SDK owns control semantics, overlay behavior and the toast lifecycle. mechane elements supplies StyleX recipes and
+its plain-text notification API. A missing initial result needs a local error with a way to retry. A failed refresh
+keeps the last usable content and reports once. A mutation reports at its operation owner. Each error has one visible
+recovery path. See the [feedback guide](ui-feedback.md).
 
 ## Loading without movement
 
@@ -211,7 +211,7 @@ buttons in page headers; surface subscription health with `Freshness` and keep r
 retained content in `ReadView`. Back page reads with a persistent client cache (`@tanstack/db` or
 `@tanstack/query-core`) so returning to a previously visited route renders cached content on the first frame with zero
 skeleton flash (verified with `verifyNavigationNoFlash`). Loading identity resets presentation timing without remounting
-the page. The resource boundary owns read state, and Elements owns the clock and reveal; screens provide a named
+the page. The resource boundary owns read state, and mechane elements owns the clock and reveal; screens provide a named
 placeholder composition. Contract 071 defines this boundary and separates import/type enforcement from the browser
 checks that establish timing and geometry.
 

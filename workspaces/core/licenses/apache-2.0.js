@@ -1,5 +1,5 @@
 /*!
-Mechane
+mechane
 Copyright 2026 Mechane contributors
 
 

@@ -97,7 +97,7 @@ export class OutputModeRefused extends Schema.TaggedError<OutputModeRefused>()('
   modes: Schema.Array(Schema.Enum(OutputMode)),
 }) {}
 
-/** The API key variable holds no Mechane key. */
+/** The API key variable holds no mechane key. */
 export class ApiKeyInvalid extends Schema.TaggedError<ApiKeyInvalid>()('ApiKeyInvalid', {}) {}
 
 /** The command line or the environment does not decode, as `problem` says; `output` is the mode its record goes in. */

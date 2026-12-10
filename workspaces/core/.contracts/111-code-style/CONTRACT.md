@@ -8,7 +8,7 @@ governs: ["**/*.ts"]
 
 ### Rules
 
-These rules hold every line of Mechane's TypeScript a change writes, on top of the strict standard; code a change only moves keeps its findings until a sweep reaches it.
+These rules hold every line of mechane's TypeScript a change writes, on top of the strict standard; code a change only moves keeps its findings until a sweep reaches it.
 Each rule has an id from SC-01 to SC-12, which every message of its checks ends with.
 
 **SC-01, choose a value with statements.**

@@ -12,7 +12,7 @@ export function contractNamesModule({ contracts }: ContractNamesModuleInput): Ge
 
   const text = [
     '/**',
-    " * The name of every contract, its folder's without the number: the product's contracts in their order, Mechane's own,",
+    " * The name of every contract, its folder's without the number: the product's contracts in their order, mechane's own,",
     " * then the factory's. `mise run fix` writes this file from the contract folders.",
     ' */',
     `export const CONTRACT_NAMES = [\n${names}\n] as const;`,

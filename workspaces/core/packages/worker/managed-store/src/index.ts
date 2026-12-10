@@ -13,6 +13,7 @@ export { installedAllocationMigrationSql } from './store/managed/installed-alloc
 export {
   installedEnvironmentMigrationSql,
   personalEnvironmentMigrationSql,
+  sandboxNameMigrationSql,
 } from './store/managed/installed-environment-schema.ts';
 export { isInstalledEnvironment } from './store/managed/installed-session.ts';
 export type { InstalledSession } from './store/managed/installed-session.ts';

@@ -13,7 +13,7 @@ before installing them. Use repository-owned setup for revision-specific depende
 instructions belong to installation configuration, never the generic image or runtime.
 Provide an unprivileged single-user Nix store outside the durable home for repository-owned flake toolchains. Keep its
 package payloads disposable; do not install a privileged daemon or persist rebuildable closures with agent files.
-Build the installed Mechane CLI from the same source as a portable Node artifact in that image, or reuse a previously
+Build the installed mechane CLI from the same source as a portable Node artifact in that image, or reuse a previously
 qualified image whose recorded guest inputs match those generated from the current source under contract 112.
 
 Bind each installed session's workspace ledger to its workspace, environment, and session IDs. Use that ledger for

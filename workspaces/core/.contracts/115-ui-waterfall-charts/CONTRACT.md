@@ -33,7 +33,7 @@ Inspect the Report story and follow a selected row's controls relationship to it
 
 ### Local adaptations
 
-`Waterfall` is the generic renderer (owned in `mechane-ai/mechane-elements-factory` / `@mechane-ai/elements/charts/timeline`). The Mechane request adapter in `console-views` maps recorded timestamps and outcomes
+`Waterfall` is the generic renderer (owned in `mechane-ai/mechane-elements-factory` / `@mechane-ai/elements/charts/timeline`). The mechane request adapter in `console-views` maps recorded timestamps and outcomes
 onto its inputs. Contract 113 owns the distinction between reservation-to-settlement and inference time.
 Contract 077 owns line and area charts. Their observation model does not replace this interval view's explicit
 interval, point, and unavailable evidence.

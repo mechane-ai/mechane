@@ -1,4 +1,7 @@
-# Working on Mechane
+# Working on mechane
+
+Spell the product names `mechane` and `mechane elements` in lowercase, including headings and sentence starts. Use the
+declared spelling of code identifiers and configuration keys.
 
 Read the [repository contracts](.contracts/index.md) and [product contracts](workspaces/core/.contracts/index.md) before
 changing code. The product lives in `workspaces/core`. Its rule registry generates tool configuration and each
@@ -30,7 +33,7 @@ resource lifetime. Local tests use the compiled Worker, real durable storage, Do
 
 ## Ownership
 
-Pi owns durable agent progression through its public APIs. Mechane owns notification admission, current authorization,
+Pi owns durable agent progression through its public APIs. mechane owns notification admission, current authorization,
 explicit publications, and effect receipts. Postgres owns shared control data. Sandbox storage and guests own machine
 operations and committed files. Follow the
 [runtime contract](workspaces/core/.contracts/124-durable-agent-runtime/CONTRACT.md); keep one execution owner and

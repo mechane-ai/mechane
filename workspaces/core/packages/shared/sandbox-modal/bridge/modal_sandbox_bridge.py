@@ -19,7 +19,7 @@ from fastapi import FastAPI, Header, HTTPException
 from pydantic import BaseModel
 
 app = modal.App("mechane-sandbox-bridge")
-web_app = FastAPI(title="Mechane Modal Sandbox Bridge")
+web_app = FastAPI(title="mechane Modal Sandbox Bridge")
 bridge_image = modal.Image.debian_slim(python_version="3.12").pip_install("fastapi>=0.115", "pydantic>=2.9")
 
 

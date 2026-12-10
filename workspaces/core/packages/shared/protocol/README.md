@@ -1,6 +1,6 @@
 # @mechane/protocol
 
-The domain operation catalog, resource schemas, and typed failures shared by Mechane's server, console, and CLI. AI SDK
+The domain operation catalog, resource schemas, and typed failures shared by mechane's server, console, and CLI. AI SDK
 messages and streams use their native protocol instead of an envelope from this package.
 
 Layer 1 · shared lane · data dialect · any consumer

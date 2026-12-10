@@ -33,7 +33,7 @@ import { uiStylexComposition } from './ui-stylex-composition.ts';
 import { uiTeachingLayers } from './ui-teaching-layers.ts';
 import { uiWaterfallCharts } from './ui-waterfall-charts.ts';
 
-/** The registry's entry for each contract of Mechane's own section, in the order of their folders. */
+/** The registry's entry for each contract of mechane's own section, in the order of their folders. */
 export const MECHANE_CONTRACTS = {
   'package-layers': packageLayers,
   'rule-registry': ruleRegistry,

@@ -1,4 +1,4 @@
-/** The media types Mechane sends and reads, each with its charset parameter where it names one. */
+/** The media types mechane sends and reads, each with its charset parameter where it names one. */
 export const MediaType = {
   JavaScript: 'text/javascript; charset=utf-8',
   JavaScriptModule: 'application/javascript+module',

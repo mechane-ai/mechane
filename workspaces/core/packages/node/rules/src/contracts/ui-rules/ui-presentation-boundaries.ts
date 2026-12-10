@@ -10,7 +10,7 @@ export const uiPresentationBoundaries = {
       ...ADOPTED,
       name: 'ui-sdk-element-owner',
       comment:
-        'Compose Elements controls, such as `Button` from `@mechane-ai/elements`; the family owns UI SDK behavior',
+        'Compose mechane elements controls, such as `Button` from `@mechane-ai/elements`; the family owns UI SDK behavior',
       from: { path: '^packages/browser/' },
       to: { path: 'node_modules/@ui-sdk/' },
       standard: '065',

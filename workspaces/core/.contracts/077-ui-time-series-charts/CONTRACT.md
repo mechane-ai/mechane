@@ -92,7 +92,7 @@ Review Sparkline's accessible summary and passive behavior alongside its gap, si
 examples. Run the pointer, touch, keyboard and inspection-lifecycle checks on the interactive time-series families.
 
 Synthetic catalog examples are supported-library consumers under contract 006. They establish a usable renderer API,
-not a historical metrics source in Mechane. A Console integration must map actual recorded data under contract 113.
+not a historical metrics source in mechane. A Console integration must map actual recorded data under contract 113.
 Source review and temporary pointer, touch, keyboard, and hydration probes establish interaction behavior.
 The catalog build establishes compilation only. Test curation still governs retained assertions.
 

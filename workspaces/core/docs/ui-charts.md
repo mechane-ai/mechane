@@ -524,4 +524,4 @@ Stories are documentation and the review surface. They are not an assertion suit
   spec to confirm it matches the direct call.
 
 The catalog contains synthetic missing, zero, masked, signed, partial, narrow, invalid, and linked-selection examples.
-These examples document public behavior. They do not imply that the Mechane API produces every illustrated dataset.
+These examples document public behavior. They do not imply that the mechane API produces every illustrated dataset.

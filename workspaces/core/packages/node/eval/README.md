@@ -8,7 +8,7 @@ Layer 4 · node lane · consumers: cli-kernel, cli, smoke
 
 ## Run a suite
 
-For a reply suite, use the Mechane CLI. Supply the installation origin and credentials as for other CLI commands.
+For a reply suite, use the mechane CLI. Supply the installation origin and credentials as for other CLI commands.
 
 ```sh
 mechane eval run --suite suite.json --out-folder ./eval-run --workspace "$WORKSPACE_ID"

@@ -6,7 +6,7 @@ import type { OperationFailed, OriginUnreachable, RequestTimedOut, ResponseUnrea
 /** Every way a call fails: the server's error, no server answering in time, or an answer the client cannot read. */
 export type ClientFailure = OperationFailed | OriginUnreachable | RequestTimedOut | ResponseUnreadable;
 
-/** The credential each access sends: a principal or member operation sends a Mechane key, and a public one none. */
+/** The credential each access sends: a principal or member operation sends a mechane key, and a public one none. */
 export type AccessCredential = {
   /** Always none: a public operation sends no key. */
   readonly [Access.Public]: Option.Option<never>;

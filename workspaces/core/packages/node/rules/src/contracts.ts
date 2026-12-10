@@ -14,7 +14,7 @@ import { TYPESCRIPT_CONTRACTS } from './contracts/typescript-rules/typescript/ty
 import { UI_CONTRACTS } from './contracts/ui-rules/ui-contracts.ts';
 
 /**
- * What enforces each contract, by its name, in the order of the contract folders: the product's, then Mechane's own,
+ * What enforces each contract, by its name, in the order of the contract folders: the product's, then mechane's own,
  * then the factory's. A contract without an entry fails to compile.
  */
 export const CONTRACTS = {

@@ -26,7 +26,7 @@ const USAGE_MESSAGES: Readonly<UsageMessages> = {
   InputInvalid: ({ command, reason }) => `${command}: ${reason}`,
   OriginInvalid: ({ origin, reason }) => `origin ${origin}: ${reason}`,
   OutputModeRefused: ({ mode, modes }) => `output ${mode} is not one of ${modes.join(', ')}, which this command writes`,
-  ApiKeyInvalid: () => `${API_KEY_VARIABLE} holds no Mechane key; set it to a key file's contents`,
+  ApiKeyInvalid: () => `${API_KEY_VARIABLE} holds no mechane key; set it to a key file's contents`,
 };
 
 /**

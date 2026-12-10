@@ -29,7 +29,7 @@ function renderPageFailure(failure: unknown): Response {
   if (failure instanceof AuthPageError) {
     return authPage({
       title: 'Unable to continue',
-      content: `<p>${escapeHtml({ value: failure.message })}</p><p><a href="/console">Return to Mechane</a></p>`,
+      content: `<p>${escapeHtml({ value: failure.message })}</p><p><a href="/console">Return to mechane</a></p>`,
       status: failure.status,
     });
   }

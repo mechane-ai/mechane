@@ -17,7 +17,7 @@ thread endpoint selected by the route. The current transcript subscribes to the 
 after transient disconnects, reconciles with authoritative pages on connect and commit, and retains the same query
 observer during focus refresh. The browser projects public text, tool names and confirmation IDs. Credentials and raw
 tool inputs stay outside its stored data. Initial messages use session creation’s `initial_events` field. Later
-messages, interrupts and confirmations use the session event endpoint. Mechane runtime diagnostics retain their existing
+messages, interrupts and confirmations use the session event endpoint. mechane runtime diagnostics retain their existing
 record and receipt types.
 
 Call `createConsoleData` with the expected principal, workspace, current route's `initialRequests`, and an

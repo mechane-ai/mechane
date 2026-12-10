@@ -17,14 +17,15 @@ required. Keep the safe action first and retain the dialog with an inline error 
 success. These controls compose their triggers through `render`. Pass placement to the popup itself. UI SDK and the
 shared overlay parts own positioning, dismissal, focus and portal placement.
 
-Mount one `Toaster` from `/feedback` at the application root and call the supported Elements `toast` API for outcomes.
-Elements owns plain-text payloads, one optional action and compact visual defaults. UI SDK owns queueing, timers, swipe
-dismissal, live announcements and keyboard access. The toaster accepts `side` and `align` for placement. Press Alt+T to
-focus the notification region. Send a notification to an isolated `Toaster` by passing its `id` as the notification's
-`toasterId`. Use a stable notification ID for a resource's refresh failure and offer Retry. Retain usable content and
-drafts, and dismiss owned notifications on recovery or navigation. A failed first read uses an `EmptyState` with Retry
-instead of an empty result. Form validation and submit errors stay beside their form with `Field.Error` or `FormStatus`.
-Give each failure one presentation owner rather than duplicating it across inline state and a toast.
+Mount one `Toaster` from `/feedback` at the application root and call the supported mechane elements `toast` API for
+outcomes. mechane elements owns plain-text payloads, one optional action and compact visual defaults. UI SDK owns
+queueing, timers, swipe dismissal, live announcements and keyboard access. The toaster accepts `side` and `align` for
+placement. Press Alt+T to focus the notification region. Send a notification to an isolated `Toaster` by passing its
+`id` as the notification's `toasterId`. Use a stable notification ID for a resource's refresh failure and offer Retry.
+Retain usable content and drafts, and dismiss owned notifications on recovery or navigation. A failed first read uses an
+`EmptyState` with Retry instead of an empty result. Form validation and submit errors stay beside their form with
+`Field.Error` or `FormStatus`. Give each failure one presentation owner rather than duplicating it across inline state
+and a toast.
 
 `Accordion` groups related disclosures; `Collapsible` owns a single optional region. Their controlled and default values
 are mutually exclusive. They contain supplied content and do not fetch on opening. `Breadcrumb` describes location using

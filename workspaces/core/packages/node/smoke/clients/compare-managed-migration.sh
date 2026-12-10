@@ -5,8 +5,8 @@ set -eu
 : "${HOSTED_API_KEY:?Set the Anthropic test workspace key}"
 : "${HOSTED_ENVIRONMENT_ID:?Set its environment ID}"
 : "${HOSTED_MODEL:?Set its model ID}"
-: "${MECHANE_ORIGIN:?Set the Mechane installation origin}"
-: "${MECHANE_API_KEY:?Set the Mechane test workspace key}"
+: "${MECHANE_ORIGIN:?Set the mechane installation origin}"
+: "${MECHANE_API_KEY:?Set the mechane test workspace key}"
 : "${MECHANE_ENVIRONMENT_ID:?Set its environment ID}"
 : "${MECHANE_MODEL:?Set its model ID}"
 
@@ -19,7 +19,7 @@ try {
   throw new Error('Set MECHANE_ORIGIN to a valid installation origin');
 }
 if (destination.hostname === 'api.anthropic.com') {
-  throw new Error('Set MECHANE_ORIGIN to the Mechane service being compared');
+  throw new Error('Set MECHANE_ORIGIN to the mechane service being compared');
 }
 JS
 
@@ -35,10 +35,10 @@ run_example() (
 
 echo 'Running the migration example against Anthropic' >&2
 hosted=$(run_example https://api.anthropic.com "$HOSTED_API_KEY" "$HOSTED_ENVIRONMENT_ID" "$HOSTED_MODEL" "${HOSTED_WORKSPACE_ID:-}")
-echo 'Running the same example against Mechane' >&2
+echo 'Running the same example against mechane' >&2
 mechane=$(run_example "$MECHANE_ORIGIN" "$MECHANE_API_KEY" "$MECHANE_ENVIRONMENT_ID" "$MECHANE_MODEL" "${MECHANE_WORKSPACE_ID:-}")
 if [ -z "$hosted" ] || [ "$hosted" != "$mechane" ]; then
-  printf 'Migration observations differ.\nAnthropic: %s\nMechane: %s\n' "$hosted" "$mechane" >&2
+  printf 'Migration observations differ.\nAnthropic: %s\nmechane: %s\n' "$hosted" "$mechane" >&2
   exit 1
 fi
 printf 'Both providers passed: %s\n' "$mechane"
