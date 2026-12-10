@@ -235,7 +235,7 @@ function SessionStory(): ReactNode {
 
   return (
     <StoryShell>
-      <WorkbenchPage title={releaseReview.title} status={<SessionStatus status={releaseReview.status} />}>
+      <WorkbenchPage title={releaseReview.title} header={<SessionStatus status={releaseReview.status} />}>
         <SessionTranscript events={events} agentName={scout.name} reader={{ id: 'story-release-review' }} />
         <WorkbenchFooter>
           <SessionComposer

@@ -221,8 +221,8 @@ importers:
   packages/browser/console:
     dependencies:
       '@mechane-ai/elements':
-        specifier: 0.100.1
-        version: 0.100.1(@shikijs/themes@4.6.0)(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@7.2.0)
+        specifier: 0.110.0
+        version: 0.110.0(@shikijs/themes@4.6.0)(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@7.2.0)
       '@mechane/console-data':
         specifier: workspace:*
         version: link:../console-data
@@ -339,14 +339,11 @@ importers:
   packages/browser/console-views:
     dependencies:
       '@mechane-ai/elements':
-        specifier: 0.100.1
-        version: 0.100.1(@shikijs/themes@4.6.0)(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)
+        specifier: 0.110.0
+        version: 0.110.0(@shikijs/themes@4.6.0)(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)
       '@mechane/protocol':
         specifier: workspace:*
         version: link:../../shared/protocol
-      '@stylexjs/stylex':
-        specifier: 0.19.1
-        version: 0.19.1
       effect:
         specifier: 4.0.7
         version: 4.0.7
@@ -2264,8 +2261,8 @@ packages:
       '@types/react': '>=16'
       react: '>=16'
 
-  '@mechane-ai/elements@0.100.1':
-    resolution: {integrity: sha512-q6lyivVutl2hwjwV0HpEA9y15xgv3QY/I78TdXHZeK9zNoiPd1rh3CXtGliFl7wHINURme61mgExStwVz3KBVg==}
+  '@mechane-ai/elements@0.110.0':
+    resolution: {integrity: sha512-nW7kXZ1mCNoTMUzqkbVtiGx9DcLNs2Kh8w6IQRC1P/jUXkgCCzbK6Gd6Etr7coGeO6xX8g3x9VkIDnxLbwqdnA==}
     hasBin: true
     peerDependencies:
       '@types/react': ^19.3.0
@@ -8439,7 +8436,7 @@ snapshots:
       '@types/react': 19.3.0
       react: 19.3.1
 
-  '@mechane-ai/elements@0.100.1(@shikijs/themes@4.6.0)(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)':
+  '@mechane-ai/elements@0.110.0(@shikijs/themes@4.6.0)(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@10.2.2)':
     dependencies:
       '@pierre/diffs': 1.6.4(@shikijs/themes@4.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@pierre/highlights': 0.4.0
@@ -8459,7 +8456,7 @@ snapshots:
       - '@shikijs/themes'
       - supports-color
 
-  '@mechane-ai/elements@0.100.1(@shikijs/themes@4.6.0)(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@7.2.0)':
+  '@mechane-ai/elements@0.110.0(@shikijs/themes@4.6.0)(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@7.2.0)':
     dependencies:
       '@pierre/diffs': 1.6.4(@shikijs/themes@4.6.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@pierre/highlights': 0.4.0
