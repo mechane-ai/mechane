@@ -29,8 +29,26 @@ type EnvironmentOperationInput = Pick<ManagedRequest, 'operation' | 'params' | '
 
 const KeyPath = /^\/internal\/managed\/environments\/([^/]+)\/keys(?:\/([^/]+))?$/u;
 
+const DEFAULT_KEY_DAYS = 365;
+const KEY_MAX_DAYS = 1095;
+
+function environmentKeyDays(url: URL): number {
+  const values = url.searchParams.getAll('expires_in_days');
+  if (values.length === 0) {
+    return DEFAULT_KEY_DAYS;
+  }
+
+  const [value] = values;
+  if (values.length !== 1 || value === undefined || !/^[1-9][0-9]*$/u.test(value) || Number(value) > KEY_MAX_DAYS) {
+    throw new ManagedStoreError(HttpStatusCode.BadRequest, 'Expected expires_in_days between 1 and 1095.');
+  }
+
+  return Number(value);
+}
+
 export async function handleManagedEnvironmentKeys({ request, store, peerAddress, authenticate }: KeyRequest) {
-  const match = KeyPath.exec(new URL(request.url).pathname);
+  const url = new URL(request.url);
+  const match = KeyPath.exec(url.pathname);
 
   if (match === null) {
     return null;
@@ -47,7 +65,7 @@ export async function handleManagedEnvironmentKeys({ request, store, peerAddress
   const headers = { [HttpHeader.CacheControl]: 'no-store' };
 
   if (request.method === HttpMethod.Post && keyId === undefined) {
-    const key = await environments.issueKey({ scope, id });
+    const key = await environments.issueKey({ scope, id, expiresInDays: environmentKeyDays(url) });
 
     return Response.json(key, { headers });
   }

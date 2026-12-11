@@ -24,7 +24,7 @@ export function requireEnvironmentAdmin(scope: ManagedScope): void {
 
 export function createEnvironmentKeyStore(context: StoreContext) {
   return {
-    async issueKey({ scope, id }: EnvironmentKeyRequest) {
+    async issueKey({ scope, id, expiresInDays }: EnvironmentKeyRequest & { readonly expiresInDays: number }) {
       requireEnvironmentAdmin(scope);
 
       const target = await context.client.query<{
@@ -54,10 +54,10 @@ export function createEnvironmentKeyStore(context: StoreContext) {
       const tokenDigest = digest(secret);
 
       const result = await context.client.query(
-        `INSERT INTO mechane.managed_environment_keys (id,workspace_id,environment_id,token_digest)
-         SELECT $3, workspace_id, id, $4 FROM mechane.managed_environments
+        `INSERT INTO mechane.managed_environment_keys (id,workspace_id,environment_id,token_digest,expires_at)
+         SELECT $3, workspace_id, id, $4, now() + make_interval(days => $5::int) FROM mechane.managed_environments
          WHERE workspace_id=$1 AND id=$2 AND archived_at IS NULL AND NOT is_installed FOR SHARE RETURNING expires_at`,
-        [scope.workspaceId, id, keyId, tokenDigest],
+        [scope.workspaceId, id, keyId, tokenDigest, expiresInDays],
       );
 
       if (result.rowCount !== 1) {

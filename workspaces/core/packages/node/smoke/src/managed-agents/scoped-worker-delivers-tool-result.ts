@@ -2,7 +2,7 @@ import Anthropic, { APIError } from '@anthropic-ai/sdk';
 import { sessionsTokenFromSecret } from '@anthropic-ai/sdk/lib/environments/worker';
 import { BetaHeartbeatPreconditionFailedError } from '@anthropic-ai/sdk/resources/beta/environments/work';
 import { betaAgentToolset20260401 } from '@anthropic-ai/sdk/tools/agent-toolset/node';
-import { HttpHeader, HttpStatusCode } from '@mechane/records';
+import { HttpHeader, HttpMethod, HttpStatusCode } from '@mechane/records';
 import { createAccount, issueEnvironmentKey, requireFixtures, waitFor } from '@mechane/testing';
 import type { ScenarioInput } from '@mechane/testing';
 import assert from 'node:assert/strict';
@@ -14,6 +14,7 @@ import { recoverWorkerEffect, verifySuspendedWorker } from './recover-worker-eff
 const DISPATCH_TIMEOUT_MS = 30_000;
 const OVERSIZED_TTL_SECONDS = 900;
 const CLAMPED_TTL_SECONDS = 300;
+const KEY_MAX_DAYS = 1095;
 
 const inaccessible: ReadonlySet<number> = new Set([
   HttpStatusCode.Unauthorized,
@@ -273,7 +274,21 @@ async function verifyCustomToolReplacement({
     agent: customAgent.id,
     environment_id: customEnvironmentId,
   });
-  const customKey = await issueEnvironmentKey({ origin, environmentId: customEnvironmentId, token });
+  const keyUrl = new URL(`/internal/managed/environments/${customEnvironmentId}/keys`, origin);
+  keyUrl.searchParams.set('expires_in_days', String(KEY_MAX_DAYS + 1));
+  const rejected = await fetch(keyUrl, {
+    method: HttpMethod.Post,
+    headers: { [HttpHeader.Authorization]: `Bearer ${token}` },
+  });
+  await rejected.body?.cancel();
+  assert.equal(rejected.status, HttpStatusCode.BadRequest);
+
+  const customKey = await issueEnvironmentKey({
+    origin,
+    environmentId: customEnvironmentId,
+    token,
+    expiresInDays: KEY_MAX_DAYS,
+  });
   const customPoller = new Anthropic({ authToken: customKey, baseURL: origin.origin, maxRetries: 0 });
   const initialWork = await customPoller.beta.environments.work.poll(customEnvironmentId, { block_ms: 500 });
 

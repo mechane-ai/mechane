@@ -22,6 +22,14 @@ Anthropic documents differences between its own hosted and self-hosted products.
 self-hosted product, including scheduled deployments and beta file uploads, have implementations in mechane. Use the
 mechane operation matrix and the installation's capabilities to choose how to migrate.
 
+## External worker key lifetime
+
+An administrator can request a lifetime of 1 to 1095 whole days when issuing an environment key with
+`POST /internal/managed/environments/{environment_id}/keys?expires_in_days=1095`. Omitting the parameter keeps the
+365-day default. Use the returned `expires_at` to plan rotation. Issuing a new key leaves existing keys unchanged. After
+confirming the replacement works, revoke the old key with
+`DELETE /internal/managed/environments/{environment_id}/keys/{key_id}`.
+
 ## Custom tools on external workers
 
 For a dedicated external environment, set `metadata.mechane_custom_tool_dispatch` to `worker` before sending a turn. A
