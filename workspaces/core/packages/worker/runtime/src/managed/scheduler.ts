@@ -101,7 +101,7 @@ export const CallReceipts = defineDocFamily<
     readonly nativeId: string;
     readonly nativeKind: string;
     readonly hasStartedDispatch?: boolean;
-    readonly nextWorkerCheckAt?: number;
+    readonly nextWorkerCheckAt?: number | null;
     readonly assessment?: 'assessing' | 'allow' | 'ask' | 'deny' | 'budget_exhausted';
   },
   null

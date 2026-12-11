@@ -22,6 +22,16 @@ Anthropic documents differences between its own hosted and self-hosted products.
 self-hosted product, including scheduled deployments and beta file uploads, have implementations in mechane. Use the
 mechane operation matrix and the installation's capabilities to choose how to migrate.
 
+## Custom tools on external workers
+
+For a dedicated external environment, set `metadata.mechane_custom_tool_dispatch` to `worker` before sending a turn. A
+pending custom tool call can then queue a new assignment after the original worker stops. The worker still needs a valid
+environment key and a session lease. It answers the original `agent.custom_tool_use` with a matching
+`user.custom_tool_result`.
+
+By default the client handles custom calls. Installation-managed sandboxes ignore this setting. Use one handler for each
+tool so a client and a worker cannot both perform the same action.
+
 ## Repeated local times
 
 A daily `30 1 * * *` deployment in `America/Los_Angeles` illustrates a scheduling difference. When clocks move back,

@@ -103,10 +103,15 @@ export async function closeSessionWork(
 
 export async function registerManagedSessionWork(
   transaction: StoreContext,
-  input: SessionWork,
-): Promise<InstalledDemand | null> {
-  const live = await transaction.client.query<{ readonly environment_id: string; readonly is_installed: boolean }>(
-    `SELECT s.environment_id, e.is_installed
+  input: SessionWork & { readonly isCustomTool?: boolean },
+): Promise<InstalledDemand | 'client' | null> {
+  const live = await transaction.client.query<{
+    readonly environment_id: string;
+    readonly is_installed: boolean;
+    readonly dispatch_custom: boolean;
+  }>(
+    `SELECT s.environment_id, e.is_installed,
+       (NOT e.is_installed AND coalesce(e.metadata->>'mechane_custom_tool_dispatch'='worker',false)) AS dispatch_custom
      FROM mechane.managed_sessions s
      JOIN mechane.managed_environments e ON (e.workspace_id,e.id)=(s.workspace_id,s.environment_id)
      WHERE s.workspace_id=$1 AND s.id=$2 AND s.archived_at IS NULL AND s.status<>'terminated' FOR SHARE OF s`,
@@ -114,6 +119,10 @@ export async function registerManagedSessionWork(
   );
 
   const session = live.rows[0];
+
+  if (input.isCustomTool && !session?.dispatch_custom) {
+    return 'client';
+  }
 
   if (session === undefined) {
     return null;

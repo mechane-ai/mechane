@@ -214,8 +214,133 @@ export async function scopedWorkerDeliversToolResult({ stack }: ScenarioInput): 
 
     assert.equal(stopped.data.state, 'stopped');
     assert.match(stopped.response.headers.get(HttpHeader.AnthropicWorkspaceId) ?? '', /^wrkspc_/u);
+
+    await verifyCustomToolReplacement({
+      owner,
+      scopedClient,
+      model,
+      origin: stack.origin,
+      token: account.token,
+      marker,
+      workdir,
+      signal: controller.signal,
+    });
   } finally {
     controller.abort();
     await rm(workdir, { recursive: true, force: true });
   }
+}
+
+type CustomToolReplacement = {
+  readonly owner: Anthropic;
+  readonly scopedClient: (secret: string) => Anthropic;
+  readonly model: ReturnType<typeof requireFixtures>['model'];
+  readonly origin: URL;
+  readonly token: string;
+  readonly marker: string;
+  readonly workdir: string;
+  readonly signal: AbortSignal;
+};
+
+async function verifyCustomToolReplacement({
+  owner,
+  scopedClient,
+  model,
+  origin,
+  token,
+  marker,
+  workdir,
+  signal,
+}: CustomToolReplacement): Promise<void> {
+  const customEnvironment = await owner.beta.environments.create({
+    name: `custom-${marker}`,
+    config: { type: 'self_hosted' },
+    metadata: { mechane_custom_tool_dispatch: 'worker' },
+  });
+  const customEnvironmentId = customEnvironment.id;
+  const definition = {
+    type: 'custom',
+    name: 'read_worker_receipt',
+    description: 'Read the worker receipt',
+    input_schema: { type: 'object' },
+  } as const;
+  const customAgent = await owner.beta.agents.create({
+    name: customEnvironment.name,
+    model: 'claude-haiku-5-5',
+    tools: [definition],
+  });
+  const customSession = await owner.beta.sessions.create({
+    agent: customAgent.id,
+    environment_id: customEnvironmentId,
+  });
+  const customKey = await issueEnvironmentKey({ origin, environmentId: customEnvironmentId, token });
+  const customPoller = new Anthropic({ authToken: customKey, baseURL: origin.origin, maxRetries: 0 });
+  const initialWork = await customPoller.beta.environments.work.poll(customEnvironmentId, { block_ms: 500 });
+
+  assert.ok(initialWork !== null);
+  const initialStop = await owner.beta.environments.work.stop(initialWork.id, {
+    environment_id: customEnvironmentId,
+    force: true,
+  });
+  assert.equal(initialStop.state, 'stopped');
+
+  const customPrompt = `read-receipt-${randomUUID()}`;
+  const customResult = `receipt-${marker}`;
+  const customReply = `received-${marker}`;
+
+  model.configure({
+    marker: customPrompt,
+    replies: [{ tools: [{ id: randomUUID(), name: definition.name, input: {} }] }, { text: customReply }],
+  });
+  await owner.beta.sessions.events.send(customSession.id, {
+    events: [{ type: 'user.message', content: [{ type: 'text', text: customPrompt }] }],
+  });
+  const replacement = await waitFor({
+    name: 'replacement work for the pending custom tool',
+    read: () => customPoller.beta.environments.work.poll(customEnvironmentId, { block_ms: 500 }),
+    accept: (receipt) => receipt !== null,
+  });
+  assert.ok(replacement !== null && replacement.secret !== null);
+  assert.notEqual(replacement.id, initialWork.id);
+  assert.equal(replacement.data.id, customSession.id);
+  await customPoller.beta.environments.work.ack(replacement.id, { environment_id: customEnvironmentId });
+
+  const customRunner = scopedClient(replacement.secret);
+  const customWorker = customRunner.beta.environments.work.worker({
+    workdir,
+    tools: [{ ...definition, parse: (input: unknown) => input, run: () => customResult }],
+    maxIdleMs: 1500,
+  });
+  await customWorker.handleItem({
+    workId: replacement.id,
+    environmentId: customEnvironmentId,
+    sessionId: customSession.id,
+    workSecret: replacement.secret,
+    signal: AbortSignal.any([signal, AbortSignal.timeout(DISPATCH_TIMEOUT_MS)]),
+  });
+  await waitFor({
+    name: 'custom tool result resumes the original session',
+    read: () =>
+      owner.beta.sessions.events.list(customSession.id, {
+        types: ['agent.custom_tool_use', 'user.custom_tool_result', 'agent.message'],
+      }),
+    accept: ({ data }) => {
+      const call = data.find((event) => event.type === 'agent.custom_tool_use' && event.name === definition.name);
+
+      return (
+        call !== undefined &&
+        data.some(
+          (event) =>
+            event.type === 'user.custom_tool_result' &&
+            event.custom_tool_use_id === call.id &&
+            event.content?.some((block) => block.type === 'text' && block.text === customResult),
+        ) &&
+        data.some(
+          (event) =>
+            event.type === 'agent.message' &&
+            event.content.some((block) => block.type === 'text' && block.text === customReply),
+        )
+      );
+    },
+  });
 }

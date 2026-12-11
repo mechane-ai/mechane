@@ -16,7 +16,7 @@ export function createManagedWorkerStore(context: StoreContext) {
     allocations: createInstalledAllocationStore(context),
     environments: createManagedEnvironmentStore(context),
     ...createWorkClaims(context),
-    async ensureSessionWork(input: SessionWork) {
+    async ensureSessionWork(input: SessionWork & { readonly isCustomTool: boolean }) {
       return await context.atomic(async (transaction) => await registerManagedSessionWork(transaction, input));
     },
     async isLeaseActive(input: SessionWork & { readonly leaseId: string }): Promise<boolean> {

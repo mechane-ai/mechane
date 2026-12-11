@@ -5,7 +5,12 @@ import { ActiveNativeSessions, CallReceipts, Sessions } from './scheduler.ts';
 
 const WORKER_RECHECK_MS = 30_000;
 const LEASE_RECOVERY_RECHECK_MS = 1000;
-type Demand = { readonly publicSessionId: string; readonly receiptKey: string; readonly nextCheckAt: number };
+type Demand = {
+  readonly publicSessionId: string;
+  readonly receiptKey: string;
+  readonly isCustomTool: boolean;
+  readonly nextCheckAt: number;
+};
 
 type ReconcileInput = {
   readonly harness: Harness;
@@ -24,8 +29,18 @@ async function workerDemand(transaction: Tx): Promise<ReadonlyArray<Demand>> {
       const receiptKey = JSON.stringify([localId, state.waiting]);
       const call = await transaction.doc(CallReceipts, receiptKey, null);
 
-      if (call.nativeKind === 'worker' && call.stage === 'result') {
-        demand.push({ publicSessionId: state.publicSessionId, receiptKey, nextCheckAt: call.nextWorkerCheckAt ?? 0 });
+      const isCustomTool = call.nativeKind === 'custom';
+      if (
+        (call.nativeKind === 'worker' || isCustomTool) &&
+        call.stage === 'result' &&
+        call.nextWorkerCheckAt !== null
+      ) {
+        demand.push({
+          publicSessionId: state.publicSessionId,
+          receiptKey,
+          isCustomTool,
+          nextCheckAt: call.nextWorkerCheckAt ?? 0,
+        });
       }
     }
   }
@@ -47,27 +62,26 @@ export async function reconcileWorkerDemand({
     if (item.nextCheckAt > now) {
       deadlines.push(item.nextCheckAt);
     } else {
-      const scope = { workspaceId, sessionId: item.publicSessionId };
+      const scope = { workspaceId, sessionId: item.publicSessionId, isCustomTool: item.isCustomTool };
 
       const target = await withControl(async (store) => await store.managed.worker.ensureSessionWork(scope));
 
-      let recheckMs = WORKER_RECHECK_MS;
-
-      if (target !== null) {
+      if (target !== 'client' && target !== null) {
         wakeInstalledSession(target);
-
-        if (target.isRecoveringLease) {
-          recheckMs = LEASE_RECOVERY_RECHECK_MS;
-        }
       }
 
-      const nextCheckAt = Date.now() + recheckMs;
+      const nextCheckAt =
+        target === 'client'
+          ? null
+          : Date.now() + (target?.isRecoveringLease ? LEASE_RECOVERY_RECHECK_MS : WORKER_RECHECK_MS);
 
       await harness.commit(async (transaction) => {
         const receipt = await transaction.doc(CallReceipts, item.receiptKey, null);
         receipt.nextWorkerCheckAt = nextCheckAt;
       }, BACKGROUND_CONTEXT);
-      deadlines.push(nextCheckAt);
+      if (nextCheckAt !== null) {
+        deadlines.push(nextCheckAt);
+      }
     }
   }
 
