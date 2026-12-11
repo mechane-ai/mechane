@@ -1,5 +1,6 @@
 import {
   executionCredentialReferences,
+  lockWorkspace,
   lockWorkspaceAuthority,
   ManagedStoreError,
   readWorkspaceCredentialValues,
@@ -9,8 +10,9 @@ import {
 import type { CredentialKeyring, ExecutionAccess, ManagedScope, StoreContext } from '@mechane/authority-store';
 import { ExecutionAccess as AccessSchema, RequestInvalid } from '@mechane/protocol';
 import { HttpStatusCode } from '@mechane/records';
-import { Record, Schema } from 'effect';
+import { Order, Record, Schema } from 'effect';
 import type { Redacted } from 'effect';
+import { createHash } from 'node:crypto';
 import { authorizeInstalledWork } from './installed-work-grant.ts';
 
 type Target = { readonly scope: ManagedScope; readonly agentId: string; readonly granteePrincipalId: string };
@@ -23,19 +25,63 @@ type CommandEnvironment = {
 
 type WorkerAccess = { readonly workspaceId: string; readonly environment: CommandEnvironment };
 
-async function authorizeTarget(context: StoreContext, { scope, agentId, granteePrincipalId }: Target) {
-  await lockWorkspaceAuthority({ context, ...scope, isOwnerRequired: true });
+function sortedRecord(entries: Readonly<Record<string, string>>): Readonly<Record<string, string>> {
+  const ordered: Record<string, string> = {};
 
-  const result = await context.client.query<{ readonly archived_at: string | null }>(
-    `SELECT a.archived_at FROM mechane.managed_agents a
-     JOIN mechane.memberships m ON m.workspace_id=a.workspace_id
-     WHERE a.workspace_id=$1 AND a.id=$2 AND m.principal_id=$3 FOR SHARE OF a,m`,
-    [scope.workspaceId, agentId, granteePrincipalId],
+  for (const key of Record.keys(entries).toSorted(Order.String)) {
+    const value = entries[key];
+
+    if (value !== undefined) {
+      ordered[key] = value;
+    }
+  }
+
+  return ordered;
+}
+
+/** Computes a deterministic SHA-256 digest over the canonical JSON encoding of an execution-access grant. */
+export function computeExecutionAccessDigest(access: ExecutionAccess): string {
+  const canonical = JSON.stringify({
+    secrets: sortedRecord(access.secrets),
+    variables: sortedRecord(access.variables),
+  });
+
+  return `sha256:${createHash('sha256').update(canonical).digest('hex')}`;
+}
+
+async function authorizeTarget(context: StoreContext, { scope, agentId, granteePrincipalId }: Target) {
+  if (scope.isAdmin) {
+    await lockWorkspace({ client: context.client, workspaceId: scope.workspaceId });
+  } else {
+    await lockWorkspaceAuthority({ context, ...scope, isOwnerRequired: true });
+  }
+
+  const agentResult = await context.client.query<{ readonly archived_at: string | null }>(
+    'SELECT archived_at FROM mechane.managed_agents WHERE workspace_id=$1 AND id=$2 FOR SHARE',
+    [scope.workspaceId, agentId],
   );
 
-  const agent = result.rows[0];
+  const agent = agentResult.rows[0];
 
   if (agent === undefined) {
+    if (scope.isAdmin) {
+      throw new ManagedStoreError(HttpStatusCode.NotFound, 'Agent not found');
+    }
+
+    throw new RequestInvalid({ reason: 'The agent and command grantee must belong to this workspace' });
+  }
+
+  const granteeResult = await context.client.query(
+    `SELECT 1 FROM mechane.memberships WHERE workspace_id=$1 AND principal_id=$2
+     UNION ALL
+     SELECT 1 FROM mechane.managed_oidc_identities WHERE workspace_id=$1 AND principal_id=$2
+     UNION ALL
+     SELECT 1 FROM mechane.managed_installations WHERE workspace_id=$1 AND principal_id=$2
+     LIMIT 1`,
+    [scope.workspaceId, granteePrincipalId],
+  );
+
+  if (granteeResult.rows.length === 0) {
     throw new RequestInvalid({ reason: 'The agent and command grantee must belong to this workspace' });
   }
 
@@ -44,6 +90,16 @@ async function authorizeTarget(context: StoreContext, { scope, agentId, granteeP
 
 function readAccess(value: unknown): ExecutionAccess {
   const decoded = Schema.decodeUnknownResult(AccessSchema)(value);
+
+  if (decoded._tag === 'Failure') {
+    throw new RequestInvalid({ reason: 'Invalid command access configuration' });
+  }
+
+  return decoded.success;
+}
+
+function decodeWriteAccess(value: unknown): ExecutionAccess {
+  const decoded = Schema.decodeUnknownResult(AccessSchema, { onExcessProperty: 'error' })(value);
 
   if (decoded._tag === 'Failure') {
     throw new RequestInvalid({ reason: 'Invalid command access configuration' });
@@ -91,7 +147,7 @@ export function createInstalledCommandAccess(context: StoreContext, keyring: Cre
             throw new RequestInvalid({ reason: 'Archived agents cannot receive command grants' });
           }
 
-          const access = readAccess(input.access);
+          const access = decodeWriteAccess(input.access);
 
           await requireCredentialReferences({
             context: transaction,

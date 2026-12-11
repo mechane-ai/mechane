@@ -3,6 +3,7 @@ import { HttpStatusCode } from '@mechane/records';
 import { resolveManagedToolsets, validateManagedMcpServers } from '@mechane/runtime';
 import type { RuntimeConfiguration } from '@mechane/runtime';
 import { Predicate, Record, Schema } from 'effect';
+import { handleAgentExecutionAccess } from './execution-access.ts';
 import { ManagedHttpError } from './http-error.ts';
 import { managedPageQuery } from './page-query.ts';
 import type { ManagedRequest } from './types.ts';
@@ -166,6 +167,9 @@ export async function handleAgents({
       return await agents.archive({ scope, id });
     case 'BetaListAgentVersions':
       return await agents.versions({ scope, id, query: managedPageQuery(query) });
+    case 'MechaneGetAgentExecutionAccess':
+    case 'MechanePutAgentExecutionAccess':
+      return await handleAgentExecutionAccess({ operation, params, query, body, scope, store });
     default:
       throw new ManagedHttpError(HttpStatusCode.NotFound, 'Unknown agent operation');
   }

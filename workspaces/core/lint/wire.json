@@ -92,6 +92,8 @@
     "POST /v1/memory_stores/{memory_store_id}",
     "DELETE /v1/memory_stores/{memory_store_id}",
     "POST /v1/memory_stores/{memory_store_id}/archive",
+    "GET /v1/agents/{agent_id}/execution-access",
+    "PUT /v1/agents/{agent_id}/execution-access",
     "GET /api/operator/workspaces/:workspace_id/agents/:agent_id/policy",
     "PUT /api/operator/workspaces/:workspace_id/agents/:agent_id/policy",
     "POST /api/v1/device_approvals",

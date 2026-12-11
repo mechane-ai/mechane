@@ -14,6 +14,7 @@ export type {
   WorkspaceRecord,
 } from '@mechane/authority-store';
 export {
+  computeExecutionAccessDigest,
   computeRuntimeDigest,
   deploymentRunErrors,
   DeploymentRunFailureError,

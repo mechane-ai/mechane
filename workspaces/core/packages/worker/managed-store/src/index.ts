@@ -1,4 +1,5 @@
 export { approvalWindowMigrationSql } from './store/managed/approval-window-schema.ts';
+export { commandGrantPrincipalsMigrationSql } from './store/managed/command-grant-principals-schema.ts';
 export { sharingMigrationSql } from './store/managed/sharing-schema.ts';
 export { routineMigrationSql } from './store/managed/routine-schema.ts';
 export { createManagedCatalog } from './store/managed/catalog.ts';
@@ -10,6 +11,7 @@ export { pluggableSandboxMigrationSql } from './store/managed/evidence-schema.ts
 export { managedFilesMigrationSql } from './store/managed/file-schema.ts';
 export { openGitTransfer } from './store/managed/git-transfer.ts';
 export { immutableEnvironmentMigrationSql } from './store/managed/immutable-environment-schema.ts';
+export { computeExecutionAccessDigest } from './store/managed/installed-command-access.ts';
 export { installedAllocationMigrationSql } from './store/managed/installed-allocations-schema.ts';
 export {
   installedEnvironmentMigrationSql,

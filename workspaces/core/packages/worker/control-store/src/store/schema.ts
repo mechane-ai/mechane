@@ -1,6 +1,7 @@
 import { managedUsageMigration } from '@mechane/authority-store';
 import {
   approvalWindowMigrationSql,
+  commandGrantPrincipalsMigrationSql,
   deploymentMigrationSql,
   exoWakeGrantDaysMigrationSql,
   exoWakeMigrationSql,
@@ -537,4 +538,5 @@ $policy$;
   { version: 29, rollout: 'rolling', sql: approvalWindowMigrationSql },
   { version: 30, rollout: 'rolling', sql: sandboxNameMigrationSql },
   { version: 31, rollout: 'rolling', sql: immutableEnvironmentMigrationSql },
+  { version: 32, rollout: 'rolling', sql: commandGrantPrincipalsMigrationSql },
 ] as const;

@@ -1,3 +1,4 @@
+import { HttpMethod } from '@mechane/records';
 import { Order, Record, Schema } from 'effect';
 import { classifyUpstreamPath } from './route-coverage.mts';
 
@@ -184,6 +185,36 @@ function selfHostedFields(definitions: Map<string, Json>): void {
   };
 }
 
+function selfHostedRoutes(): ReadonlyArray<Route> {
+  return [
+    {
+      method: HttpMethod.Get,
+      path: '/v1/agents/{agent_id}/execution-access',
+      operation: 'MechaneGetAgentExecutionAccess',
+      query: { grantee_principal_id: { type: 'string', minLength: 1 } },
+      body: null,
+      multipart: false,
+    },
+    {
+      method: HttpMethod.Put,
+      path: '/v1/agents/{agent_id}/execution-access',
+      operation: 'MechanePutAgentExecutionAccess',
+      query: {},
+      body: {
+        type: 'object',
+        additionalProperties: false,
+        required: ['variables', 'secrets'],
+        properties: {
+          variables: { type: 'object', additionalProperties: { type: 'string' } },
+          secrets: { type: 'object', additionalProperties: { type: 'string' } },
+          grantee_principal_id: { anyOf: [{ type: 'string', minLength: 1 }, { type: 'null' }] },
+        },
+      },
+      multipart: false,
+    },
+  ];
+}
+
 type ManagedSchemas = {
   readonly requests: { readonly routes: ReadonlyArray<Route>; readonly definitions: Definitions };
   readonly inputs: Definitions;
@@ -234,6 +265,7 @@ export function projectManagedSchemas(source: string): ManagedSchemas {
   }
 
   selfHostedFields(definitions);
+  routes.push(...selfHostedRoutes());
 
   const sorted = Record.fromEntries([...definitions].toSorted(([first], [second]) => Order.String(first, second)));
 

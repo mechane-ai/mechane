@@ -132,7 +132,7 @@ run = "node packages/node/checks/src/main.ts lint-affected"
 
 [tasks."server:native:check"]
 description = "Verify OpenID Connect discovery, managed runtime admission, sandbox providers and CLI credential output"
-run = "node --test packages/worker/server/testing/*.ts packages/worker/runtime/testing/*.ts packages/node/cli/testing/*.ts"
+run = "node --test packages/worker/managed-store/testing/*.ts packages/worker/server/testing/*.ts packages/worker/runtime/testing/*.ts packages/node/cli/testing/*.ts"
 
 [tasks."sandbox:native:check"]
 description = "Check native container safety, transfer diagnostics and Gateway control-plane isolation without cloud credentials"

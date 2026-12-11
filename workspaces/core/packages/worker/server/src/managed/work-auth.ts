@@ -3,7 +3,11 @@ import { managedWorkspaceId } from '@mechane/managed-protocol';
 import { HttpHeader, HttpStatusCode } from '@mechane/records';
 import { ManagedHttpError } from './http-error.ts';
 
-type AuthenticateWorker = { readonly request: Request; readonly store: ControlStore; readonly isToolResult: boolean };
+type AuthenticateWorker = {
+  readonly request: Request;
+  readonly store: { readonly managed: { readonly worker: Pick<ControlStore['managed']['worker'], 'tokenScope'> } };
+  readonly isToolResult: boolean;
+};
 
 export function requireWorkerWorkspace(request: Request, workspaceId: string): void {
   const selected = request.headers.get('anthropic-workspace-id');

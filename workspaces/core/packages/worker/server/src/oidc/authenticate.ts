@@ -9,7 +9,7 @@ type Authenticate = {
   readonly request: Request;
   readonly settings: ManagedIdentitySettings;
   readonly workspace: { readonly workspaceId: string; readonly workspaceName: string; readonly dailyCapMicros: number };
-  readonly store: Pick<ControlStore, 'auth'>;
+  readonly store: { readonly auth: Pick<ControlStore['auth'], 'resolveManagedOidcPrincipal'> };
 };
 
 export async function authenticateManagedOidc({
