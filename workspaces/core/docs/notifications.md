@@ -64,12 +64,14 @@ the CLI writes the target file and clears the receipt. Pass the target file to `
 with `--wake-target "@$TARGET_FILE"`. After exo saves it, remove the local copy.
 
 The session's **exo Work access** dialog lets an owner choose a grant duration, issue a credential directly, or revoke a
-grant. A direct issue shows the owner the credential once. The [exo CLI skill](https://exo.systems/cli/SKILL.md)
-describes how the agent claims a work run.
+grant. A direct issue shows the owner the credential once.
 
-The credential authorizes a wake carrying an exo work run ID for that session. The agent still needs its own exo session
-to claim and complete the work. A retry with the same wake occurrence returns the previous admission. The mechane
-session admits a wake when it can accept the message. exo owns the work schedule and tracks completion.
+The credential authorizes a wake carrying an exo Work run ID for that session. The agent runs
+`exo work run execute RUN_ID --json` from its enrolled exo agent directory. It needs its own exo session, as described
+in the [exo CLI skill](https://exo.systems/cli/SKILL.md).
+
+exo owns Work creation, scheduling, run identity, and completion. A mechane wake receipt records that the selected
+session admitted the message. Retrying the same wake occurrence returns the previous admission.
 
 ### Review wake requests in a paired chat
 
@@ -129,8 +131,7 @@ The session creator and workspace owners can manage its routines. The deployment
 membership and authority to use the target session before delivering pending work. Read `last_delivered_at` as the time
 the session admitted the input. Task completion and external operation receipts remain with their owning services.
 
-An agent can use installed CLI tools and skills from its session environment. For an example, see the
-[exo CLI skill](https://exo.systems/cli/SKILL.md).
+An agent can use installed CLI tools and skills from its session environment.
 
 ## Reconnect
 

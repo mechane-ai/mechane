@@ -343,14 +343,23 @@ export async function verifyExoWake({ stack, owner, member, workspaceId, session
 
     await checkStatus(await send(wakeUrl, grant.credential, randomUUID()), HttpStatusCode.Conflict);
 
-    const events = await managed.beta.sessions.events.list(sessionId, { types: ['user.message'] });
-
-    assert.equal(events.data.filter((event) => JSON.stringify(event).includes(runId)).length, 1);
     await waitFor({
       name: 'the admitted wake to finish its fixture turn',
       read: () => managed.beta.sessions.retrieve(sessionId),
       accept: (session) => session.status === 'idle',
     });
+    const events = await managed.beta.sessions.events.list(sessionId, { types: ['user.message'] });
+    const wakes = events.data.filter((event) => JSON.stringify(event).includes(runId));
+    const [wake] = wakes;
+
+    assert.equal(wakes.length, 1);
+    assert.ok(
+      wake?.type === 'user.message' &&
+        wake.content.some(
+          (block) => block.type === 'text' && block.text.includes(`exo work run execute ${runId} --json`),
+        ),
+      'The admitted wake did not carry the exo Work execute command',
+    );
   } finally {
     const revoked = await owner.browser.request({
       url: revokeUrl,

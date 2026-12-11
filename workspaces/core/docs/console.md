@@ -54,11 +54,11 @@ shared root `Toaster` and `toast` API from `@mechane-ai/elements/feedback` rathe
 
 ## Share an agent with exo
 
-Start a mechane connection from an agent or calendar source in exo. Sign in to the mechane Console and choose a
-workspace you own. Check the displayed exo origin and destination workspace before choosing an agent. Select the
-individual routines and deployments exo may read. Choose an access duration and select **Share read-only access**. The
-default is 30 days and the longest option is three years (1,095 days). Leave both lists empty to share the agent’s
-identity alone. Cancel closes the request without granting access. If a request expires, start again from exo.
+Start a mechane connection from exo. Sign in to the mechane Console and choose a workspace you own. Check the displayed
+exo origin and destination workspace before choosing an agent. Select the individual routines and deployments exo may
+read. Choose an access duration and select **Share read-only access**. The default is 30 days and the longest option is
+three years (1,095 days). Leave both lists empty to share the agent’s identity alone. Cancel closes the request without
+granting access. If a request expires, start again from exo.
 
 The grant covers schedule metadata and the latest 50 run receipts for each selection. Routine receipts can identify
 occurrences in an existing session. Deployment runs start fresh sessions and can be manual or scheduled. Prompts,

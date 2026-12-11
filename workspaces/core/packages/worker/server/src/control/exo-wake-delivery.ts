@@ -19,10 +19,9 @@ export async function deliverExoWake(services: Services, delivery: Delivery): Pr
   const text = [
     `exo Work run ${runId}`,
     '',
-    'If your enrolled CLI lacks work run claim, update it using the exo CLI skill for your configured official installation and keep the existing agent identity.',
-    `In the enrolled exo agent directory, run exo work run claim ${runId} --json.`,
-    `Use its sourceId to run exo connection google-calendar source sync SOURCE_ID --occurrence-id ${runId} --json.`,
-    'Follow the exo CLI skill to recover from an interruption. Stop if authentication or the claim is refused.',
+    'If your enrolled CLI lacks exo work run execute, follow the exo CLI skill to update your configured official installation and keep the existing agent identity.',
+    `In the enrolled exo agent directory, run exo work run execute ${runId} --json.`,
+    'Follow the exo CLI skill to recover from an interruption. Stop if authentication or work access is refused.',
   ].join('\n');
 
   try {

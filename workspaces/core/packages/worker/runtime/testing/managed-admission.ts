@@ -461,7 +461,7 @@ void test(
     const occurrenceId = crypto.randomUUID();
     const initial = { sessionId: SESSION_ID, exoWake: { grantId, occurrenceId } };
     const next = { sessionId: SESSION_ID, exoWake: { grantId, occurrenceId: crypto.randomUUID() } };
-    const events = userMessage('Claim the scheduled exo work run');
+    const events = userMessage('An exo Work run is ready.');
 
     const first = await session.commit((transaction) => acceptInputs(transaction, initial, events), BACKGROUND_CONTEXT);
 
