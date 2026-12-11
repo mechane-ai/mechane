@@ -56,7 +56,7 @@ export function installedSessionTools({
   const tools: SessionToolFactory = (context) => {
     const standard = betaAgentToolset20260401(context).map((tool) => {
       if (tool.name === BASH) {
-        return installedBash({ context, tool, shell, computer, access, signal, runCommand });
+        return installedBash({ context, tool, shell, workdir, computer, access, signal, runCommand });
       }
 
       return tool;

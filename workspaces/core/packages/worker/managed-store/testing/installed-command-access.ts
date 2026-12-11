@@ -1,8 +1,8 @@
 import { encryptCredential, ManagedStoreError, openPool } from '@mechane/authority-store';
 import type { CredentialKeyring, StoreContext } from '@mechane/authority-store';
 import { RequestInvalid, WorkspaceNotFound } from '@mechane/protocol';
-import { HttpStatusCode, SHA256_DIGEST_PATTERN } from '@mechane/records';
-import { Option, Record, Redacted } from 'effect';
+import { HttpStatusCode, ManagedSessionId, SHA256_DIGEST_PATTERN } from '@mechane/records';
+import { Option, Record, Redacted, Schema } from 'effect';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { TestContext } from 'node:test';
@@ -26,12 +26,19 @@ const AGENT_ID = 'agent_oidc_access_test';
 const ARCHIVED_AGENT_ID = 'agent_oidc_archived_test';
 const ENVIRONMENT_ID = 'env_oidc_access_test';
 const SESSION_ID = 'sesn_oidc_access_test';
+const SECOND_SESSION_ID = 'sesn_oidc_second_session';
+const NON_INSTALLED_SESSION_ID = 'sesn_oidc_non_installed_session';
 const WORK_ID = 'work_oidc_access_test';
 const WORK_TOKEN = 'sk-ant-req-test-work-token-01';
+const SECOND_WORK_TOKEN = 'sk-ant-req-test-work-token-02';
 const SECRET_REF = 'github-pat';
 const SECRET_VALUE = 'ghp_test_secret_token_value';
 
 const TEST_KEYRING = { current: 'v1', keys: { v1: 'a'.repeat(HEX_LENGTH) } } as const satisfies CredentialKeyring;
+const LEGACY_GRANT = Schema.Struct({
+  variables: Schema.Record(Schema.String, Schema.String),
+  secrets: Schema.Record(Schema.String, Schema.String),
+});
 
 type AgentState = { readonly archivedAt: Option.Option<string>; readonly runtime: string };
 type StoredCredential = {
@@ -45,6 +52,7 @@ type SessionState = {
   readonly agent: string;
   readonly runtimeMech: string;
   readonly creator: string;
+  readonly isInstalled: boolean;
 };
 type AuditEntry = { readonly action: string; readonly principal: string; readonly target: string };
 type WorkAllocation = { readonly workspace: string; readonly session: string };
@@ -53,6 +61,7 @@ type FakeDatabaseHandle = {
   readonly context: StoreContext;
   readonly hasMembership: (input: { readonly workspace: string; readonly principal: string }) => boolean;
   readonly readAudits: () => ReadonlyArray<AuditEntry>;
+  readonly readStoredGrant: () => unknown;
 };
 
 function compositeKey(parts: ReadonlyArray<string>): string {
@@ -119,14 +128,21 @@ async function createSeededDatabase(testContext: TestContext): Promise<FakeDatab
       },
     ],
   ]);
+  const installedSession: SessionState = {
+    workspace: WORKSPACE_ID,
+    agent: AGENT_ID,
+    runtimeMech: RUNTIME_ID,
+    creator: OIDC_ADMIN_PRINCIPAL_ID,
+    isInstalled: true,
+  };
   const sessions = new Map<string, SessionState>([
-    [
-      SESSION_ID,
-      { workspace: WORKSPACE_ID, agent: AGENT_ID, runtimeMech: RUNTIME_ID, creator: OIDC_ADMIN_PRINCIPAL_ID },
-    ],
+    [SESSION_ID, installedSession],
+    [SECOND_SESSION_ID, installedSession],
+    [NON_INSTALLED_SESSION_ID, { ...installedSession, isInstalled: false }],
   ]);
   const activeWorkByTokenHash = new Map<string, WorkAllocation>([
     [digestWorkToken(WORK_TOKEN), { workspace: WORKSPACE_ID, session: SESSION_ID }],
+    [digestWorkToken(SECOND_WORK_TOKEN), { workspace: WORKSPACE_ID, session: SECOND_SESSION_ID }],
   ]);
   const audits: Array<AuditEntry> = [];
 
@@ -209,6 +225,32 @@ async function createSeededDatabase(testContext: TestContext): Promise<FakeDatab
       return [];
     }
 
+    if (normalized.startsWith('UPDATE mechane.managed_command_grants SET access=$4::jsonb')) {
+      const workspace = queryParam(values, 0);
+      const agent = queryParam(values, 1);
+      const principal = queryParam(values, 2);
+      const key = compositeKey([workspace, agent, principal]);
+      const stored = grants.get(key);
+
+      if (stored === undefined) {
+        return [];
+      }
+
+      const grant: unknown = JSON.parse(stored);
+
+      if (typeof grant !== 'object' || grant === null) {
+        return [];
+      }
+
+      if (!('restrictedCommand' in grant) && !('restrictedCommandRevoked' in grant)) {
+        return [];
+      }
+
+      grants.set(key, queryParam(values, 3));
+
+      return [{ '?column?': 1 }];
+    }
+
     if (normalized.startsWith('DELETE FROM mechane.managed_command_grants')) {
       const workspace = queryParam(values, 0);
       const agent = queryParam(values, 1);
@@ -245,6 +287,26 @@ async function createSeededDatabase(testContext: TestContext): Promise<FakeDatab
           agentId: record.agent,
         },
       ];
+    }
+
+    if (normalized.startsWith('SELECT 1 FROM mechane.managed_sessions s')) {
+      const workspace = queryParam(values, 0);
+      const sessionId = queryParam(values, 1);
+      const agentId = queryParam(values, 2);
+      const creator = queryParam(values, 3);
+      const record = sessions.get(sessionId);
+
+      if (
+        record === undefined ||
+        !record.isInstalled ||
+        record.workspace !== workspace ||
+        record.agent !== agentId ||
+        record.creator !== creator
+      ) {
+        return [];
+      }
+
+      return [{ '?column?': 1 }];
     }
 
     if (normalized.startsWith('SELECT g.access FROM mechane.managed_sessions s')) {
@@ -288,6 +350,12 @@ async function createSeededDatabase(testContext: TestContext): Promise<FakeDatab
     context,
     hasMembership: ({ workspace, principal }) => memberships.has(compositeKey([workspace, principal])),
     readAudits: () => [...audits],
+    readStoredGrant: () => {
+      const key = compositeKey([WORKSPACE_ID, AGENT_ID, OIDC_ADMIN_PRINCIPAL_ID]);
+      const stored = grants.get(key);
+
+      return stored === undefined ? undefined : JSON.parse(stored);
+    },
   };
 }
 
@@ -352,6 +420,78 @@ void test(
 
     assert.ok(secret !== undefined);
     assert.equal(Redacted.value(secret), SECRET_VALUE);
+  },
+);
+
+void test(
+  'restricted command credentials require opt-in and a live grant for the exact installed session',
+  { timeout: TEST_TIMEOUT_MS },
+  async (testContext) => {
+    const database = await createSeededDatabase(testContext);
+    const commandAccess = createInstalledCommandAccess(database.context, TEST_KEYRING);
+    const target = {
+      scope: { workspaceId: WORKSPACE_ID, principalId: OIDC_ADMIN_PRINCIPAL_ID, isAdmin: true },
+      agentId: AGENT_ID,
+      granteePrincipalId: OIDC_ADMIN_PRINCIPAL_ID,
+    };
+    const restrictedCommand = {
+      sessionId: ManagedSessionId.make(SESSION_ID),
+      script: 'test -n "$GITHUB_TOKEN"',
+      secrets: { GITHUB_TOKEN: SECRET_REF },
+    };
+    const access = { variables: {}, secrets: {}, restrictedCommand };
+
+    await assert.rejects(
+      commandAccess.set({
+        ...target,
+        access: {
+          ...access,
+          restrictedCommand: { ...restrictedCommand, sessionId: ManagedSessionId.make(NON_INSTALLED_SESSION_ID) },
+        },
+      }),
+      RequestInvalid,
+    );
+
+    await commandAccess.set({ ...target, access });
+
+    assert.equal(Schema.is(LEGACY_GRANT)(database.readStoredGrant()), false);
+
+    function forbidden(error: unknown): boolean {
+      return error instanceof ManagedStoreError && error.status === HttpStatusCode.Forbidden;
+    }
+
+    const request = { sessionId: SESSION_ID, token: WORK_TOKEN };
+
+    await assert.rejects(commandAccess.resolve(request), forbidden);
+    await assert.rejects(
+      commandAccess.resolve({
+        sessionId: SECOND_SESSION_ID,
+        token: SECOND_WORK_TOKEN,
+        supportsRestrictedCommand: true,
+      }),
+      forbidden,
+    );
+
+    const resolved = await commandAccess.resolve({ ...request, supportsRestrictedCommand: true });
+    const command = resolved.environment.restrictedCommand;
+
+    assert.deepEqual(resolved.environment.secrets, {});
+    assert.equal(command?.script, restrictedCommand.script);
+
+    const credential = command?.secrets['GITHUB_TOKEN'];
+
+    assert.ok(credential !== undefined);
+    assert.equal(Redacted.value(credential), SECRET_VALUE);
+
+    await commandAccess.set({ ...target, access: null });
+
+    assert.equal(await commandAccess.get(target), null);
+    assert.equal(Schema.is(LEGACY_GRANT)(database.readStoredGrant()), false);
+    await assert.rejects(commandAccess.resolve(request), forbidden);
+
+    await commandAccess.set({ ...target, access: null });
+
+    await assert.rejects(commandAccess.resolve({ ...request, supportsRestrictedCommand: true }), forbidden);
   },
 );
 

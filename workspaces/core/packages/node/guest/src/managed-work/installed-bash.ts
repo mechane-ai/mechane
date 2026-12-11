@@ -4,12 +4,13 @@ import { betaBashTool } from '@anthropic-ai/sdk/tools/agent-toolset/node';
 import type { AgentToolContext } from '@anthropic-ai/sdk/tools/agent-toolset/node';
 import { Bytes } from '@mechane/records';
 import type { ExecutionEnvironment } from '@mechane/sandbox-wire';
-import { Effect, Option, Redacted, Schema } from 'effect';
+import { Effect, Option, Predicate, Redacted, Schema } from 'effect';
 import { isDeepStrictEqual } from 'node:util';
 import { InstalledCommandFailed } from '../errors.ts';
 import { redactExecutionOutput } from '../executions/redact-execution-output.ts';
 import { bindShellAccess } from '../executions/shell-environment.ts';
 import type { startComputerRelay } from './computer-relay.ts';
+import { runRestrictedCommand } from './restricted-command.ts';
 
 type ComputerAccess = Pick<Awaited<ReturnType<typeof startComputerRelay>>, 'socket' | 'ticket'>;
 type ShellEnvironment = Readonly<Record<string, string>>;
@@ -20,6 +21,7 @@ type InstalledBash = {
   readonly context: AgentToolContext;
   readonly tool: BetaRunnableTool;
   readonly shell: ShellEnvironment;
+  readonly workdir: string;
   readonly computer: ComputerAccess;
   readonly signal: AbortSignal;
   readonly access: (input: Pick<Request, 'signal'>) => Effect.Effect<ExecutionEnvironment, InstalledCommandFailed>;
@@ -89,6 +91,7 @@ export function installedBash({
   context,
   tool,
   shell,
+  workdir,
   computer,
   access,
   signal,
@@ -148,6 +151,20 @@ export function installedBash({
     const commandSignal = AbortSignal.any(signals);
     const lookup = access({ signal: commandSignal });
     const current = yield* Effect.tapError(lookup, discardCommandShell);
+
+    if (!Predicate.isUndefined(current.restrictedCommand)) {
+      yield* discardCommandShell();
+
+      return yield* runRestrictedCommand({
+        input,
+        shell,
+        workdir,
+        variables: current.variables,
+        restrictedCommand: current.restrictedCommand,
+        signal: commandSignal,
+      });
+    }
+
     const secrets = { ...current.secrets, MECHANE_COMPUTER_TICKET: Redacted.make(computer.ticket) };
     const environment = { ...current, secrets };
     const bash = yield* selectCommandShell({ environment });

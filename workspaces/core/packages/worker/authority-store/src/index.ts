@@ -1,4 +1,4 @@
-export type { CredentialKeyring, CredentialMetadata, ExecutionAccess, Identity } from './domain.ts';
+export type { CredentialKeyring, CredentialMetadata, Identity } from './domain.ts';
 export { createAuthStore } from './store/api/auth/auth.ts';
 export type { AuthRuntimeStore } from './store/api/auth/auth.ts';
 export type { AuthKey, DeviceApprovalRecord } from './store/api/auth/types.ts';

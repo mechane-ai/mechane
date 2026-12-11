@@ -40,6 +40,7 @@ export async function startInstalledProcess({ store, request, sessionId, submit 
   const { environment } = await store.managed.installed.commandAccess.resolve({
     sessionId,
     token: workerBearer(request),
+    supportsRestrictedCommand: false,
   });
 
   const submission = Schema.encodeSync(Schema.fromJsonString(InstalledProcessSubmission))({

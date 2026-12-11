@@ -3,13 +3,15 @@ import {
   Bytes,
   BYTES_PER_KIBIBYTE,
   EXECUTION_VARIABLE_NAME_PATTERN,
+  ManagedSessionId,
   RecordText,
   wireStruct,
 } from '@mechane/records';
-import { Schema } from 'effect';
+import { Record, Schema } from 'effect';
 import { IntegrationSecretReference } from '../credentials/schemas.ts';
 
 const VARIABLE_MAX_BYTES = 4 * BYTES_PER_KIBIBYTE;
+const RESTRICTED_SCRIPT_MAX_BYTES = 16 * BYTES_PER_KIBIBYTE;
 
 const RESERVED_VARIABLES: ReadonlySet<string> = new Set([
   'HOME',
@@ -48,13 +50,30 @@ const EnvironmentName = Schema.String.check(
   ),
 );
 
+const SecretReferences = Schema.Record(EnvironmentName, IntegrationSecretReference);
+
+export const RestrictedCommand = wireStruct({
+  fields: {
+    sessionId: ManagedSessionId,
+    script: boundedText({ maxBytes: Bytes.make(RESTRICTED_SCRIPT_MAX_BYTES) }),
+    secrets: SecretReferences,
+  },
+});
+
+export type RestrictedCommand = typeof RestrictedCommand.Type;
+
 /** Values are public configuration; secret references resolve only inside the trusted runtime. */
 export const ExecutionAccess = wireStruct({
   fields: {
     variables: Schema.Record(EnvironmentName, boundedText({ maxBytes: Bytes.make(VARIABLE_MAX_BYTES) })),
-    secrets: Schema.Record(EnvironmentName, IntegrationSecretReference),
+    secrets: SecretReferences,
+    restrictedCommand: Schema.optionalKey(RestrictedCommand),
   },
-});
+}).check(
+  Schema.makeFilter((grant) => grant.restrictedCommand === undefined || Record.keys(grant.secrets).length === 0, {
+    expected: 'no ordinary command secrets with a restricted command',
+  }),
+);
 
 export type ExecutionAccess = typeof ExecutionAccess.Type;
 
@@ -67,8 +86,17 @@ export const ExecutionAccessChange = Schema.Struct({
 export type ExecutionAccessChange = typeof ExecutionAccessChange.Type;
 
 /** Stored authority remains readable after future request limits change. */
+const StoredEntries = Schema.Record(RecordText, RecordText);
+const RestrictedCommandRecord = wireStruct({
+  fields: { sessionId: ManagedSessionId, script: RecordText, secrets: StoredEntries },
+});
+
 const ExecutionAccessRecord = wireStruct({
-  fields: { variables: Schema.Record(RecordText, RecordText), secrets: Schema.Record(RecordText, RecordText) },
+  fields: {
+    variables: StoredEntries,
+    secrets: StoredEntries,
+    restrictedCommand: Schema.optionalKey(RestrictedCommandRecord),
+  },
 });
 
 /** Reads expose public values and secret references only. */

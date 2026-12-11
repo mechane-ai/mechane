@@ -1,5 +1,5 @@
 import { computeExecutionAccessDigest, ManagedStoreError } from '@mechane/control-store';
-import type { ControlStore, ExecutionAccess, ManagedScope } from '@mechane/control-store';
+import type { ControlStore, ManagedScope } from '@mechane/control-store';
 import {
   allowedManagedMethods,
   canForwardManagedWorkerRequest,
@@ -8,6 +8,7 @@ import {
   matchManagedRoute,
 } from '@mechane/managed-protocol';
 import { RequestInvalid } from '@mechane/protocol';
+import type { ExecutionAccess } from '@mechane/protocol';
 import { HttpHeader, HttpMethod, HttpStatusCode, MediaType, SHA256_DIGEST_PATTERN } from '@mechane/records';
 import { Option, Record, Result, Schema } from 'effect';
 import { exportJWK, generateKeyPair, SignJWT } from 'jose';
@@ -39,6 +40,7 @@ const MANAGED_BETA = 'managed-agents-2026-04-01';
 const ALLOWED_SECRET_REF = 'nexus-github-pat';
 const TEST_ORIGIN = 'https://mechane.example.test';
 const TEST_REQUEST_ID = 'req_oidc_exec_access_test';
+const RESTRICTED_SESSION_ID = 'sesn_oidc_restricted_access_test';
 
 const ResponseKind = { AgentExecutionAccess: 'agent_execution_access', Error: 'error' } as const;
 
@@ -49,6 +51,13 @@ const AccessResponseSchema = Schema.Struct({
   configured: Schema.Boolean,
   variables: Schema.Record(Schema.String, Schema.String),
   secrets: Schema.Record(Schema.String, Schema.String),
+  restricted_command: Schema.optionalKey(
+    Schema.Struct({
+      session_id: Schema.String,
+      script: Schema.String,
+      secrets: Schema.Record(Schema.String, Schema.String),
+    }),
+  ),
   digest: Schema.String,
 });
 
@@ -393,6 +402,29 @@ void test(
 
     assert.equal(explicitGranteeGet.status, HttpStatusCode.Ok);
     assert.deepEqual(explicitGranteeGet.body, explicitGranteePut.body);
+  },
+);
+
+void test(
+  'managed execution access round-trips a restricted command with credential references',
+  { timeout: TEST_TIMEOUT_MS },
+  async () => {
+    const path = executionAccessPath({ agent: AGENT_ID });
+    const { sendSuccess, signToken } = await createOidcHarness();
+    const token = await signToken({ subject: 'service:nexus-admin', groups: ['mechane-admins'] });
+    const restrictedCommand = {
+      session_id: RESTRICTED_SESSION_ID,
+      script: 'test -n "$GITHUB_TOKEN"',
+      secrets: { GITHUB_TOKEN: ALLOWED_SECRET_REF },
+    };
+    const access = { variables: {}, secrets: {}, restricted_command: restrictedCommand };
+    const saved = await sendSuccess(managedRequest({ method: HttpMethod.Put, path, token, body: access }));
+    const loaded = await sendSuccess(managedRequest({ method: HttpMethod.Get, path, token }));
+
+    assert.deepEqual(saved.body.restricted_command, restrictedCommand);
+    assert.deepEqual(loaded.body.restricted_command, restrictedCommand);
+    assert.deepEqual(loaded.body.secrets, {});
+    assert.notEqual(loaded.body.digest, computeExecutionAccessDigest({ variables: {}, secrets: {} }));
   },
 );
 

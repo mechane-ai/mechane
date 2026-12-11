@@ -222,7 +222,11 @@ export {
 } from './installed-computer.ts';
 export { EvidenceStatus, EvidenceQuery } from './evidence-query.ts';
 export { installedComputerQuery } from './installed-computer-query.ts';
-export { installedCommandEnvironmentPath, matchInstalledCommandEnvironment } from './installed-command-environment.ts';
+export {
+  INSTALLED_RESTRICTED_COMMAND_HEADER,
+  installedCommandEnvironmentPath,
+  matchInstalledCommandEnvironment,
+} from './installed-command-environment.ts';
 
 export { InstalledActionOrigin } from './installed-action-origin.ts';
 export { InstalledDrainReport, SANDBOX_INSTALLED_DRAIN_PATH } from './installed-drain.ts';

@@ -23,14 +23,19 @@ The installed worker checks its current lease before each Bash command. Rotating
 grant takes effect on the next command. Agents with delegated threads share a session computer, so those sessions
 receive an empty command environment grant. External workers provision their own command credentials.
 
+For a dedicated installed session, an owner can bind the Bash tool to one script and pass it a UUID as data. Only that
+script receives the restricted credentials. The tool reports status and discards both command output streams. Give the
+script only the access it needs and use a private, single-purpose session.
+[Restricted command setup](./self-hosting.md#restrict-an-installed-session-to-one-command)
+
 Configure application CLIs through their ordinary environment settings. In Softmax, the installation supplies Nexus CLI
 and its service identity. Nexus owns application access, approval requests, and provider credential issuance. mechane
 does not contain a GitHub App issuer or a Nexus request-service adapter. Application scopes and provider token expiry
 remain with that authority owner; GitHub repository protection still decides whether a merge is allowed.
 
-Resolve references immediately before admitted dispatch. Durable execution state stores identifiers only. Credentials
-are injected into the authorized command environment and redacted from retained output. Arbitrary granted code can copy
-its credentials deliberately, so grant the intended authority rather than treating redaction as containment.
+The worker resolves credentials at dispatch. Durable execution state stores references. Ordinary commands redact
+credentials from retained output. Code that receives credentials can copy them deliberately, so scope the grant to code
+you trust with those values.
 
 ## Tools and files
 

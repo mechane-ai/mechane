@@ -1,6 +1,8 @@
 import { Option } from 'effect';
 import type { ManagedWorkerSession } from './managed-work.ts';
 
+export const INSTALLED_RESTRICTED_COMMAND_HEADER = 'x-mechane-restricted-command';
+
 const path = /^\/internal\/managed\/sessions\/(sesn_[A-Za-z0-9_-]{1,128})\/command-environment$/u;
 
 export function matchInstalledCommandEnvironment({ pathname }: Pick<URL, 'pathname'>): Option.Option<string> {

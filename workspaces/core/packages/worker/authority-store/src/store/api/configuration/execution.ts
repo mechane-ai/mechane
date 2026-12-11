@@ -1,13 +1,13 @@
 import { RequestInvalid } from '@mechane/protocol';
+import type { ExecutionAccess } from '@mechane/protocol';
 import { Record } from 'effect';
-import type { ExecutionAccess } from '../../../domain.ts';
 
 export function executionCredentialReferences(access: ExecutionAccess): ReadonlyArray<string> {
-  const references = Record.values(access.secrets);
+  const secrets = access.restrictedCommand?.secrets ?? access.secrets;
 
-  if (Record.keys(access.variables).some((name) => Object.hasOwn(access.secrets, name))) {
+  if (Record.keys(access.variables).some((name) => Object.hasOwn(secrets, name))) {
     throw new RequestInvalid({ reason: 'an execution variable cannot also name a secret' });
   }
 
-  return references;
+  return Record.values(secrets);
 }

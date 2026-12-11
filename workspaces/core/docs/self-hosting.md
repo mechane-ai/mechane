@@ -199,9 +199,40 @@ mechane execution-access revoke "$AGENT_ID" "$GRANTEE_PRINCIPAL_ID" --workspace 
 The value `nexus-service` names a credential already stored in this workspace. The read operation returns configuration
 and credential references. External workers manage their environment independently.
 
-Installed shell commands and background processes receive `MECHANE_WORKSPACE_ID`, `MECHANE_AGENT_ID`, and
+Ordinary installed shell commands and background processes receive `MECHANE_WORKSPACE_ID`, `MECHANE_AGENT_ID`, and
 `MECHANE_SESSION_ID` from their current work lease. Tools can use these public IDs to link to the originating session. A
 command grant is optional for this attribution. Each downstream service authorizes its own actions.
+
+### Restrict an installed session to one command
+
+Create a dedicated installed environment, agent and fresh session. Enable only Bash in the agent's toolset. Open the
+session as the principal named in the execution grant. Upload reviewed program files as session resources and verify
+their content digests inside the owner-provided script before executing them.
+
+Use the same `execution-access set` command with a grant in the following shape. `import-service` names a workspace
+credential uploaded with `mechane credential put`. Replace `SESSION_ID` and the example script with your own values.
+
+```json
+{
+  "variables": {},
+  "secrets": {},
+  "restricted_command": {
+    "session_id": "SESSION_ID",
+    "script": "exec /usr/local/bin/import-app \"$1\"",
+    "secrets": { "IMPORT_KEY": "import-service" }
+  }
+}
+```
+
+In the selected session, the Bash tool accepts `mechane-run UUID` with exactly one lowercase UUID. The worker runs the
+stored script with that UUID as its first argument and drops both output streams. The tool reports only status. The
+restricted secrets are available to the script and its child processes. The owner controls the script, mounted programs,
+network policy and data that the command may write. Downstream services still check what the UUID may access.
+
+Rotate the referenced credential or update the script through the owner controls. Changes apply to the next command.
+Revoking a restricted grant blocks all subsequent installed commands for this agent and session creator until an owner
+grants new access. A command already in progress can still finish. Check the application's receipt to see whether work
+committed.
 
 ## MCP and agent identity
 

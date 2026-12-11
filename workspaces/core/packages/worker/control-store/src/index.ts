@@ -5,7 +5,6 @@ export type {
   CredentialKeyring,
   CredentialMetadata,
   DeviceApprovalRecord,
-  ExecutionAccess,
   Identity,
   ManagedPageQuery,
   ManagedScope,

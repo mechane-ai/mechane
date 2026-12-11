@@ -14,16 +14,14 @@ const NoSuchProcess = Schema.Struct({ code: Schema.Literal(NO_SUCH_PROCESS) });
 
 const isNoSuchProcess = Schema.is(NoSuchProcess);
 
-type KillGroupInput = { readonly groupId: number };
+type KillGroupInput = { readonly groupId: number; readonly signal?: NodeJS.Signals };
 
-/**
- * Kills every process of an execution's group. A group with no process left has ended already; any other failure of the
- * kill leaves processes the guest cannot stop, so callers release it with `Effect.orDie`.
- */
+/** Signals every process of an execution's group. The group may have already ended when the signal arrives. */
 export const killGroup = Effect.fn('killGroup')(function* ({
   groupId,
+  signal = 'SIGKILL',
 }: KillGroupInput): Effect.fn.Return<void, ExecutionUnkillable> {
-  const killed = Result.try(() => process.kill(-groupId, 'SIGKILL'));
+  const killed = Result.try(() => process.kill(-groupId, signal));
 
   if (Result.isSuccess(killed) || isNoSuchProcess(killed.failure)) {
     return;

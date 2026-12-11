@@ -1,5 +1,9 @@
 import { HttpHeader } from '@mechane/records';
-import { ExecutionEnvironment, installedCommandEnvironmentPath } from '@mechane/sandbox-wire';
+import {
+  ExecutionEnvironment,
+  INSTALLED_RESTRICTED_COMMAND_HEADER,
+  installedCommandEnvironmentPath,
+} from '@mechane/sandbox-wire';
 import type { ManagedWorkerClaim } from '@mechane/sandbox-wire';
 import { Effect, Option, Schema } from 'effect';
 import { InstalledCommandFailed } from '../errors.ts';
@@ -21,7 +25,7 @@ export const readCommandEnvironment = Effect.fn('readCommandEnvironment')(functi
 }: EnvironmentLookup): Effect.fn.Return<ExecutionEnvironment, InstalledCommandFailed> {
   const path = installedCommandEnvironmentPath({ sessionId });
   const url = new URL(path, origin);
-  const headers = { [HttpHeader.Authorization]: `Bearer ${token}` };
+  const headers = { [HttpHeader.Authorization]: `Bearer ${token}`, [INSTALLED_RESTRICTED_COMMAND_HEADER]: '1' };
 
   const response = yield* Effect.tryPromise({
     try: () => transport(url, { headers, signal, redirect: 'error', cache: 'no-store' }),

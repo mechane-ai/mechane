@@ -8,7 +8,7 @@ import { rootCertificates } from 'node:tls';
 import { GuestMisconfigured } from './errors.ts';
 import type { GuestSettings } from './types.ts';
 
-const CERTIFICATE_VARIABLES = [
+export const CERTIFICATE_VARIABLES = [
   'GIT_SSL_CAINFO',
   'NODE_EXTRA_CA_CERTS',
   'SSL_CERT_FILE',

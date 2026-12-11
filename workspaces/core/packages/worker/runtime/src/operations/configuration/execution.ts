@@ -1,6 +1,5 @@
-import type { ExecutionAccess, ManagedScope } from '@mechane/control-store';
+import type { ManagedScope } from '@mechane/control-store';
 import { catalog } from '@mechane/protocol';
-import type { ExecutionAccess as ProtocolExecutionAccess } from '@mechane/protocol';
 import { Option } from 'effect';
 import type { AuthenticatedCaller } from '../types.ts';
 import { requireAuthenticated, validatedOperation } from '../validated-operation.ts';
@@ -44,19 +43,11 @@ export function createExecutionOperations({ store }: ConfigurationOperationsInpu
           scope: commandGrantScope(input.workspaceId, actor),
           agentId: input.agentId,
           granteePrincipalId: input.granteePrincipalId,
-          access: executionConfiguration(Option.getOrNull(input.access)),
+          access: Option.getOrNull(input.access),
         });
 
         return executionAccessWire(access);
       },
     }),
   };
-}
-
-function executionConfiguration(input: ProtocolExecutionAccess | null): ExecutionAccess | null {
-  if (input === null) {
-    return null;
-  }
-
-  return { variables: input.variables, secrets: input.secrets };
 }

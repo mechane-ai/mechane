@@ -165,6 +165,42 @@ export async function executionGrantIsCurrentAndTransient({ stack }: ScenarioInp
 
     assert.equal(revoked.trim(), identity, 'Revocation must remove the grant and preserve session attribution');
 
+    const commandId = randomUUID();
+    const restrictedInvocation = `mechane-run ${commandId}`;
+    const restrictedAccess = {
+      variables: access.variables,
+      secrets: {},
+      restricted_command: {
+        session_id: session.id,
+        script: [`test "$1" = '${commandId}' || exit 1`, command].join('\n'),
+        secrets: access.secrets,
+      },
+    };
+
+    await runCli({
+      stack,
+      account,
+      schema: ExecutionAccessState,
+      args: ['execution-access', 'set', ...target, '--access', JSON.stringify(restrictedAccess)],
+    });
+
+    hasBinding = true;
+
+    await assert.rejects(
+      runInstalledBash(context, { command: 'printf unauthorized' }),
+      /Installed shell command failed/u,
+    );
+
+    const restrictedResult = await runInstalledBash(context, { command: restrictedInvocation });
+
+    assert.equal(restrictedResult, 'Command completed', 'The installed command must return only generic success');
+
+    await revokeBinding();
+
+    for (const rejectedCommand of ['printf unauthorized', restrictedInvocation]) {
+      await assert.rejects(runInstalledBash(context, { command: rejectedCommand }), /Installed shell command failed/u);
+    }
+
     const ownerAttempt = await fetch(
       new URL(installedCommandEnvironmentPath({ sessionId: session.id }), stack.origin),
       { headers: { [HttpHeader.Authorization]: `Bearer ${account.token}` } },

@@ -149,7 +149,10 @@ export function createCredentialStore(context: StoreContext, keyring: Credential
           `
           SELECT EXISTS(
             SELECT 1 FROM mechane.managed_command_grants WHERE workspace_id=$1
-              AND $2 IN (SELECT jsonb_each_text.value FROM jsonb_each_text(access->'secrets'))
+              AND $2 IN (
+                SELECT jsonb_each_text.value
+                  FROM jsonb_each_text(coalesce(access->'secrets',access->'restrictedCommand'->'secrets'))
+              )
           ) AS is_used`,
           [workspaceId, reference],
         );

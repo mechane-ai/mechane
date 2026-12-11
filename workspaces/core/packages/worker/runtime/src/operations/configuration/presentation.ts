@@ -1,10 +1,7 @@
-import type {
-  CredentialMetadata,
-  ExecutionAccess,
-  MemberRecord,
-  WorkspacePolicy,
-  WorkspaceRecord,
-} from '@mechane/control-store';
+import type { CredentialMetadata, MemberRecord, WorkspacePolicy, WorkspaceRecord } from '@mechane/control-store';
+import { ExecutionAccessState } from '@mechane/protocol';
+import type { ExecutionAccess } from '@mechane/protocol';
+import { Option, Schema } from 'effect';
 
 export function workspaceWire(workspace: WorkspaceRecord) {
   return {
@@ -40,9 +37,7 @@ export function credentialWire(credential: CredentialMetadata) {
 }
 
 export function executionAccessWire(access: ExecutionAccess | null): unknown {
-  if (access === null) {
-    return { access: null };
-  }
+  const state = { access: Option.fromNullishOr(access) };
 
-  return { access: { variables: access.variables, secrets: access.secrets } };
+  return Schema.encodeSync(ExecutionAccessState)(state);
 }

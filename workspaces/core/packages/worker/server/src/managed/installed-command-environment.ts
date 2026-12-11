@@ -1,6 +1,6 @@
 import type { ControlStore } from '@mechane/control-store';
 import { HttpHeader, HttpMethod, HttpStatusCode } from '@mechane/records';
-import { ExecutionEnvironment } from '@mechane/sandbox-wire';
+import { ExecutionEnvironment, INSTALLED_RESTRICTED_COMMAND_HEADER } from '@mechane/sandbox-wire';
 import { Schema } from 'effect';
 import { ManagedHttpError } from './http-error.ts';
 import { requireWorkerWorkspace, workerBearer } from './work-auth.ts';
@@ -22,7 +22,12 @@ export async function installedCommandEnvironment(input: {
     throw new ManagedHttpError(HttpStatusCode.Unauthorized, 'An installed work credential is required');
   }
 
-  const { workspaceId, environment } = await store.managed.installed.commandAccess.resolve({ sessionId, token });
+  const supportsRestrictedCommand = request.headers.get(INSTALLED_RESTRICTED_COMMAND_HEADER) === '1';
+  const { workspaceId, environment } = await store.managed.installed.commandAccess.resolve({
+    sessionId,
+    token,
+    supportsRestrictedCommand,
+  });
 
   requireWorkerWorkspace(request, workspaceId);
 

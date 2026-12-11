@@ -1,6 +1,6 @@
 import { computeExecutionAccessDigest } from '@mechane/control-store';
-import type { ControlStore, ExecutionAccess } from '@mechane/control-store';
-import { ExecutionAccess as AccessSchema } from '@mechane/protocol';
+import type { ControlStore } from '@mechane/control-store';
+import { ExecutionAccess, RestrictedCommand } from '@mechane/protocol';
 import { HttpStatusCode, RecordId } from '@mechane/records';
 import { Order, Record, Schema } from 'effect';
 import { ManagedHttpError } from './http-error.ts';
@@ -11,16 +11,17 @@ const ExecutionAccessQuery = Schema.Struct({ grantee_principal_id: Schema.option
 const ExecutionAccessBody = Schema.Struct({
   variables: Schema.Record(Schema.String, Schema.String),
   secrets: Schema.Record(Schema.String, Schema.String),
+  restricted_command: Schema.optionalKey(Schema.Unknown),
   grantee_principal_id: Schema.optionalKey(Schema.NullOr(Schema.String)),
 });
 
-export type ManagedAgentExecutionAccess = {
+type EncodedAccess = typeof ExecutionAccess.Encoded;
+
+export type ManagedAgentExecutionAccess = EncodedAccess & {
   readonly type: 'agent_execution_access';
   readonly agent_id: string;
   readonly grantee_principal_id: string;
   readonly configured: boolean;
-  readonly variables: Readonly<Record<string, string>>;
-  readonly secrets: Readonly<Record<string, string>>;
   readonly digest: string;
 };
 
@@ -72,15 +73,27 @@ function presentExecutionAccess({
   const variables = sortEntries(access?.variables ?? {});
   const secrets = sortEntries(access?.secrets ?? {});
 
-  return {
+  const digest = computeExecutionAccessDigest(access ?? { variables, secrets });
+  const presented: ManagedAgentExecutionAccess = {
     type: 'agent_execution_access',
     agent_id: agentId,
     grantee_principal_id: granteePrincipalId,
     configured: access !== null,
     variables,
     secrets,
-    digest: computeExecutionAccessDigest({ variables, secrets }),
+    digest,
   };
+
+  const restrictedCommand = access?.restrictedCommand;
+
+  if (restrictedCommand === undefined) {
+    return presented;
+  }
+
+  const secretsInOrder = sortEntries(restrictedCommand.secrets);
+  const command = Schema.encodeSync(RestrictedCommand)({ ...restrictedCommand, secrets: secretsInOrder });
+
+  return { ...presented, restricted_command: command };
 }
 
 export async function handleAgentExecutionAccess({
@@ -122,15 +135,10 @@ export async function handleAgentExecutionAccess({
       throw new ManagedHttpError(HttpStatusCode.BadRequest, 'Invalid command access configuration');
     }
 
-    const granteePrincipalId = resolveGranteePrincipalId({
-      requested: decodedBody.success.grantee_principal_id,
-      fallbackPrincipalId: scope.principalId,
-    });
+    const { grantee_principal_id: requested, ...access } = decodedBody.success;
+    const granteePrincipalId = resolveGranteePrincipalId({ requested, fallbackPrincipalId: scope.principalId });
 
-    const decodedAccess = Schema.decodeUnknownResult(AccessSchema, { onExcessProperty: 'error' })({
-      variables: decodedBody.success.variables,
-      secrets: decodedBody.success.secrets,
-    });
+    const decodedAccess = Schema.decodeUnknownResult(ExecutionAccess, { onExcessProperty: 'error' })(access);
 
     if (decodedAccess._tag === 'Failure') {
       throw new ManagedHttpError(HttpStatusCode.BadRequest, 'Invalid command access configuration');

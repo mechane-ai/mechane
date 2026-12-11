@@ -1,10 +1,5 @@
 export type Identity = { readonly provider: 'github'; readonly subject: string; readonly login: string };
 
-export type ExecutionAccess = {
-  readonly variables: Readonly<Record<string, string>>;
-  readonly secrets: Readonly<Record<string, string>>;
-};
-
 export type CredentialEnvelope = { readonly keyVersion: string; readonly nonce: string; readonly ciphertext: string };
 
 export type CredentialMetadata = {
