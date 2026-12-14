@@ -1,5 +1,5 @@
 import { Micros } from '@mechane/records';
-import { Array, Effect, Exit, Option, Result } from 'effect';
+import { Array, Effect, Exit, Option, Result, Semaphore } from 'effect';
 import type { Scope } from 'effect';
 import { EvalRoleStatus } from './application-schemas.ts';
 import type { EvalCaseDefinition, EvalManifest, EvidenceRecord, RoleRecord } from './application-schemas.ts';
@@ -48,6 +48,7 @@ type EvalWorkInput = RunApplicationEvalInput & { readonly isResume: boolean };
 type RunApplicationTrialInput = {
   readonly suite: ResolvedEvalSuite;
   readonly evalCase: EvalCaseDefinition;
+  readonly judges: Semaphore.Semaphore;
   readonly context: RoleContext;
 };
 
@@ -75,6 +76,8 @@ type PreflightAllowanceInput = {
 };
 
 const ROLES_PER_TRIAL = 2;
+const TRIAL_CONCURRENCY = 3;
+const JUDGE_CONCURRENCY = 2;
 
 /** Run a frozen suite in a fresh directory, preserving each completed stage independently. */
 export const runEval = Effect.fn('runEval')(function* (
@@ -173,7 +176,13 @@ const evalWork = Effect.fn('evalWork')(function* ({
   const records = yield* readEval({ outFolder });
   const pendingTrials = records.trials.filter((snapshot) => !hasFinishedTrial({ snapshot }));
 
-  for (const [index, { trial }] of pendingTrials.entries()) {
+  // Tool adapters can own a shared external fixture. Keep those suites serial.
+  const width = manifest.definition.tools.length === 0 ? TRIAL_CONCURRENCY : 1;
+  const judges = yield* Semaphore.make(JUDGE_CONCURRENCY);
+
+  const runPending = Effect.fn('runPending')(function* ({
+    trial,
+  }: EvalTrialSnapshot): Effect.fn.Return<void, EvalRunFailure> {
     const files = store.trial({ trialId: trial.id });
 
     const context: RoleContext = {
@@ -194,7 +203,7 @@ const evalWork = Effect.fn('evalWork')(function* ({
       });
     }
 
-    const program = runApplicationTrial({ suite, evalCase: evalCase.value, context });
+    const program = runApplicationTrial({ suite, evalCase: evalCase.value, context, judges });
     const result = yield* captureEvalResult({ program });
 
     if (Result.isFailure(result)) {
@@ -204,8 +213,14 @@ const evalWork = Effect.fn('evalWork')(function* ({
 
       writeProgress({ line: `Trial ${trial.id}: incomplete (${result.failure._tag})` });
     }
+  });
 
-    if (index + 1 < pendingTrials.length) {
+  // Only the run owner writes projections. Drain trial scopes (including cleanup)
+  // before reading their files or admitting the next batch.
+  const batches = Array.chunksOf(pendingTrials, width);
+  for (const [index, batch] of batches.entries()) {
+    yield* Effect.forEach(batch, runPending, { concurrency: width, discard: true });
+    if (index + 1 < batches.length) {
       yield* saveEvalProjection({ store });
     }
   }
@@ -217,6 +232,7 @@ const runApplicationTrial = Effect.fn('runApplicationTrial')(function* ({
   suite,
   evalCase,
   context,
+  judges,
 }: RunApplicationTrialInput): Effect.fn.Return<void, EvalRunFailure, Scope.Scope> {
   yield* Effect.acquireRelease(Effect.void, () => cleanupTrial({ context }).pipe(Effect.orDie));
 
@@ -288,7 +304,9 @@ const runApplicationTrial = Effect.fn('runApplicationTrial')(function* ({
 
   context.writeProgress({ line: `Trial ${context.trialId}: judge` });
 
-  const grade = yield* gradeEvidence({ suite, evidence, rubric: evalCase.rubric, context });
+  const grade = yield* gradeEvidence({ suite, evidence, rubric: evalCase.rubric, context }).pipe(
+    Semaphore.withPermits(judges, 1),
+  );
   const savedGrade = yield* context.files.grade.read();
 
   if (Option.isNone(savedGrade)) {

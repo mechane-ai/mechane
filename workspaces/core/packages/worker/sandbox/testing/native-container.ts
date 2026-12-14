@@ -241,7 +241,7 @@ function createNativeFixture({
   };
 }
 
-await test(
+void test(
   'cold native lifecycle avoids unstarted inspection and rejoins the same instance',
   { timeout: 5000 },
   async () => {
@@ -272,7 +272,7 @@ await test(
   },
 );
 
-await test('present native instances retain their identity and inspection failures', { timeout: 5000 }, async () => {
+void test('present native instances retain their identity and inspection failures', { timeout: 5000 }, async () => {
   const inspectionError = new Error('inspection unavailable');
 
   const fixtures = [
@@ -308,7 +308,7 @@ const checkpoint: Readonly<WorkspaceSnapshot> = {
 
 const saved: Readonly<MachineStartInput> = { machineId, checkpoint: Option.some(checkpoint) };
 
-await test(
+void test(
   'rejected native snapshot falls back only while the physical instance is absent',
   { timeout: 5000 },
   async () => {
@@ -340,7 +340,7 @@ await test(
   },
 );
 
-await test(
+void test(
   'native cache admits only its exact unexpired checkpoint and capture failure cannot prevent retirement',
   { timeout: 5000 },
   async (context) => {
@@ -442,7 +442,7 @@ async function stopWithPendingCapture({ context }: PendingCaptureInput): Promise
   return { fixture, snapshot };
 }
 
-await test(
+void test(
   'a native snapshot completing after the wait expires remains reusable',
   { timeout: 5000 },
   async (context) => {
@@ -467,7 +467,7 @@ await test(
   },
 );
 
-await test('a late native snapshot rejection stays observed after retirement', { timeout: 5000 }, async (context) => {
+void test('a late native snapshot rejection stays observed after retirement', { timeout: 5000 }, async (context) => {
   const { fixture, snapshot } = await stopWithPendingCapture({ context });
 
   await Effect.runPromise(Deferred.fail(snapshot, new Error('private late provider failure')));
@@ -484,7 +484,7 @@ for (const { owner, id: replacement } of [
   { owner: 'the same machine', id: machineId },
   { owner: 'a replacement machine', id: MachineId.make('dc12a5fe-609a-44c3-bfea-912df81363b1') },
 ]) {
-  await test(`late capture cannot replace a newer cache for ${owner}`, { timeout: 5000 }, async (context) => {
+  void test(`late capture cannot replace a newer cache for ${owner}`, { timeout: 5000 }, async (context) => {
     const { fixture, snapshot } = await stopWithPendingCapture({ context });
 
     const next = {
@@ -513,7 +513,7 @@ for (const { owner, id: replacement } of [
   });
 }
 
-await test('an installed worker retry keeps the first negotiated result transport after a restart', async () => {
+void test('an installed worker retry keeps the first negotiated result transport after a restart', async () => {
   const claim = {
     sessionId: 'sess_fixture',
     environmentId: 'env_fixture',
@@ -610,7 +610,7 @@ function runtimeSpecFixture({
   });
 }
 
-await test(
+void test(
   'concurrent sessions with distinct runtime_spec boot distinct images, tools, egress props, and snapshot cache keys',
   { timeout: 5000 },
   async () => {
@@ -674,7 +674,7 @@ await test(
   },
 );
 
-await test(
+void test(
   'SandboxStore persists runtime_spec write-once and rejects mismatched or missing specs',
   { timeout: 5000 },
   () => {
@@ -711,7 +711,7 @@ await test(
   },
 );
 
-await test(
+void test(
   'MachineCall decoding accepts absent runtime, explicit undefined runtime, and pinned runtime_spec',
   { timeout: 5000 },
   () => {

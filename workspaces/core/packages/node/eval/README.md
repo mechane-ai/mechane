@@ -22,6 +22,10 @@ schema. The runner handles a custom tool call in the eval process and saves the 
 through the session API. The judge receives the frozen evidence and the `submit_grade` tool. A valid submission gets a
 durable receipt. Exact retries return that receipt.
 
+Suites without custom tools run up to three trials together, with at most two concurrent judges. Each batch finishes
+cleanup before the runner refreshes its report in manifest order. Suites with custom tools run serially because the
+adapter may share a fixture. The runner checks the full planned allowance before starting any trial.
+
 ## Recovery and evidence
 
 The manifest freezes the experiment, target, workspace, and fingerprints. Role receipts identify their agents,

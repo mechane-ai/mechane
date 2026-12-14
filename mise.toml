@@ -44,7 +44,10 @@ run = "mise -C workspaces/core run check"
 
 [tasks."check:static"]
 description = "Check repository guidance and source before canonical artifact acceptance"
-depends = ["contracts:check", "repository:check"]
+depends = ["contracts:check", "repository:check", "product:static"]
+
+[tasks."product:static"]
+description = "Check the product alongside independent repository checks"
 run = "mise -C workspaces/core run check:static"
 
 [tasks."check:fast"]

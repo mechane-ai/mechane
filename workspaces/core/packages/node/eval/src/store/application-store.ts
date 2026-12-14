@@ -63,6 +63,7 @@ export type ApplicationStore = {
   readonly saveProjection: (input: SaveProjectionInput) => Effect.Effect<void, EvalFileFailed>;
 };
 
+const SNAPSHOT_CONCURRENCY = 4;
 const SEQUENCE_DIGITS = 6;
 const RECORD_NAME_PATTERN = /^\d{6}\.json$/u;
 const MISSING_FOLDER_CODE = 'ENOENT';
@@ -333,7 +334,9 @@ const readTrials = Effect.fn('readTrials')(function* ({
   store,
   manifest,
 }: ReadTrialsInput): Effect.fn.Return<ReadonlyArray<EvalTrialSnapshot>, EvalRunFailure> {
-  return yield* Effect.forEach(manifest.trials, (trial) => readTrialSnapshot({ store, trial }), { concurrency: 1 });
+  return yield* Effect.forEach(manifest.trials, (trial) => readTrialSnapshot({ store, trial }), {
+    concurrency: SNAPSHOT_CONCURRENCY,
+  });
 });
 
 const readTrialSnapshot = Effect.fn('readTrialSnapshot')(function* ({

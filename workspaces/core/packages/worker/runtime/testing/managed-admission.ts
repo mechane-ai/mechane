@@ -423,7 +423,7 @@ async function openIdleSession(storage = new MemoryStorage()) {
   return session;
 }
 
-await test('a routine retries the same session event after an ambiguous admission, and a busy session keeps the next wake pending', async () => {
+void test('a routine retries the same session event after an ambiguous admission, and a busy session keeps the next wake pending', async () => {
   const session = await openIdleSession();
 
   const routineId = crypto.randomUUID();
@@ -485,7 +485,7 @@ void test(
   },
 );
 
-await test('direct wake survives restart, releases only once to the exposed worker and settles with no model turn', async () => {
+void test('direct wake survives restart, releases only once to the exposed worker and settles with no model turn', async () => {
   const storage = new MemoryStorage();
   const session = await openIdleSession(storage);
   const sessionId = SESSION_ID;

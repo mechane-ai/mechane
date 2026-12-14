@@ -16,12 +16,12 @@ const TEST_WAIT_SECONDS = 5;
 const OWNER_FILE_MODE = 0o600;
 const FILE_MODE_RANGE = 0o1000;
 
-async function main(): Promise<void> {
+function main(): void {
   const timeout = Duration.seconds(TEST_WAIT_SECONDS);
   const timeoutMs = Duration.toMillis(timeout);
   const isCredentialsFailure = Schema.is(CredentialsFailed);
 
-  await test(
+  void test(
     'wake targets are private and preserve existing files and symlinks',
     { timeout: timeoutMs },
     async (context) => {
@@ -116,4 +116,4 @@ async function main(): Promise<void> {
   );
 }
 
-await main();
+main();

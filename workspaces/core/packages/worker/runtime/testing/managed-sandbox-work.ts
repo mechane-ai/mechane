@@ -40,7 +40,7 @@ const AllocationBody = Schema.fromJsonString(
   }),
 );
 
-await test('installed requests send the original allocation identity through the strict wire boundary', async (context) => {
+void test('installed requests send the original allocation identity through the strict wire boundary', async (context) => {
   const session = {
     workspaceId: '9c33e440-7e88-4cf0-9f67-1a476f381ed3',
     environmentId: 'env_fixture',
@@ -87,7 +87,7 @@ await test('installed requests send the original allocation identity through the
 const HEX_LENGTH = 64;
 const GUEST_DIGEST = `sha256:${'a'.repeat(HEX_LENGTH)}`;
 
-await test(
+void test(
   'loadRuntimeConfiguration extracts guestImageDigest from MECHANE_CONTAINER_IMAGE and parses sandbox defaults',
   { timeout: 5000 },
   () => {

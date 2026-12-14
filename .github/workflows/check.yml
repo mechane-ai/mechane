@@ -19,20 +19,17 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
-          fetch-depth: ${{ github.event_name == 'pull_request' && 17 || 0 }}
-      - name: Check product spelling
-        run: node .config/check-brand.mjs
+          fetch-depth: 0
       - name: Select source checks
         id: plan
         env:
           EVENT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           GH_TOKEN: ${{ github.token }}
         run: bash .config/check-source.sh
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        if: github.event_name == 'pull_request' && (steps.plan.outputs.scope == 'product' || steps.plan.outputs.scope == 'full')
-        with:
-          persist-credentials: false
-          fetch-depth: 0
+      # Full checks already run this through contracts:check.
+      - name: Check product spelling
+        if: steps.plan.outputs.scope != 'full'
+        run: node .config/check-brand.mjs
       - uses: ./.github/actions/setup
         if: github.event_name == 'pull_request' && steps.plan.outputs.scope == 'browser'
         env:
@@ -90,14 +87,14 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
         with:
-          tools: node pnpm github:macromackie/tenet github:macromackie/ev-grep aqua:koalaman/shellcheck aqua:rhysd/actionlint
+          tools: node pnpm github:macromackie/tenet github:macromackie/ev-grep aqua:koalaman/shellcheck aqua:rhysd/actionlint ${{ steps.plan.outputs.infrastructure_tools }}
       - name: Check complete static graph
         if: steps.plan.outputs.scope == 'full'
         env:
           MECHANE_BASE_BRANCH: ${{ steps.plan.outputs.base || format('origin/{0}', github.base_ref || 'main') }}
         run: mise run check:static
       - uses: ./.github/actions/setup
-        if: steps.plan.outputs.infrastructure_tools != ''
+        if: steps.plan.outputs.scope != 'full' && steps.plan.outputs.infrastructure_tools != ''
         env:
           GITHUB_TOKEN: ${{ github.token }}
         with:

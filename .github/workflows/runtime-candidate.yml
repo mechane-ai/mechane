@@ -54,18 +54,13 @@ jobs:
           test "$EXPECTED_COMMIT" = "$GITHUB_SHA"
       - uses: ./.github/actions/setup
         with:
-          tools: node pnpm go github:macromackie/tenet github:macromackie/ev-grep aqua:koalaman/shellcheck aqua:rhysd/actionlint
+          tools: node pnpm github:macromackie/tenet github:macromackie/ev-grep aqua:koalaman/shellcheck aqua:rhysd/actionlint
       - name: Check source and public repository guidance
         id: source
         run: |
           set -euo pipefail
           log="$RUNNER_TEMP/qualification-static.log"
-          run_checks() {
-            mise run contracts:check &&
-              mise run repository:check &&
-              mise -C workspaces/core run check:static
-          }
-          if ! run_checks 2>&1 | tee "$log.full"; then
+          if ! mise run check:static 2>&1 | tee "$log.full"; then
             tail -c 262144 "$log.full" > "$log"
             exit 1
           fi

@@ -130,13 +130,15 @@ description = "Lint changed source using the module graph from the current check
 depends = ["checks"]
 run = "node packages/node/checks/src/main.ts lint-affected"
 
+# Register tests synchronously with void test(...). Awaiting registration at module
+# scope deadlocks the single-process runner. Each group owns a separate process.
 [tasks."server:native:check"]
 description = "Verify OpenID Connect discovery, managed runtime admission, sandbox providers and CLI credential output"
-run = "node --test packages/worker/managed-store/testing/*.ts packages/worker/server/testing/*.ts packages/worker/runtime/testing/*.ts packages/node/cli/testing/*.ts"
+run = "node --test --test-isolation=none packages/worker/managed-store/testing/*.ts packages/worker/server/testing/*.ts packages/worker/runtime/testing/*.ts packages/node/cli/testing/*.ts"
 
 [tasks."sandbox:native:check"]
 description = "Check native container safety, transfer diagnostics and Gateway control-plane isolation without cloud credentials"
-run = "node --test packages/worker/sandbox/testing/*.ts packages/worker/sandbox-egress/testing/*.ts"
+run = "node --test --test-isolation=none packages/worker/sandbox/testing/*.ts packages/worker/sandbox-egress/testing/*.ts"
 
 [tasks.fingerprint]
 description = "Print the fingerprint: the hash of each role's minified bundle, of the inputs besides TypeScript the smoke reads, and of them all"
