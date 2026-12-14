@@ -179,14 +179,26 @@ if [[ "${GITHUB_EVENT_NAME:-}" == push && "${GITHUB_REF:-}" == refs/heads/main &
   check_tofu=false
 fi
 
-infrastructure_tools=''
-if [[ "$check_provider" == true ]]; then
-  infrastructure_tools=go
-fi
-if [[ "$check_tofu" == true ]]; then
-  infrastructure_tools="${infrastructure_tools:+$infrastructure_tools }opentofu"
-fi
+# Plan one pinned bootstrap for the whole job, including mixed source and infrastructure edits.
+tools=()
+packages=false
+case "$scope" in
+  full)
+    tools=(node pnpm github:macromackie/tenet github:macromackie/ev-grep aqua:koalaman/shellcheck aqua:rhysd/actionlint)
+    packages=true
+    ;;
+  product|browser)
+    tools=(node pnpm)
+    if [[ $scope == product || ${GITHUB_EVENT_NAME:-} != pull_request ]]; then packages=true; fi
+    ;;
+  guidance) tools=(node) ;;
+  shell) tools=(aqua:koalaman/shellcheck) ;;
+  diff|verified) ;;
+  *) echo "Invalid source check scope" >&2; exit 1 ;;
+esac
+if [[ $check_provider == true ]]; then tools+=(go); fi
+if [[ $check_tofu == true ]]; then tools+=(opentofu); fi
 
 printf 'Source check scope: %s (provider: %s, OpenTofu: %s)\n' "$scope" "$check_provider" "$check_tofu"
-printf 'scope=%s\nbase=%s\nprovider=%s\ntofu=%s\ninfrastructure_tools=%s\n' \
-  "$scope" "$base" "$check_provider" "$check_tofu" "$infrastructure_tools" >>"$GITHUB_OUTPUT"
+printf 'scope=%s\nbase=%s\nprovider=%s\ntofu=%s\ntools=%s\npackages=%s\n' \
+  "$scope" "$base" "$check_provider" "$check_tofu" "${tools[*]}" "$packages" >>"$GITHUB_OUTPUT"

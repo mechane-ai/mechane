@@ -31,12 +31,12 @@ jobs:
         if: steps.plan.outputs.scope != 'full'
         run: node .config/check-brand.mjs
       - uses: ./.github/actions/setup
-        if: github.event_name == 'pull_request' && steps.plan.outputs.scope == 'browser'
+        if: steps.plan.outputs.tools != ''
         env:
           GITHUB_TOKEN: ${{ github.token }}
         with:
-          tools: node pnpm
-          install-packages: 'false'
+          tools: ${{ steps.plan.outputs.tools }}
+          install-packages: ${{ steps.plan.outputs.packages }}
       - name: Install locked source check tools
         if: github.event_name == 'pull_request' && steps.plan.outputs.scope == 'browser'
         working-directory: workspaces/core
@@ -46,32 +46,12 @@ jobs:
         env:
           CHECK_BASE: ${{ steps.plan.outputs.base }}
         run: mise exec -- bash .config/check-browser-pr.sh "$CHECK_BASE"
-      - uses: ./.github/actions/setup
-        if: steps.plan.outputs.scope == 'guidance'
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        with:
-          tools: node
-          install-packages: 'false'
       - name: Check strategy and conventions guidance
         if: steps.plan.outputs.scope == 'guidance'
         run: mise run check:guidance
-      - uses: ./.github/actions/setup
-        if: steps.plan.outputs.scope == 'shell'
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        with:
-          tools: aqua:koalaman/shellcheck
-          install-packages: 'false'
       - name: Check hosted deployment script
         if: steps.plan.outputs.scope == 'shell'
         run: mise exec -- shellcheck .config/deploy-hosted.sh
-      - uses: ./.github/actions/setup
-        if: steps.plan.outputs.scope == 'product' || (github.event_name != 'pull_request' && steps.plan.outputs.scope == 'browser')
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        with:
-          tools: node pnpm
       - name: Check affected product source
         if: steps.plan.outputs.scope == 'product'
         env:
@@ -82,24 +62,11 @@ jobs:
         env:
           MECHANE_BASE_BRANCH: ${{ steps.plan.outputs.base }}
         run: mise -C workspaces/core run check:browser
-      - uses: ./.github/actions/setup
-        if: steps.plan.outputs.scope == 'full'
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        with:
-          tools: node pnpm github:macromackie/tenet github:macromackie/ev-grep aqua:koalaman/shellcheck aqua:rhysd/actionlint ${{ steps.plan.outputs.infrastructure_tools }}
       - name: Check complete static graph
         if: steps.plan.outputs.scope == 'full'
         env:
           MECHANE_BASE_BRANCH: ${{ steps.plan.outputs.base || format('origin/{0}', github.base_ref || 'main') }}
         run: mise run check:static
-      - uses: ./.github/actions/setup
-        if: steps.plan.outputs.scope != 'full' && steps.plan.outputs.infrastructure_tools != ''
-        env:
-          GITHUB_TOKEN: ${{ github.token }}
-        with:
-          tools: ${{ steps.plan.outputs.infrastructure_tools }}
-          install-packages: 'false'
       - name: Test provider source
         if: steps.plan.outputs.provider == 'true'
         run: mise -C workspaces/core run infrastructure:provider-source
