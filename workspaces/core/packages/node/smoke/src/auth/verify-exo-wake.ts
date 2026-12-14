@@ -289,15 +289,6 @@ export async function verifyExoWake({ stack, owner, member, workspaceId, session
   assert.ok(DateTime.isGreaterThanOrEqualTo(longGrant.expiresAt, earliestExpiry));
   assert.ok(DateTime.isLessThanOrEqualTo(longGrant.expiresAt, latestExpiry));
 
-  const revokeLongGrant = await owner.browser.request({
-    url: new URL(`${credentials.pathname}/${longGrant.grantId}`, origin),
-    method: HttpMethod.Delete,
-    headers: jsonHeaders,
-    body: '{}',
-  });
-
-  assert.equal(revokeLongGrant.status, HttpStatusCode.Ok);
-
   const grant = await verifyWakeRequest(
     { stack, owner, member, workspaceId, sessionId, managed, sharingToken },
     credentials,
@@ -326,7 +317,56 @@ export async function verifyExoWake({ stack, owner, member, workspaceId, session
   const wakeUrl = new URL(path, origin);
   const revokeUrl = new URL(`${credentials.pathname}/${grant.grantId}`, origin);
 
-  try {
+  async function requestRenewal() {
+    const credential = TokenPrefix.ExoWake + randomBytes(TOKEN_RANDOM_BYTES).toString('base64url');
+    const tokenHash = createHash('sha256').update(credential).digest('hex');
+    const renewal = { renew_grant_id: grant.grantId };
+
+    const response = await fetch(new URL(path + '/requests', origin), {
+      method: HttpMethod.Post,
+      headers: { ...jsonHeaders, [HttpHeader.Authorization]: `Bearer ${owner.token}` },
+      body: JSON.stringify({ token_hash: tokenHash, ...renewal }),
+    });
+
+    assert.equal(response.status, HttpStatusCode.Ok);
+
+    const request = output(catalog.requestExoWake.output, await response.text());
+
+    assert.equal(request.renewGrantId, grant.grantId);
+
+    const url = new URL(`${path}/requests/${request.requestId}/approve`, origin);
+
+    async function approve(body: object) {
+      return await owner.browser.request({
+        url,
+        method: HttpMethod.Post,
+        headers: jsonHeaders,
+        body: JSON.stringify(body),
+      });
+    }
+
+    return { approve, credential, renewal };
+  }
+
+  async function renew() {
+    const { approve, credential, renewal } = await requestRenewal();
+    const unconfirmed = await approve({});
+    const approved = await approve(renewal);
+    const replay = await approve(renewal);
+
+    assert.equal(unconfirmed.status, HttpStatusCode.Conflict);
+    assert.equal(approved.status, HttpStatusCode.Ok);
+    assert.equal(replay.status, HttpStatusCode.Ok);
+
+    const verified = await fetch(wakeUrl, { headers: { [HttpHeader.Authorization]: `Bearer ${credential}` } });
+
+    assert.equal(verified.status, HttpStatusCode.Ok);
+    assert.equal(output(catalog.inspectExoWake.output, await verified.text()).grantId, grant.grantId);
+
+    return credential;
+  }
+
+  async function verifyDelivery() {
     await verifyWakeReviewClient({ stack, owner, member, workspaceId, sessionId });
     await checkStatus(await send(wakeUrl, sharingToken), HttpStatusCode.Unauthorized);
     await checkStatus(
@@ -334,14 +374,63 @@ export async function verifyExoWake({ stack, owner, member, workspaceId, session
       HttpStatusCode.Unauthorized,
     );
 
-    for (const attempt of ['first delivery', 'receipt replay']) {
-      const receipt = await send(wakeUrl, grant.credential);
+    const marker = randomUUID();
 
-      assert.equal(receipt.status, HttpStatusCode.Ok, attempt);
-      assert.deepEqual(await receipt.json(), { occurrence_id: occurrenceId, status: 'admitted' });
+    model.configure({ marker, replies: [{ text: 'Ready for work.', isHeld: true }] });
+    await managed.beta.sessions.events.send(sessionId, {
+      events: [{ type: 'user.message', content: [{ type: 'text', text: marker }] }],
+    });
+
+    async function reserveBusy() {
+      await model.waitForCall({ marker, index: 0 });
+
+      const pending = { occurrence_id: occurrenceId, grant_id: grant.grantId, status: 'pending' };
+
+      const firstAttempt = await send(wakeUrl, grant.credential);
+
+      assert.deepEqual(await firstAttempt.json(), pending);
+      await checkStatus(await send(wakeUrl, longGrant.credential), HttpStatusCode.Conflict);
+
+      const replacement = await renew();
+
+      await checkStatus(await send(wakeUrl, grant.credential), HttpStatusCode.Unauthorized);
+      const retry = await send(wakeUrl, replacement);
+
+      assert.deepEqual(await retry.json(), pending);
+
+      return replacement;
     }
 
-    await checkStatus(await send(wakeUrl, grant.credential, randomUUID()), HttpStatusCode.Conflict);
+    const renewed = await reserveBusy().finally(() => model.release({ marker, index: 0 }));
+
+    await waitFor({
+      name: 'the held session to accept its reserved wake',
+      read: () => managed.beta.sessions.retrieve(sessionId),
+      accept: (session) => session.status === 'idle',
+    });
+
+    const first = await send(wakeUrl, renewed);
+    const admitted = output(catalog.sendExoWake.output, await first.text());
+
+    assert.equal(first.status, HttpStatusCode.Ok);
+    assert.equal(admitted.status, 'admitted');
+    assert.equal(admitted.occurrenceId, occurrenceId);
+    assert.equal(admitted.grantId, grant.grantId);
+    assert.ok(admitted.admissionId);
+
+    const stale = await requestRenewal();
+    const replacement = await renew();
+    const outdated = await stale.approve(stale.renewal);
+
+    assert.equal(outdated.status, HttpStatusCode.Conflict);
+
+    const replay = await send(wakeUrl, replacement);
+
+    assert.equal(replay.status, HttpStatusCode.Ok);
+    assert.deepEqual(output(catalog.sendExoWake.output, await replay.text()), admitted);
+    await checkStatus(await send(wakeUrl, renewed), HttpStatusCode.Unauthorized);
+    await checkStatus(await send(wakeUrl, replacement, randomUUID()), HttpStatusCode.Conflict);
+    await checkStatus(await send(wakeUrl, longGrant.credential), HttpStatusCode.Conflict);
 
     await waitFor({
       name: 'the admitted wake to finish its fixture turn',
@@ -360,7 +449,13 @@ export async function verifyExoWake({ stack, owner, member, workspaceId, session
         ),
       'The admitted wake did not carry the exo Work execute command',
     );
-  } finally {
+
+    const pending = await requestRenewal();
+
+    return { pending, replacement };
+  }
+
+  async function revoke() {
     const revoked = await owner.browser.request({
       url: revokeUrl,
       method: HttpMethod.Delete,
@@ -370,7 +465,20 @@ export async function verifyExoWake({ stack, owner, member, workspaceId, session
 
     assert.equal(revoked.status, HttpStatusCode.Ok);
     assert.deepEqual(JSON.parse(revoked.text), { revoked: true });
+
+    const revokedOther = await owner.browser.request({
+      url: new URL(`${credentials.pathname}/${longGrant.grantId}`, origin),
+      method: HttpMethod.Delete,
+      headers: jsonHeaders,
+      body: '{}',
+    });
+
+    assert.equal(revokedOther.status, HttpStatusCode.Ok);
   }
 
-  await checkStatus(await send(wakeUrl, grant.credential), HttpStatusCode.Unauthorized);
+  const { pending, replacement } = await verifyDelivery().finally(revoke);
+  const afterRevocation = await pending.approve(pending.renewal);
+
+  assert.equal(afterRevocation.status, HttpStatusCode.Conflict);
+  await checkStatus(await send(wakeUrl, replacement), HttpStatusCode.Unauthorized);
 }

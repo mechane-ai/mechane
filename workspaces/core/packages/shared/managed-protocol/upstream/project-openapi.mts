@@ -213,6 +213,7 @@ function selfHostedRoutes(): ReadonlyArray<Route> {
             required: ['session_id', 'script', 'secrets'],
             properties: {
               session_id: { type: 'string' },
+              exo_wake_grant_id: { type: 'string' },
               script: { type: 'string' },
               secrets: { type: 'object', additionalProperties: { type: 'string' } },
             },

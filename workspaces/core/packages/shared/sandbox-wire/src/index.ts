@@ -224,6 +224,8 @@ export { EvidenceStatus, EvidenceQuery } from './evidence-query.ts';
 export { installedComputerQuery } from './installed-computer-query.ts';
 export {
   INSTALLED_RESTRICTED_COMMAND_HEADER,
+  INSTALLED_WAKE_COMMAND,
+  INSTALLED_WAKE_TOOL_HEADER,
   installedCommandEnvironmentPath,
   matchInstalledCommandEnvironment,
 } from './installed-command-environment.ts';

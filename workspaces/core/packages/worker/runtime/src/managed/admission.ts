@@ -5,6 +5,7 @@ import { admitChildInput } from './delegation/inputs.ts';
 import { validateManagedInputs } from './event-log/inputs.ts';
 import type { ManagedInputEvent } from './event-log/inputs.ts';
 import { appendManagedEvent, processManagedEvent } from './event-log/write.ts';
+import { settleWakeCommand } from './exo-command.ts';
 import { acceptManagedToolReply, interruptManagedTurn, pendingManagedCall } from './input-turns.ts';
 import type { AdmissionSession } from './input-turns.ts';
 import { transition } from './lifecycle.ts';
@@ -55,7 +56,8 @@ export async function acceptInputs(
     routine,
     exoWake,
     isBudgetReached = false,
-  }: ScheduledScope & { readonly isBudgetReached?: boolean | undefined },
+    isWorkerRecovery = false,
+  }: ScheduledScope & { readonly isBudgetReached?: boolean | undefined; readonly isWorkerRecovery?: boolean },
   inputs: ReadonlyArray<ManagedInputEvent>,
 ) {
   await ensureManagedSessionAvailable(transaction, sessionId);
@@ -70,6 +72,7 @@ export async function acceptInputs(
     scope: { sessionId, threadId, workerLeaseId, routine, exoWake },
     inputs,
     state,
+    isBudgetReached,
   });
 
   if (prepared.events !== undefined) {
@@ -113,6 +116,21 @@ export async function acceptInputs(
   const batch: Array<ManagedEvent> = [];
 
   for (const event of inputs) {
+    if (event.type === 'user.tool_result') {
+      const settled = await settleWakeCommand(transaction, {
+        state,
+        event,
+        hasWorkerAuthority: workerLeaseId !== undefined || isWorkerRecovery,
+        isBudgetReached,
+      });
+
+      if (settled !== null) {
+        batch.push(settled);
+
+        continue;
+      }
+    }
+
     const admitted = await admit(transaction, { state, isBudgetReached, stableKey }, event);
 
     if (admitted !== null) {

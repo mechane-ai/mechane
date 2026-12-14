@@ -1,6 +1,6 @@
 import { encryptCredential, ManagedStoreError, openPool } from '@mechane/authority-store';
 import type { CredentialKeyring, StoreContext } from '@mechane/authority-store';
-import { RequestInvalid, WorkspaceNotFound } from '@mechane/protocol';
+import { KeyUnrecognized, RequestInvalid, WorkspaceNotFound } from '@mechane/protocol';
 import { HttpStatusCode, ManagedSessionId, SHA256_DIGEST_PATTERN } from '@mechane/records';
 import { Option, Record, Redacted, Schema } from 'effect';
 import assert from 'node:assert/strict';
@@ -10,9 +10,13 @@ import { commandGrantPrincipalsMigrationSql } from '../src/store/managed/command
 import {
   computeExecutionAccessDigest,
   createInstalledCommandAccess,
+  readWakeCommandDigest,
 } from '../src/store/managed/installed-command-access.ts';
 import { digestWorkToken } from '../src/store/managed/work-records.ts';
 
+const WAKE_GRANT_ID = '66666666-6666-4666-8666-666666666666';
+const WAKE_OCCURRENCE_ID = '77777777-7777-4777-8777-777777777777';
+const WAKE_RUN_ID = '88888888-8888-4888-8888-888888888888';
 const TEST_TIMEOUT_MS = 5000;
 const HEX_LENGTH = 64;
 const CREDENTIAL_PURPOSE = 'mechane.workspace-credential.v1';
@@ -145,6 +149,8 @@ async function createSeededDatabase(testContext: TestContext): Promise<FakeDatab
     [digestWorkToken(SECOND_WORK_TOKEN), { workspace: WORKSPACE_ID, session: SECOND_SESSION_ID }],
   ]);
   const audits: Array<AuditEntry> = [];
+  let commandDigest = Option.none<string>();
+  let isWakeRevoked = false;
 
   function runRows(sql: string, values: ReadonlyArray<unknown>): ReadonlyArray<Readonly<Record<string, unknown>>> {
     const normalized = sql.replaceAll(/\s+/gu, ' ').trim();
@@ -309,7 +315,51 @@ async function createSeededDatabase(testContext: TestContext): Promise<FakeDatab
       return [{ '?column?': 1 }];
     }
 
-    if (normalized.startsWith('SELECT g.access FROM mechane.managed_sessions s')) {
+    if (normalized.startsWith('UPDATE mechane.exo_wake_grants g SET revoked_at=')) {
+      if (Option.isSome(commandDigest) && values[3] !== WAKE_GRANT_ID) {
+        isWakeRevoked = true;
+      }
+
+      return [];
+    }
+
+    if (normalized.startsWith('UPDATE mechane.exo_wake_grants SET command_digest=')) {
+      const digest = queryParam(values, 3);
+
+      if (
+        isWakeRevoked ||
+        values[2] !== WAKE_GRANT_ID ||
+        (Option.isSome(commandDigest) && commandDigest.value !== digest)
+      ) {
+        return [];
+      }
+
+      commandDigest = Option.some(digest);
+
+      return [{ id: WAKE_GRANT_ID }];
+    }
+
+    if (normalized.startsWith('SELECT command_digest FROM mechane.exo_wake_grants')) {
+      return [{ command_digest: Option.getOrNull(commandDigest) }];
+    }
+
+    if (normalized.startsWith('SELECT o.id FROM mechane.exo_wake_grants')) {
+      const expected = [
+        WORKSPACE_ID,
+        SESSION_ID,
+        WAKE_GRANT_ID,
+        WAKE_OCCURRENCE_ID,
+        WAKE_RUN_ID,
+        Option.getOrNull(commandDigest),
+      ];
+
+      return expected.every((value, index) => values[index] === value) ? [{ id: WAKE_OCCURRENCE_ID }] : [];
+    }
+
+    if (
+      normalized.startsWith('SELECT g.access FROM mechane.managed_sessions s') ||
+      normalized.startsWith('SELECT c.access FROM mechane.managed_sessions s')
+    ) {
       const workspace = queryParam(values, 0);
       const session = queryParam(values, 1);
       const record = sessions.get(session);
@@ -483,7 +533,40 @@ void test(
     assert.ok(credential !== undefined);
     assert.equal(Redacted.value(credential), SECRET_VALUE);
 
+    const direct = { ...restrictedCommand, exoWakeGrantId: WAKE_GRANT_ID };
+    const pinned = { ...access, restrictedCommand: direct };
+    await commandAccess.set({ ...target, access: pinned });
+
+    const wakeTarget = { workspaceId: WORKSPACE_ID, sessionId: SESSION_ID, grantId: WAKE_GRANT_ID };
+    const digest = computeExecutionAccessDigest(pinned);
+    const wakeCommand = {
+      grantId: WAKE_GRANT_ID,
+      commandDigest: digest,
+      occurrenceId: WAKE_OCCURRENCE_ID,
+      runId: WAKE_RUN_ID,
+    };
+    const installedRequest = { ...request, supportsRestrictedCommand: true };
+
+    assert.equal(await readWakeCommandDigest(database.context, wakeTarget), digest);
+    await assert.rejects(commandAccess.resolve(installedRequest), forbidden);
+    await assert.rejects(
+      commandAccess.resolve({ ...installedRequest, wakeCommand: { ...wakeCommand, runId: WAKE_OCCURRENCE_ID } }),
+      forbidden,
+    );
+    await assert.rejects(
+      commandAccess.set({ ...target, access: { ...pinned, variables: { REVISION: 'changed' } } }),
+      RequestInvalid,
+    );
+
+    const activated = await commandAccess.resolve({ ...installedRequest, wakeCommand });
+    assert.equal(activated.environment.restrictedCommand?.runId, WAKE_RUN_ID);
+    assert.deepEqual(activated.environment.secrets, {});
+
     await commandAccess.set({ ...target, access: null });
+
+    await assert.rejects(commandAccess.set({ ...target, access: pinned }), RequestInvalid);
+    await assert.rejects(readWakeCommandDigest(database.context, wakeTarget), KeyUnrecognized);
+    await assert.rejects(commandAccess.resolve({ ...installedRequest, wakeCommand }), forbidden);
 
     assert.equal(await commandAccess.get(target), null);
     assert.equal(Schema.is(LEGACY_GRANT)(database.readStoredGrant()), false);

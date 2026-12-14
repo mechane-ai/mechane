@@ -8,8 +8,8 @@ import {
   requireCredentialReferences,
 } from '@mechane/authority-store';
 import type { CredentialKeyring, ManagedScope, StoreContext } from '@mechane/authority-store';
-import { ExecutionAccess, RequestInvalid, RestrictedCommand } from '@mechane/protocol';
-import { HttpStatusCode } from '@mechane/records';
+import { ExecutionAccess, KeyUnrecognized, RequestInvalid, RestrictedCommand } from '@mechane/protocol';
+import { HttpStatusCode, RoutineOccurrenceId } from '@mechane/records';
 import { Order, Record, Schema } from 'effect';
 import type { Redacted } from 'effect';
 import { createHash } from 'node:crypto';
@@ -18,13 +18,24 @@ import { authorizeInstalledWork } from './installed-work-grant.ts';
 type Target = { readonly scope: ManagedScope; readonly agentId: string; readonly granteePrincipalId: string };
 type GrantRow = { readonly access: unknown };
 type SetAccess = Target & { readonly access: ExecutionAccess | null };
+type WakeCommand = {
+  readonly grantId: string;
+  readonly commandDigest: string;
+  readonly occurrenceId: string;
+  readonly runId: string;
+};
 type ResolveAccess = {
+  readonly wakeCommand?: WakeCommand | undefined;
   readonly sessionId: string;
   readonly token: string;
   readonly supportsRestrictedCommand?: boolean;
 };
 type SecretValues = Readonly<Record<string, Redacted.Redacted>>;
-type RestrictedEnvironment = { readonly script: string; readonly secrets: SecretValues };
+type RestrictedEnvironment = {
+  readonly runId?: RoutineOccurrenceId;
+  readonly script: string;
+  readonly secrets: SecretValues;
+};
 
 type CommandEnvironment = {
   readonly variables: Readonly<Record<string, string>>;
@@ -45,7 +56,7 @@ const StoredGrant = Schema.Union([
     restrictedCommand: Schema.optionalKey(Schema.Never),
   }),
   Schema.Struct({
-    restrictedCommandRevoked: Schema.optionalKey(Schema.Never),
+    restrictedCommandRevoked: Schema.optionalKey(Schema.Literal(false)),
     variables: ExecutionAccess.to.fields.variables,
     secrets: Schema.optionalKey(Schema.Never),
     restrictedCommand: Schema.toType(RestrictedCommand),
@@ -83,7 +94,13 @@ function restrictedCommandForDigest(command: RestrictedCommand | undefined): Res
     return undefined;
   }
 
-  return { sessionId: command.sessionId, script: command.script, secrets: sortedRecord(command.secrets) };
+  const sorted = { sessionId: command.sessionId, script: command.script, secrets: sortedRecord(command.secrets) };
+
+  if (command.exoWakeGrantId === undefined) {
+    return sorted;
+  }
+
+  return { ...sorted, exoWakeGrantId: command.exoWakeGrantId };
 }
 
 async function authorizeTarget(context: StoreContext, { scope, agentId, granteePrincipalId }: Target) {
@@ -150,6 +167,11 @@ function encodeStoredAccess({ variables, secrets, restrictedCommand }: Execution
     return JSON.stringify({ variables, secrets });
   }
 
+  if (restrictedCommand.exoWakeGrantId !== undefined) {
+    // Earlier decoders forbid this field on a live grant. They must refuse direct grants for ordinary Bash.
+    return JSON.stringify({ variables, restrictedCommand, restrictedCommandRevoked: false });
+  }
+
   // Without the ordinary secrets field, an older worker rejects this grant instead of allowing arbitrary commands.
   return JSON.stringify({ variables, restrictedCommand });
 }
@@ -173,6 +195,100 @@ async function requireRestrictedSession(context: StoreContext, target: Restricte
     throw new RequestInvalid({
       reason: 'A restricted command must target an active installed session of this agent and grantee',
     });
+  }
+}
+
+type WakeTarget = { readonly workspaceId: string; readonly sessionId: string; readonly grantId: string };
+
+async function pinWakeCommand(context: StoreContext, target: Target, access: ExecutionAccess): Promise<void> {
+  const { scope, agentId, granteePrincipalId } = target;
+  const { restrictedCommand } = access;
+  const grantId = restrictedCommand?.exoWakeGrantId;
+
+  if (grantId === undefined || restrictedCommand === undefined) {
+    return;
+  }
+
+  const digest = computeExecutionAccessDigest(access);
+  const changed = await context.client.query(
+    `UPDATE mechane.exo_wake_grants SET command_digest=$4,
+       credential_revision=CASE WHEN command_digest IS NULL THEN gen_random_uuid() ELSE credential_revision END
+     WHERE workspace_id=$1 AND session_id=$2 AND id=$3 AND revoked_at IS NULL AND expires_at>clock_timestamp()
+       AND ((command_digest=$4 AND EXISTS (
+         SELECT 1 FROM mechane.managed_command_grants c
+         WHERE c.workspace_id=$1 AND c.agent_id=$5 AND c.principal_id=$6 AND c.access=$7::jsonb
+       )) OR (command_digest IS NULL
+         AND NOT EXISTS (SELECT 1 FROM mechane.exo_wake_occurrences WHERE grant_id=$3)))
+     RETURNING id`,
+    [
+      scope.workspaceId,
+      restrictedCommand.sessionId,
+      grantId,
+      digest,
+      agentId,
+      granteePrincipalId,
+      encodeStoredAccess(access),
+    ],
+  );
+
+  if (changed.rows.length === 0) {
+    throw new RequestInvalid({ reason: 'Choose a fresh exo wake grant for this installed session and command.' });
+  }
+}
+
+export async function readWakeCommandDigest(context: StoreContext, target: WakeTarget): Promise<string | null> {
+  const { workspaceId, sessionId, grantId } = target;
+  const result = await context.client.query<{ readonly command_digest: string | null }>(
+    'SELECT command_digest FROM mechane.exo_wake_grants WHERE workspace_id=$1 AND session_id=$2 AND id=$3 FOR SHARE',
+    [workspaceId, sessionId, grantId],
+  );
+  const grant = result.rows[0];
+
+  if (grant === undefined) {
+    throw new KeyUnrecognized({});
+  }
+
+  if (grant.command_digest === null) {
+    return null;
+  }
+
+  const command = await context.client.query<GrantRow>(
+    `SELECT c.access FROM mechane.managed_sessions s
+     JOIN mechane.managed_agents a ON (a.workspace_id,a.id,a.runtime_id)=(s.workspace_id,s.agent_id,s.runtime_mech_id)
+     JOIN mechane.managed_command_grants c ON (c.workspace_id,c.agent_id,c.principal_id)=(s.workspace_id,s.agent_id,s.creator_id)
+     JOIN mechane.managed_environments e ON (e.workspace_id,e.id)=(s.workspace_id,s.environment_id)
+     WHERE s.workspace_id=$1 AND s.id=$2 AND s.child_runtime_mech_ids='{}'::jsonb AND e.is_installed
+       AND s.archived_at IS NULL AND s.status<>'terminated' AND a.archived_at IS NULL
+     FOR SHARE OF s,a,c,e`,
+    [workspaceId, sessionId],
+  );
+  const row = command.rows[0];
+  const access = row === undefined ? null : readAccess(row.access);
+
+  if (
+    access?.restrictedCommand?.exoWakeGrantId !== grantId ||
+    access.restrictedCommand.sessionId !== sessionId ||
+    computeExecutionAccessDigest(access) !== grant.command_digest
+  ) {
+    throw new KeyUnrecognized({});
+  }
+
+  return grant.command_digest;
+}
+
+async function requireWakeCommand(context: StoreContext, target: WakeTarget, command: WakeCommand): Promise<void> {
+  const result = await context.client.query(
+    `SELECT o.id FROM mechane.exo_wake_grants g
+     JOIN mechane.exo_wake_occurrences o ON o.grant_id=g.id AND o.command_digest=g.command_digest
+     JOIN mechane.memberships m ON (m.workspace_id,m.principal_id)=(g.workspace_id,g.issuer_id)
+     WHERE g.workspace_id=$1 AND g.session_id=$2 AND g.id=$3 AND o.id=$4 AND o.work_run_id=$5
+       AND g.command_digest=$6 AND g.revoked_at IS NULL AND g.expires_at>clock_timestamp() AND m.role='owner'
+     FOR SHARE OF g,o,m`,
+    [target.workspaceId, target.sessionId, target.grantId, command.occurrenceId, command.runId, command.commandDigest],
+  );
+
+  if (result.rows.length === 0) {
+    throw new ManagedStoreError(HttpStatusCode.Forbidden, 'The approved wake is no longer available');
   }
 }
 
@@ -259,6 +375,16 @@ export function createInstalledCommandAccess(context: StoreContext, keyring: Cre
         let action = 'managed-command-grant.saved';
         let saved = input.access;
 
+        // The workspace lock serializes removal and replacement with renewal and reservation.
+        await transaction.client.query(
+          `UPDATE mechane.exo_wake_grants g SET revoked_at=clock_timestamp()
+           FROM mechane.managed_command_grants c
+           WHERE c.workspace_id=$1 AND c.agent_id=$2 AND c.principal_id=$3 AND g.workspace_id=c.workspace_id
+             AND g.id=(c.access #>> '{restrictedCommand,exoWakeGrantId}')::uuid
+             AND g.id IS DISTINCT FROM $4::uuid AND g.revoked_at IS NULL`,
+          [...target, input.access?.restrictedCommand?.exoWakeGrantId ?? null],
+        );
+
         if (input.access === null) {
           action = 'managed-command-grant.removed';
 
@@ -273,6 +399,7 @@ export function createInstalledCommandAccess(context: StoreContext, keyring: Cre
 
           if (restrictedCommand !== undefined) {
             await requireRestrictedSession(transaction, { ...input, sessionId: restrictedCommand.sessionId });
+            await pinWakeCommand(transaction, input, access);
           }
 
           await requireCredentialReferences({
@@ -325,7 +452,7 @@ export function createInstalledCommandAccess(context: StoreContext, keyring: Cre
            JOIN mechane.managed_agents a ON (a.workspace_id,a.id)=(s.workspace_id,s.agent_id)
            JOIN mechane.managed_command_grants g ON (g.workspace_id,g.agent_id,g.principal_id)=(a.workspace_id,a.id,s.creator_id)
            WHERE s.workspace_id=$1 AND s.id=$2
-             AND (g.access ? 'restrictedCommandRevoked'
+             AND (g.access->>'restrictedCommandRevoked'='true'
                OR (a.runtime_id=s.runtime_mech_id AND s.child_runtime_mech_ids='{}'::jsonb))
              AND s.archived_at IS NULL AND s.status<>'terminated' AND a.archived_at IS NULL
            FOR SHARE OF s,a,g`,
@@ -334,11 +461,27 @@ export function createInstalledCommandAccess(context: StoreContext, keyring: Cre
 
         const row = result.rows[0];
 
+        const access = row === undefined ? null : readAccess(row.access);
+        const { wakeCommand } = input;
+        const grantId = access?.restrictedCommand?.exoWakeGrantId;
+
+        if (wakeCommand !== undefined || grantId !== undefined) {
+          if (
+            wakeCommand === undefined ||
+            grantId === undefined ||
+            access === null ||
+            wakeCommand.grantId !== grantId ||
+            computeExecutionAccessDigest(access) !== wakeCommand.commandDigest
+          ) {
+            throw new ManagedStoreError(HttpStatusCode.Forbidden, 'A matching installed wake command is required');
+          }
+
+          await requireWakeCommand(transaction, { workspaceId, sessionId, grantId }, wakeCommand);
+        }
+
         if (row === undefined) {
           return { workspaceId, environment: { variables: identity, secrets: {} } };
         }
-
-        const access = readAccess(row.access);
 
         if (access === null) {
           throw new ManagedStoreError(HttpStatusCode.Forbidden, 'Restricted command access was revoked');
@@ -369,10 +512,11 @@ export function createInstalledCommandAccess(context: StoreContext, keyring: Cre
           references: restrictedCommand.secrets,
         });
 
-        return {
-          workspaceId,
-          environment: { variables, secrets: {}, restrictedCommand: { script: restrictedCommand.script, secrets } },
-        };
+        const command = { script: restrictedCommand.script, secrets };
+        const selected =
+          wakeCommand === undefined ? command : { ...command, runId: RoutineOccurrenceId.make(wakeCommand.runId) };
+
+        return { workspaceId, environment: { variables, secrets: {}, restrictedCommand: selected } };
       }),
   };
 }

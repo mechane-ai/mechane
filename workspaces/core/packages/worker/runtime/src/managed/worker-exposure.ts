@@ -131,6 +131,18 @@ function workerResultId(event: ManagedWireObject): unknown {
   }
 }
 
+export async function assertWorkerCallExposure(
+  transaction: Tx,
+  lease: ManagedWorkerLease,
+  toolUseId: string,
+): Promise<void> {
+  await ensureOpen(transaction, lease);
+
+  if ((await exposedWorkerCall(transaction, lease, toolUseId)) === null) {
+    failManagedRequest(HttpStatusCode.Forbidden, 'This tool call was not exposed to the worker lease');
+  }
+}
+
 export async function assertWorkerResultExposure(
   transaction: Tx,
   lease: ManagedWorkerLease,

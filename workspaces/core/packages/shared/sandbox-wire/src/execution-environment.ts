@@ -1,4 +1,10 @@
-import { boundedText, Bytes, BYTES_PER_KIBIBYTE, EXECUTION_VARIABLE_NAME_PATTERN } from '@mechane/records';
+import {
+  boundedText,
+  Bytes,
+  BYTES_PER_KIBIBYTE,
+  EXECUTION_VARIABLE_NAME_PATTERN,
+  RoutineOccurrenceId,
+} from '@mechane/records';
 import { Schema } from 'effect';
 
 const VARIABLE_MAX_BYTES = 64 * BYTES_PER_KIBIBYTE;
@@ -9,7 +15,11 @@ const NamePattern = Schema.isPattern(EXECUTION_VARIABLE_NAME_PATTERN);
 const VariableName = Schema.String.check(NamePattern);
 const VariableValue = boundedText({ maxBytes: variableMaxBytes });
 const Secrets = Schema.Record(VariableName, Schema.RedactedFromValue(VariableValue));
-const RestrictedCommand = Schema.Struct({ script: boundedText({ maxBytes: scriptMaxBytes }), secrets: Secrets });
+const RestrictedCommand = Schema.Struct({
+  runId: Schema.optionalKey(RoutineOccurrenceId),
+  script: boundedText({ maxBytes: scriptMaxBytes }),
+  secrets: Secrets,
+});
 
 /** Trusted execution transport only. Values stay out of execution rows, receipts, and workspace archives. */
 export const ExecutionEnvironment = Schema.Struct({

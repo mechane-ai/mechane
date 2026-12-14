@@ -47,3 +47,31 @@ BEGIN
 END $$;
 CREATE TRIGGER check_exo_wake_grant_days BEFORE INSERT ON mechane.exo_wake_grants
   FOR EACH ROW EXECUTE FUNCTION mechane.check_exo_wake_grant_days();`;
+
+// Rolling expansion. Existing grants use their issuance ID as the first revision. Old
+// workers must never consume a renewal request by creating an independent grant.
+export const exoWakeRenewalMigrationSql = `
+ALTER TABLE mechane.exo_wake_requests ADD COLUMN renew_grant_id uuid, ADD COLUMN renew_revision uuid;
+ALTER TABLE mechane.exo_wake_grants ADD COLUMN credential_revision uuid, ADD COLUMN command_digest text;
+ALTER TABLE mechane.exo_wake_occurrences ADD COLUMN command_digest text, ADD COLUMN admission_id uuid;
+
+CREATE FUNCTION mechane.prevent_exo_wake_renewal_insert() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM mechane.exo_wake_requests WHERE id=NEW.id AND renew_grant_id IS NOT NULL) THEN
+    RAISE EXCEPTION 'A renewal must rotate the approved grant';
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER prevent_exo_wake_renewal_insert BEFORE INSERT ON mechane.exo_wake_grants
+  FOR EACH ROW EXECUTE FUNCTION mechane.prevent_exo_wake_renewal_insert();
+
+-- A worker that does not support direct execution must never fall back to model delivery.
+CREATE FUNCTION mechane.check_exo_wake_command() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  IF EXISTS (SELECT 1 FROM mechane.exo_wake_grants WHERE id=NEW.grant_id AND command_digest IS DISTINCT FROM NEW.command_digest) THEN
+    RAISE EXCEPTION 'The wake command must match its grant';
+  END IF;
+  RETURN NEW;
+END $$;
+CREATE TRIGGER check_exo_wake_command BEFORE INSERT ON mechane.exo_wake_occurrences
+  FOR EACH ROW EXECUTE FUNCTION mechane.check_exo_wake_command();`;

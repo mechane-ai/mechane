@@ -24,6 +24,7 @@ import {
   ManagedSessionOpen,
   ManagedSessionSend,
   ManagedSessionThreadReference,
+  ManagedWakeClaim,
   ManagedWorkerLease,
 } from './protocol.ts';
 import { recoverManagedWorkerLease } from './worker-loss.ts';
@@ -39,6 +40,7 @@ export const managedWriteOperations: ReadonlySet<string> = new Set<keyof Managed
   'open',
   'send',
   'exoWake',
+  'claimWakeCommand',
   'mutateSession',
   'archiveThread',
   'delegateUpdateBudget',
@@ -52,6 +54,8 @@ export const managedWriteOperations: ReadonlySet<string> = new Set<keyof Managed
 
 export async function runManagedOperation({ method, input, engine, scope }: Operation): Promise<Response> {
   switch (method) {
+    case 'claimWakeCommand':
+      return Response.json(await engine.claimWakeCommand(decodeManagedInput(ManagedWakeClaim, input)));
     case 'loseWorkerLease':
       await recoverManagedWorkerLease(engine, decodeManagedInput(ManagedWorkerLease, input));
 

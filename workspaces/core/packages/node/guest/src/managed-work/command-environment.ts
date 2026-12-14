@@ -1,7 +1,9 @@
+import type { ModelToolCallId } from '@mechane/records';
 import { HttpHeader } from '@mechane/records';
 import {
   ExecutionEnvironment,
   INSTALLED_RESTRICTED_COMMAND_HEADER,
+  INSTALLED_WAKE_TOOL_HEADER,
   installedCommandEnvironmentPath,
 } from '@mechane/sandbox-wire';
 import type { ManagedWorkerClaim } from '@mechane/sandbox-wire';
@@ -14,6 +16,7 @@ type EnvironmentLookup = {
   readonly token: string;
   readonly transport: typeof fetch;
   readonly signal: AbortSignal;
+  readonly wakeToolId: Option.Option<ModelToolCallId>;
 };
 
 export const readCommandEnvironment = Effect.fn('readCommandEnvironment')(function* ({
@@ -22,10 +25,18 @@ export const readCommandEnvironment = Effect.fn('readCommandEnvironment')(functi
   token,
   transport,
   signal,
+  wakeToolId,
 }: EnvironmentLookup): Effect.fn.Return<ExecutionEnvironment, InstalledCommandFailed> {
   const path = installedCommandEnvironmentPath({ sessionId });
   const url = new URL(path, origin);
-  const headers = { [HttpHeader.Authorization]: `Bearer ${token}`, [INSTALLED_RESTRICTED_COMMAND_HEADER]: '1' };
+  const headers: Record<string, string> = {
+    [HttpHeader.Authorization]: `Bearer ${token}`,
+    [INSTALLED_RESTRICTED_COMMAND_HEADER]: '1',
+  };
+
+  if (Option.isSome(wakeToolId)) {
+    headers[INSTALLED_WAKE_TOOL_HEADER] = wakeToolId.value;
+  }
 
   const response = yield* Effect.tryPromise({
     try: () => transport(url, { headers, signal, redirect: 'error', cache: 'no-store' }),

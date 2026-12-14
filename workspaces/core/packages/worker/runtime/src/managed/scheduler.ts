@@ -4,6 +4,7 @@ import type { ManagedEffort } from '@mechane/model-gateway';
 import { failManagedRequest } from '@mechane/model-gateway';
 import { HttpStatusCode } from '@mechane/records';
 import { actorRecordSet } from '../actor/record-store.ts';
+import type { ManagedWakeCommand } from './protocol.ts';
 
 type SessionState = {
   readonly id: string;
@@ -100,6 +101,7 @@ export const CallReceipts = defineDocFamily<
     readonly stage: 'approval' | 'result' | 'complete';
     readonly nativeId: string;
     readonly nativeKind: string;
+    readonly wakeCommand?: ManagedWakeCommand;
     readonly hasStartedDispatch?: boolean;
     readonly nextWorkerCheckAt?: number | null;
     readonly assessment?: 'assessing' | 'allow' | 'ask' | 'deny' | 'budget_exhausted';

@@ -5,6 +5,7 @@ import {
   deploymentMigrationSql,
   exoWakeGrantDaysMigrationSql,
   exoWakeMigrationSql,
+  exoWakeRenewalMigrationSql,
   exoWakeRequestMigrationSql,
   immutableEnvironmentMigrationSql,
   installedAllocationMigrationSql,
@@ -539,4 +540,5 @@ $policy$;
   { version: 30, rollout: 'rolling', sql: sandboxNameMigrationSql },
   { version: 31, rollout: 'rolling', sql: immutableEnvironmentMigrationSql },
   { version: 32, rollout: 'rolling', sql: commandGrantPrincipalsMigrationSql },
+  { version: 33, rollout: 'rolling', sql: exoWakeRenewalMigrationSql },
 ] as const;

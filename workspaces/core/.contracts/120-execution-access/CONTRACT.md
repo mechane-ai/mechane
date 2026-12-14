@@ -88,3 +88,11 @@ No rule of the registry decides this contract; review does.
 ## An installed command grant is scoped to its workspace, agent, and authorized session creator.
 
 Derived from this contract’s Rules and Local adaptations.
+
+## An exo command grant binds a fresh wake grant to one immutable installed command digest.
+
+Derived from the installed command controls in [self-hosting](../../docs/self-hosting.md#run-exo-work-without-a-model-turn).
+
+## Only the installed worker lease exposed to the pending wake tool can claim its run reference once, without a model submission.
+
+Derived from the direct admission and replay scenarios in [managed admission](../../packages/worker/runtime/testing/managed-admission.ts).

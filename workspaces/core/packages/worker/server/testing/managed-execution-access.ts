@@ -54,6 +54,7 @@ const AccessResponseSchema = Schema.Struct({
   restricted_command: Schema.optionalKey(
     Schema.Struct({
       session_id: Schema.String,
+      exo_wake_grant_id: Schema.optionalKey(Schema.String),
       script: Schema.String,
       secrets: Schema.Record(Schema.String, Schema.String),
     }),
@@ -425,6 +426,12 @@ void test(
     assert.deepEqual(loaded.body.restricted_command, restrictedCommand);
     assert.deepEqual(loaded.body.secrets, {});
     assert.notEqual(loaded.body.digest, computeExecutionAccessDigest({ variables: {}, secrets: {} }));
+
+    const direct = { ...restrictedCommand, exo_wake_grant_id: 'ac495f7e-143f-485e-919b-d573ce75e934' };
+    const body = { ...access, restricted_command: direct };
+    const approved = await sendSuccess(managedRequest({ method: HttpMethod.Put, path, token, body }));
+    assert.deepEqual(approved.body.restricted_command, direct);
+    assert.notEqual(approved.body.digest, saved.body.digest);
   },
 );
 

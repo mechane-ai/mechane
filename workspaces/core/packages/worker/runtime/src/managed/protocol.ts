@@ -1,3 +1,4 @@
+import { SHA256_DIGEST_PATTERN } from '@mechane/records';
 import { Schema } from 'effect';
 
 export const ManagedWireObject = Schema.Record(Schema.String, Schema.Unknown);
@@ -61,11 +62,23 @@ export const ManagedSessionSend = Schema.Struct({
 
 export type ManagedSessionSend = typeof ManagedSessionSend.Type;
 
+const WakeFields = {
+  grantId: Schema.String.check(Schema.isUUID()),
+  occurrenceId: Schema.String.check(Schema.isUUID()),
+  runId: Schema.String.check(Schema.isUUID()),
+} as const;
+
+const CommandDigest = Schema.String.check(Schema.isPattern(SHA256_DIGEST_PATTERN));
+
+export const ManagedWakeCommand = Schema.Struct({ ...WakeFields, commandDigest: CommandDigest });
+export type ManagedWakeCommand = typeof ManagedWakeCommand.Type;
+
 export const ManagedExoWake = Schema.Struct({
   ...ManagedEventScope.fields,
   exoWake: Schema.Struct({
-    grantId: Schema.String.check(Schema.isUUID()),
-    occurrenceId: Schema.String.check(Schema.isUUID()),
+    ...WakeFields,
+    commandDigest: Schema.NullOr(CommandDigest),
+    credentialRevision: Schema.String.check(Schema.isUUID()),
   }),
   events: Schema.Array(ManagedWireObject),
 });
@@ -163,3 +176,6 @@ export type ManagedSessionMutation = typeof ManagedSessionMutation.Type;
 
 export const ManagedWorkerLease = Schema.Struct({ ...ManagedSessionReference.fields, leaseId: Schema.NonEmptyString });
 export type ManagedWorkerLease = typeof ManagedWorkerLease.Type;
+
+export const ManagedWakeClaim = Schema.Struct({ ...ManagedWorkerLease.fields, toolUseId: Schema.NonEmptyString });
+export type ManagedWakeClaim = typeof ManagedWakeClaim.Type;

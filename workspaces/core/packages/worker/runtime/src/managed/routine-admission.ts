@@ -4,6 +4,7 @@ import { HttpStatusCode } from '@mechane/records';
 import type { ManagedInputEvent } from './event-log/inputs.ts';
 import { sessionEvents } from './event-log/payload-storage.ts';
 import { appendManagedEvent, managedStableEventId } from './event-log/write.ts';
+import { admitWakeCommand } from './exo-command.ts';
 import type { AdmissionSession } from './input-turns.ts';
 import type { ManagedEvent, ManagedExoWake, ManagedSessionSend } from './protocol.ts';
 import { readManagedSessionState } from './thread-state.ts';
@@ -24,7 +25,9 @@ export async function prepareScheduledAdmission(
     scope,
     inputs,
     state,
+    isBudgetReached,
   }: {
+    readonly isBudgetReached: boolean;
     readonly scope: ScheduledScope;
     readonly inputs: ReadonlyArray<ManagedInputEvent>;
     readonly state: AdmissionSession;
@@ -40,8 +43,11 @@ export async function prepareScheduledAdmission(
 
   const hasPrimaryScope = threadId === undefined && workerLeaseId === undefined;
 
-  if (!hasPrimaryScope || inputs.length !== 1 || event?.type !== 'user.message') {
-    return failManagedRequest(HttpStatusCode.BadRequest, 'A scheduled wake requires one primary-session message');
+  const isDirect = exoWake !== undefined && exoWake.commandDigest !== null;
+  const isValidInput = isDirect ? inputs.length === 0 : inputs.length === 1 && event?.type === 'user.message';
+
+  if (!hasPrimaryScope || !isValidInput) {
+    return failManagedRequest(HttpStatusCode.BadRequest, 'Invalid scheduled input for this session');
   }
 
   const stableKey = scheduledKey(scope);
@@ -49,6 +55,15 @@ export async function prepareScheduledAdmission(
   const existing = await sessionEvents(sessionId).describe(transaction, eventId);
 
   if (existing !== undefined) {
+    // withAdmission already checked the immutable run, grant, occurrence and command digest.
+    if (exoWake !== undefined) {
+      return { events: [existing.event] };
+    }
+
+    if (event === undefined) {
+      throw new Error('A routine message is required');
+    }
+
     return { events: [await appendManagedEvent(transaction, { sessionId, stableKey }, event)] };
   }
 
@@ -59,6 +74,14 @@ export async function prepareScheduledAdmission(
 
   if (isBusy || isExoWakeBlocked || state.pendingHead !== state.pendingTail) {
     return { events: [] };
+  }
+
+  if (exoWake !== undefined && exoWake.commandDigest !== null) {
+    const { runId, grantId, occurrenceId, commandDigest } = exoWake;
+    const command = { runId, grantId, occurrenceId, commandDigest };
+    const admitted = await admitWakeCommand(transaction, { state, stableKey, command, isBudgetReached });
+
+    return { events: [admitted] };
   }
 
   return { stableKey };

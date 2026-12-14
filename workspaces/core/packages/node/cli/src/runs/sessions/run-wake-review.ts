@@ -23,9 +23,15 @@ export const runWakeReview = Effect.fn('runWakeReview')(function* ({
 
   const expiresAt = DateTime.formatIso(review.expiresAt);
 
+  const lines = [`Wake request ${requestId} for session ${sessionId} in workspace ${workspaceId}`];
+
+  if (review.renewGrantId !== undefined) {
+    lines.push(`Renew grant ${review.renewGrantId} and invalidate the current credential immediately`);
+  }
+
   return {
     lines: [
-      `Wake request ${requestId} for session ${sessionId} in workspace ${workspaceId}`,
+      ...lines,
       `Agent ${review.agentId} · ${review.grantDays} days · ${review.status} · respond by ${expiresAt}`,
     ],
     result: { request: review, workspaceId, sessionId, origin: origin.origin },

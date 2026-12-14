@@ -1,4 +1,5 @@
 import { RecordId } from '@mechane/records';
+import { INSTALLED_WAKE_COMMAND } from '@mechane/sandbox-wire';
 import type { ExecutionEnvironment } from '@mechane/sandbox-wire';
 import { Duration, Effect, Predicate, Record, Redacted, Result, Schema } from 'effect';
 import type { Scope } from 'effect';
@@ -140,11 +141,18 @@ export const runRestrictedCommand = Effect.fn('runRestrictedCommand')(function* 
   const failure = new InstalledCommandFailed({ reason: FAILURE_REASON });
   const decoded = decodeCommand(input);
 
-  if (signal.aborted || Result.isFailure(decoded) || !decoded.success.command.startsWith(COMMAND_PREFIX)) {
+  if (signal.aborted || Result.isFailure(decoded)) {
     return yield* failure;
   }
 
-  const argument = decoded.success.command.slice(COMMAND_PREFIX.length);
+  const { runId } = restrictedCommand;
+  const { command } = decoded.success;
+
+  if (Predicate.isUndefined(runId) ? !command.startsWith(COMMAND_PREFIX) : command !== INSTALLED_WAKE_COMMAND) {
+    return yield* failure;
+  }
+
+  const argument = runId ?? command.slice(COMMAND_PREFIX.length);
   const identifier = decodeId(argument);
 
   if (Result.isFailure(identifier) || identifier.success !== argument) {

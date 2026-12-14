@@ -3,6 +3,7 @@ import type { StoreContext, WorkspaceActor } from '@mechane/authority-store';
 import { KeyUnrecognized, RequestConflict } from '@mechane/protocol';
 import type { ExoWakeGrantDays } from '@mechane/protocol';
 import { insertWakeGrant, lockWakeOwnerSession } from './exo-wake-grant.ts';
+import { readWakeCommandDigest } from './installed-command-access.ts';
 
 type SessionTarget = { readonly workspaceId: string; readonly sessionId: string };
 type OwnerTarget = SessionTarget & WorkspaceActor;
@@ -15,9 +16,49 @@ type GrantIssue = OwnerTarget & {
 
 type GrantRow = { readonly grant_id: string; readonly expires_at: string; readonly grant_days: ExoWakeGrantDays };
 type GrantRevocation = OwnerTarget & { readonly grantId: string };
-type WakeInput = SessionTarget & { readonly tokenHash: string; readonly occurrenceId: string; readonly runId: string };
-type Admission = SessionTarget & { readonly agentId: string; readonly grantId: string; readonly occurrenceId: string };
-type Occurrence = { readonly grant_id: string; readonly work_run_id: string; readonly is_admitted: boolean };
+type WakeCredential = SessionTarget & { readonly tokenHash: string };
+type WakeInput = WakeCredential & {
+  readonly occurrenceId: string;
+  readonly runId: string;
+  readonly commandDigest?: string;
+};
+type Admission = SessionTarget & {
+  readonly agentId: string;
+  readonly grantId: string;
+  readonly credentialRevision: string;
+  readonly occurrenceId: string;
+  readonly runId: string;
+  readonly commandDigest: string | null;
+};
+type Receipt = { readonly admission_id: string };
+type Occurrence = { readonly is_admitted: boolean; readonly admission_id: string | null };
+type AuthorizedGrant = GrantRow & { readonly issuer_id: string; readonly revision: string };
+
+async function lockWakeCredential(context: StoreContext, input: WakeCredential) {
+  await lockWakeWorkspace(context, input.workspaceId);
+
+  const result = await context.client.query<AuthorizedGrant>(
+    `SELECT g.id AS grant_id,g.issuer_id,coalesce(g.credential_revision,g.id) AS revision,g.grant_days,g.expires_at::text
+     FROM mechane.exo_wake_grants g
+     JOIN mechane.managed_sessions s ON (s.workspace_id,s.id)=(g.workspace_id,g.session_id)
+     JOIN mechane.memberships m ON (m.workspace_id,m.principal_id)=(g.workspace_id,g.issuer_id)
+     JOIN mechane.workspaces w ON w.id=g.workspace_id
+     WHERE g.workspace_id=$1 AND g.session_id=$2 AND g.token_hash=$3
+     AND g.revoked_at IS NULL AND g.expires_at>clock_timestamp() AND m.role='owner' AND s.archived_at IS NULL AND s.status<>'terminated'
+     AND NOT coalesce((w.policy->>'isSuspended')::boolean,false) FOR SHARE OF g,s,m`,
+    [input.workspaceId, input.sessionId, input.tokenHash],
+  );
+
+  const grant = result.rows[0];
+
+  if (grant === undefined) {
+    throw new KeyUnrecognized({});
+  }
+
+  const commandDigest = await readWakeCommandDigest(context, { ...input, grantId: grant.grant_id });
+
+  return { grant, commandDigest };
+}
 
 async function lockWakeWorkspace(context: StoreContext, workspaceId: string) {
   // Provider budget admission takes the workspace before locking the same session.
@@ -57,50 +98,57 @@ export function createExoWakeStore(context: StoreContext) {
 
         return result.rows.length > 0;
       }),
+    inspect: (input: WakeCredential) =>
+      context.atomic(async (transaction) => {
+        const { grant, commandDigest } = await lockWakeCredential(transaction, input);
+
+        return {
+          grant_id: grant.grant_id,
+          expires_at: new Date(grant.expires_at).toISOString(),
+          grant_days: grant.grant_days,
+          command_digest: commandDigest,
+        };
+      }),
     reserve: (input: WakeInput) =>
       context.atomic(async (transaction) => {
-        await lockWakeWorkspace(transaction, input.workspaceId);
+        const { grant, commandDigest } = await lockWakeCredential(transaction, input);
 
-        const result = await transaction.client.query<{ readonly id: string; readonly issuer_id: string }>(
-          `SELECT g.id,g.issuer_id FROM mechane.exo_wake_grants g
-           JOIN mechane.managed_sessions s ON (s.workspace_id,s.id)=(g.workspace_id,g.session_id)
-           JOIN mechane.memberships m ON (m.workspace_id,m.principal_id)=(g.workspace_id,g.issuer_id)
-           JOIN mechane.workspaces w ON w.id=g.workspace_id
-           WHERE g.workspace_id=$1 AND g.session_id=$2 AND g.token_hash=$3
-           AND g.revoked_at IS NULL AND g.expires_at>clock_timestamp() AND m.role='owner' AND s.archived_at IS NULL AND s.status<>'terminated'
-           AND NOT coalesce((w.policy->>'isSuspended')::boolean,false) FOR SHARE OF g,s,m`,
-          [input.workspaceId, input.sessionId, input.tokenHash],
-        );
-
-        const grant = result.rows[0];
-
-        if (grant === undefined) {
-          throw new KeyUnrecognized({});
+        if ((input.commandDigest ?? null) !== commandDigest) {
+          throw new RequestConflict({ reason: 'The wake command differs from the approved installation' });
         }
 
-        const key = [input.occurrenceId, grant.id, input.runId];
+        const key = [input.occurrenceId, grant.grant_id, input.runId, commandDigest];
 
         await transaction.client.query(
-          `INSERT INTO mechane.exo_wake_occurrences (id,grant_id,work_run_id)
-           VALUES($1,$2,$3) ON CONFLICT DO NOTHING`,
+          `INSERT INTO mechane.exo_wake_occurrences (id,grant_id,work_run_id,command_digest)
+           VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING`,
           key,
         );
 
         const occurred = await transaction.client.query<Occurrence>(
-          `SELECT grant_id,work_run_id,admitted_at IS NOT NULL AS is_admitted
-           FROM mechane.exo_wake_occurrences WHERE id=$1`,
-          [input.occurrenceId],
+          `SELECT admitted_at IS NOT NULL AS is_admitted,admission_id
+           FROM mechane.exo_wake_occurrences WHERE id=$1 AND grant_id=$2 AND work_run_id=$3
+           AND command_digest IS NOT DISTINCT FROM $4`,
+          key,
         );
 
         const occurrence = occurred.rows[0];
 
-        if (occurrence === undefined || occurrence.grant_id !== grant.id || occurrence.work_run_id !== input.runId) {
+        if (occurrence === undefined) {
           throw new RequestConflict({ reason: 'The wake occurrence conflicts with existing work' });
         }
 
         const scope = { workspaceId: input.workspaceId, principalId: grant.issuer_id, isAdmin: true };
 
-        return { scope, grantId: grant.id, sessionId: input.sessionId, isAdmitted: occurrence.is_admitted };
+        return {
+          scope,
+          grantId: grant.grant_id,
+          credentialRevision: grant.revision,
+          sessionId: input.sessionId,
+          commandDigest,
+          isAdmitted: occurrence.is_admitted,
+          admissionId: occurrence.admission_id,
+        };
       }),
     withAdmission: <Result>(input: Admission, commit: () => Promise<Result>) =>
       context.atomic(async (transaction) => {
@@ -113,22 +161,47 @@ export function createExoWakeStore(context: StoreContext) {
            JOIN mechane.workspaces w ON w.id=g.workspace_id
            JOIN mechane.exo_wake_occurrences o ON o.grant_id=g.id
            WHERE g.workspace_id=$1 AND g.session_id=$2 AND s.agent_id=$3 AND g.id=$4 AND o.id=$5
+           AND o.work_run_id=$6 AND o.command_digest IS NOT DISTINCT FROM $7 AND coalesce(g.credential_revision,g.id)=$8
            AND g.revoked_at IS NULL AND g.expires_at>clock_timestamp() AND m.role='owner' AND s.archived_at IS NULL AND s.status<>'terminated'
            AND NOT coalesce((w.policy->>'isSuspended')::boolean,false) FOR SHARE OF g,s,m,o`,
-          [input.workspaceId, input.sessionId, input.agentId, input.grantId, input.occurrenceId],
+          [
+            input.workspaceId,
+            input.sessionId,
+            input.agentId,
+            input.grantId,
+            input.occurrenceId,
+            input.runId,
+            input.commandDigest,
+            input.credentialRevision,
+          ],
         );
 
         if (authorization.rows.length === 0) {
           throw new KeyUnrecognized({});
         }
 
+        const commandDigest = await readWakeCommandDigest(transaction, input);
+
+        if (commandDigest !== input.commandDigest) {
+          throw new KeyUnrecognized({});
+        }
+
         return await commit();
       }),
-    acknowledge: async (input: Pick<Admission, 'grantId' | 'occurrenceId'>) =>
-      await context.client.query(
-        `UPDATE mechane.exo_wake_occurrences SET admitted_at=coalesce(admitted_at,clock_timestamp())
-         WHERE id=$1 AND grant_id=$2`,
-        [input.occurrenceId, input.grantId],
-      ),
+    acknowledge: async (input: Pick<Admission, 'grantId' | 'occurrenceId' | 'runId'>) => {
+      const result = await context.client.query<Receipt>(
+        `UPDATE mechane.exo_wake_occurrences SET admitted_at=coalesce(admitted_at,clock_timestamp()),
+         admission_id=coalesce(admission_id,gen_random_uuid())
+         WHERE id=$1 AND grant_id=$2 AND work_run_id=$3 RETURNING admission_id`,
+        [input.occurrenceId, input.grantId, input.runId],
+      );
+      const receipt = result.rows[0];
+
+      if (receipt === undefined) {
+        throw new RequestConflict({ reason: 'The reserved wake occurrence is unavailable' });
+      }
+
+      return receipt.admission_id;
+    },
   };
 }

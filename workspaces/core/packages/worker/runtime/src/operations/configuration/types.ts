@@ -3,10 +3,10 @@ import type { RuntimeConfiguration } from '../../config.ts';
 
 type ExoWakeGrant = Awaited<ReturnType<ControlStore['managed']['exoWakes']['reserve']>>;
 
-type ExoWakeDelivery = Pick<ExoWakeGrant, 'scope' | 'sessionId' | 'grantId'> & {
-  readonly occurrenceId: string;
-  readonly runId: string;
-};
+type ExoWakeDelivery = Pick<
+  ExoWakeGrant,
+  'scope' | 'sessionId' | 'grantId' | 'credentialRevision' | 'commandDigest'
+> & { readonly occurrenceId: string; readonly runId: string };
 
 export type ConfigurationOperationsInput = {
   readonly deliverExoWake: (target: ExoWakeDelivery) => Promise<boolean>;

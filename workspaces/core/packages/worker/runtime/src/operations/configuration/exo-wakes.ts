@@ -84,6 +84,16 @@ export function createExoWakeOperations({ store, deliverExoWake }: Configuration
         return await requests.approve({ ...input, principalId: caller.principalId });
       },
     }),
+    inspectExoWake: validatedOperation({
+      operation: catalog.inspectExoWake,
+      run: async ({ input, caller }) => {
+        if (caller.authKind !== 'exo_wake') {
+          throw new KeyUnrecognized({});
+        }
+
+        return await wakes.inspect({ ...input, tokenHash: caller.tokenHash });
+      },
+    }),
     sendExoWake: validatedOperation({
       operation: catalog.sendExoWake,
       run: async ({ input, caller }) => {
@@ -93,20 +103,16 @@ export function createExoWakeOperations({ store, deliverExoWake }: Configuration
 
         const delivery = await wakes.reserve({ ...input, tokenHash: caller.tokenHash });
 
-        if (delivery.isAdmitted) {
-          return { occurrence_id: input.occurrenceId, status: 'admitted' };
-        }
-
+        const receipt = { occurrence_id: input.occurrenceId, grant_id: delivery.grantId };
         const target = { ...delivery, occurrenceId: input.occurrenceId, runId: input.runId };
-        const isAdmitted = await deliverExoWake(target);
 
-        if (!isAdmitted) {
-          return { occurrence_id: input.occurrenceId, status: 'pending' };
+        if (!delivery.isAdmitted && !(await deliverExoWake(target))) {
+          return { ...receipt, status: 'pending' };
         }
 
-        await wakes.acknowledge(target);
+        const admissionId = delivery.admissionId ?? (await wakes.acknowledge(target));
 
-        return { occurrence_id: input.occurrenceId, status: 'admitted' };
+        return { ...receipt, admission_id: admissionId, status: 'admitted' };
       },
     }),
   };

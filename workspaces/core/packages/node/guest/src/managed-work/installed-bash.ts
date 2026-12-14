@@ -2,7 +2,8 @@ import type { BetaRunnableTool } from '@anthropic-ai/sdk/lib/tools/BetaRunnableT
 import { ToolError } from '@anthropic-ai/sdk/lib/tools/ToolError';
 import { betaBashTool } from '@anthropic-ai/sdk/tools/agent-toolset/node';
 import type { AgentToolContext } from '@anthropic-ai/sdk/tools/agent-toolset/node';
-import { Bytes } from '@mechane/records';
+import { Bytes, ModelToolCallId } from '@mechane/records';
+import { INSTALLED_WAKE_COMMAND } from '@mechane/sandbox-wire';
 import type { ExecutionEnvironment } from '@mechane/sandbox-wire';
 import { Effect, Option, Predicate, Redacted, Schema } from 'effect';
 import { isDeepStrictEqual } from 'node:util';
@@ -24,7 +25,9 @@ type InstalledBash = {
   readonly workdir: string;
   readonly computer: ComputerAccess;
   readonly signal: AbortSignal;
-  readonly access: (input: Pick<Request, 'signal'>) => Effect.Effect<ExecutionEnvironment, InstalledCommandFailed>;
+  readonly access: (
+    input: Pick<Request, 'signal'> & { readonly wakeToolId: Option.Option<ModelToolCallId> },
+  ) => Effect.Effect<ExecutionEnvironment, InstalledCommandFailed>;
   readonly runCommand: RunInstalledCommand;
 };
 
@@ -32,6 +35,7 @@ type Output = { readonly text: string; readonly environment: ExecutionEnvironmen
 type Run = { readonly input: unknown; readonly invocation: Parameters<BetaRunnableTool['run']>[1] };
 type Invoke = Run & Pick<Output, 'environment'> & { readonly bash: BetaRunnableTool };
 const TRUNCATED = '[output truncated]\n';
+const isWakeCommand = Schema.is(Schema.Struct({ command: Schema.Literal(INSTALLED_WAKE_COMMAND) }));
 const textFailure = Schema.is(Schema.Struct({ content: Schema.String }));
 
 function redact({ text, environment }: Output): string {
@@ -149,8 +153,23 @@ export function installedBash({
     }
 
     const commandSignal = AbortSignal.any(signals);
-    const lookup = access({ signal: commandSignal });
+    const isWake = isWakeCommand(input);
+
+    if (isWake && invocation === undefined) {
+      return yield* new InstalledCommandFailed({ reason: 'A wake command requires an installed invocation' });
+    }
+
+    const wakeToolId = isWake
+      ? Option.map(optional, (value) => ModelToolCallId.make(value.toolUse.id))
+      : Option.none<ModelToolCallId>();
+    const lookup = access({ signal: commandSignal, wakeToolId });
     const current = yield* Effect.tapError(lookup, discardCommandShell);
+
+    const hasWakeGrant = !Predicate.isUndefined(current.restrictedCommand?.runId);
+
+    if (isWake !== hasWakeGrant) {
+      return yield* new InstalledCommandFailed({ reason: 'A wake command requires a matching grant' });
+    }
 
     if (!Predicate.isUndefined(current.restrictedCommand)) {
       yield* discardCommandShell();

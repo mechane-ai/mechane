@@ -52,9 +52,12 @@ const EnvironmentName = Schema.String.check(
 
 const SecretReferences = Schema.Record(EnvironmentName, IntegrationSecretReference);
 
+const WakeGrantId = Schema.optionalKey(Schema.String.check(Schema.isUUID()));
+
 export const RestrictedCommand = wireStruct({
   fields: {
     sessionId: ManagedSessionId,
+    exoWakeGrantId: WakeGrantId,
     script: boundedText({ maxBytes: Bytes.make(RESTRICTED_SCRIPT_MAX_BYTES) }),
     secrets: SecretReferences,
   },
@@ -88,7 +91,7 @@ export type ExecutionAccessChange = typeof ExecutionAccessChange.Type;
 /** Stored authority remains readable after future request limits change. */
 const StoredEntries = Schema.Record(RecordText, RecordText);
 const RestrictedCommandRecord = wireStruct({
-  fields: { sessionId: ManagedSessionId, script: RecordText, secrets: StoredEntries },
+  fields: { sessionId: ManagedSessionId, exoWakeGrantId: WakeGrantId, script: RecordText, secrets: StoredEntries },
 });
 
 const ExecutionAccessRecord = wireStruct({

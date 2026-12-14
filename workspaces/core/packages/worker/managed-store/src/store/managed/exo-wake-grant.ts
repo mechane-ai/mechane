@@ -39,17 +39,68 @@ export async function lockWakeOwnerSession(context: StoreContext, input: WakeOwn
   return session;
 }
 
-/** The caller holds the workspace, owner and live session locks through the grant write. */
-export async function insertWakeGrant(context: StoreContext, input: Grant) {
+type GrantRenewal = Grant & { readonly revision: string | null; readonly requestId: string };
+
+export async function lockRenewalRevision(
+  context: StoreContext,
+  input: WakeOwnerTarget & { readonly grantId: string },
+) {
+  const result = await context.client.query<{ readonly revision: string }>(
+    `SELECT coalesce(credential_revision,id) AS revision FROM mechane.exo_wake_grants
+     WHERE workspace_id=$1 AND session_id=$2 AND issuer_id=$3 AND id=$4 AND revoked_at IS NULL FOR UPDATE`,
+    [input.workspaceId, input.sessionId, input.principalId, input.grantId],
+  );
+  const grant = result.rows[0];
+
+  if (grant === undefined) {
+    throw new RequestConflict({ reason: 'Choose your own unrevoked wake grant for this session' });
+  }
+
+  return grant.revision;
+}
+
+export async function renewWakeGrant(context: StoreContext, input: GrantRenewal) {
+  await requireGrantCapacity(context, input);
+
+  const result = await context.client.query(
+    `UPDATE mechane.exo_wake_grants SET credential_revision=$5,token_hash=$6,grant_days=$7,
+       expires_at=clock_timestamp()+($7::integer * interval '24 hours')
+     WHERE workspace_id=$1 AND session_id=$2 AND issuer_id=$3 AND id=$4
+       AND revoked_at IS NULL AND coalesce(credential_revision,id)=$8
+       AND NOT EXISTS (SELECT 1 FROM mechane.exo_wake_grants WHERE token_hash=$6)
+     RETURNING id`,
+    [
+      input.workspaceId,
+      input.sessionId,
+      input.principalId,
+      input.grantId,
+      input.requestId,
+      input.tokenHash,
+      input.grantDays,
+      input.revision,
+    ],
+  );
+
+  if (result.rows.length === 0) {
+    throw new RequestConflict({ reason: 'The wake grant changed or is no longer available for renewal' });
+  }
+}
+
+async function requireGrantCapacity(context: StoreContext, input: Grant) {
   const existing = await context.client.query(
     `SELECT 1 FROM mechane.exo_wake_grants g WHERE g.workspace_id=$1 AND g.session_id=$2
-     AND g.revoked_at IS NULL AND g.expires_at>clock_timestamp() LIMIT $3`,
-    [input.workspaceId, input.sessionId, ACTIVE_WAKE_GRANT_MAX_ROWS],
+     AND g.revoked_at IS NULL AND g.expires_at>clock_timestamp() AND g.id<>$4 LIMIT $3`,
+    [input.workspaceId, input.sessionId, ACTIVE_WAKE_GRANT_MAX_ROWS, input.grantId],
   );
 
   if (existing.rows.length >= ACTIVE_WAKE_GRANT_MAX_ROWS) {
     throw new RequestConflict({ reason: 'Revoke an existing exo wake credential before issuing another' });
   }
+}
+
+/** The caller holds the workspace, owner and live session locks through the grant write. */
+export async function insertWakeGrant(context: StoreContext, input: Grant) {
+  await requireGrantCapacity(context, input);
 
   const result = await context.client.query<{ readonly expires_at: string }>(
     `INSERT INTO mechane.exo_wake_grants (workspace_id,id,session_id,issuer_id,token_hash,grant_days,expires_at)

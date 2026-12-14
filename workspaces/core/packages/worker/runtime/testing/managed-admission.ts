@@ -6,11 +6,14 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { resolveRuntimeEnvironment } from '../src/config.ts';
 import { acceptInputs, preflightManagedEvents } from '../src/managed/admission.ts';
+import { claimWakeCommand } from '../src/managed/exo-command.ts';
 import { transition } from '../src/managed/lifecycle.ts';
+import { clearLostWorkerCall } from '../src/managed/local-worker-loss.ts';
 import { CallReceipts, choose, inputKey, Sessions, Slot, ThreadInputs } from '../src/managed/scheduler.ts';
 import { registerManagedPrimary } from '../src/managed/thread-registration.ts';
 import { finishManagedTurn } from '../src/managed/turn-settlement.ts';
 import { managedUsageProjector, queueSessionUsage, queueThreadUsage } from '../src/managed/usage-projection.ts';
+import { admitWorkerExposure } from '../src/managed/worker-exposure.ts';
 
 const TEST_TIMEOUT_MS = 5000;
 const SESSION_ID = 'sesn_admission_test';
@@ -403,8 +406,8 @@ void test(
   },
 );
 
-async function openIdleSession() {
-  const session = createSession(new MemoryStorage());
+async function openIdleSession(storage = new MemoryStorage()) {
+  const session = createSession(storage);
 
   await session.commit(async (transaction) => {
     await registerManagedPrimary(transaction, primarySessionOpen());
@@ -459,8 +462,11 @@ void test(
     const session = await openIdleSession();
     const grantId = crypto.randomUUID();
     const occurrenceId = crypto.randomUUID();
-    const initial = { sessionId: SESSION_ID, exoWake: { grantId, occurrenceId } };
-    const next = { sessionId: SESSION_ID, exoWake: { grantId, occurrenceId: crypto.randomUUID() } };
+    const initial = {
+      sessionId: SESSION_ID,
+      exoWake: { grantId, occurrenceId, runId: crypto.randomUUID(), credentialRevision: grantId, commandDigest: null },
+    };
+    const next = { sessionId: SESSION_ID, exoWake: { ...initial.exoWake, occurrenceId: crypto.randomUUID() } };
     const events = userMessage('An exo Work run is ready.');
 
     const first = await session.commit((transaction) => acceptInputs(transaction, initial, events), BACKGROUND_CONTEXT);
@@ -468,7 +474,7 @@ void test(
     const waiting = await session.commit((transaction) => acceptInputs(transaction, next, events), BACKGROUND_CONTEXT);
 
     const replay = await session.commit(
-      (transaction) => acceptInputs(transaction, initial, events),
+      (transaction) => acceptInputs(transaction, initial, userMessage('An updated instruction.')),
       BACKGROUND_CONTEXT,
     );
 
@@ -477,3 +483,108 @@ void test(
     assert.deepEqual(replay, first);
   },
 );
+
+await test('direct wake survives restart, releases only once to the exposed worker and settles with no model turn', async () => {
+  const storage = new MemoryStorage();
+  const session = await openIdleSession(storage);
+  const sessionId = SESSION_ID;
+  const command = {
+    runId: crypto.randomUUID(),
+    occurrenceId: crypto.randomUUID(),
+    grantId: crypto.randomUUID(),
+    commandDigest: 'sha256:' + 'a'.repeat(64),
+  };
+  const exoWake = { ...command, credentialRevision: crypto.randomUUID() };
+  const target = { sessionId, exoWake };
+  const worker = { sessionId, leaseId: crypto.randomUUID() };
+  async function admit() {
+    return await session.commit((transaction) => acceptInputs(transaction, target, []), BACKGROUND_CONTEXT);
+  }
+
+  await assert.rejects(admit(), /pre-approved Bash/u);
+
+  await session.commit(async (transaction) => {
+    const state = await transaction.doc(Sessions, sessionId, null);
+    state.tools = JSON.stringify([
+      {
+        type: 'agent_toolset_20260401',
+        default_config: { enabled: false },
+        configs: [{ name: 'bash', enabled: true }],
+      },
+    ]);
+  }, BACKGROUND_CONTEXT);
+
+  await assert.rejects(
+    session.commit(
+      (transaction) => acceptInputs(transaction, { ...target, isBudgetReached: true }, []),
+      BACKGROUND_CONTEXT,
+    ),
+    /cannot accept/u,
+  );
+  const admitted = await admit();
+  const [event] = admitted;
+  assert.ok(event);
+  assert.equal(event.type, 'agent.tool_use');
+  assert.deepEqual(event['input'], { command: 'mechane-exo' });
+  assert.ok(!JSON.stringify(admitted).includes(command.runId));
+
+  const cold = createSession(storage);
+  const claim = { ...worker, toolUseId: event.id };
+  async function dispatch() {
+    return await cold.commit((transaction) => claimWakeCommand(transaction, claim), BACKGROUND_CONTEXT);
+  }
+
+  await assert.rejects(dispatch(), /not exposed/u);
+  await admitWorkerExposure(cold, worker, admitted);
+  assert.deepEqual(await dispatch(), command);
+  await assert.rejects(dispatch(), /No pending wake/u);
+
+  const result = preflightManagedEvents([
+    { type: 'user.tool_result', tool_use_id: event.id, content: [{ type: 'text', text: 'Command completed' }] },
+  ]);
+  await assert.rejects(
+    cold.commit((transaction) => acceptInputs(transaction, { sessionId }, result), BACKGROUND_CONTEXT),
+    /installed worker/u,
+  );
+  await cold.commit(
+    (transaction) => acceptInputs(transaction, { sessionId, workerLeaseId: worker.leaseId }, result),
+    BACKGROUND_CONTEXT,
+  );
+
+  const renewed = { ...target, exoWake: { ...exoWake, credentialRevision: crypto.randomUUID() } };
+  const replay = await cold.commit((transaction) => acceptInputs(transaction, renewed, []), BACKGROUND_CONTEXT);
+  assert.deepEqual(replay, admitted);
+
+  const next = { sessionId, exoWake: { ...exoWake, occurrenceId: crypto.randomUUID() } };
+  const commands = await cold.commit((transaction) => acceptInputs(transaction, next, []), BACKGROUND_CONTEXT);
+  const [pending] = commands;
+  assert.ok(pending);
+  await admitWorkerExposure(cold, worker, commands);
+  const interrupt = preflightManagedEvents([{ type: 'user.interrupt' }]);
+  await cold.commit((transaction) => acceptInputs(transaction, { sessionId }, interrupt), BACKGROUND_CONTEXT);
+  await assert.rejects(
+    cold.commit(
+      (transaction) => claimWakeCommand(transaction, { ...worker, toolUseId: pending.id }),
+      BACKGROUND_CONTEXT,
+    ),
+    /No pending wake/u,
+  );
+  const lost = await cold.commit(
+    (transaction) => clearLostWorkerCall(transaction, worker, pending.id),
+    BACKGROUND_CONTEXT,
+  );
+  assert.equal(lost.changed, true);
+  assert.deepEqual(
+    await cold.commit((transaction) => acceptInputs(transaction, next, []), BACKGROUND_CONTEXT),
+    commands,
+  );
+
+  await cold.commit(async (transaction) => {
+    const state = await transaction.doc(Sessions, sessionId, null);
+    assert.equal(state.status, 'idle');
+    assert.equal(state.submission, null);
+    assert.equal(state.pendingTail, 0);
+    assert.equal(state.activeEvent, null);
+    assert.equal(await choose(transaction), null);
+  }, BACKGROUND_CONTEXT);
+});

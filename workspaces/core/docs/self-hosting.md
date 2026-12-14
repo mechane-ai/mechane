@@ -234,6 +234,32 @@ Revoking a restricted grant blocks all subsequent installed commands for this ag
 grants new access. A command already in progress can still finish. Check the application's receipt to see whether work
 committed.
 
+### Run exo Work without a model turn
+
+Use a dedicated installed session with one agent. Disable the default toolset and enable only Bash with
+`permission_policy.type` set to `always_allow`. Install a guest and Worker that both support direct execution.
+[Authorize a new wake](notifications.md#authorize-exo-work) for the session. Before sending its first occurrence, read
+the grant ID with an authenticated GET to `/api/v1/workspaces/WORKSPACE_ID/sessions/SESSION_ID/exo-work-wake`. Keep the
+bearer credential private.
+
+Add `"exo_wake_grant_id": "GRANT_UUID"` inside the `restricted_command` object above. Run `execution-access set` as the
+session creator with workspace owner access. The grant must be live and unused. Repeat the GET and verify the returned
+`grant_id` and `command_digest` before enabling Work. Pin this digest on the exo target. Every direct request must
+supply the matching `command_digest`. It covers the script, session, wake grant, public variables and secret references.
+Pin and check the program bytes inside the approved script. The host and everything the script executes have access to
+the injected secrets.
+
+Each authenticated wake reserves one occurrence for one run UUID. The session publishes a Bash request to its installed
+worker. No model input or model call is needed. The worker obtains the UUID from the session receipt and passes it as
+`$1` to the pinned script. Ordinary messages, tool calls and copied command text cannot use this grant. The worker drops
+both output streams and stops the command after five minutes. Interruption fences a pending dispatch. A command already
+authorized may finish. A lost result can leave an uncertain outcome. Check exo's completion receipt before starting
+another run.
+
+Renewing the same wake grant or rotating the values behind its secret references preserves the pin. A changed script,
+session, variable or reference requires a fresh wake grant and a new installation approval. Removing execution access
+blocks direct wakes under the old grant. They cannot switch to model delivery.
+
 ## MCP and agent identity
 
 To let agents call an MCP server, set `MECHANE_MCP_ALLOWED_HOSTNAMES` to a JSON array of exact hostnames, such as

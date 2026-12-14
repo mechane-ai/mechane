@@ -59,6 +59,7 @@ const listedPair = wireStruct({ fields: { pairId: RoutineRecordId, expiresAt: Wi
 const listedPairs = Schema.Array(listedPair);
 
 const receipt = {
+  renewGrantId: Schema.optionalKey(RoutineRecordId),
   requestId: RoutineRecordId,
   agentId: ManagedAgentId,
   grantDays: ExoWakeGrantDays,

@@ -1,7 +1,7 @@
 import { CredentialsFailed, CredentialsStep } from '@mechane/cli-kernel';
 import { createFile, PrivateMode } from '@mechane/program';
 import { EXO_WAKE_TOKEN_PATTERN, ExoWakeGrantDays } from '@mechane/protocol';
-import { ManagedSessionId, WorkspaceId } from '@mechane/records';
+import { ManagedSessionId, RoutineId, WorkspaceId } from '@mechane/records';
 import { Effect, Option, Schema } from 'effect';
 import { lstatSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
@@ -15,6 +15,7 @@ const Draft = Schema.Struct({
   workspaceId: WorkspaceId,
   sessionId: ManagedSessionId,
   grantDays: ExoWakeGrantDays,
+  renewGrantId: Schema.optionalKey(RoutineId),
   credential: Schema.RedactedFromValue(WakeToken),
 });
 

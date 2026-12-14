@@ -47,9 +47,9 @@ conversation. Workspace policy controls execution access and spending. External 
 
 ## Runtime
 
-One Cloudflare Worker serves the API and Console assets. Pi and each Mech Durable Object own durable execution. Postgres
-owns shared control authority, credentials, grants, accounting, and capacity. Sandbox Durable Objects, guests, and R2
-own commands and committed home files.
+One Cloudflare Worker serves the API and Console assets. Each agent has one execution slot across its sessions. Each
+session runs its own Pi harness and retains its events. Postgres owns shared control authority, credentials, grants,
+accounting and capacity. Sandbox Durable Objects, guests, and R2 own commands and committed home files.
 
 Install immutable, qualified Worker, Console, guest, and database-tool artifacts. Operators do not rebuild application
 source. Infrastructure configuration and runtime workspace records have separate owners.

@@ -52,9 +52,11 @@ export async function clearLostWorkerCall(transaction: Tx, input: ManagedWorkerL
     const result = uncertainResult(call.nativeKind, useId);
 
     if (call.stage === 'result' && result !== null) {
-      await acceptInputs(transaction, { sessionId: input.sessionId, isBudgetReached: session.isBudgetReached }, [
-        result,
-      ]);
+      await acceptInputs(
+        transaction,
+        { sessionId: input.sessionId, isBudgetReached: session.isBudgetReached, isWorkerRecovery: true },
+        [result],
+      );
 
       hasChanged = true;
     }

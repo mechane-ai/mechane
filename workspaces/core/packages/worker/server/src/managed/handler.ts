@@ -155,7 +155,14 @@ export function createManagedHandler(dependencies: Dependencies) {
       }
 
       if (Option.isSome(commandSession)) {
-        return await installedCommandEnvironment({ store, request, sessionId: commandSession.value });
+        return await installedCommandEnvironment({
+          store,
+          request,
+          sessions,
+          configuration,
+          wakeInstalledSession,
+          sessionId: commandSession.value,
+        });
       }
 
       if (computer !== null) {

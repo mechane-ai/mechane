@@ -22,6 +22,7 @@ import { encodeCoordinatorRoster } from './delegation/roster.ts';
 import { openNativeLifetime } from './engine-lifetime.ts';
 import { managedWakeDeadline } from './engine-wake.ts';
 import { createExecutionGate } from './execution-gate.ts';
+import { claimWakeCommand } from './exo-command.ts';
 import { transition } from './lifecycle.ts';
 import { managedModelSpans } from './model-spans.ts';
 import { hydrateNativeCompaction } from './native-compaction.ts';
@@ -514,6 +515,16 @@ export async function startManagedSessionEngine(options: StartOptions) {
     open,
     send: admitMessages,
     exoWake: admitMessages,
+    claimWakeCommand: (input: Parameters<typeof claimWakeCommand>[1]) =>
+      identity.run(undefined, async (signal) => {
+        await identity.currentEpoch();
+
+        return await harness.commit((transaction) => {
+          signal.throwIfAborted();
+
+          return claimWakeCommand(transaction, input);
+        }, context);
+      }),
     readBudgetScope,
     archiveThread,
     mutateSession,

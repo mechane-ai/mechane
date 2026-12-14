@@ -2,8 +2,10 @@ import {
   HttpMethod,
   ManagedAgentId,
   ManagedSessionId,
+  RecordId,
   RoutineId,
   RoutineOccurrenceId,
+  SHA256_DIGEST_PATTERN,
   SHA256_PATTERN,
   wireStruct,
   WorkspaceId,
@@ -42,13 +44,19 @@ const ShortGrantDefault = Effect.succeed<ExoWakeGrantDays>(EXO_WAKE_SHORT_GRANT_
 const GrantDaysWithDefault = ExoWakeGrantDays.pipe(Schema.withDecodingDefaultKey(ShortGrantDefault));
 const OptionalGrantDays = Schema.optionalKey(ExoWakeGrantDays);
 
-const grant = wireStruct({
-  fields: { grantId: RoutineRecordId, expiresAt: WireTime, grantDays: GrantDaysWithDefault },
-});
+const grantFields = { grantId: RoutineRecordId, expiresAt: WireTime, grantDays: GrantDaysWithDefault } as const;
+const grant = wireStruct({ fields: grantFields });
+const commandDigest = Schema.String.check(Schema.isPattern(SHA256_DIGEST_PATTERN));
+const renewal = { renewGrantId: Schema.optionalKey(RoutineId) } as const;
 
 const grants = Schema.Array(grant);
 const WakeStatus = { Pending: 'pending', Admitted: 'admitted' } as const;
-const status = Schema.Enum(WakeStatus);
+const wakeReceipt = { occurrenceId: OccurrenceRecordId, grantId: RoutineRecordId } as const;
+const AdmissionId = RecordId.pipe(Schema.brand('WakeAdmissionId'));
+const pending = wireStruct({ fields: { ...wakeReceipt, status: Schema.Literal(WakeStatus.Pending) } });
+const admitted = wireStruct({
+  fields: { ...wakeReceipt, status: Schema.Literal(WakeStatus.Admitted), admissionId: AdmissionId },
+});
 
 const requestParams = wireStruct({
   fields: { workspaceId: WorkspaceId, sessionId: ManagedSessionId, requestId: RoutineId },
@@ -58,6 +66,7 @@ const TOKEN_HASH_PATTERN = Schema.isPattern(SHA256_PATTERN);
 const tokenHash = Schema.String.check(TOKEN_HASH_PATTERN);
 
 const requestFields = {
+  renewGrantId: Schema.optionalKey(RoutineRecordId),
   requestId: RoutineRecordId,
   agentId: ManagedAgentId,
   expiresAt: WireTime,
@@ -113,7 +122,7 @@ export const EXO_WAKE_OPERATIONS = {
     path: requestsPath,
     method: HttpMethod.Post,
     access: Access.Owner,
-    body: wireStruct({ fields: { tokenHash, grantDays: OptionalGrantDays } }),
+    body: wireStruct({ fields: { ...renewal, tokenHash, grantDays: OptionalGrantDays } }),
     output: wireStruct({ fields: requestFields }),
   },
   getExoWakeRequest: {
@@ -131,14 +140,27 @@ export const EXO_WAKE_OPERATIONS = {
     params: requestParams,
     method: HttpMethod.Post,
     access: Access.Owner,
-    body: wireStruct({ fields: { grantDays: OptionalGrantDays } }),
+    body: wireStruct({ fields: { ...renewal, grantDays: OptionalGrantDays } }),
     output: requestReceipt,
+  },
+  inspectExoWake: {
+    ...declaration,
+    method: HttpMethod.Get,
+    access: Access.ExoWake,
+    body: NoFields,
+    output: wireStruct({ fields: { ...grantFields, commandDigest: Schema.OptionFromNullOr(commandDigest) } }),
   },
   sendExoWake: {
     ...declaration,
     method: HttpMethod.Post,
     access: Access.ExoWake,
-    body: wireStruct({ fields: { occurrenceId: RoutineOccurrenceId, runId: RoutineOccurrenceId } }),
-    output: wireStruct({ fields: { occurrenceId: OccurrenceRecordId, status } }),
+    body: wireStruct({
+      fields: {
+        occurrenceId: RoutineOccurrenceId,
+        runId: RoutineOccurrenceId,
+        commandDigest: Schema.optionalKey(commandDigest),
+      },
+    }),
+    output: Schema.Union([pending, admitted]),
   },
 } as const satisfies Readonly<Record<string, Operation>>;

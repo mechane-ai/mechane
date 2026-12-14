@@ -66,12 +66,87 @@ with `--wake-target "@$TARGET_FILE"`. After exo saves it, remove the local copy.
 The session's **exo Work access** dialog lets an owner choose a grant duration, issue a credential directly, or revoke a
 grant. A direct issue shows the owner the credential once.
 
-The credential authorizes a wake carrying an exo Work run ID for that session. The agent runs
+### Renew the same wake grant
+
+Copy the grant ID from **exo Work access** on the original session. As the issuing owner, select that grant explicitly
+and use a new private file.
+
+```sh
+mechane --workspace "$MECHANE_WORKSPACE" session wake-authorize "$SESSION_ID" \
+  --renew-grant "$GRANT_ID" --target-file "$NEW_TARGET_FILE"
+exo work install-wake "$WORK_ID" --workspace "$EXO_WORKSPACE" --wake-target "@$NEW_TARGET_FILE"
+```
+
+Compare the displayed grant ID, session and duration before approval. The old credential stops working immediately on
+approval. Finish the exo installation and remove the local copy. If interrupted, resume with the same command and file.
+A revoked grant stays revoked. A second grant for the same session cannot recover a pending delivery.
+
+### Check delivery
+
+The credential authorizes a wake carrying an exo Work run ID for that session. In message mode, the agent runs
 `exo work run execute RUN_ID --json` from its enrolled exo agent directory. It needs its own exo session, as described
 in the [exo CLI skill](https://exo.systems/cli/SKILL.md).
 
 exo owns Work creation, scheduling, run identity, and completion. A mechane wake receipt records that the selected
-session admitted the message. Retrying the same wake occurrence returns the previous admission.
+session admitted the request. A bearer-authenticated `GET` to
+`/api/v1/workspaces/:workspace_id/sessions/:session_id/exo-work-wake` checks the live grant without sending work. It
+returns the grant ID, duration, expiry and command digest. A null digest means session message delivery. See
+[direct execution](self-hosting.md#run-exo-work-without-a-model-turn) for approved commands.
+
+### Worked wake exchange
+
+Send the wake credential as a bearer token on both requests. Here is a synthetic `GET` response for a
+[direct installation](self-hosting.md#run-exo-work-without-a-model-turn).
+
+```json
+{
+  "grant_id": "fbd4e442-89f2-4ea5-b6ef-c4f706e4b8bc",
+  "grant_days": 90,
+  "expires_at": "2027-03-14T12:00:00.000Z",
+  "command_digest": "sha256:af1dcdb196eb2388a854bb765577a4268ba9bde7b6fca433d151aecf336f89e3"
+}
+```
+
+Compare the digest with the value approved at setup. A direct `POST` to the same endpoint requires that exact digest.
+
+```json
+{
+  "occurrence_id": "c1f04907-da71-48cf-8254-57e25db04053",
+  "run_id": "6b77f88e-5e04-49ce-9792-cd735ea31b21",
+  "command_digest": "sha256:af1dcdb196eb2388a854bb765577a4268ba9bde7b6fca433d151aecf336f89e3"
+}
+```
+
+For a message grant, `GET` returns `"command_digest": null`. Omit that field in the message `POST`.
+
+```json
+{ "occurrence_id": "45e63425-80b5-4999-b343-117e50136d04", "run_id": "d0b529c2-adfa-48ca-87cb-eb0452f369fe" }
+```
+
+If the session is busy, the direct request above returns a reservation.
+
+```json
+{
+  "status": "pending",
+  "grant_id": "fbd4e442-89f2-4ea5-b6ef-c4f706e4b8bc",
+  "occurrence_id": "c1f04907-da71-48cf-8254-57e25db04053"
+}
+```
+
+Retry the identical body when the session is available. If the reply is lost, repeat that same request. Even after
+[renewing the grant](#renew-the-same-wake-grant), the new bearer credential recovers the same admission ID.
+
+```json
+{
+  "status": "admitted",
+  "grant_id": "fbd4e442-89f2-4ea5-b6ef-c4f706e4b8bc",
+  "occurrence_id": "c1f04907-da71-48cf-8254-57e25db04053",
+  "admission_id": "6621ba14-01ce-4896-9a49-3dd70f47af7c"
+}
+```
+
+A conflicting grant, run or command returns HTTP 409. Check the assignment before retrying. Look up the run in exo to
+verify completion.
 
 ### Review wake requests in a paired chat
 
@@ -96,9 +171,10 @@ When acting as the relay in a chat host:
 1. Read the exact request ID printed by `wake-authorize`. Run
    `mechane --output json session wake-review "$SESSION_ID" "$REQUEST_ID"` on the paired host and the same mechane
    origin.
-2. For a pending request, show the workspace, session, agent, request ID, grant duration, and expiration from the
-   result. In Codex hosts with an in-chat choice tool, open the native form with **Approve** and **Deny** buttons. Wait
-   for the user's explicit selection. When the host lacks a choice tool, direct the user to the Console approval link.
+2. Show the workspace, session, agent, request ID, grant duration and expiration. For renewal, show `renew_grant_id` and
+   explain that approval immediately replaces the credential. In Codex hosts with an in-chat choice tool, open the
+   native form with **Approve** and **Deny** buttons. Wait for the user's explicit selection. When the host lacks a
+   choice tool, direct the user to the Console approval link.
 3. Relay an explicit selection with `mechane session wake-decide "$SESSION_ID" "$REQUEST_ID" --decision "$DECISION"`.
    Pipe the exact `result.request.review_handle` from the review result to standard input. Use `approve` or `deny`
    according to the owner’s explicit choice. On mobile, show the session, duration and deadline in ordinary chat text. A

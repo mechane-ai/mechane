@@ -21,6 +21,7 @@ import {
   ManagedSessionState,
   ManagedSessionThread,
   ManagedThreadPage,
+  ManagedWakeCommand,
   ManagedWireObject,
 } from './protocol.ts';
 import type {
@@ -33,6 +34,7 @@ import type {
   ManagedSessionThreadReference,
   ManagedStreamInput,
   ManagedThreadPageInput,
+  ManagedWakeClaim,
   ManagedWorkerLease,
 } from './protocol.ts';
 
@@ -89,6 +91,8 @@ export function createManagedAgentRuntime(sessions: Pick<SlotNamespace, 'getByNa
   }
 
   return {
+    claimWakeCommand: (input: ManagedWakeClaim) =>
+      call({ targetId: input.sessionId, method: 'claimWakeCommand', input, output: ManagedWakeCommand }),
     loseWorkerLease: async (input: ManagedWorkerLease): Promise<void> => {
       await call({ targetId: input.sessionId, method: 'loseWorkerLease', input, output: Schema.Null });
     },

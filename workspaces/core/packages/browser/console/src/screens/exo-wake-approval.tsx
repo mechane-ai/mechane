@@ -42,9 +42,13 @@ export function ExoWakeApproval({ data, session, agentId, requestId, close }: Ap
     await data.refresh(request);
   }
 
-  function approve(grantDays: ExoWakeGrantDays): void {
+  function approve(grantDays: ExoWakeGrantDays, renewGrantId: RoutineId | undefined): void {
     command.run('approve', async () => {
       try {
+        if (renewGrantId !== undefined) {
+          return await data.routines.approveWakeRequest({ ...target, grantDays, renewGrantId });
+        }
+
         return await data.routines.approveWakeRequest({ ...target, grantDays });
       } finally {
         await Promise.allSettled([reload()]);
@@ -67,6 +71,12 @@ export function ExoWakeApproval({ data, session, agentId, requestId, close }: Ap
                   Compare this request ID with the one in the CLI. Approval lets exo wake this exact session. Manage or
                   revoke the grant from exo Work access on this session.
                 </Muted>
+                {wake.renewGrantId !== undefined && (
+                  <p>
+                    Renew grant {wake.renewGrantId}? Approval immediately invalidates its current credential and
+                    preserves pending work.
+                  </p>
+                )}
                 <Details
                   items={[
                     { label: 'Workspace', value: data.workspace.name },
@@ -92,7 +102,7 @@ export function ExoWakeApproval({ data, session, agentId, requestId, close }: Ap
                 {wake.status === 'pending' && (
                   <div>
                     <Button
-                      onClick={() => approve(wake.grantDays)}
+                      onClick={() => approve(wake.grantDays, wake.renewGrantId)}
                       variant="solid"
                       disabled={!canApprove}
                       isPending={isPending}

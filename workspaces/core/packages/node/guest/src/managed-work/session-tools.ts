@@ -49,8 +49,13 @@ export function installedSessionTools({
   const mount = { pending: Option.none<Mount>() };
   const exporter = createSessionOutputExporter({ origin, token, transport, workspace: workdir, signal });
 
-  function access({ signal: commandSignal }: Pick<Request, 'signal'>): ReturnType<typeof readCommandEnvironment> {
-    return readCommandEnvironment({ origin, sessionId, token, transport, signal: commandSignal });
+  function access({
+    signal: commandSignal,
+    wakeToolId,
+  }: Pick<Request, 'signal'> & { readonly wakeToolId: Option.Option<ModelToolCallId> }): ReturnType<
+    typeof readCommandEnvironment
+  > {
+    return readCommandEnvironment({ origin, sessionId, token, transport, signal: commandSignal, wakeToolId });
   }
 
   const tools: SessionToolFactory = (context) => {

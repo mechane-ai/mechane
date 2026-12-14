@@ -9,7 +9,7 @@ import {
 } from '@mechane/protocol';
 import type { ExoWakeGrantDays } from '@mechane/protocol';
 import { createHmac, timingSafeEqual } from 'node:crypto';
-import { insertWakeGrant, lockWakeOwnerSession } from './exo-wake-grant.ts';
+import { insertWakeGrant, lockRenewalRevision, lockWakeOwnerSession, renewWakeGrant } from './exo-wake-grant.ts';
 import type { WakeOwnerTarget } from './exo-wake-grant.ts';
 import { findReviewPair } from './review-client-pairs.ts';
 import type { ReviewPair } from './review-client-pairs.ts';
@@ -17,30 +17,41 @@ import { lockWakeApprovalLogin, verifyWakeApprovalLoginWindow } from './wake-app
 
 const PENDING_WAKE_REQUEST_MAX_ROWS = 20;
 type Target = WakeOwnerTarget & { readonly requestId: string };
-type WithGrantDays = { readonly grantDays?: ExoWakeGrantDays };
+type WithGrantDays = { readonly grantDays?: ExoWakeGrantDays; readonly renewGrantId?: string };
 type ReviewTarget = Target & { readonly tokenHash: string; readonly continuationKey: string };
 type ReviewDecision = ReviewTarget & { readonly reviewHandle: string; readonly decision: 'approve' | 'deny' };
 type Creation = Target & WithGrantDays & { readonly tokenHash: string; readonly keyId: string };
-type CreationRow = { readonly request_id: string; readonly expires_at: string; readonly grant_days: ExoWakeGrantDays };
+type CreationRow = {
+  readonly renew_grant_id: string | null;
+  readonly request_id: string;
+  readonly expires_at: string;
+  readonly grant_days: ExoWakeGrantDays;
+};
 
 type Receipt = CreationRow & {
   readonly agent_id: string;
   readonly status: (typeof ExoWakeRequestStatus)[keyof typeof ExoWakeRequestStatus];
 };
 
-type ApprovalRow = Omit<Receipt, 'agent_id'> & { readonly token_hash: string };
+type ApprovalRow = Omit<Receipt, 'agent_id'> & { readonly renew_revision: string | null; readonly token_hash: string };
 
 function unavailable() {
   return new RequestInvalid({ reason: 'The wake approval request is unavailable' });
 }
 
 function issued(row: CreationRow, agentId: string) {
-  return {
+  const receipt = {
     request_id: row.request_id,
     agent_id: agentId,
     expires_at: new Date(row.expires_at).toISOString(),
     grant_days: row.grant_days,
   };
+
+  if (row.renew_grant_id === null) {
+    return receipt;
+  }
+
+  return { ...receipt, renew_grant_id: row.renew_grant_id };
 }
 
 export function createExoWakeRequestStore(context: StoreContext) {
@@ -63,7 +74,7 @@ export function createExoWakeRequestStore(context: StoreContext) {
         const grantDays = input.grantDays ?? EXO_WAKE_SHORT_GRANT_DAYS;
 
         const prior = await transaction.client.query<CreationRow>(
-          `SELECT id AS request_id,coalesce(denied_expires_at,expires_at)::text AS expires_at,grant_days FROM mechane.exo_wake_requests
+          `SELECT id AS request_id,renew_grant_id,coalesce(denied_expires_at,expires_at)::text AS expires_at,grant_days FROM mechane.exo_wake_requests
            WHERE workspace_id=$1 AND issuer_id=$2 AND session_id=$3 AND token_hash=$4`,
           target,
         );
@@ -71,8 +82,8 @@ export function createExoWakeRequestStore(context: StoreContext) {
         const existing = prior.rows[0];
 
         if (existing !== undefined) {
-          if (existing.grant_days !== grantDays) {
-            throw new RequestConflict({ reason: 'The wake request already has a different grant duration' });
+          if (existing.grant_days !== grantDays || existing.renew_grant_id !== (input.renewGrantId ?? null)) {
+            throw new RequestConflict({ reason: 'The wake request already has a different grant or duration' });
           }
 
           return issued(existing, session.agent_id);
@@ -91,10 +102,12 @@ export function createExoWakeRequestStore(context: StoreContext) {
           });
         }
 
+        const revision = await renewalRevision(transaction, input);
+
         const created = await transaction.client.query<CreationRow>(
-          `INSERT INTO mechane.exo_wake_requests (workspace_id,issuer_id,session_id,token_hash,id,login_key_id,grant_days)
-           VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING RETURNING id AS request_id,expires_at::text,grant_days`,
-          [...target, input.requestId, input.keyId, grantDays],
+          `INSERT INTO mechane.exo_wake_requests (workspace_id,issuer_id,session_id,token_hash,id,login_key_id,grant_days,renew_grant_id,renew_revision)
+           VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9) ON CONFLICT DO NOTHING RETURNING id AS request_id,expires_at::text,grant_days,renew_grant_id`,
+          [...target, input.requestId, input.keyId, grantDays, input.renewGrantId ?? null, revision],
         );
 
         const row = created.rows[0];
@@ -109,7 +122,7 @@ export function createExoWakeRequestStore(context: StoreContext) {
       }),
     read: async (input: Target) => {
       const result = await context.client.query<Receipt>(
-        `SELECT r.id AS request_id,s.agent_id,coalesce(r.denied_expires_at,r.expires_at)::text AS expires_at,r.grant_days,
+        `SELECT r.id AS request_id,r.renew_grant_id,s.agent_id,coalesce(r.denied_expires_at,r.expires_at)::text AS expires_at,r.grant_days,
            CASE WHEN r.approved_at IS NOT NULL THEN 'approved'
              WHEN r.denied_expires_at IS NOT NULL THEN 'denied'
              WHEN r.expires_at<=clock_timestamp() OR k.revoked_at IS NOT NULL OR k.expires_at<=clock_timestamp()
@@ -141,6 +154,10 @@ export function createExoWakeRequestStore(context: StoreContext) {
 
         if (row.status !== ExoWakeRequestStatus.Pending) {
           return receipt;
+        }
+
+        if (row.renew_grant_id !== (input.renewGrantId ?? null)) {
+          throw new RequestConflict({ reason: 'Confirm the exact wake grant to renew' });
         }
 
         if (row.grant_days !== (input.grantDays ?? EXO_WAKE_SHORT_GRANT_DAYS)) {
@@ -184,9 +201,17 @@ export function createExoWakeRequestStore(context: StoreContext) {
   };
 }
 
+async function renewalRevision(context: StoreContext, input: Creation) {
+  if (input.renewGrantId === undefined) {
+    return null;
+  }
+
+  return await lockRenewalRevision(context, { ...input, grantId: input.renewGrantId });
+}
+
 async function lockRequest(context: StoreContext, input: Target): Promise<ApprovalRow> {
   const result = await context.client.query<ApprovalRow>(
-    `SELECT r.id AS request_id,r.token_hash,coalesce(r.denied_expires_at,r.expires_at)::text AS expires_at,r.grant_days,
+    `SELECT r.id AS request_id,r.renew_grant_id,r.renew_revision,r.token_hash,coalesce(r.denied_expires_at,r.expires_at)::text AS expires_at,r.grant_days,
        CASE WHEN r.approved_at IS NOT NULL THEN 'approved'
          WHEN r.denied_expires_at IS NOT NULL THEN 'denied'
          WHEN r.expires_at<=clock_timestamp() OR k.revoked_at IS NOT NULL OR k.expires_at<=clock_timestamp()
@@ -238,6 +263,10 @@ async function lockReview(context: StoreContext, input: ReviewTarget) {
     row.token_hash,
   ];
 
+  if (row.renew_grant_id !== null) {
+    binding.push(row.renew_grant_id, row.renew_revision ?? '');
+  }
+
   const handle = createHmac('sha256', input.continuationKey).update(JSON.stringify(binding)).digest('hex');
 
   return { pair, row, receipt, handle, target };
@@ -264,12 +293,13 @@ async function approveRequest({ context, input, row, pair }: ApprovalInput) {
     return ExoWakeRequestStatus.Expired;
   }
 
-  await insertWakeGrant(context, {
-    ...input,
-    grantId: input.requestId,
-    tokenHash: row.token_hash,
-    grantDays: row.grant_days,
-  });
+  const grant = { ...input, tokenHash: row.token_hash, grantDays: row.grant_days };
+
+  if (row.renew_grant_id === null) {
+    await insertWakeGrant(context, { ...grant, grantId: input.requestId });
+  } else {
+    await renewWakeGrant(context, { ...grant, grantId: row.renew_grant_id, revision: row.renew_revision });
+  }
 
   const audit = { ...input, context, targetId: input.requestId };
 

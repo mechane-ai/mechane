@@ -1,7 +1,7 @@
 ---
 name: 125-channel-delivery
 description: "Route authenticated events to their session and address external publications through explicit tools."
-governs: ["packages/worker/runtime/**", "packages/worker/server/**"]
+governs: ["packages/worker/runtime/**", "packages/worker/server/**", "packages/worker/managed-store/src/store/managed/exo-wake*.ts"]
 ---
 
 # Channel delivery
@@ -47,3 +47,11 @@ browser source through a new helper. Review the send callsites for implicit dest
 ## The platform integration owns event verification, formatting, attachment handling, and delivery receipts.
 
 Derived from this contract’s Rules and Local adaptations.
+
+## Only the issuing owner can rotate the approved wake grant, and renewal preserves its session, occurrence, run and admission identity.
+
+Derived from the exo Work renewal scenarios in `packages/node/smoke/src/auth/verify-exo-wake.ts`.
+
+## Admission and replay check current authority and reject an unrelated grant, a changed command or a revoked credential.
+
+Derived from the exo Work wake store and the session admission boundary.

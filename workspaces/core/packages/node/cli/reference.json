@@ -1,7 +1,7 @@
 {
   "schema_version": 4,
   "program": "mechane",
-  "release": "0.33.139",
+  "release": "0.33.140",
   "flags": [
     {
       "name": "origin",
@@ -185,6 +185,12 @@
           "name": "grant-days",
           "kind": "text",
           "summary": "wake grant duration in days, 90 (default) or 1095",
+          "required": false
+        },
+        {
+          "name": "renew-grant",
+          "kind": "text",
+          "summary": "rotate this grant ID after approval, preserving pending work and invalidating the old credential",
           "required": false
         },
         {
