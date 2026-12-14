@@ -4,14 +4,6 @@ export const TOOL_OVERRIDES = 'configs';
 export const ENABLED_FIELD = 'enabled';
 const SERVER_NAME_MAX_CHARACTERS = 255;
 
-const Policy = Schema.Struct({ type: Schema.Literals(['always_allow', 'always_ask', 'auto']) });
-export type ManagedPermission = typeof Policy.Type.type;
-
-const Setting = Schema.Struct({
-  enabled: Schema.optional(Schema.NullOr(Schema.Boolean)),
-  permission_policy: Schema.optional(Schema.NullOr(Policy)),
-});
-
 const ObjectFields = Schema.Record(Schema.String, Schema.Unknown);
 const OptionalSettings = Schema.optional(Schema.NullOr(ObjectFields));
 const Overrides = Schema.optional(Schema.Array(ObjectFields));
@@ -37,17 +29,3 @@ export const Toolsets = Schema.Array(
     }),
   ]),
 );
-
-export type ManagedToolSetting = {
-  readonly [ENABLED_FIELD]: NonNullable<typeof Setting.Type.enabled>;
-  readonly permission_policy: typeof Policy.Type;
-};
-
-export function resolveSetting(value: unknown, base: ManagedToolSetting): ManagedToolSetting {
-  const setting = Schema.decodeUnknownSync(Setting)(value ?? {});
-
-  return {
-    enabled: setting.enabled ?? base.enabled,
-    permission_policy: setting.permission_policy ?? base.permission_policy,
-  };
-}

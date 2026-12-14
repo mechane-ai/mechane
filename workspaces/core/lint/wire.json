@@ -329,6 +329,7 @@
     "POST /api/v1/workspaces/:workspace_id/sessions/:session_id/exo-work-wake output[status=admitted].occurrence_id",
     "POST /api/v1/workspaces/:workspace_id/sessions/:session_id/exo-work-wake output[status=admitted].grant_id",
     "POST /api/v1/workspaces/:workspace_id/sessions/:session_id/exo-work-wake output[status=admitted].admission_id",
+    "POST /api/v1/workspaces/:workspace_id/sessions/:session_id/exo-work-wake output[status=admitted].event_id",
     "POST /api/v1/workspaces/:workspace_id/sessions/:session_id/review-client/pair output.pair_id",
     "POST /api/v1/workspaces/:workspace_id/sessions/:session_id/review-client/pair output.agent_id",
     "POST /api/v1/workspaces/:workspace_id/sessions/:session_id/review-client/pair output.user_code",

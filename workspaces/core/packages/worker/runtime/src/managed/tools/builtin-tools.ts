@@ -1,6 +1,6 @@
+import { WORKER_TOOLS } from '@mechane/sandbox-wire';
 import workerInputs from './worker-inputs.generated.json' with { type: 'json' };
 
-export const WORKER_TOOLS = ['bash', 'edit', 'glob', 'grep', 'read', 'write'] as const;
 type WorkerTool = (typeof WORKER_TOOLS)[number];
 type Builtin = WorkerTool | 'web_fetch' | 'web_search';
 

@@ -442,6 +442,7 @@ export async function verifyExoWake({ stack, owner, member, workspaceId, session
     const [wake] = wakes;
 
     assert.equal(wakes.length, 1);
+    assert.equal(admitted.eventId, wake?.id);
     assert.ok(
       wake?.type === 'user.message' &&
         wake.content.some(

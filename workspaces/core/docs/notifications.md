@@ -134,16 +134,21 @@ If the session is busy, the direct request above returns a reservation.
 ```
 
 Retry the identical body when the session is available. If the reply is lost, repeat that same request. Even after
-[renewing the grant](#renew-the-same-wake-grant), the new bearer credential recovers the same admission ID.
+[renewing the grant](#renew-the-same-wake-grant), the new bearer credential recovers the same admission and event IDs.
 
 ```json
 {
   "status": "admitted",
   "grant_id": "fbd4e442-89f2-4ea5-b6ef-c4f706e4b8bc",
   "occurrence_id": "c1f04907-da71-48cf-8254-57e25db04053",
-  "admission_id": "6621ba14-01ce-4896-9a49-3dd70f47af7c"
+  "admission_id": "6621ba14-01ce-4896-9a49-3dd70f47af7c",
+  "event_id": "sevt_582a28fed98246af920c6f70227687d9"
 }
 ```
+
+With session access, find `event_id` in the session event list. For a direct wake, it identifies the `agent.tool_use`
+event. Its `user.tool_result` references the same ID in `tool_use_id`. For a message wake, it identifies the
+`user.message` event.
 
 A conflicting grant, run or command returns HTTP 409. Check the assignment before retrying. Look up the run in exo to
 verify completion.

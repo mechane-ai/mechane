@@ -53,9 +53,15 @@ const grants = Schema.Array(grant);
 const WakeStatus = { Pending: 'pending', Admitted: 'admitted' } as const;
 const wakeReceipt = { occurrenceId: OccurrenceRecordId, grantId: RoutineRecordId } as const;
 const AdmissionId = RecordId.pipe(Schema.brand('WakeAdmissionId'));
+const WakeEventId = Schema.NonEmptyString.pipe(Schema.brand('WakeEventId'));
 const pending = wireStruct({ fields: { ...wakeReceipt, status: Schema.Literal(WakeStatus.Pending) } });
 const admitted = wireStruct({
-  fields: { ...wakeReceipt, status: Schema.Literal(WakeStatus.Admitted), admissionId: AdmissionId },
+  fields: {
+    ...wakeReceipt,
+    status: Schema.Literal(WakeStatus.Admitted),
+    admissionId: AdmissionId,
+    eventId: Schema.optionalKey(WakeEventId),
+  },
 });
 
 const requestParams = wireStruct({

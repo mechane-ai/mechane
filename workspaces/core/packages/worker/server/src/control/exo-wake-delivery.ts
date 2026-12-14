@@ -16,7 +16,6 @@ function renderWakeMessage(runId: string) {
   const text = [
     `exo Work run ${runId}`,
     '',
-    'If your enrolled CLI lacks exo work run execute, follow the exo CLI skill to update your configured official installation and keep the existing agent identity.',
     `In the enrolled exo agent directory, run exo work run execute ${runId} --json.`,
     'Follow the exo CLI skill to recover from an interruption. Stop if authentication or work access is refused.',
   ].join('\n');

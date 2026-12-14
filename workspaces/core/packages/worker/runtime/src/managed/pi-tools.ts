@@ -1,12 +1,13 @@
 import type { Context } from '@earendil-works/chord/context';
 import { defineExtension, defineTool } from '@earendil-works/pi-durable';
 import type { Extension, ToolExecutionResult, ToolRegistration } from '@earendil-works/pi-durable';
+import { WORKER_TOOLS } from '@mechane/sandbox-wire';
+import type { ManagedToolSetting } from '@mechane/sandbox-wire';
 import { Schema } from 'effect';
 import type { ManagedMcpTool } from './mcp/types.ts';
 import { ManagedWireObject } from './protocol.ts';
-import { WORKER_TOOLS, workerInput } from './tools/builtin-tools.ts';
+import { workerInput } from './tools/builtin-tools.ts';
 import { checkManagedToolNames, resolveManagedToolsets } from './tools/resolve-toolsets.ts';
-import type { ManagedPermission } from './tools/tool-settings.ts';
 import type { ManagedWebSettings } from './tools/web-settings.ts';
 
 export type ManagedToolCall = {
@@ -15,7 +16,7 @@ export type ManagedToolCall = {
   readonly name: string;
   readonly kind: 'worker' | 'mcp' | 'custom';
   readonly input: Readonly<Record<string, unknown>>;
-  readonly policy: ManagedPermission | null;
+  readonly policy: ManagedToolSetting['permission_policy']['type'] | null;
   readonly mcpServerName?: string;
 };
 

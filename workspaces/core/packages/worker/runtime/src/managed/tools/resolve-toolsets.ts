@@ -1,7 +1,13 @@
+import {
+  DEFAULT_WORKER_SETTING,
+  ManagedToolConfig,
+  resolveManagedToolSetting,
+  WORKER_TOOLS,
+} from '@mechane/sandbox-wire';
+import type { ManagedToolSetting } from '@mechane/sandbox-wire';
 import { Schema } from 'effect';
-import { builtinName, WORKER_TOOLS } from './builtin-tools.ts';
-import { ENABLED_FIELD, resolveSetting, TOOL_OVERRIDES, Toolsets } from './tool-settings.ts';
-import type { ManagedToolSetting } from './tool-settings.ts';
+import { builtinName } from './builtin-tools.ts';
+import { ENABLED_FIELD, TOOL_OVERRIDES, Toolsets } from './tool-settings.ts';
 import { resolveManagedWebOverride } from './web-configuration.ts';
 import type { ManagedWebOverride } from './web-configuration.ts';
 import { WEB_TOOLS_DISABLED } from './web-settings.ts';
@@ -34,7 +40,6 @@ type McpSet = {
 };
 
 type Resolved = Custom | WorkerSet | McpSet;
-const DEFAULT_WORKER = { [ENABLED_FIELD]: true, permission_policy: { type: 'always_allow' } } as const;
 const DEFAULT_MCP = { [ENABLED_FIELD]: true, permission_policy: { type: 'always_ask' } } as const;
 const TOOLSET_MAX_ITEMS = 256;
 const MCP_TOOL_NAME_MAX_CHARACTERS = 128;
@@ -69,6 +74,10 @@ function unique(names: Iterable<string>): void {
   }
 }
 
+function resolveSetting(value: unknown, base: ManagedToolSetting) {
+  return resolveManagedToolSetting(Schema.decodeUnknownSync(ManagedToolConfig)(value ?? {}), base);
+}
+
 function builtinOverride(value: WireObject, defaults: ManagedToolSetting, web: ManagedWebSettings): ManagedBuiltin {
   const name = builtinName(value['name']);
 
@@ -98,7 +107,7 @@ function resolveDeclaration(declaration: Toolset, web: ManagedWebSettings): Reso
     case 'custom':
       return { ...declaration, input_schema: Schema.decodeUnknownSync(CustomInput)(declaration.input_schema) };
     case 'agent_toolset_20260401': {
-      const defaults = resolveSetting(declaration.default_config, DEFAULT_WORKER);
+      const defaults = resolveSetting(declaration.default_config, DEFAULT_WORKER_SETTING);
       const overrides = (declaration.configs ?? []).map((value) => builtinOverride(value, defaults, web));
 
       unique(overrides.map((value) => value.name));

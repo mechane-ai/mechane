@@ -1,6 +1,7 @@
 import type { Tx } from '@earendil-works/pi-durable';
 import { failManagedRequest } from '@mechane/model-gateway';
 import { HttpStatusCode } from '@mechane/records';
+import { exoWakeEventKey } from './event-log/exo-wake.ts';
 import type { ManagedInputEvent } from './event-log/inputs.ts';
 import { sessionEvents } from './event-log/payload-storage.ts';
 import { appendManagedEvent, managedStableEventId } from './event-log/write.ts';
@@ -89,7 +90,7 @@ export async function prepareScheduledAdmission(
 
 function scheduledKey({ routine, exoWake }: ScheduledScope) {
   if (exoWake !== undefined) {
-    return JSON.stringify(['exo-work-wake', exoWake.occurrenceId]);
+    return exoWakeEventKey(exoWake.occurrenceId);
   }
 
   if (routine !== undefined) {

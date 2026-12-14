@@ -22,6 +22,18 @@ Anthropic documents differences between its own hosted and self-hosted products.
 self-hosted product, including scheduled deployments and beta file uploads, have implementations in mechane. Use the
 mechane operation matrix and the installation's capabilities to choose how to migrate.
 
+## Application-owned work
+
+A client using Claude Managed Agents can use the supported SDK operations without configuring exo. The
+[exo wake exchange](notifications.md#worked-wake-exchange) is an optional mechane extension under
+`/api/v1/workspaces/…`. It requires a separate session grant. A wake either delivers a message to that session or
+invokes an [approved command](self-hosting.md#run-exo-work-without-a-model-turn) with no model turn. exo keeps the
+schedule, retries and source result. Use one scheduler for a given job.
+
+When switching providers, keep application-owned schedules and completion checks in the application. An integration that
+depends on direct execution needs a replacement runner on a host without this extension. Changing the SDK base URL alone
+cannot move a grant, an installed command or its secrets.
+
 ## External worker key lifetime
 
 An administrator can request a lifetime of 1 to 1095 whole days when issuing an environment key with

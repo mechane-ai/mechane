@@ -1,4 +1,5 @@
 import { catalog, EXO_WAKE_SHORT_GRANT_DAYS, KeyUnrecognized, TokenPrefix } from '@mechane/protocol';
+import { exoWakeEventId } from '../../managed/event-log/exo-wake.ts';
 import { createAuthToken, hashAuthToken } from '../auth/secrets.ts';
 import { requireAuthenticated, validatedOperation } from '../validated-operation.ts';
 import type { ConfigurationOperationsInput } from './types.ts';
@@ -112,7 +113,7 @@ export function createExoWakeOperations({ store, deliverExoWake }: Configuration
 
         const admissionId = delivery.admissionId ?? (await wakes.acknowledge(target));
 
-        return { ...receipt, admission_id: admissionId, status: 'admitted' };
+        return { ...receipt, admission_id: admissionId, event_id: await exoWakeEventId(input), status: 'admitted' };
       },
     }),
   };

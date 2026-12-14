@@ -14,6 +14,13 @@ import {
 } from '../src/store/managed/installed-command-access.ts';
 import { digestWorkToken } from '../src/store/managed/work-records.ts';
 
+const APPROVED_BASH = { name: 'bash', enabled: true } as const;
+const DEDICATED_TOOLSET = {
+  type: 'agent_toolset_20260401',
+  default_config: { enabled: false },
+  configs: [APPROVED_BASH],
+} as const;
+const ACTIVE_POLICY = { isSuspended: false, hasSandboxes: true, machines: 1, dailyAllowanceMicros: 0 } as const;
 const WAKE_GRANT_ID = '66666666-6666-4666-8666-666666666666';
 const WAKE_OCCURRENCE_ID = '77777777-7777-4777-8777-777777777777';
 const WAKE_RUN_ID = '88888888-8888-4888-8888-888888888888';
@@ -61,7 +68,9 @@ type SessionState = {
 type AuditEntry = { readonly action: string; readonly principal: string; readonly target: string };
 type WorkAllocation = { readonly workspace: string; readonly session: string };
 
+type Readiness = { readonly tools?: unknown; readonly policy?: unknown };
 type FakeDatabaseHandle = {
+  readonly setReadiness: (change: Readiness) => void;
   readonly context: StoreContext;
   readonly hasMembership: (input: { readonly workspace: string; readonly principal: string }) => boolean;
   readonly readAudits: () => ReadonlyArray<AuditEntry>;
@@ -107,6 +116,7 @@ async function createSeededDatabase(testContext: TestContext): Promise<FakeDatab
     Redacted.make(SECRET_VALUE),
   );
 
+  let readiness: Readiness = {};
   const workspaces = new Set([WORKSPACE_ID]);
   const memberships = new Map<string, 'owner' | 'member'>([
     [compositeKey([WORKSPACE_ID, OWNER_MEMBER_PRINCIPAL_ID]), 'owner'],
@@ -295,24 +305,21 @@ async function createSeededDatabase(testContext: TestContext): Promise<FakeDatab
       ];
     }
 
-    if (normalized.startsWith('SELECT 1 FROM mechane.managed_sessions s')) {
+    if (normalized.startsWith('SELECT policy,daily_cap_micros FROM mechane.workspaces')) {
+      assert.equal(queryParam(values, 0), WORKSPACE_ID);
+      return [{ policy: readiness.policy ?? ACTIVE_POLICY, daily_cap_micros: 0 }];
+    }
+
+    if (normalized.startsWith('SELECT s.agent_id,s.creator_id,s.configuration')) {
       const workspace = queryParam(values, 0);
       const sessionId = queryParam(values, 1);
-      const agentId = queryParam(values, 2);
-      const creator = queryParam(values, 3);
       const record = sessions.get(sessionId);
 
-      if (
-        record === undefined ||
-        !record.isInstalled ||
-        record.workspace !== workspace ||
-        record.agent !== agentId ||
-        record.creator !== creator
-      ) {
+      if (record === undefined || !record.isInstalled || record.workspace !== workspace) {
         return [];
       }
 
-      return [{ '?column?': 1 }];
+      return [{ agent_id: record.agent, creator_id: record.creator, tools: readiness.tools ?? [DEDICATED_TOOLSET] }];
     }
 
     if (normalized.startsWith('UPDATE mechane.exo_wake_grants g SET revoked_at=')) {
@@ -356,10 +363,7 @@ async function createSeededDatabase(testContext: TestContext): Promise<FakeDatab
       return expected.every((value, index) => values[index] === value) ? [{ id: WAKE_OCCURRENCE_ID }] : [];
     }
 
-    if (
-      normalized.startsWith('SELECT g.access FROM mechane.managed_sessions s') ||
-      normalized.startsWith('SELECT c.access FROM mechane.managed_sessions s')
-    ) {
+    if (normalized.startsWith('SELECT g.access FROM mechane.managed_sessions s')) {
       const workspace = queryParam(values, 0);
       const session = queryParam(values, 1);
       const record = sessions.get(session);
@@ -398,6 +402,9 @@ async function createSeededDatabase(testContext: TestContext): Promise<FakeDatab
 
   return {
     context,
+    setReadiness: (change) => {
+      readiness = change;
+    },
     hasMembership: ({ workspace, principal }) => memberships.has(compositeKey([workspace, principal])),
     readAudits: () => [...audits],
     readStoredGrant: () => {
@@ -472,6 +479,51 @@ void test(
     assert.equal(Redacted.value(secret), SECRET_VALUE);
   },
 );
+
+void test('direct grant installation and inspection enforce the same tool and workspace policy', async (testContext) => {
+  const { context, setReadiness } = await createSeededDatabase(testContext);
+  const commandAccess = createInstalledCommandAccess(context, TEST_KEYRING);
+  const target = {
+    scope: { workspaceId: WORKSPACE_ID, principalId: OIDC_ADMIN_PRINCIPAL_ID, isAdmin: true },
+    agentId: AGENT_ID,
+    granteePrincipalId: OIDC_ADMIN_PRINCIPAL_ID,
+  };
+  const command = { sessionId: ManagedSessionId.make(SESSION_ID), script: 'true', secrets: {} };
+  const access = { variables: {}, secrets: {}, restrictedCommand: { ...command, exoWakeGrantId: WAKE_GRANT_ID } };
+  const wake = { workspaceId: WORKSPACE_ID, sessionId: SESSION_ID, grantId: WAKE_GRANT_ID };
+  const disabled = { ...APPROVED_BASH, enabled: false };
+  const ask = { ...APPROVED_BASH, permission_policy: { type: 'always_ask' } };
+  const other = { name: 'read', enabled: true };
+  const extra = { type: 'custom', name: 'extra' };
+  const blocked: ReadonlyArray<Readiness> = [
+    { tools: [] },
+    { tools: [DEDICATED_TOOLSET, extra] },
+    { tools: [{ ...DEDICATED_TOOLSET, default_config: { enabled: true } }] },
+    ...[[disabled], [ask], [APPROVED_BASH, other], [APPROVED_BASH, disabled]].map((configs) => ({
+      tools: [{ ...DEDICATED_TOOLSET, configs }],
+    })),
+    { policy: { ...ACTIVE_POLICY, isSuspended: true } },
+    { policy: { ...ACTIVE_POLICY, hasSandboxes: false } },
+    { policy: { ...ACTIVE_POLICY, machines: 0 } },
+  ];
+
+  setReadiness({ tools: [] });
+  await commandAccess.set({ ...target, access: { ...access, restrictedCommand: command } });
+
+  for (const change of blocked) {
+    setReadiness(change);
+    await assert.rejects(commandAccess.set({ ...target, access }), RequestInvalid);
+  }
+
+  setReadiness({});
+  await commandAccess.set({ ...target, access });
+  assert.equal(await readWakeCommandDigest(context, wake), computeExecutionAccessDigest(access));
+
+  for (const change of blocked) {
+    setReadiness(change);
+    await assert.rejects(readWakeCommandDigest(context, wake), KeyUnrecognized);
+  }
+});
 
 void test(
   'restricted command credentials require opt-in and a live grant for the exact installed session',

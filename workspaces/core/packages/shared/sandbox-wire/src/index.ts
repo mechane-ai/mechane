@@ -230,6 +230,14 @@ export {
   matchInstalledCommandEnvironment,
 } from './installed-command-environment.ts';
 
+export {
+  DEFAULT_WORKER_SETTING,
+  hasDedicatedBash,
+  ManagedToolConfig,
+  resolveManagedToolSetting,
+  WORKER_TOOLS,
+  type ManagedToolSetting,
+} from './managed-worker-tools.ts';
 export { InstalledActionOrigin } from './installed-action-origin.ts';
 export { InstalledDrainReport, SANDBOX_INSTALLED_DRAIN_PATH } from './installed-drain.ts';
 export {

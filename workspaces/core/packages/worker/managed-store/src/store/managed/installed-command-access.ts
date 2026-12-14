@@ -1,4 +1,5 @@
 import {
+  createWorkspaceRecords,
   executionCredentialReferences,
   lockWorkspace,
   lockWorkspaceAuthority,
@@ -10,6 +11,7 @@ import {
 import type { CredentialKeyring, ManagedScope, StoreContext } from '@mechane/authority-store';
 import { ExecutionAccess, KeyUnrecognized, RequestInvalid, RestrictedCommand } from '@mechane/protocol';
 import { HttpStatusCode, RoutineOccurrenceId } from '@mechane/records';
+import { hasDedicatedBash } from '@mechane/sandbox-wire';
 import { Order, Record, Schema } from 'effect';
 import type { Redacted } from 'effect';
 import { createHash } from 'node:crypto';
@@ -176,29 +178,54 @@ function encodeStoredAccess({ variables, secrets, restrictedCommand }: Execution
   return JSON.stringify({ variables, restrictedCommand });
 }
 
-type RestrictedTarget = Target & { readonly sessionId: string };
+type SessionTarget = { readonly workspaceId: string; readonly sessionId: string };
+type SessionRow = { readonly agent_id: string; readonly creator_id: string; readonly tools: unknown };
 
-async function requireRestrictedSession(context: StoreContext, target: RestrictedTarget): Promise<void> {
-  const { scope, agentId, granteePrincipalId, sessionId } = target;
-  const session = await context.client.query(
-    `SELECT 1 FROM mechane.managed_sessions s
+async function readRestrictedSession(context: StoreContext, target: SessionTarget) {
+  const session = await context.client.query<SessionRow>(
+    `SELECT s.agent_id,s.creator_id,s.configuration #> '{agent,tools}' AS tools
+     FROM mechane.managed_sessions s
      JOIN mechane.managed_agents a ON (a.workspace_id,a.id,a.runtime_id)=(s.workspace_id,s.agent_id,s.runtime_mech_id)
      JOIN mechane.managed_environments e ON (e.workspace_id,e.id)=(s.workspace_id,s.environment_id)
-     WHERE s.workspace_id=$1 AND s.id=$2 AND s.agent_id=$3 AND s.creator_id=$4
-       AND s.child_runtime_mech_ids='{}'::jsonb AND e.is_installed
+     WHERE s.workspace_id=$1 AND s.id=$2 AND s.child_runtime_mech_ids='{}'::jsonb AND e.is_installed
        AND s.archived_at IS NULL AND s.status<>'terminated' AND a.archived_at IS NULL
-     FOR SHARE OF s,e`,
-    [scope.workspaceId, sessionId, agentId, granteePrincipalId],
+     FOR SHARE OF s,a,e`,
+    [target.workspaceId, target.sessionId],
   );
 
-  if (session.rows.length === 0) {
+  return session.rows[0];
+}
+
+async function allowsDirectWake(context: StoreContext, workspaceId: string, session: SessionRow) {
+  const policy = await createWorkspaceRecords(context).getRuntimePolicy({ workspaceId });
+
+  return (
+    policy !== null &&
+    !policy.isSuspended &&
+    policy.hasSandboxes &&
+    policy.machines > 0 &&
+    hasDedicatedBash(session.tools)
+  );
+}
+
+async function requireRestrictedSession(context: StoreContext, target: Target, command: RestrictedCommand) {
+  const { workspaceId } = target.scope;
+  const session = await readRestrictedSession(context, { workspaceId, sessionId: command.sessionId });
+
+  if (session?.agent_id !== target.agentId || session.creator_id !== target.granteePrincipalId) {
     throw new RequestInvalid({
       reason: 'A restricted command must target an active installed session of this agent and grantee',
     });
   }
+
+  if (command.exoWakeGrantId !== undefined && !(await allowsDirectWake(context, workspaceId, session))) {
+    throw new RequestInvalid({
+      reason: 'Direct wakes require sandbox capacity and a dedicated session with only pre-approved Bash',
+    });
+  }
 }
 
-type WakeTarget = { readonly workspaceId: string; readonly sessionId: string; readonly grantId: string };
+type WakeTarget = SessionTarget & { readonly grantId: string };
 
 async function pinWakeCommand(context: StoreContext, target: Target, access: ExecutionAccess): Promise<void> {
   const { scope, agentId, granteePrincipalId } = target;
@@ -252,15 +279,15 @@ export async function readWakeCommandDigest(context: StoreContext, target: WakeT
     return null;
   }
 
+  const session = await readRestrictedSession(context, target);
+
+  if (session === undefined || !(await allowsDirectWake(context, workspaceId, session))) {
+    throw new KeyUnrecognized({});
+  }
+
   const command = await context.client.query<GrantRow>(
-    `SELECT c.access FROM mechane.managed_sessions s
-     JOIN mechane.managed_agents a ON (a.workspace_id,a.id,a.runtime_id)=(s.workspace_id,s.agent_id,s.runtime_mech_id)
-     JOIN mechane.managed_command_grants c ON (c.workspace_id,c.agent_id,c.principal_id)=(s.workspace_id,s.agent_id,s.creator_id)
-     JOIN mechane.managed_environments e ON (e.workspace_id,e.id)=(s.workspace_id,s.environment_id)
-     WHERE s.workspace_id=$1 AND s.id=$2 AND s.child_runtime_mech_ids='{}'::jsonb AND e.is_installed
-       AND s.archived_at IS NULL AND s.status<>'terminated' AND a.archived_at IS NULL
-     FOR SHARE OF s,a,c,e`,
-    [workspaceId, sessionId],
+    'SELECT access FROM mechane.managed_command_grants WHERE workspace_id=$1 AND agent_id=$2 AND principal_id=$3 FOR SHARE',
+    [workspaceId, session.agent_id, session.creator_id],
   );
   const row = command.rows[0];
   const access = row === undefined ? null : readAccess(row.access);
@@ -398,7 +425,7 @@ export function createInstalledCommandAccess(context: StoreContext, keyring: Cre
           const { restrictedCommand } = access;
 
           if (restrictedCommand !== undefined) {
-            await requireRestrictedSession(transaction, { ...input, sessionId: restrictedCommand.sessionId });
+            await requireRestrictedSession(transaction, input, restrictedCommand);
             await pinWakeCommand(transaction, input, access);
           }
 

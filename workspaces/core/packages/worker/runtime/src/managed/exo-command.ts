@@ -1,7 +1,7 @@
 import type { Tx } from '@earendil-works/pi-durable';
 import { failManagedRequest } from '@mechane/model-gateway';
 import { HttpStatusCode } from '@mechane/records';
-import { INSTALLED_WAKE_COMMAND } from '@mechane/sandbox-wire';
+import { hasDedicatedBash, INSTALLED_WAKE_COMMAND } from '@mechane/sandbox-wire';
 import type { ManagedInputEvent } from './event-log/inputs.ts';
 import { appendManagedEvent, readManagedEvent } from './event-log/write.ts';
 import { finishManagedInterrupt } from './input-turns.ts';
@@ -9,29 +9,16 @@ import type { AdmissionSession } from './input-turns.ts';
 import { transition } from './lifecycle.ts';
 import type { ManagedWakeClaim, ManagedWakeCommand } from './protocol.ts';
 import { ActiveNativeSessions, CallReceipts, sessionState } from './scheduler.ts';
-import { WORKER_TOOLS } from './tools/builtin-tools.ts';
-import { resolveManagedToolsets } from './tools/resolve-toolsets.ts';
 import { finishManagedTurn } from './turn-settlement.ts';
 import { assertWorkerCallExposure } from './worker-exposure.ts';
 
 function requireDedicatedBash(state: AdmissionSession): void {
-  const declarations = resolveManagedToolsets(JSON.parse(state.tools));
-  const [tools] = declarations;
-
-  if (declarations.length === 1 && tools?.type === 'agent_toolset_20260401') {
-    const enabled = WORKER_TOOLS.filter((name) => {
-      const setting = tools.configs.find((entry) => entry.name === name) ?? tools.default_config;
-
-      return setting.enabled;
-    });
-    const bash = tools.configs.find((entry) => entry.name === 'bash') ?? tools.default_config;
-
-    if (enabled.length === 1 && bash.enabled && bash.permission_policy.type === 'always_allow') {
-      return;
-    }
+  if (!hasDedicatedBash(JSON.parse(state.tools))) {
+    failManagedRequest(
+      HttpStatusCode.Forbidden,
+      'Direct wakes require a dedicated session with only pre-approved Bash',
+    );
   }
-
-  failManagedRequest(HttpStatusCode.Forbidden, 'Direct wakes require a dedicated session with only pre-approved Bash');
 }
 
 type WakeAdmission = {

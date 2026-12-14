@@ -6,6 +6,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { resolveRuntimeEnvironment } from '../src/config.ts';
 import { acceptInputs, preflightManagedEvents } from '../src/managed/admission.ts';
+import { exoWakeEventId } from '../src/managed/event-log/exo-wake.ts';
 import { claimWakeCommand } from '../src/managed/exo-command.ts';
 import { transition } from '../src/managed/lifecycle.ts';
 import { clearLostWorkerCall } from '../src/managed/local-worker-loss.ts';
@@ -526,6 +527,7 @@ await test('direct wake survives restart, releases only once to the exposed work
   assert.ok(event);
   assert.equal(event.type, 'agent.tool_use');
   assert.deepEqual(event['input'], { command: 'mechane-exo' });
+  assert.equal(event.id, await exoWakeEventId({ sessionId, occurrenceId: command.occurrenceId }));
   assert.ok(!JSON.stringify(admitted).includes(command.runId));
 
   const cold = createSession(storage);
