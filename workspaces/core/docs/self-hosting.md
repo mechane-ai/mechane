@@ -236,11 +236,15 @@ committed.
 
 ### Run exo Work without a model turn
 
-Use a dedicated installed session with one agent. Disable the default toolset and enable only Bash with
-`permission_policy.type` set to `always_allow`. Install a guest and Worker that both support direct execution.
-[Authorize a new wake](notifications.md#authorize-exo-work) for the session. Before sending its first occurrence, read
-the grant ID with an authenticated GET to `/api/v1/workspaces/WORKSPACE_ID/sessions/SESSION_ID/exo-work-wake`. Keep the
-bearer credential private.
+Give each independent command its own agent and installed session. A workspace stores one command grant per agent and
+session creator. Setting another grant for that pair replaces the command and can revoke its previous wake, even across
+sessions. Inspect existing access before installing. Check that the workspace allows sandboxes and has a positive
+machine limit.
+
+Disable the default toolset and enable only Bash with `permission_policy.type` set to `always_allow`. Install a guest
+and Worker that both support direct execution. [Authorize a new wake](notifications.md#authorize-exo-work) for the
+session. Before sending its first occurrence, read the grant ID with an authenticated GET to
+`/api/v1/workspaces/WORKSPACE_ID/sessions/SESSION_ID/exo-work-wake`. Keep the bearer credential private.
 
 Add `"exo_wake_grant_id": "GRANT_UUID"` inside the `restricted_command` object above. Run `execution-access set` as the
 session creator with workspace owner access. The grant must be live and unused. Repeat the GET and verify the returned
@@ -259,6 +263,26 @@ another run.
 Renewing the same wake grant or rotating the values behind its secret references preserves the pin. A changed script,
 session, variable or reference requires a fresh wake grant and a new installation approval. Removing execution access
 blocks direct wakes under the old grant. They cannot switch to model delivery.
+
+The command digest identifies a credential reference. It cannot establish which account a replacement value opens. For
+account-bound imports, check the account inside the approved program before writing. If the provider cannot identify the
+account, bind a credential version to owner approval and reject unexpected replacements. Review all commands sharing a
+reference before rotating it.
+
+#### Qualify a direct wake
+
+Check the deployed Worker and guest against the intended release. Test with a disposable agent, a fresh grant, a
+synthetic credential and a script that checks one expected UUID in `$1` and exits with a status.
+
+1. Inspect the pinned digest and send the [worked exchange](notifications.md#worked-wake-exchange) with a fresh
+   occurrence.
+2. Match the admitted event to one Bash request and its status-only result. Check that no model turn ran.
+3. Replay the same body. Verify the original event ID and a single execution. Reject a changed run under that
+   occurrence.
+4. Revoke the disposable grant and verify that a fresh request fails. Confirm that independent commands still work.
+
+A successful test verifies dispatch. Verify the application’s own final receipt separately before scheduling production
+work.
 
 ## MCP and agent identity
 

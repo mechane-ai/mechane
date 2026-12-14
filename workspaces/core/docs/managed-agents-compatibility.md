@@ -22,6 +22,22 @@ Anthropic documents differences between its own hosted and self-hosted products.
 self-hosted product, including scheduled deployments and beta file uploads, have implementations in mechane. Use the
 mechane operation matrix and the installation's capabilities to choose how to migrate.
 
+## MCP credentials and retained results
+
+A consumer assistant connector does not transfer to a Managed Agents installation. The vault accepts `static_bearer` for
+an allowed server URL. Creating or validating an `mcp_oauth` credential is unsupported. An
+[agent identity](self-hosting.md#mcp-and-agent-identity) authenticates the agent to a configured audience. It cannot
+supply a user's OAuth consent, refresh or revocation flow. Use a supported client if a provider requires OAuth.
+
+An approved MCP result can enter the next model request. Session history retains `agent.mcp_tool_result` events after
+credential revocation. Archiving a session preserves that history. Credential redaction and response size limits still
+allow private tool content through. If the provider limits reuse or retention, trace a synthetic marker through event
+replay, model requests, [memory revisions](self-hosting.md#memory-version-retention), logs, backups and evaluation
+outputs before connecting. Include copies in clients and external services when verifying deletion.
+
+The [local MCP scenario](../packages/node/smoke/src/compute/remote-tool-grants-honor-policy.ts) checks approval, static
+credential rotation and revocation. It reads the earlier result again after revocation.
+
 ## Application-owned work
 
 A client using Claude Managed Agents can use the supported SDK operations without configuring exo. The
