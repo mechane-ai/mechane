@@ -429,8 +429,8 @@ depends = ["smoke:prepare"]
 run = "node packages/node/checks/src/main.ts run-target smoke:recovery"
 
 [tasks."smoke:evals"]
-depends = ["smoke:prepare"]
-run = "node packages/node/checks/src/main.ts run-target smoke:evals"
+description = "Run the local evaluation lifecycle with deterministic providers"
+run = "node packages/node/smoke/src/main.ts --family evals"
 
 [tasks."smoke:compute"]
 depends = ["smoke:prepare"]

@@ -13,6 +13,10 @@ compile the Worker; Console and full source runs use Vite, and non-Console cases
 runs from source. No provider account or paid model is required. The model and GitHub authentication fixtures are actual
 local HTTP services; mechane's implementation is never mocked.
 
+Run `mise -C workspaces/core run smoke:evals` explicitly to exercise grading isolation, invalid scores and resume
+behavior with the local provider fixtures. The regular smoke catalog, fast checks and release shards exclude this
+scenario. A release receipt covers only the scenarios it executed.
+
 The sandbox service runs on a separate celld host and executes real commands in Docker containers. Restarting the
 application preserves this host. Environment scenarios check execution receipts, workspace recovery, and transient
 credentials. Cloudflare platform behavior still requires hosted qualification.

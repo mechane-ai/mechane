@@ -58,6 +58,8 @@ Chromium cases (`smoke:console`) are strictly optional and release-only, apply o
 changes, and require justifying why AST and JSDOM checks cannot detect the
 guarded regression. The smoke's `browser:install` prerequisite installs its matching browser and native dependencies.
 Run it from the factory root with `mise -C workspaces/core run smoke`.
+Keep evaluation trials and grading out of CI, the default smoke catalog and all release profiles. Use
+`mise -C workspaces/core run smoke:evals` for the separate local scenario. Its result cannot satisfy a release guarantee.
 Warm-reload fixtures establish completion of their initial native read before holding its next HTTP request.
 Initial optimistic row visibility alone does not establish that the receipt is durable.
 A scenario exists only for a guarantee from the consequential list above that no scenario covers, and only after a maintainer approves its addition to the scenario catalog, `workspaces/core/packages/node/smoke/src/catalog.ts`.

@@ -69,7 +69,7 @@ async function runOneScenario({
   readonly scenario: Scenario;
 }): Promise<void> {
   const name = scenario.run.name;
-  const replay = `mise -C workspaces/core exec -- node packages/node/smoke/src/main.ts ${name}`;
+  const replay = `mise -C workspaces/core exec -- node packages/node/smoke/src/main.ts --family ${scenario.family} ${name}`;
 
   process.stdout.write(`START ${name}\n`);
 

@@ -9,7 +9,6 @@ export const SMOKE_SHARDS = [
   'managed-advanced',
   'lifecycle-context',
   'lifecycle-core',
-  'lifecycle-evals',
   'lifecycle-recovery',
   'console',
   'compute-installed',
@@ -105,8 +104,6 @@ function scenariosForShard({ catalog, shard }: ShardSelectionInput): ReadonlyArr
       return catalog.filter(({ family }) => family === 'context');
     case 'lifecycle-core':
       return catalog.filter(({ run }) => LIFECYCLE_CORE_NAMES.has(run.name));
-    case 'lifecycle-evals':
-      return catalog.filter(({ family }) => family === 'evals');
     case 'lifecycle-recovery':
       return catalog.filter(({ family }) => family === 'recovery');
     case 'console':

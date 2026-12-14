@@ -293,14 +293,6 @@ export const CATALOG = [
     run: sessionFailureRemainsInspectable,
   },
   {
-    family: 'evals',
-    canUseRetainedStack: true,
-    guarantee: 'evaluations grade valid results without exposing expectations or repeating paid work',
-    regression:
-      'invalid grader output becomes a score, subjects see expectations, or a resumed evaluation repeats calls',
-    run: gradesOnlyValidIsolatedEvaluations,
-  },
-  {
     family: 'compute',
     guarantee: 'installed sessions wait for a free physical machine and keep separate files',
     regression: 'zero or full capacity starts another guest or a successor sees the previous session’s files',
@@ -401,4 +393,16 @@ export const CATALOG = [
   },
 ] as const satisfies ReadonlyArray<Scenario>;
 
-export type ScenarioFamily = (typeof CATALOG)[number]['family'];
+// Keep local evaluations outside the catalog used by check:fast and artifact acceptance.
+export const LOCAL_EVALS = [
+  {
+    family: 'evals',
+    canUseRetainedStack: true,
+    guarantee: 'evaluations grade valid results without exposing expectations or repeating paid work',
+    regression:
+      'invalid grader output becomes a score, subjects see expectations, or a resumed evaluation repeats calls',
+    run: gradesOnlyValidIsolatedEvaluations,
+  },
+] as const satisfies ReadonlyArray<Scenario>;
+
+export type ScenarioFamily = (typeof CATALOG | typeof LOCAL_EVALS)[number]['family'];

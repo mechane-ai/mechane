@@ -1,7 +1,7 @@
 import { Record } from 'effect';
 import { isAbsolute } from 'node:path';
 import { parseArgs } from 'node:util';
-import { CATALOG } from './catalog.ts';
+import { CATALOG, LOCAL_EVALS } from './catalog.ts';
 import type { ScenarioFamily } from './catalog.ts';
 import { parseSmokeShard } from './shards.ts';
 import type { SmokeShard } from './shards.ts';
@@ -60,6 +60,10 @@ export function smokeSettings(): SmokeSettings {
     cliExecutable: values['cli-executable'],
   });
 
+  if (family === 'evals' && (artifacts !== undefined || values['catalog-summary'])) {
+    throw new Error('Evaluations run only against the local source stack');
+  }
+
   const reuseGuest = values['reuse-guest'];
 
   if (reuseGuest !== undefined && (artifacts !== undefined || !isAbsolute(reuseGuest))) {
@@ -93,7 +97,7 @@ function scenarioFamily(value: string | undefined): ScenarioFamily | undefined {
     return undefined;
   }
 
-  const scenario = CATALOG.find(({ family }) => family === value);
+  const scenario = [...CATALOG, ...LOCAL_EVALS].find(({ family }) => family === value);
 
   if (scenario === undefined) {
     throw new Error(`The smoke does not declare family ${value}`);
