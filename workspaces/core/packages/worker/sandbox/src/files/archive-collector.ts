@@ -33,7 +33,7 @@ export function archiveCollector(): ArchiveCollector {
     return true;
   };
 
-  const contents: ArchiveCollector['contents'] = () => bytes.slice(0, state.offset);
+  const contents: ArchiveCollector['contents'] = () => bytes.subarray(0, state.offset);
 
   return { append, contents };
 }

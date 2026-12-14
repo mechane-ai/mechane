@@ -6,7 +6,7 @@ inputs:
     required: false
     default: ''
   install-packages:
-    description: Whether to install locked workspace packages after tool installation.
+    description: Install all locked packages (true), only runtime qualification dependencies (qualification), or none (false).
     required: false
     default: 'true'
 runs:
@@ -43,4 +43,5 @@ runs:
       env:
         MECHANE_SETUP_TOOLS: ${{ inputs.tools }}
         MECHANE_SETUP_PACKAGES: ${{ inputs.install-packages }}
+        pnpm_config_network_concurrency: 32
       run: .config/bootstrap.sh

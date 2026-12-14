@@ -24,5 +24,5 @@ export const readFilePart = Effect.fn('readFilePart')(function* ({
     state.isEnded = result.bytesRead === 0;
   }
 
-  return buffer.slice(0, state.offset);
+  return buffer.subarray(0, state.offset);
 });

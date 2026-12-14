@@ -1493,6 +1493,22 @@ export class SandboxObject extends DurableObject<SandboxEnvironment> {
       const state = this.#store.workspace();
       const committed = Option.exists(state.head, (head) => head.generation === checkpoint.value.generation);
 
+      // Yield between bounded slices, but only back off when the archive or upload cursor stalls.
+      const progressed = Option.exists(state.checkpoint, (current) => {
+        const previous = checkpoint.value;
+        const sameWriter = current.generation === previous.generation && current.machineId === previous.machineId;
+        const archived = Option.isNone(previous.archive) && Option.isSome(current.archive);
+        const advanced = archived || current.part > previous.part;
+
+        return sameWriter && !current.isAborting && advanced;
+      });
+
+      if (progressed) {
+        const at = DateTime.nowUnsafe();
+
+        await this.#alarm.arm({ at });
+      }
+
       if (
         committed &&
         this.#capacity.isInstalled() &&

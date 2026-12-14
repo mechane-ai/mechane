@@ -3,9 +3,10 @@ import type { GuestImageInputs } from '@mechane/stack';
 import { Effect, Option, Schema } from 'effect';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { DistributionStep } from '../constants.ts';
+import { CORE_FOLDER, DistributionStep } from '../constants.ts';
 import { DistributionFailed } from '../errors.ts';
 import { fileDigest } from '../files/file-digest.ts';
+import { runCommand } from '../files/run-command.ts';
 import { writeDocument } from '../files/write-document.ts';
 import { GUEST_INPUTS_NAME, GuestProvenance } from '../guest-provenance.ts';
 import type { Artifact } from '../schemas.ts';
@@ -29,6 +30,8 @@ type SelectGuestInput = DistributionInput & { readonly inputs: GuestImageInputs 
 export const prepareGuest = Effect.fn('prepareGuest')(function* ({
   settings,
 }: DistributionInput): Effect.fn.Return<PreparedGuest, DistributionFailed> {
+  yield* runCommand({ command: 'mise', args: ['-C', CORE_FOLDER, 'run', 'build:guest'], settings });
+
   const inputs = yield* readGuestInputs();
   const selected = yield* selectGuest({ settings, inputs });
   const after = yield* readGuestInputs();

@@ -68,9 +68,16 @@ if [ -n "${MECHANE_SETUP_TOOLS:-}" ]; then
 else
   mise install
 fi
-if [ "${MECHANE_SETUP_PACKAGES:-true}" = "true" ]; then
-  mise run setup
-fi
+case "${MECHANE_SETUP_PACKAGES:-true}" in
+  true) mise run setup ;;
+  false) ;;
+  qualification)
+    # The sealed runtime is already built. Install the two Node entry points and their full runtime closure.
+    mise -C workspaces/core exec -- pnpm --filter @mechane/distribution... --filter @mechane/smoke... \
+      --fail-if-no-match install --prod --frozen-lockfile
+    ;;
+  *) echo 'Unknown package installation scope.' >&2; exit 1 ;;
+esac
 
 case ":$caller_path:" in
   *":$bin:"*) ;;

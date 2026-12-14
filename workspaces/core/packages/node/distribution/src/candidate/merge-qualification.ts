@@ -210,10 +210,10 @@ export const mergeQualification = Effect.fn('mergeQualification')(function* ({
 
   const coverage = settings.ciQualification ?? 'full';
 
-  if (staticReceipt.published_provider !== undefined && coverage !== 'release') {
+  if (staticReceipt.published_provider !== undefined && coverage === 'full') {
     return yield* new DistributionFailed({
       step: DistributionStep.Verify,
-      reason: 'published infrastructure reuse requires release coverage',
+      reason: 'full qualification requires infrastructure checks from source',
     });
   }
 

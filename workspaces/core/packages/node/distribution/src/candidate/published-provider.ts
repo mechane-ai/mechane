@@ -83,7 +83,7 @@ function providerTree(commit: string): ReadonlyArray<string> {
     .toSorted();
 }
 
-/** Selects the signed provider built from this release profile's unchanged source. */
+/** Selects the signed provider built from unchanged provider inputs in an earlier qualified release. */
 export function selectPublishedProvider(source: string | undefined): PublishedProvider | null {
   if (!Schema.is(GitCommit)(source)) {
     return null;

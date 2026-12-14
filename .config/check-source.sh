@@ -40,6 +40,36 @@ checked_base() {
   return 1
 }
 
+# The two infrastructure commands live in the product workspace. Only plain
+# root task definitions can change without affecting their tools or environment.
+root_tasks_only() {
+  [[ -f mise.toml && ! -L mise.toml ]] || return 1
+  # Optional Ubuntu stdlib parser. Missing support or unreadable inputs select both checks.
+  python3 -I -S - "$base" "$head" 2>/dev/null <<'PYTHON'
+import json
+import subprocess
+import sys
+import tomllib
+
+def inputs(commit):
+    source = subprocess.check_output(["git", "cat-file", "blob", f"{commit}:mise.toml"])
+    config = tomllib.loads(source.decode())
+    # Templates can run commands or interpolate values during config loading.
+    encoded = json.dumps(config)
+    if any(marker in encoded for marker in ("{{", "{%", "{#")):
+        sys.exit(1)
+    tasks = config.pop("tasks")
+    for name, task in tasks.items():
+        if name.startswith("infrastructure:") or not isinstance(task, dict):
+            sys.exit(1)
+        if task.keys() - {"description", "depends", "run"}:
+            sys.exit(1)
+    return json.dumps(config)
+
+sys.exit(inputs(sys.argv[1]) != inputs(sys.argv[2]))
+PYTHON
+}
+
 # Ambient declarations may affect files outside the import graph.
 has_local_types() {
   local path=$1 previous='' current=''
@@ -71,7 +101,13 @@ if [[ -n "$base" && "$base" != "$head" ]] && verified=$(checked_base "$base"); t
         workspaces/core/infrastructure/modules/*|workspaces/core/infrastructure/examples/*|.config/installations/*/*.tf)
           check_tofu=true
           ;;
-        workspaces/core/infrastructure/*|mise.lock|mise.toml)
+        mise.toml)
+          if ! root_tasks_only; then
+            check_provider=true
+            check_tofu=true
+          fi
+          ;;
+        workspaces/core/infrastructure/*|mise.lock)
           check_provider=true
           check_tofu=true
           ;;

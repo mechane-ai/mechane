@@ -23,14 +23,14 @@ export const buildDistribution = Effect.fn('buildDistribution')(function* ({
 
   yield* createOutputFolder({ settings });
 
-  yield* runCommand({
-    command: 'mise',
-    args: ['-C', CORE_FOLDER, 'run', 'build:server', ':::', 'build:guest'],
-    settings,
-  });
-
-  const [prepared, providerSetup, cliAssets] = yield* Effect.all(
-    [prepareGuest({ settings }), packageProviderSetup({ settings }), buildCliAssets({ settings, commit })],
+  // Only the guest archive depends on the generated guest bundles. Join every build before reading Worker output.
+  const { prepared, providerSetup, cliAssets } = yield* Effect.all(
+    {
+      prepared: prepareGuest({ settings }),
+      server: runCommand({ command: 'mise', args: ['-C', CORE_FOLDER, 'run', 'build:server'], settings }),
+      cliAssets: buildCliAssets({ settings, commit }),
+      providerSetup: packageProviderSetup({ settings }),
+    },
     { concurrency: 3 },
   );
 

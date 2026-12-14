@@ -1,4 +1,4 @@
-import { Bytes } from '@mechane/records';
+import { Bytes, BYTES_PER_KIBIBYTE } from '@mechane/records';
 import type { RecordId } from '@mechane/records';
 import { WORKSPACE_ARCHIVE_MAX_BYTES, WORKSPACE_MAX_BYTES, WorkspaceStep } from '@mechane/sandbox-wire';
 import { Effect, Schema } from 'effect';
@@ -11,6 +11,9 @@ import { workspaceFilePath } from '../workspace/workspace-file-path.ts';
 import { boundedArchive } from './bounded-archive.ts';
 import { ARCHIVE_FILE, WORKSPACE_TRANSFER_TIMEOUT } from './constants.ts';
 import type { ArchiveProcess } from './types.ts';
+
+const GZIP_CHUNK_BYTES = 256 * BYTES_PER_KIBIBYTE;
+const GZIP_MEMORY_LEVEL = 9;
 
 /** A stream failure kept only until a known size-limit failure is distinguished from a foreign stream error. */
 class ArchivePipelineFailed extends Schema.TaggedError<ArchivePipelineFailed>()('ArchivePipelineFailed', {
@@ -37,7 +40,7 @@ export const compressWorkspaceArchive = Effect.fn('compressWorkspaceArchive')(fu
     representation: 'compressed gzip archive',
   });
 
-  const gzip = createGzip();
+  const gzip = createGzip({ chunkSize: GZIP_CHUNK_BYTES, memLevel: GZIP_MEMORY_LEVEL });
   const file = createWriteStream(path);
 
   yield* Effect.tryPromise({

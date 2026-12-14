@@ -341,10 +341,11 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           tools: node pnpm go opentofu aqua:koalaman/shellcheck
+          install-packages: qualification
       - name: Qualify infrastructure and shipped-format checks
         env:
           ARTIFACTS_SHA256: ${{ needs.build.outputs.artifacts_sha256 }}
-          INFRASTRUCTURE_RELEASE_BASE: ${{ needs.build.outputs.qualification == '--ci-release' && needs.build.outputs.release_base || '' }}
+          INFRASTRUCTURE_RELEASE_BASE: ${{ needs.build.outputs.qualification != '--ci-full' && needs.build.outputs.release_base || '' }}
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
@@ -395,7 +396,6 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
-          fetch-depth: 0
       - name: Select the candidate directory
         run: printf 'CANDIDATE_DIRECTORY=%s/mechane-candidate\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
       - name: Verify the qualification inputs
@@ -453,6 +453,7 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           tools: node pnpm github:mechane-ai/celld
+          install-packages: qualification
       - if: matrix.needs_container
         uses: ./.github/actions/candidate-docker
       - name: Qualify shard ${{ matrix.shard }} without rebuilding
@@ -517,7 +518,6 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
-          fetch-depth: 0
       - name: Select the candidate directory
         run: printf 'CANDIDATE_DIRECTORY=%s/mechane-candidate\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
       - name: Verify the qualification inputs
@@ -582,6 +582,7 @@ jobs:
       - uses: ./.github/actions/setup
         with:
           tools: node pnpm
+          install-packages: qualification
       - name: Seal canonical qualification from static and shard receipts
         env:
           ARTIFACTS_SHA256: ${{ needs.build.outputs.artifacts_sha256 }}

@@ -56,8 +56,8 @@ bindings and remain separate from the runtime role. Run an import only when actu
 
 Building and qualification never publish. Registry credentials and publication identities remain outside this package.
 
-Release-profile acceptance can use the signed published provider when its immutable tag and exported source match the
-checkout. The receipt identifies the published provider version and source commit. OpenTofu validates the candidate's
-extracted module and runs configuration tests fresh, and shipped-format checks run for every candidate. Provider source
-changes, compute, full and local acceptance run the Go source checks. Release acceptance falls back to source
-verification whenever it cannot prove or install the signed provider.
+Release and compute acceptance can use the signed published provider when the infrastructure inputs are unchanged from a
+qualified ancestor and the immutable tag and exported provider source match the checkout. The receipt identifies the
+published provider version and source commit. OpenTofu validates the candidate's extracted module and runs configuration
+tests fresh, and shipped-format checks run for every candidate. Provider source changes, full and local acceptance run
+the Go source checks. CI falls back to source verification whenever it cannot prove or install the signed provider.
