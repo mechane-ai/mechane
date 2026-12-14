@@ -118,7 +118,8 @@ if [[ -n "$base" && "$base" != "$head" ]] && verified=$(checked_base "$base"); t
       # The public export omits the private guidance workspaces, checker, and mise task.
       if [[ -f .config/check-guidance.mts ]] && [[ "$path" == workspaces/strategy/*.md || "$path" == workspaces/conventions/*.md || "$path" == .context/index.md ]]; then
         guidance=true
-      else
+      elif [[ "$path" != .context/*.md ]]; then
+        # Context prose needs only the diff checks already included in guidance.
         other=true
       fi
       if [[ "$guidance" == true && "$other" == true ]]; then

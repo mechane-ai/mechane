@@ -54,7 +54,9 @@ and select infrastructure checks from that exact diff. The selected commit caps 
 
 Recognized prose changes get Git diff validation. In the private factory, Markdown-only edits in the strategy and
 conventions workspaces and their context index also validate local guidance links with the pinned Node runtime.
-Mixed guidance and other edits use the complete static graph. Factory checks validate guidance when unrelated files move.
+A context page and its index can change together under the guidance checks. Keep diff validation for every
+changed page. Mixed guidance and code, missing files and unsafe paths still require the complete static graph.
+Factory checks validate guidance when unrelated files move.
 Hosted deployment shell edits get pinned ShellCheck, and affected provider and OpenTofu inputs get focused source checks. Recognized product edits get types, formatting, affected rule and
 reference checks, native tests, and AST lint (`correctness` and `suspicious` categories; `typeAware: false`, with `tsc` owning strict types) of changed files and importers from the newly generated boundary
 graph. A browser-only pull request checks its changed source with the pinned formatter, parser and syntax rules.
