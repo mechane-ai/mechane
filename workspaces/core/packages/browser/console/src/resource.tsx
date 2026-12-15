@@ -1,8 +1,9 @@
 import { ActionCallout, Button } from '@mechane-ai/elements';
 import { EmptyState } from '@mechane-ai/elements/feedback';
-import type { PageRead } from '@mechane-ai/elements/feedback';
+import type { PageRead, ReadState } from '@mechane-ai/elements/feedback';
 import { UnsafeAsyncRegion } from '@mechane-ai/elements/unsafe';
 import { canRetainResult, problemMessage } from '@mechane/console-data';
+import { useState } from 'react';
 import type { ReactNode } from 'react';
 
 type ReadFailure = {
@@ -50,6 +51,25 @@ export function pageRead<T>(state: ResourceState<T>, resourceKey: string): PageR
         onRetry: refresh.isRetrying ? undefined : refresh.retry,
       };
   }
+}
+
+/** Coordinate the first reveal, then let the table refresh its own results without remounting search or filters. */
+export function useInitialPageRead<Data>(
+  page: PageRead<Data>,
+  content: ReadState<unknown> | undefined,
+): PageRead<Data> {
+  const [opened, setOpened] = useState<string>();
+  const isWaiting = content?.status === 'pending' && content.data === undefined;
+
+  if (opened !== page.resourceKey && page.status !== 'failed' && isWaiting) {
+    return { status: 'pending', resourceKey: page.resourceKey };
+  }
+
+  if (opened !== page.resourceKey && page.data !== undefined) {
+    setOpened(page.resourceKey);
+  }
+
+  return page;
 }
 
 type ResourceViewProps<T> = {

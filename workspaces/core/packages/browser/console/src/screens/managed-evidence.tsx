@@ -1,4 +1,5 @@
 import { CollectionPage } from '@mechane-ai/elements/collections';
+import { mapReadState } from '@mechane-ai/elements/feedback';
 import type { PageRead } from '@mechane-ai/elements/feedback';
 import { readingSurface, RecordPage } from '@mechane-ai/elements/layout';
 import type { ConsoleData, ManagedSession, ReadRequest } from '@mechane/console-data';
@@ -12,7 +13,7 @@ import { managedDestination } from '../managed-navigation.ts';
 import { collectionPagination, useManagedPaging } from '../managed-paging.ts';
 import { sessionPageRead, useSessionArtifact, useSessionEvidence } from '../managed-reads.ts';
 import { useReaderPosition } from '../navigation.tsx';
-import { pageRead } from '../resource.tsx';
+import { pageRead, useInitialPageRead } from '../resource.tsx';
 import { sessionEvidenceRead } from '../session-evidence-read.ts';
 import type { ConsoleLocation } from '../types.ts';
 
@@ -156,21 +157,22 @@ function SessionCaptures({
 }): ReactNode {
   const router = useRouter();
   const selectedRow = useRouterState({ select: (state) => state.location.state.sessionEvidenceReturn });
-  const session = sessionRead.data;
-  const evidence = useSessionEvidence(data, session === undefined ? undefined : request);
-  const read = sessionPageRead(sessionRead, pageRead(evidence, request.id));
+  const evidence = useSessionEvidence(data, request);
+  const read = pageRead(evidence, request.id);
+  const page = useInitialPageRead(sessionRead, read);
   const paging = useManagedPaging(location, scope.workspaceId);
   const query = useListQuery('sessionEvidence', location);
 
   return (
     <CollectionPage
-      read={read}
+      read={page}
       back={back}
-      title={session === undefined ? 'Evidence' : `Evidence · ${session.title ?? session.agentName}`}
+      title={(session) => `Evidence · ${session.title ?? session.agentName}`}
       scrollRestorationId={readerId}
       body={{
         kind: 'single',
         surface: managedEvidenceSurface({
+          read: mapReadState(read, (result: NonNullable<typeof read.data>) => result.items),
           query,
           focusRowId: selectedRow,
           ...collectionPagination(paging.previous, paging.next(read.data?.next ?? null)),
@@ -207,7 +209,7 @@ function SessionCapture({
   readonly readerId: string;
   readonly scope: SessionScope;
 }): ReactNode {
-  const state = useSessionArtifact(data, sessionRead.data === undefined ? undefined : request);
+  const state = useSessionArtifact(data, request);
   const [mediaAttempt, setMediaAttempt] = useState(0);
   const [hasMediaFailed, setFailed] = useState(false);
   const path = { ...scope, artifactId: request.artifactId };

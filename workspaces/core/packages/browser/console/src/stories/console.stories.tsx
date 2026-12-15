@@ -113,6 +113,18 @@ function StoryShell({
           ],
         },
         {
+          label: 'Account',
+          links: [
+            { id: 'settings', label: 'Settings', href: '#settings', icon: <Settings size={16} aria-hidden /> },
+            {
+              id: 'connections',
+              label: 'Personal connections',
+              href: '#connections',
+              icon: <Plug size={16} aria-hidden />,
+            },
+          ],
+        },
+        {
           label: 'Pinned',
           links: [{ id: scout.id, label: scout.name, href: '#scout', icon: <AgentAvatar seed={scout.id} /> }],
         },
@@ -126,18 +138,6 @@ function StoryShell({
               href: `#${agent.id}`,
               icon: <AgentAvatar seed={agent.id} />,
             })),
-        },
-        {
-          label: 'Account',
-          links: [
-            {
-              id: 'connections',
-              label: 'Personal connections',
-              href: '#connections',
-              icon: <Plug size={16} aria-hidden />,
-            },
-            { id: 'settings', label: 'Settings', href: '#settings', icon: <Settings size={16} aria-hidden /> },
-          ],
         },
       ]}
     >
@@ -363,6 +363,7 @@ function RoutineStory({ isCreating = false }: { readonly isCreating?: boolean })
           surface: routineListSurface({
             read: { status: 'ready', data: [routine] },
             sessionHref: () => '#target-session',
+            onOpenSession: () => undefined,
             onSelect: setSelected,
           }),
         }}
@@ -371,6 +372,7 @@ function RoutineStory({ isCreating = false }: { readonly isCreating?: boolean })
         <RoutineActions
           routine={routine}
           sessionHref="#target-session"
+          onOpenSession={() => undefined}
           pending={undefined}
           onClose={() => setSelected(undefined)}
           onRun={() => undefined}
@@ -480,7 +482,7 @@ function DeploymentsStory(): ReactNode {
           onClose={() => setSelectedId(undefined)}
           pending={undefined}
           selectedRunsDeploymentId={selectedRunsId}
-          agentHref={(id) => `#${id}`}
+          agentLink={(id) => ({ href: `#${id}`, onNavigate: () => undefined })}
           agentName={agentName}
           onRun={() => undefined}
           onEdit={() => undefined}
@@ -511,7 +513,7 @@ function DeploymentsStory(): ReactNode {
           renderRuns={(deployment) => (
             <DeploymentRunList
               runs={deployment.id === 'dep_weekday_briefing' ? previewDeploymentRuns : []}
-              sessionHref={(_agentId, sessionId) => `#${sessionId}`}
+              sessionLink={(_agentId, sessionId) => ({ href: `#${sessionId}`, onNavigate: () => undefined })}
             />
           )}
         />

@@ -4,7 +4,7 @@ import { FieldPlaceholder, mapReadState, toast } from '@mechane-ai/elements/feed
 import { Field, SelectControl } from '@mechane-ai/elements/forms';
 import { WorkspacePage } from '@mechane-ai/elements/layout';
 import type { PageActions } from '@mechane-ai/elements/layout';
-import type { ConsoleData, ManagedAgent } from '@mechane/console-data';
+import type { ConsoleData } from '@mechane/console-data';
 import {
   deploymentFormSurface,
   deploymentSurface,
@@ -17,7 +17,7 @@ import type { DeploymentItem } from '@mechane/console-views';
 import { useRouter } from '@tanstack/react-router';
 import { Archive, Plus } from 'lucide-react';
 import { useEffect, useId, useMemo, useState } from 'react';
-import type { ReactNode } from 'react';
+import type { ComponentProps, ReactNode } from 'react';
 import { submitManaged, useManagedCommand } from '../managed-command.ts';
 import { managedDestination } from '../managed-navigation.ts';
 import { collectionPagination } from '../managed-paging.ts';
@@ -29,8 +29,9 @@ import {
 } from '../managed-reads.ts';
 import { pageRead, ResourceView } from '../resource.tsx';
 import type { ResourceState } from '../resource.tsx';
-import type { ConsoleLocation, ConsoleNavigation } from '../types.ts';
+import type { ConsoleLocation } from '../types.ts';
 import { AgentPage } from './agent-page.tsx';
+import type { AgentRoute } from './agent-page.tsx';
 
 type PagedItems<Item> = { readonly items: ReadonlyArray<Item>; readonly next: string | null };
 type SelectOption = { readonly value: string; readonly label: string };
@@ -40,12 +41,10 @@ type DeploymentEditor =
   | { readonly kind: 'create' }
   | { readonly kind: 'edit'; readonly deployment: DeploymentItem };
 
-type AgentContext = Pick<ConsoleNavigation, 'navigate'> & { readonly agent: ManagedAgent };
 type DeploymentContext = {
   readonly data: ConsoleData;
-  readonly context?: AgentContext | undefined;
+  readonly context?: AgentRoute | undefined;
   readonly agentName: (id: string) => string | undefined;
-  readonly sessionHref: (agentId: string, sessionId: string) => string;
   readonly initialPage: string | null;
 };
 
@@ -56,50 +55,36 @@ export function WorkspaceDeployments({
   readonly data: ConsoleData;
   readonly location: ConsoleLocation;
 }): ReactNode {
-  const router = useRouter();
-  const workspace = data.workspace.id;
   const request = useMemo(() => data.reads.agents(null), [data]);
   const agents = useManagedAgents(data, request);
   const names =
     agents.kind === 'ready' ? new Map(agents.value.items.map((agent) => [agent.id, agent.name])) : undefined;
 
   return (
-    <Deployments
-      data={data}
-      initialPage={location.page ?? null}
-      agentName={(id) => names?.get(id) || undefined}
-      sessionHref={(agent, session) =>
-        router.buildLocation(managedDestination({ workspace, agent, session })).publicHref
-      }
-    />
+    <Deployments data={data} initialPage={location.page ?? null} agentName={(id) => names?.get(id) || undefined} />
   );
 }
 
 export function AgentDeployments({
   data,
-  agent,
+  agentId,
+  agentRead,
   navigate,
   initialPage,
-  sessionHref,
-}: AgentContext & {
-  readonly data: ConsoleData;
-  readonly initialPage: string | null;
-  readonly sessionHref: (session: string) => string;
-}): ReactNode {
+}: AgentRoute & { readonly data: ConsoleData; readonly initialPage: string | null }): ReactNode {
   return (
     <Deployments
       data={data}
       initialPage={initialPage}
-      context={{ agent, navigate }}
-      agentName={() => agent.name || undefined}
-      sessionHref={(_agent, session) => sessionHref(session)}
+      context={{ agentId, agentRead, navigate }}
+      agentName={() => agentRead.data?.name || undefined}
     />
   );
 }
 
-function Deployments({ data, context, initialPage, agentName, sessionHref }: DeploymentContext): ReactNode {
+function Deployments({ data, context, initialPage, agentName }: DeploymentContext): ReactNode {
   const router = useRouter();
-  const agentId = context?.agent.id;
+  const agentId = context?.agentId;
   const workspace = data.workspace.id;
   const [pages, setPages] = useState<ReadonlyArray<string>>(() => (initialPage === null ? [] : [initialPage]));
   const [editor, setEditor] = useState<DeploymentEditor>({ kind: 'closed' });
@@ -107,9 +92,17 @@ function Deployments({ data, context, initialPage, agentName, sessionHref }: Dep
   const [selectedId, setSelectedId] = useState<string>();
   const [focusId, setFocusId] = useState<string>();
 
-  function openSession(agent: string, session: string): void {
-    void router.navigate(managedDestination({ workspace, agent, session }));
+  function link(agent: string, session?: string) {
+    const destination = managedDestination({ workspace, agent, ...(session === undefined ? {} : { session }) });
+
+    return {
+      href: router.buildLocation(destination).publicHref,
+      onNavigate: () => {
+        void router.navigate(destination);
+      },
+    };
   }
+
   const runToastId = useId();
   const [selectedRunsId, setSelectedRunsId] = useState<string>();
 
@@ -152,7 +145,7 @@ function Deployments({ data, context, initialPage, agentName, sessionHref }: Dep
             id: runToastId,
             title: `Started run for ${deployment.name}`,
             description: `Session ${runSessionId}`,
-            action: { label: 'Open session', onClick: () => openSession(run.agentId, runSessionId) },
+            action: { label: 'Open session', onClick: link(run.agentId, runSessionId).onNavigate },
           });
         } else if (typeof run.errorType === 'string') {
           toast.error({ title: `Run failed for ${deployment.name}`, description: run.errorMessage ?? run.errorType });
@@ -190,7 +183,9 @@ function Deployments({ data, context, initialPage, agentName, sessionHref }: Dep
     setSelectedRunsId((current) => (current === deployment.id ? undefined : deployment.id));
   }
 
-  if (editor.kind !== 'closed') {
+  const isAdmitted = context === undefined || context.agentRead.data !== undefined;
+
+  if (editor.kind !== 'closed' && isAdmitted) {
     const editing = editor.kind === 'edit' ? editor.deployment : undefined;
 
     return (
@@ -213,7 +208,7 @@ function Deployments({ data, context, initialPage, agentName, sessionHref }: Dep
     );
   }
   const read = pageRead(deployments, request.id);
-  const selected = read.data?.items.find((item) => item.id === selectedId);
+  const selected = isAdmitted && read.data?.items.find((item) => item.id === selectedId);
   const next = read.data?.next ?? null;
   const actions: PageActions = [
     {
@@ -257,18 +252,20 @@ function Deployments({ data, context, initialPage, agentName, sessionHref }: Dep
       {context === undefined ? (
         <CollectionPage title="Deployments" body={body} actions={actions} />
       ) : (
-        <AgentPage {...context} data={data} section="deployments" body={{ ...body, tools: actions }} />
+        <AgentPage
+          {...context}
+          data={data}
+          section="deployments"
+          initialContent={read}
+          body={{ ...body, tools: actions }}
+        />
       )}
-      {selected !== undefined && (
+      {selected && (
         <DeploymentDetails
           deployment={selected}
           pending={command.pending}
           selectedRunsDeploymentId={selectedRunsId}
-          agentHref={
-            context === undefined
-              ? (agent) => router.buildLocation(managedDestination({ workspace, agent })).publicHref
-              : undefined
-          }
+          agentLink={context === undefined ? link : undefined}
           agentName={agentName}
           onRun={handleRun}
           onEdit={(deployment) => {
@@ -283,7 +280,7 @@ function Deployments({ data, context, initialPage, agentName, sessionHref }: Dep
           onArchive={handleArchive}
           onToggleRuns={handleToggleRuns}
           renderRuns={(deployment) => (
-            <DeploymentRunsPanel data={data} deploymentId={deployment.id} sessionHref={sessionHref} />
+            <DeploymentRunsPanel data={data} deploymentId={deployment.id} sessionLink={link} />
           )}
         />
       )}
@@ -294,11 +291,11 @@ function Deployments({ data, context, initialPage, agentName, sessionHref }: Dep
 function DeploymentRunsPanel({
   data,
   deploymentId,
-  sessionHref,
+  sessionLink,
 }: {
   readonly data: ConsoleData;
   readonly deploymentId: string;
-  readonly sessionHref: (agentId: string, sessionId: string) => string;
+  readonly sessionLink: ComponentProps<typeof DeploymentRunList>['sessionLink'];
 }): ReactNode {
   const [pages, setPages] = useState<ReadonlyArray<string>>([]);
   const cursor = pages.at(-1) ?? null;
@@ -313,7 +310,7 @@ function DeploymentRunsPanel({
         return (
           <Stack isCompact>
             {notice}
-            <DeploymentRunList runs={page.items} sessionHref={sessionHref} />
+            <DeploymentRunList runs={page.items} sessionLink={sessionLink} />
             <SessionPagination
               onPrevious={pages.length > 0 ? () => setPages(pages.slice(0, -1)) : undefined}
               onNext={nextCursor === null ? undefined : () => setPages([...pages, nextCursor])}
@@ -334,7 +331,7 @@ function DeploymentFormPanel({
   onCancel,
 }: {
   readonly data: ConsoleData;
-  readonly context: AgentContext | undefined;
+  readonly context: AgentRoute | undefined;
   readonly editingDeployment?: DeploymentItem | undefined;
   readonly agentName?: ((agentId: string) => string | undefined) | undefined;
   readonly onSaved: (savedName: string) => void;
@@ -347,7 +344,7 @@ function DeploymentFormPanel({
   );
 
   const [isPending, setPending] = useState(false);
-  const fixedAgentId = context?.agent.id;
+  const fixedAgentId = context?.agentId;
   const resolvedAgentId = fixedAgentId ?? selectedAgentId;
 
   const initial =

@@ -13,6 +13,7 @@ import { managedTime } from './timestamp.tsx';
 type RoutineListProps = Pick<CollectionSurfaceSpec<Routine>, 'pagination'> & {
   readonly read: ReadState<ReadonlyArray<Routine>>;
   readonly sessionHref: (sessionId: string) => string;
+  readonly onOpenSession: (sessionId: string) => void;
   readonly onSelect: (routineId: string) => void;
 };
 
@@ -20,7 +21,7 @@ function wakeTime(time: Option.Option<DateTime.Utc>): number | undefined {
   return Option.isSome(time) ? DateTime.toEpochMillis(time.value) : undefined;
 }
 
-export function routineListSurface({ read, sessionHref, onSelect, ...paging }: RoutineListProps) {
+export function routineListSurface({ read, sessionHref, onOpenSession, onSelect, ...paging }: RoutineListProps) {
   return collectionSurface<Routine>({
     read,
     ...paging,
@@ -53,6 +54,7 @@ export function routineListSurface({ read, sessionHref, onSelect, ...paging }: R
         isSecondary: true,
         text: () => 'Open session',
         href: (routine) => sessionHref(routine.sessionId),
+        onNavigate: (routine) => onOpenSession(routine.sessionId),
       }),
       tableColumns.timestamp({
         id: 'next',
@@ -77,6 +79,7 @@ export function routineListSurface({ read, sessionHref, onSelect, ...paging }: R
 type RoutineActionsProps = {
   readonly routine: Routine;
   readonly sessionHref: string;
+  readonly onOpenSession: () => void;
   readonly pending: string | undefined;
   readonly onRun: (routine: Routine) => void;
   readonly onPause: (routine: Routine) => void;
@@ -86,6 +89,7 @@ type RoutineActionsProps = {
 export function RoutineActions({
   routine,
   sessionHref,
+  onOpenSession,
   pending,
   onRun,
   onPause,
@@ -112,7 +116,7 @@ export function RoutineActions({
         <Stack>
           <Details
             items={[
-              detailItems.link('Target session', 'Open session', sessionHref),
+              detailItems.link('Target session', 'Open session', sessionHref, onOpenSession),
               detailItems.timestamp('Next wake', wakeTime(routine.nextDueAt), {
                 ...managedTime,
                 fallback: 'Not scheduled',

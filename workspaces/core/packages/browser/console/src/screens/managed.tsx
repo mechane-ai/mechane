@@ -1,7 +1,7 @@
 import { CollectionPage } from '@mechane-ai/elements/collections';
-import { FieldPlaceholder, mapReadState } from '@mechane-ai/elements/feedback';
+import { FieldPlaceholder, mapReadState, readAfter } from '@mechane-ai/elements/feedback';
 import { FormField } from '@mechane-ai/elements/forms';
-import { readingSurface, WorkspacePagePlaceholder } from '@mechane-ai/elements/layout';
+import { readingSurface } from '@mechane-ai/elements/layout';
 import type { ConsoleData, ManagedAgent } from '@mechane/console-data';
 import {
   NewAgentDialog,
@@ -25,6 +25,7 @@ import { pageRead, ResourceView } from '../resource.tsx';
 import type { ConsoleNavigation } from '../types.ts';
 import { useScreenLifetime } from '../use-screen-lifetime.ts';
 import { AgentPage } from './agent-page.tsx';
+import type { AgentRoute } from './agent-page.tsx';
 import { AgentRoutines } from './agent-routines.tsx';
 import { useArchiveAction } from './archive-managed-resource.tsx';
 import { AgentDeployments } from './managed-deployments.tsx';
@@ -128,64 +129,70 @@ function AgentScreen({ data, agentId, location, navigate }: ManagedProps & { rea
     return router.buildLocation(managedDestination({ workspace, agent: agentId, session })).publicHref;
   }
 
-  return (
-    <ResourceView state={read} label="Loading agent" placeholder={<WorkspacePagePlaceholder />}>
-      {(agent, notice) => {
-        const props = { data, agent, navigate };
+  const route = { data, agentId, agentRead: pageRead(read, request.id), navigate, sessionHref };
 
-        return (
-          <>
-            {notice}
-            {location.view === 'deployments' ? (
-              <AgentDeployments {...props} initialPage={location.page ?? null} sessionHref={sessionHref} />
-            ) : location.view === 'routines' ? (
-              <AgentRoutines {...props} sessionHref={sessionHref} />
-            ) : (
-              <AgentSessions {...props} location={location} sessionHref={sessionHref} />
-            )}
-          </>
-        );
-      }}
-    </ResourceView>
-  );
+  if (read.kind === 'failed') {
+    // End child reads, commands and open editors when the parent can no longer admit its details.
+    const section = location.view === 'deployments' || location.view === 'routines' ? location.view : 'sessions';
+
+    return (
+      <AgentPage
+        {...route}
+        section={section}
+        body={{ kind: 'single', surface: readingSurface({ sections: [{ body: 'Agent unavailable' }] }) }}
+      />
+    );
+  }
+
+  if (location.view === 'deployments') {
+    return <AgentDeployments {...route} initialPage={location.page ?? null} />;
+  }
+
+  if (location.view === 'routines') {
+    return <AgentRoutines {...route} />;
+  }
+
+  return <AgentSessions {...route} location={location} />;
 }
 
-type AgentProps = Pick<ManagedProps, 'data' | 'navigate'> & { readonly agent: ManagedAgent };
+type AgentProps = AgentRoute & { readonly data: ConsoleData };
 
 function AgentSessions({
   data,
-  agent,
+  agentId,
+  agentRead,
   navigate,
   location,
   sessionHref,
 }: ManagedProps & AgentProps & { readonly sessionHref: (session: string) => string }): ReactNode {
   const workspace = data.workspace.id;
+  const agent = agentRead.data;
   const request = useMemo(
-    () => data.reads.sessions(agent.id, location.page ?? null, location),
-    [data, agent.id, location],
+    () => data.reads.sessions(agentId, location.page ?? null, location),
+    [data, agentId, location],
   );
   const sessions = useManagedSessions(data, request);
-  const attention = useAgentAttention(data, agent.id);
+  const attention = useAgentAttention(data, agentId);
   const paging = useManagedPaging(location, workspace);
   const query = useListQuery('sessions', location);
   const { pinned, togglePin } = useNavigationPreferences();
-  const isPinned = pinned.includes(agent.id);
+  const isPinned = pinned.includes(agentId);
   const [isCreating, setCreating] = useState(false);
-  const archive = useArchiveAction('agent', agent.name, () => data.managed.archiveAgent(agent.id));
+  const archive = useArchiveAction('agent', agent?.name || agentId, () => data.managed.archiveAgent(agentId));
+  const route = { data, navigate, agentId, agentRead };
   const read = pageRead(sessions, request.id);
 
-  if (isCreating && agent.archivedAt === null) {
-    return <SessionCreation data={data} navigate={navigate} agent={agent} onCancel={() => setCreating(false)} />;
+  if (isCreating && agent?.archivedAt === null) {
+    return <SessionCreation {...route} onCancel={() => setCreating(false)} />;
   }
 
   return (
     <AgentPage
-      data={data}
-      navigate={navigate}
-      agent={agent}
+      {...route}
+      initialContent={read}
       section="sessions"
       actions={
-        agent.archivedAt === null
+        agent?.archivedAt === null
           ? [
               {
                 kind: 'local',
@@ -193,7 +200,7 @@ function AgentSessions({
                 icon: isPinned ? <PinOff size={16} aria-hidden /> : <Pin size={16} aria-hidden />,
                 presentation: 'icon',
                 isPressed: isPinned,
-                onAction: () => togglePin(agent.id),
+                onAction: () => togglePin(agentId),
               },
             ]
           : []
@@ -201,7 +208,7 @@ function AgentSessions({
       body={{
         kind: 'single',
         tools:
-          agent.archivedAt === null
+          agent?.archivedAt === null
             ? [
                 archive,
                 {
@@ -219,7 +226,7 @@ function AgentSessions({
           activeSessionId: attention?.sessionId,
           queuedSessionIds: attention?.queuedSessionIds,
           href: sessionHref,
-          onOpen: (session) => navigate({ workspace, agent: agent.id, session }),
+          onOpen: (session) => navigate({ workspace, agent: agentId, session }),
           ...collectionPagination(paging.previous, paging.next(read.data?.next ?? null)),
         }),
       }}
@@ -229,7 +236,8 @@ function AgentSessions({
 
 function SessionCreation({
   data,
-  agent,
+  agentId,
+  agentRead,
   navigate,
   onCancel,
 }: AgentProps & { readonly onCancel: () => void }): ReactNode {
@@ -241,7 +249,7 @@ function SessionCreation({
   const read = pageRead(environments, request.id);
   const isCurrent = useScreenLifetime();
   const next = read.data?.next ?? null;
-  const props = { data, navigate, agent, section: 'sessions' } as const;
+  const props = { data, navigate, agentId, agentRead, section: 'sessions' } as const;
 
   if (isCreatingEnvironment) {
     return (
@@ -250,7 +258,7 @@ function SessionCreation({
         body={{
           kind: 'single',
           surface: environmentFormSurface({
-            recordKey: agent.id,
+            recordKey: agentId,
             onCancel: () => setCreatingEnvironment(false),
             onSubmit: ({ name }) => submitManaged(() => data.managed.createEnvironment({ name: name.trim() })),
             onSuccess: () => {
@@ -267,7 +275,7 @@ function SessionCreation({
     return (
       <AgentPage
         {...props}
-        read={read}
+        agentRead={{ ...readAfter<unknown, ManagedAgent>(read, () => agentRead), resourceKey: agentRead.resourceKey }}
         body={{
           kind: 'single',
           tools: [
@@ -293,7 +301,7 @@ function SessionCreation({
       body={{
         kind: 'single',
         surface: sessionFormSurface({
-          recordKey: agent.id,
+          recordKey: agentId,
           environments: read.data?.items ?? [],
           environmentPicker: (
             <ResourceView
@@ -322,14 +330,14 @@ function SessionCreation({
           onSubmit: ({ environmentId, title, firstMessage }) =>
             submitManaged(async () => {
               const session = await data.managed.createSession({
-                agentId: agent.id,
+                agentId: agentId,
                 environmentId,
                 ...(title.trim().length > 0 ? { title: title.trim() } : {}),
                 ...(firstMessage.trim().length > 0 ? { firstMessage } : {}),
               });
 
               if (isCurrent()) {
-                navigate({ workspace: data.workspace.id, agent: agent.id, session: session.id });
+                navigate({ workspace: data.workspace.id, agent: agentId, session: session.id });
               }
             }),
         }),

@@ -1,7 +1,7 @@
 import { collectionSurface, detailsSurface, detailItems, tableColumns } from '@mechane-ai/elements/collections';
 import type { CollectionSurfaceSpec } from '@mechane-ai/elements/collections';
 import { viewportSurface } from '@mechane-ai/elements/content';
-import type { PageRead } from '@mechane-ai/elements/feedback';
+import type { PageRead, ReadState } from '@mechane-ai/elements/feedback';
 import { RecordPage } from '@mechane-ai/elements/layout';
 import type { ConsoleSessionEvidenceArtifact } from '@mechane/protocol';
 import { DateTime, Option } from 'effect';
@@ -18,13 +18,13 @@ export function managedEvidenceSurface({
   onOpen,
   ...controls
 }: Pick<CollectionSurfaceSpec<Artifact>, 'query' | 'pagination' | 'focusRowId'> & {
+  readonly read: ReadState<ReadonlyArray<Artifact>>;
   readonly href: (artifactId: Artifact['artifactId']) => string;
   readonly onOpen: (artifactId: Artifact['artifactId']) => void;
 }) {
-  return collectionSurface<Artifact, { readonly items: ReadonlyArray<Artifact> }>({
+  return collectionSurface<Artifact>({
     ...controls,
     caption: 'Session evidence',
-    data: (page) => page.items,
     getRowId: (artifact) => artifact.artifactId,
     rowAction: {
       kind: 'navigation',

@@ -72,7 +72,8 @@ function table<Row extends object>({ name, row, persistence, key }: TableDefinit
       throw new PersistenceUnavailable({});
     }
 
-    return { ...persisted, utils: { ...persisted.utils, forceReloadSubset } };
+    // Hydrate the entire table on first demand so unrelated tables do not compete for startup storage work.
+    return { ...persisted, startSync: false, utils: { ...persisted.utils, forceReloadSubset } };
   }
 
   return collectionOptions(name, options);

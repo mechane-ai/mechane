@@ -33,12 +33,12 @@ application-owned links. `Kbd` displays a declared shortcut and registers no lis
 
 `ReadView` (with `ReadState<T>`, `mapReadState`, and `combineReadStates` from `@mechane-ai/elements/feedback`) owns
 loading presentation with explicit `pending`, `ready`, and `failed` states. It reserves its destination-specific
-placeholder immediately, reveals it after two seconds, and fades ready content in over 80ms. Cached ready content and
-failures appear immediately. Background refreshes stay quiet over retained content without manual Refresh buttons; use
-`Freshness` in page headers (`live | syncing | reconnecting | stale(onRetry) | offline(onRetry)`), and back page reads
-with a persistent client cache (`@tanstack/db` or `@tanstack/query-core`) so route revisits pass
-`verifyNavigationNoFlash`. `LoadingScope` shares the initial clock by navigation identity without remounting ready
-children; a retry starts a fresh delay. Timing is shared, and reduced motion removes fades.
+placeholder immediately and reveals it only for longer waits. Cached content, fast reads and failures appear
+immediately. Retain usable content during background reads and let elements delay the refresh indicator. Use `Freshness`
+in page headers (`live | syncing | reconnecting | stale(onRetry) | offline(onRetry)`), and back page reads with a
+persistent client cache (`@tanstack/db` or `@tanstack/query-core`) so route revisits pass `verifyNavigationNoFlash`.
+`LoadingScope` shares the initial clock by navigation identity without remounting ready children; a retry starts a fresh
+delay. Timing is shared, and reduced motion removes fades.
 
 Domain placeholders live beside their owners: `WorkspacePagePlaceholder` (`/layout`), `DataTablePlaceholder` and
 `DetailsPlaceholder` (`/collections`), `FieldPlaceholder` (`/feedback`), `ConversationPlaceholder` and

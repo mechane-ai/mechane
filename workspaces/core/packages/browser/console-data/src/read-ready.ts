@@ -5,7 +5,6 @@ import type { ReadKind, ReadReceipt, ReadRequest } from './requests.ts';
 class IncompleteRead extends Schema.TaggedError<IncompleteRead>()('IncompleteRead', { read: Schema.String }) {}
 
 type WaitForRead = {
-  readonly receipts: CanonicalTables['reads'];
   readonly tables: CanonicalTables;
   readonly request: ReadRequest;
   readonly signal: AbortSignal;
@@ -52,17 +51,29 @@ function hasReadRows(tables: CanonicalTables, receipt: ReadReceipt): boolean {
   return definition.tables.every((name) => receipt.keys.every((key) => tables[name].has(key)));
 }
 
+type ReadDemand = Pick<WaitForRead, 'tables' | 'request'>;
+
+function readSources({ tables, request }: ReadDemand): ReadonlyArray<ReadSource> {
+  return [tables.reads, ...readDefinitions[request.kind].tables.map((name) => tables[name])];
+}
+
+/** Overlap native hydration with the server read. The table health subscriptions report native failures. */
+export function preloadReadTables(demand: ReadDemand): void {
+  const idle = readSources(demand).filter((source) => source.status === 'idle');
+
+  if (idle.length > 0) {
+    void Promise.allSettled(idle.map((source) => source.preload()));
+  }
+}
+
 /** Cached coverage can satisfy readiness while its tab-owned network read refreshes. */
-export async function waitForRead({ receipts, tables, request, signal, refreshRead }: WaitForRead): Promise<void> {
+export async function waitForRead({ tables, request, signal, refreshRead }: WaitForRead): Promise<void> {
   signal.throwIfAborted();
 
-  const sources: ReadonlyArray<ReadSource> = [
-    receipts,
-    ...readDefinitions[request.kind].tables.map((name) => tables[name]),
-  ];
+  const sources = readSources({ tables, request });
 
   function isComplete(): boolean {
-    const receipt = receipts.get(request.id);
+    const receipt = tables.reads.get(request.id);
 
     return receipt !== undefined && hasReadRows(tables, receipt);
   }

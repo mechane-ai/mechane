@@ -1,7 +1,7 @@
 import { Muted, Stack } from '@mechane-ai/elements';
 import { FieldPlaceholder, mapReadState, toast } from '@mechane-ai/elements/feedback';
 import { FormField } from '@mechane-ai/elements/forms';
-import type { ConsoleData, ManagedAgent } from '@mechane/console-data';
+import type { ConsoleData } from '@mechane/console-data';
 import { RoutineActions, routineFormSurface, routineListSurface, SessionPagination } from '@mechane/console-views';
 import type { Routine } from '@mechane/protocol';
 import { ManagedSessionId, RoutineId, RoutineOccurrenceId } from '@mechane/records';
@@ -12,21 +12,20 @@ import { collectionPagination } from '../managed-paging.ts';
 import { useManagedSessions } from '../managed-reads.ts';
 import { pageRead, ResourceView } from '../resource.tsx';
 import { useRoutines } from '../routine-reads.ts';
-import type { ConsoleNavigation } from '../types.ts';
+import type { AgentRoute } from './agent-page.tsx';
 import { AgentPage } from './agent-page.tsx';
 
-type AgentRoutinesProps = Pick<ConsoleNavigation, 'navigate'> & {
+type AgentRoutinesProps = AgentRoute & {
   readonly data: ConsoleData;
-  readonly agent: ManagedAgent;
   readonly sessionHref: (sessionId: string) => string;
 };
 
-export function AgentRoutines({ data, agent, navigate, sessionHref }: AgentRoutinesProps): ReactNode {
+export function AgentRoutines({ data, agentRead, agentId, navigate, sessionHref }: AgentRoutinesProps): ReactNode {
   const [routineId, setRoutineId] = useState<RoutineId>();
   const [selectedId, setSelectedId] = useState<string>();
   const [pages, setPages] = useState<ReadonlyArray<string>>([]);
   const cursor = pages.at(-1) ?? null;
-  const list = useMemo(() => data.reads.routines(agent.id, cursor), [data, agent.id, cursor]);
+  const list = useMemo(() => data.reads.routines(agentId, cursor), [data, agentId, cursor]);
   const routines = useRoutines(data, list);
 
   const command = useManagedCommand({
@@ -34,6 +33,10 @@ export function AgentRoutines({ data, agent, navigate, sessionHref }: AgentRouti
   });
 
   const occurrenceIds = useRef(new Map<RoutineId, RoutineOccurrenceId>());
+
+  function openSession(session: string): void {
+    navigate({ workspace: data.workspace.id, agent: agentId, session });
+  }
 
   function create(): void {
     setRoutineId(RoutineId.make(crypto.randomUUID()));
@@ -67,11 +70,12 @@ export function AgentRoutines({ data, agent, navigate, sessionHref }: AgentRouti
     );
   }
 
-  if (routineId !== undefined) {
+  if (routineId !== undefined && agentRead.data !== undefined) {
     return (
       <CreateAgentRoutine
         data={data}
-        agent={agent}
+        agentRead={agentRead}
+        agentId={agentId}
         navigate={navigate}
         routineId={routineId}
         onCancel={() => setRoutineId(undefined)}
@@ -85,7 +89,7 @@ export function AgentRoutines({ data, agent, navigate, sessionHref }: AgentRouti
   }
 
   const read = pageRead(routines, list.id);
-  const selected = read.data?.items.find((routine) => routine.routineId === selectedId);
+  const selected = agentRead.data && read.data?.items.find((routine) => routine.routineId === selectedId);
   const next = read.data?.next ?? null;
   const previousPage = pages.length === 0 ? undefined : () => setPages(pages.slice(0, -1));
   const nextPage = next === null ? undefined : () => setPages([...pages, next]);
@@ -94,15 +98,18 @@ export function AgentRoutines({ data, agent, navigate, sessionHref }: AgentRouti
     <>
       <AgentPage
         data={data}
-        agent={agent}
+        agentRead={agentRead}
+        agentId={agentId}
         navigate={navigate}
         section="routines"
+        initialContent={read}
         body={{
           kind: 'single',
           tools: [{ kind: 'local', label: 'New routine', emphasis: 'primary', onAction: create }],
           surface: routineListSurface({
             read: mapReadState(read, (page: NonNullable<typeof read.data>) => page.items),
             sessionHref,
+            onOpenSession: openSession,
             onSelect: setSelectedId,
             ...collectionPagination(previousPage, nextPage),
           }),
@@ -112,6 +119,7 @@ export function AgentRoutines({ data, agent, navigate, sessionHref }: AgentRouti
         <RoutineActions
           routine={selected}
           sessionHref={sessionHref(selected.sessionId)}
+          onOpenSession={() => openSession(selected.sessionId)}
           pending={command.pending}
           onRun={run}
           onPause={changeSchedule}
@@ -128,10 +136,18 @@ type CreateRoutineProps = Omit<AgentRoutinesProps, 'sessionHref'> & {
   readonly onCancel: () => void;
 };
 
-function CreateAgentRoutine({ data, agent, navigate, routineId, onCreated, onCancel }: CreateRoutineProps): ReactNode {
+function CreateAgentRoutine({
+  data,
+  agentRead,
+  agentId,
+  navigate,
+  routineId,
+  onCreated,
+  onCancel,
+}: CreateRoutineProps): ReactNode {
   const [pages, setPages] = useState<ReadonlyArray<string>>([]);
   const cursor = pages.at(-1) ?? null;
-  const request = useMemo(() => data.reads.sessions(agent.id, cursor), [data, agent.id, cursor]);
+  const request = useMemo(() => data.reads.sessions(agentId, cursor), [data, agentId, cursor]);
   const sessions = useManagedSessions(data, request);
 
   const available =
@@ -179,7 +195,8 @@ function CreateAgentRoutine({ data, agent, navigate, routineId, onCreated, onCan
   return (
     <AgentPage
       data={data}
-      agent={agent}
+      agentRead={agentRead}
+      agentId={agentId}
       navigate={navigate}
       section="routines"
       body={{

@@ -61,13 +61,15 @@ type DeploymentRunItem = {
   readonly createdAt: string;
 };
 
+type Destination = { readonly href: string; readonly onNavigate: () => void };
+
 type DeploymentDetailsProps = {
   readonly deployment: DeploymentItem;
   readonly onClose: () => void;
   readonly pending: string | undefined;
   readonly selectedRunsDeploymentId: string | undefined;
   readonly renderRuns: (deployment: DeploymentItem) => ReactNode;
-  readonly agentHref?: ((agentId: string) => string) | undefined;
+  readonly agentLink?: ((agentId: string) => Destination) | undefined;
   readonly agentName?: ((agentId: string) => string | undefined) | undefined;
   readonly onRun: (deployment: DeploymentItem) => void;
   readonly onEdit: (deployment: DeploymentItem) => void;
@@ -78,7 +80,7 @@ type DeploymentDetailsProps = {
 
 type DeploymentRunListProps = {
   readonly runs: ReadonlyArray<DeploymentRunItem>;
-  readonly sessionHref: (agentId: string, sessionId: string) => string;
+  readonly sessionLink: (agentId: string, sessionId: string) => Destination;
 };
 
 function deploymentStatus(deployment: DeploymentItem): StatusSpec {
@@ -165,7 +167,7 @@ export function deploymentSurface({
 
 function deploymentDetails(
   deployment: DeploymentItem,
-  agentHref: DeploymentDetailsProps['agentHref'],
+  agentLink: DeploymentDetailsProps['agentLink'],
   agentName: DeploymentDetailsProps['agentName'],
 ): ReadonlyArray<DetailItem> {
   const status = deploymentStatus(deployment);
@@ -186,10 +188,12 @@ function deploymentDetails(
 
   const name = `${agentName?.(deployment.agentId) ?? deployment.agentId} · v${deployment.agentVersion}`;
   const schedule = deployment.schedule;
+  const agent = agentLink?.(deployment.agentId);
+
   items.push(
-    agentHref === undefined
+    agent === undefined
       ? detailItems.text('Agent', name)
-      : detailItems.link('Agent', name, agentHref(deployment.agentId)),
+      : detailItems.link('Agent', name, agent.href, agent.onNavigate),
     detailItems.text('Schedule', scheduleLabel(deployment)),
     detailItems.timestamp('Next run', schedule?.upcomingRunsAt[0], { ...managedTime, fallback: 'Not scheduled' }),
   );
@@ -224,12 +228,14 @@ function deploymentDetails(
 
 function buildRunDetails(
   run: DeploymentRunItem,
-  sessionHref: DeploymentRunListProps['sessionHref'],
+  sessionLink: DeploymentRunListProps['sessionLink'],
 ): ReadonlyArray<DetailItem> {
   const items: Array<DetailItem> = [];
 
   if (run.sessionId !== null) {
-    items.push(detailItems.link('Session', `Open session (${run.sessionId})`, sessionHref(run.agentId, run.sessionId)));
+    const { href, onNavigate } = sessionLink(run.agentId, run.sessionId);
+
+    items.push(detailItems.link('Session', `Open session (${run.sessionId})`, href, onNavigate));
   }
 
   if (run.scheduledAt !== null) {
@@ -293,7 +299,7 @@ export function DeploymentDetails({
   pending,
   selectedRunsDeploymentId,
   renderRuns,
-  agentHref,
+  agentLink,
   agentName,
   onRun,
   onEdit,
@@ -318,7 +324,7 @@ export function DeploymentDetails({
       <Dialog.Popup>
         <Dialog.Title>{deployment.name}</Dialog.Title>
         <Stack>
-          <Details items={deploymentDetails(deployment, agentHref, agentName)} />
+          <Details items={deploymentDetails(deployment, agentLink, agentName)} />
           {!isArchived && (
             <Row>
               <Button
@@ -369,7 +375,7 @@ export function DeploymentDetails({
   );
 }
 
-export function DeploymentRunList({ runs, sessionHref }: DeploymentRunListProps): ReactNode {
+export function DeploymentRunList({ runs, sessionLink }: DeploymentRunListProps): ReactNode {
   if (runs.length === 0) {
     return <EmptyState title="No runs yet">Runs will appear here after scheduled or manual triggers.</EmptyState>;
   }
@@ -385,7 +391,7 @@ export function DeploymentRunList({ runs, sessionHref }: DeploymentRunListProps)
             </Status>
             <ManagedTimestamp value={run.createdAt} />
           </Row>
-          <Details items={buildRunDetails(run, sessionHref)} />
+          <Details items={buildRunDetails(run, sessionLink)} />
         </Stack>
       ))}
     </Stack>

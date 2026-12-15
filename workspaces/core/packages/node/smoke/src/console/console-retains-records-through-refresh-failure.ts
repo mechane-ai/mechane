@@ -93,11 +93,22 @@ export async function consoleRetainsRecordsThroughRefreshFailure({ stack }: Scen
         await page.evaluate('new Promise(resolve => requestAnimationFrame(resolve))');
         assert.equal(await row.isVisible(), false, 'The previous list stayed visible at the session URL');
         assert.equal(await page.getByRole('link', { name: 'Files', exact: true }).isVisible(), true);
+
+        // Back must recover the admitted list even if the abandoned session never answers.
+        await page.goBack();
+        await page.waitForURL(listUrl, ready);
+        await page.evaluate('new Promise(resolve => requestAnimationFrame(resolve))');
+        assert.equal(
+          await row.isVisible(),
+          true,
+          'Back lost the recovered session list while its destination was held',
+        );
       } finally {
         destination.resolve();
         await page.unrouteAll({ behavior: 'wait' });
       }
 
+      await page.goForward();
       await page.getByRole('textbox', { name: 'Message this session', exact: true }).waitFor(ready);
     },
   });

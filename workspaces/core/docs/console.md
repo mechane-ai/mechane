@@ -104,8 +104,10 @@ lifetime and workspace contents alone.
 
 ## Loading and drafts
 
-The loading boundary delays placeholders during short reads and renders the view’s placeholder during longer waits.
-Refreshes can keep an authorized result visible. Error and access states belong to the resource being read.
+After server admission, the console hydrates the receipt table and each page’s canonical tables on demand alongside the
+server read. Show a persisted result only when its exact receipt and all referenced rows are available. The loading
+boundary reserves the destination’s layout and delays placeholders for short reads. Refreshes can keep an authorized
+result visible. Error and access states belong to the resource being read.
 
 Drafts stay in the admitted workspace’s in-memory owner, keyed by agent, session, and selected thread. Switching
 sessions preserves unfinished text. If an earlier submission succeeds while the author is editing, only the submitted
@@ -128,8 +130,10 @@ agent’s current execution slot in tab-owned queries. A transcript subscribes t
 committed events with authorized history. Native diagnostics use their scoped catalog operations. The data package owns
 both transports.
 
-Compose established views with live reads and `ResourceView`. Screens own selections, drafts, and command feedback. Use
-server acknowledgments to settle commands. A page refresh can fail after a command has already succeeded. Exercise
+Start independent route reads together and pass `pageRead` to the owning page. For an agent or session with a searchable
+collection, use `useInitialPageRead` to coordinate the initial reveal, then let the table replace its results while the
+controls stay mounted. Use `ResourceView` for embedded controls. Screens own selections, drafts, and command feedback.
+Use server acknowledgments to settle commands. A page refresh can fail after a command has already succeeded. Exercise
 navigation between two sessions during a send, thread inspection, reloading a selected page, and returning from a
 capture in the built application. See the [Console boundaries](../.contracts/113-console-boundaries/CONTRACT.md) and
 [cache lifecycle](../.contracts/119-console-cache-lifecycle/CONTRACT.md) contracts.

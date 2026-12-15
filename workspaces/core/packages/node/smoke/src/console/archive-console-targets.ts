@@ -24,14 +24,14 @@ export async function archiveConsoleTargets({
   await archived.waitFor(ready);
   await page.reload();
   await archived.waitFor(ready);
-  await page.getByRole('link', { name: `Back to ${agentName} sessions`, exact: true }).click();
+  await page.getByRole('link', { name: 'Sessions', exact: true }).click();
   await page.getByRole('link', { name: 'Open Other session', exact: true }).waitFor(ready);
   await page.getByRole('link', { name: `Open ${sessionTitle}`, exact: true }).waitFor({ ...ready, state: 'hidden' });
   await page.getByRole('button', { name: 'Archive agent', exact: true }).click();
   await confirmation.getByRole('heading', { name: `Archive ${agentName}?`, exact: true }).waitFor(ready);
   await confirmation.getByRole('button', { name: 'Archive agent', exact: true }).click();
   await archived.waitFor(ready);
-  await page.getByRole('link', { name: 'Back to agents', exact: true }).click();
+  await page.getByRole('main').getByRole('link', { name: 'Agents', exact: true }).click();
   await page.getByRole('button', { name: 'New agent', exact: true }).waitFor(ready);
 
   const agentLink = page.getByRole('link', { name: `Open ${agentName}`, exact: true });

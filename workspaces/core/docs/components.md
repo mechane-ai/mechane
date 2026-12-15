@@ -148,8 +148,8 @@ Use `ReadView` (`ReadState<T>`, `mapReadState`, `combineReadStates`) from `/feed
 decides when access loss or a resource change requires clearing data.
 
 `ReadView` requires a `read` state, accessible `label`, and destination-specific `placeholder`. Pending reserves the
-placeholder geometry immediately and reveals it after two seconds with a 120ms entrance. Ready content enters in 80ms;
-ready-at-mount and failed content appear immediately. Reduced motion removes the fades, and completion never waits for a
+placeholder geometry immediately. The library delays the placeholder and refresh indicator so short reads finish
+quietly. Cached, fast and failed reads appear immediately. Reduced motion removes fades. Completion never waits for a
 minimum loading duration. Failed refreshes over retained content render a non-blocking inline stale-data banner with
 `Retry`.
 

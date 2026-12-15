@@ -107,16 +107,17 @@ export function WorkspaceNavigation({
   const pinnedLinks = shortcutLinks(pinned);
   const recentLinks = shortcutLinks(unpinned);
 
-  if (pinnedLinks.length > 0) {
-    groups.push({ label: 'Pinned', links: pinnedLinks });
-  }
-
-  if (recentLinks.length > 0) {
-    groups.push({ label: 'Recent', links: recentLinks });
-  }
-
+  // Stable destinations precede shortcuts whose labels arrive independently.
   const account: Array<SidebarLink> = [];
   const isOwner = data?.workspace.role === MembershipRole.Owner;
+
+  account.push({
+    id: 'settings',
+    label: 'Settings',
+    href: router.buildLocation({ to: '/', search: { workspace, view: 'definition' } }).publicHref,
+    isSelected: view === 'definition' || (!isOwner && view === 'connections'),
+    icon: <Settings size={16} aria-hidden />,
+  });
 
   if (isOwner) {
     account.push({
@@ -128,14 +129,15 @@ export function WorkspaceNavigation({
     });
   }
 
-  account.push({
-    id: 'settings',
-    label: 'Settings',
-    href: router.buildLocation({ to: '/', search: { workspace, view: 'definition' } }).publicHref,
-    isSelected: view === 'definition' || (!isOwner && view === 'connections'),
-    icon: <Settings size={16} aria-hidden />,
-  });
   groups.push({ label: 'Account', links: account });
+
+  if (pinnedLinks.length > 0) {
+    groups.push({ label: 'Pinned', links: pinnedLinks });
+  }
+
+  if (recentLinks.length > 0) {
+    groups.push({ label: 'Recent', links: recentLinks });
+  }
 
   return (
     <ConsoleShell

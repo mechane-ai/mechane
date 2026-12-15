@@ -31,7 +31,7 @@ import { ManagedResourceMismatch, ManagedSessionUnavailable } from './managed-er
 import type { ManagedAttention, ManagedHistoryPage } from './managed-reads.ts';
 import { loadManagedAttention, loadManagedHistory, loadManagedRead } from './managed-reads.ts';
 import { createReadDiagnostics } from './read-diagnostics.ts';
-import { waitForRead } from './read-ready.ts';
+import { preloadReadTables, waitForRead } from './read-ready.ts';
 import {
   decodeReadRequest,
   isArtifactRead,
@@ -595,6 +595,8 @@ async function createData(options: CreateConsoleData, workspaceOwner: WorkspaceO
     return await navigator.locks.request(lock, { signal: admission }, async () => {
       try {
         requestSignal.throwIfAborted();
+
+        preloadReadTables({ tables, request });
 
         const receipt = await loadScoped(request);
 
@@ -1339,7 +1341,6 @@ async function createData(options: CreateConsoleData, workspaceOwner: WorkspaceO
       }
 
       await waitForRead({
-        receipts: runtime.receipts,
         tables: runtime.tables,
         request,
         signal: demandSignal,
