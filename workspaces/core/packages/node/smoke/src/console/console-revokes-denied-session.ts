@@ -55,15 +55,18 @@ export async function consoleRevokesDeniedSession({ stack }: ScenarioInput): Pro
           });
         });
         await page.reload();
-        await page.getByRole('button', { name: 'Try again', exact: true }).waitFor(ready);
+        await page.getByText('Access denied', { exact: true }).waitFor(ready);
+        await page.getByText(text, { exact: true }).waitFor({ ...ready, state: 'detached' });
 
         const retry = peer.getByRole('button', { name: 'Try again', exact: true });
 
         await retry.waitFor(ready);
-        await privateText.waitFor({ ...ready, state: 'hidden' });
+        await privateText.waitFor({ ...ready, state: 'detached' });
         await page.unroute(protectedRoute);
         await retry.click();
         await privateText.waitFor(ready);
+        await page.reload();
+        await page.getByText(text, { exact: true }).waitFor(ready);
       } finally {
         await peer.close();
       }

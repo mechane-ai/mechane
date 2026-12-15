@@ -595,7 +595,7 @@ function ConfirmedWritesStory(): ReactNode {
   return (
     <StoryShell>
       <WorkspacePage
-        title="Agent settings"
+        title="Settings"
         actions={[
           archive,
           {
@@ -610,6 +610,7 @@ function ConfirmedWritesStory(): ReactNode {
           kind: 'single',
           surface: detailsSurface({
             fields: [
+              detailItems.text('Agent', scout.name),
               detailItems.text('Archive attempts', archiveAttempts),
               detailItems.text('Revoke attempts', revokeAttempts),
             ],
