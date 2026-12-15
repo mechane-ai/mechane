@@ -5,6 +5,7 @@ import { Schema } from 'effect';
 import { createHash, randomUUID } from 'node:crypto';
 
 type Owner = { readonly scope: Pick<ManagedScope, 'workspaceId' | 'principalId'> };
+type Filter = Owner & { readonly serverId?: string };
 type Target = Owner & { readonly serverId: string };
 type Binding = Target & { readonly binding: string };
 type Grant = Binding & { readonly revision: string };
@@ -18,6 +19,7 @@ const Sealed = Schema.Struct({
   envelope: Schema.Struct({ keyVersion: StoredText, nonce: StoredText, ciphertext: StoredText }),
 });
 const Pending = Schema.Struct({ ...Connection.fields, ...Sealed.fields });
+const Revocable = Schema.Struct({ ...Sealed.fields, binding: StoredText, active: Schema.Literal(true) });
 
 function digestState(state: string) {
   return createHash('sha256').update(state).digest('hex');
@@ -146,19 +148,26 @@ export function createMcpConnectionStore({ client }: StoreContext, keyring: Cred
     const result = await client.query(
       `
       DELETE FROM mechane.mcp_connections WHERE workspace_id=$1 AND principal_id=$2 AND server_id=$3
-      AND ($4::uuid IS NULL OR revision=$4)`,
+      AND ($4::uuid IS NULL OR revision=$4)
+      RETURNING revision,binding,envelope,expires_at IS NULL AS active`,
       [scope.workspaceId, scope.principalId, serverId, revision ?? null],
     );
 
-    return result.rowCount === 1;
+    const removed: unknown = result.rows[0];
+    if (!Schema.is(Revocable)(removed)) return null;
+
+    const record = identity({ scope, serverId, binding: removed.binding, revision: removed.revision });
+
+    return { binding: removed.binding, readSecret: () => decryptCredential(record, keyring, removed.envelope) };
   }
 
-  async function list({ scope }: Owner) {
+  async function list({ scope, serverId }: Filter) {
     const result = await client.query(
       `
       SELECT server_id AS "serverId",binding FROM mechane.mcp_connections
-      WHERE workspace_id=$1 AND principal_id=$2 AND expires_at IS NULL ORDER BY server_id`,
-      [scope.workspaceId, scope.principalId],
+      WHERE workspace_id=$1 AND principal_id=$2 AND expires_at IS NULL
+        AND ($3::text IS NULL OR server_id=$3) ORDER BY server_id`,
+      [scope.workspaceId, scope.principalId, serverId ?? null],
     );
 
     return Schema.decodeUnknownSync(Schema.Array(Connection))(result.rows);

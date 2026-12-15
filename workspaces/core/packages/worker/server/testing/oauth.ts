@@ -99,6 +99,26 @@ void test(
   },
 );
 
+void test('partial revocation still attempts both credentials and reports failure', { timeout: 5000 }, async () => {
+  const attempted = new Set<string>();
+  const client = createOAuthClient({
+    provider,
+    async fetcher(url, { body }) {
+      assert.equal(url, provider.revocationEndpoint);
+      assert.ok(body instanceof URLSearchParams);
+      const value = body.get('token');
+      assert.ok(value !== null);
+      attempted.add(value);
+      return value === 'refresh' ? Response.error() : new Response(null);
+    },
+  });
+  await assert.rejects(
+    client.revoke({ accessToken: token.access_token, refreshToken: 'refresh', expiresAtMs: 1 }),
+    ManagedHttpError,
+  );
+  assert.deepEqual(attempted, new Set(['refresh', token.access_token]));
+});
+
 void test(
   'untrusted metadata never receives a refresh token and provider errors cannot disclose it',
   { timeout: 5000 },

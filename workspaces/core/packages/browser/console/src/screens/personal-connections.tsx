@@ -14,7 +14,7 @@ import { WorkspacePage } from '@mechane-ai/elements/layout';
 import type { ConsoleData } from '@mechane/console-data';
 import { useNavigate } from '@tanstack/react-router';
 import { Result, Schema } from 'effect';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useManagedCommand } from '../managed-command.ts';
 import { useMcpConnections } from '../reads.ts';
@@ -39,7 +39,10 @@ export function PersonalConnections({
   readonly location: ConsoleLocation;
 }): ReactNode {
   const connections = useMcpConnections(data);
-  const [selected, select] = useState(location.provider);
+  const [selected, select] = useState(location.provider ?? null);
+  const command = useManagedCommand({
+    onError: (message) => toast.error({ title: 'Could not update connection', description: message }),
+  });
   const navigate = useNavigate();
   const providers = connections.kind === 'ready' ? connections.value.connections : undefined;
   const { authorization, provider } = location;
@@ -67,7 +70,7 @@ export function PersonalConnections({
         kind: 'single',
         bleed: 'reading',
         surface: (
-          <Stack>
+          <Stack isCompact>
             <Muted>
               Only you can use these connections in {data.workspace.name}. Live reads stay out of agent conversations
               and workspace history.
@@ -81,17 +84,18 @@ export function PersonalConnections({
                 }
 
                 return (
-                  <Stack>
+                  <Stack isCompact>
                     {items.length > 1 && (
                       <SelectControl
                         label="Provider"
                         placeholder="Choose a provider"
                         items={items.map((item) => ({ value: item.id, label: item.label }))}
                         value={current.id}
-                        onValueChange={(value) => select(value ?? undefined)}
+                        disabled={command.pending !== undefined}
+                        onValueChange={select}
                       />
                     )}
-                    <Provider key={JSON.stringify(current)} data={data} connection={current} />
+                    <Provider key={JSON.stringify(current)} data={data} connection={current} command={command} />
                   </Stack>
                 );
               }}
@@ -103,11 +107,11 @@ export function PersonalConnections({
   );
 }
 
-function Provider({ data, connection }: ConnectionProps): ReactNode {
+type ProviderProps = ConnectionProps & { readonly command: ReturnType<typeof useManagedCommand> };
+
+function Provider({ data, connection, command }: ProviderProps): ReactNode {
   const { id, label, status, resource, scopes, allowedTools, tools } = connection;
   const [selected, select] = useState<ReadonlyArray<string>>([]);
-  const [isDisconnected, setDisconnected] = useState(false);
-  const command = useManagedCommand();
   const isPending = command.pending !== undefined;
   const [first, ...rest] = selected;
 
@@ -116,22 +120,16 @@ function Provider({ data, connection }: ConnectionProps): ReactNode {
       'disconnect',
       () => data.mcp.disconnect(id),
       ({ revoked }) => {
-        setDisconnected(true);
-
         if (revoked) {
-          toast.success({ title: 'Disconnected' });
+          toast.success({ title: `Disconnected from ${label}` });
         } else {
           toast.warning({
             title: 'Disconnected from mechane',
-            description: 'Provider revocation was not confirmed. Remove access in your provider settings.',
+            description: `Revocation unconfirmed. Remove access in ${label} settings.`,
           });
         }
       },
     );
-  }
-
-  if (isDisconnected) {
-    return <Muted>Disconnected. Refresh to check available connections.</Muted>;
   }
 
   function authorize(): void {
@@ -161,7 +159,7 @@ function Provider({ data, connection }: ConnectionProps): ReactNode {
 
   return (
     <SettingsSection title={label}>
-      <Stack>
+      <Stack isCompact>
         <Details
           items={[
             { label: 'Status', value: statusLabels[status] },
@@ -171,9 +169,7 @@ function Provider({ data, connection }: ConnectionProps): ReactNode {
           ]}
         />
         {status === 'connected' && (
-          <Muted>
-            Provider account identity is unverified. Disconnect before reconnecting to change accounts or tools.
-          </Muted>
+          <Muted>mechane can’t verify your provider account. Disconnect first to change accounts or tools.</Muted>
         )}
         {status === 'available' && (
           <Fieldset.Root>
@@ -202,7 +198,7 @@ function Provider({ data, connection }: ConnectionProps): ReactNode {
           {status === 'available' && (
             <Button
               variant="solid"
-              disabled={isPending || first === undefined}
+              disabled={first === undefined}
               isPending={command.pending === 'authorize'}
               pendingLabel="Connecting…"
               onClick={authorize}
@@ -211,17 +207,11 @@ function Provider({ data, connection }: ConnectionProps): ReactNode {
             </Button>
           )}
           {status !== 'available' && (
-            <Button
-              disabled={isPending}
-              isPending={command.pending === 'disconnect'}
-              pendingLabel="Disconnecting…"
-              onClick={disconnect}
-            >
+            <Button isPending={command.pending === 'disconnect'} pendingLabel="Disconnecting…" onClick={disconnect}>
               Disconnect
             </Button>
           )}
         </Row>
-        {command.error !== undefined && <FormStatus status="error" message={command.error} />}
         {status === 'connected' && !isPending && <LiveRead data={data} connection={connection} />}
       </Stack>
     </SettingsSection>
@@ -229,19 +219,18 @@ function Provider({ data, connection }: ConnectionProps): ReactNode {
 }
 
 function LiveRead({ data, connection }: ConnectionProps): ReactNode {
-  const [tool, select] = useState<string>();
+  const [tool, select] = useState<string | null>(null);
   const approved = connection.allowedTools.filter((name) => connection.tools.includes(name));
 
   useEffect(() => {
     function clear(): void {
-      select(undefined);
+      select(null);
     }
 
     document.addEventListener('visibilitychange', clear);
     globalThis.addEventListener('pagehide', clear);
 
     return () => {
-      clear();
       document.removeEventListener('visibilitychange', clear);
       globalThis.removeEventListener('pagehide', clear);
     };
@@ -249,20 +238,20 @@ function LiveRead({ data, connection }: ConnectionProps): ReactNode {
 
   return (
     <SettingsSection title="Live read">
-      <Stack>
+      <Stack isCompact>
         <Muted>
-          The provider receives your arguments. mechane does not save the arguments or result. Switching tabs clears
-          both.
+          The provider receives your arguments. mechane doesn’t save your arguments or the result. Hiding this tab
+          clears both.
         </Muted>
         <SelectControl
           label="Approved tool"
           placeholder="Choose an approved tool"
-          value={tool ?? null}
+          value={tool}
           items={approved.map((name) => ({ value: name, label: name }))}
-          onValueChange={(value) => select(value ?? undefined)}
+          onValueChange={select}
         />
-        {tool !== undefined && approved.includes(tool) && (
-          <ToolRead key={tool} data={data} id={connection.id} tool={tool} onClear={() => select(undefined)} />
+        {tool !== null && approved.includes(tool) && (
+          <ToolRead key={tool} data={data} id={connection.id} tool={tool} onClear={() => select(null)} />
         )}
       </Stack>
     </SettingsSection>
@@ -280,7 +269,7 @@ function ToolRead({ data, id, tool, onClear }: ToolReadProps): ReactNode {
   const [draft, edit] = useState('{}');
   const [output, show] = useState<string>();
   const [isInvalid, setInvalid] = useState(false);
-  const [lifetime] = useState(() => new AbortController());
+  const request = useRef<AbortController | undefined>(undefined);
   const command = useManagedCommand({
     onError: () => {
       edit('{}');
@@ -289,7 +278,7 @@ function ToolRead({ data, id, tool, onClear }: ToolReadProps): ReactNode {
   });
   const isPending = command.pending !== undefined;
 
-  useEffect(() => () => lifetime.abort(), [lifetime]);
+  useEffect(() => () => request.current?.abort(), []);
 
   function read(): void {
     const input = decodeArguments(draft);
@@ -303,16 +292,22 @@ function ToolRead({ data, id, tool, onClear }: ToolReadProps): ReactNode {
     show(undefined);
     command.run(
       'read',
-      () => data.mcp.read(id, tool, input.success, lifetime.signal),
+      () => {
+        request.current = new AbortController();
+
+        return data.mcp.read(id, tool, input.success, request.current.signal);
+      },
       ({ text }) => show(text),
     );
   }
 
   return (
-    <Stack>
+    <Stack isCompact>
       <Field.Root isSensitive>
         <Field.Label>Arguments (JSON object)</Field.Label>
         <Textarea
+          isCompact
+          rows={3}
           isSensitive
           autoComplete="off"
           spellCheck={false}
@@ -327,7 +322,7 @@ function ToolRead({ data, id, tool, onClear }: ToolReadProps): ReactNode {
       </Field.Root>
       {isInvalid && <FormStatus status="error" message="Enter a JSON object. For a tool without arguments, use {}." />}
       <Row>
-        <Button onClick={read} isPending={isPending} pendingLabel="Reading…">
+        <Button variant="solid" onClick={read} isPending={isPending} pendingLabel="Reading…">
           Run read
         </Button>
         <Button onClick={onClear}>Clear</Button>

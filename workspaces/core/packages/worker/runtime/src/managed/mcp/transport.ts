@@ -7,7 +7,7 @@ import { boundedToolFetch } from '../../tools/http.ts';
 import { verifyManagedHost } from '../egress.ts';
 import type { ManagedWireObject } from '../protocol.ts';
 import { issueManagedMcpIdentity, validateManagedMcpIdentity } from './identity.ts';
-import { managedMcpUrl, MCP_RESPONSE_BUFFER_BYTES } from './settings.ts';
+import { managedMcpUrl, MCP_RESPONSE_BUFFER_BYTES, mcpResourceUrl } from './settings.ts';
 import type { ManagedMcpSettings } from './settings.ts';
 import type { ManagedMcpContext } from './types.ts';
 
@@ -134,6 +134,39 @@ export async function connectManagedMcp(
   });
 }
 
+export type PersonalMcpTarget = {
+  readonly serverUrl: string;
+  readonly authorize: () => Promise<Redacted.Redacted>;
+  readonly signal: AbortSignal;
+};
+
+export async function connectPersonalMcp({ serverUrl, authorize, signal }: PersonalMcpTarget): Promise<Connection> {
+  const url = mcpResourceUrl(serverUrl);
+  let hasDispatched = false;
+
+  return await connectMcp({
+    url,
+    settings: { allowedHostnames: new Set([url.hostname]), privateHostnames: new Set<string>() },
+    signal,
+    async authorize() {
+      const token = await authorize();
+
+      if (Redacted.value(token).trim().length === 0) {
+        throw new Error('Missing MCP authorization');
+      }
+
+      return { token, identity: null };
+    },
+    async beforeDispatch() {
+      if (hasDispatched) {
+        throw new Error('Repeated MCP read');
+      }
+
+      hasDispatched = true;
+    },
+  });
+}
+
 type Authorization = { readonly isCall: boolean; readonly destination: URL };
 
 type Credentials = {
@@ -143,13 +176,13 @@ type Credentials = {
 
 type Transport = {
   readonly url: URL;
-  readonly settings: ManagedMcpSettings;
+  readonly settings: Pick<ManagedMcpSettings, 'allowedHostnames' | 'privateHostnames'>;
   readonly signal: AbortSignal | undefined;
   readonly authorize: (request: Authorization) => Promise<Credentials>;
   readonly beforeDispatch: (() => Promise<void>) | undefined;
 };
 
-export async function connectMcp({ url, settings, signal, authorize, beforeDispatch }: Transport): Promise<Connection> {
+async function connectMcp({ url, settings, signal, authorize, beforeDispatch }: Transport): Promise<Connection> {
   const secrets = new Set<string>();
   const status = { isAuthenticationFailed: false, isSse: false, hasRejectedPost: false, isResponseTruncated: false };
 
@@ -227,7 +260,7 @@ export async function connectMcp({ url, settings, signal, authorize, beforeDispa
     return await createMCPClient({
       transport: { type, url: url.href, fetch: guardedFetch },
       maxRetries: 0,
-      initializationOptions: requestOptions(signal),
+      initializationOptions: mcpRequestOptions(signal),
     });
   }
 
@@ -267,7 +300,7 @@ export async function connectMcp({ url, settings, signal, authorize, beforeDispa
   }
 }
 
-function requestOptions(signal?: AbortSignal) {
+export function mcpRequestOptions(signal?: AbortSignal) {
   const options = { timeout: TOOL_REQUEST_TIMEOUT_MS, maxTotalTimeout: TOOL_REQUEST_TIMEOUT_MS };
 
   if (signal === undefined) {
@@ -283,7 +316,7 @@ export async function managedMcpDefinitions(client: MCPClient, signal?: AbortSig
   const page: { cursor?: string } = {};
 
   for (let pageIndex = 0; pageIndex < MCP_MAX_LIST_PAGES; pageIndex += 1) {
-    const entries = await client.listTools({ params: page, options: requestOptions(signal) });
+    const entries = await client.listTools({ params: page, options: mcpRequestOptions(signal) });
 
     tools.push(...entries.tools);
 

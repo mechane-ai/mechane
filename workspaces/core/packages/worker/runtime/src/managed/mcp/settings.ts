@@ -96,15 +96,11 @@ export function readManagedMcpSettings(environment: Readonly<Record<string, unkn
   };
 }
 
-export function managedMcpUrl(value: string, settings: ManagedMcpSettings): URL {
-  if (!URL.canParse(value)) {
+export function mcpResourceUrl(value: string): URL {
+  const url = URL.parse(value);
+
+  if (url === null) {
     throw new Error('Invalid managed MCP server URL');
-  }
-
-  const url = new URL(value);
-
-  if (!settings.allowedHostnames.has(url.hostname)) {
-    throw new Error('MCP server hostname is not allowed on this installation');
   }
 
   const isLoopbackHttp = url.protocol === 'http:' && isManagedLoopback(url.hostname);
@@ -113,6 +109,16 @@ export function managedMcpUrl(value: string, settings: ManagedMcpSettings): URL 
 
   if (!isSecure || includesUserOrFragment) {
     throw new Error('MCP requires an approved HTTPS URL or an explicitly allowed loopback HTTP URL');
+  }
+
+  return url;
+}
+
+export function managedMcpUrl(value: string, settings: ManagedMcpSettings): URL {
+  const url = mcpResourceUrl(value);
+
+  if (!settings.allowedHostnames.has(url.hostname)) {
+    throw new Error('MCP server hostname is not allowed on this installation');
   }
 
   return url;

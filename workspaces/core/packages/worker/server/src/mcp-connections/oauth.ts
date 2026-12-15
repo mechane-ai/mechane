@@ -178,20 +178,19 @@ export function createOAuthClient({ provider: input, fetcher = fetch }: ClientOp
   }
 
   async function discover(): Promise<void> {
-    const resource = Schema.decodeUnknownResult(ResourceMetadata)(await request(provider.resourceMetadataUrl));
+    const [resourceDocument, issuerDocument] = await Promise.all([
+      request(provider.resourceMetadataUrl),
+      request(provider.issuerMetadataUrl),
+    ]);
+    const resourceResult = Schema.decodeUnknownResult(ResourceMetadata)(resourceDocument);
+    const issuerResult = Schema.decodeUnknownResult(IssuerMetadata)(issuerDocument);
+    if (Result.isFailure(resourceResult) || Result.isFailure(issuerResult)) throw refused();
+
+    const resource = resourceResult.success;
+    const issuer = issuerResult.success;
     if (
-      Result.isFailure(resource) ||
-      resource.success.resource !== provider.resource ||
-      !resource.success.authorization_servers.includes(provider.issuer)
-    ) {
-      throw refused();
-    }
-    const result = Schema.decodeUnknownResult(IssuerMetadata)(await request(provider.issuerMetadataUrl));
-    if (Result.isFailure(result)) {
-      throw refused();
-    }
-    const issuer = result.success;
-    if (
+      resource.resource !== provider.resource ||
+      !resource.authorization_servers.includes(provider.issuer) ||
       issuer.issuer !== provider.issuer ||
       issuer.authorization_endpoint !== provider.authorizationEndpoint ||
       issuer.token_endpoint !== provider.tokenEndpoint ||
@@ -201,7 +200,7 @@ export function createOAuthClient({ provider: input, fetcher = fetch }: ClientOp
     ) {
       throw refused();
     }
-    for (const supported of [resource.success.scopes_supported, issuer.scopes_supported]) {
+    for (const supported of [resource.scopes_supported, issuer.scopes_supported]) {
       if (supported !== undefined && !provider.scopes.every((name) => supported.includes(name))) {
         throw refused();
       }
@@ -277,10 +276,10 @@ export function createOAuthClient({ provider: input, fetcher = fetch }: ClientOp
       return { revision, credentials };
     },
     async revoke({ accessToken, refreshToken }) {
-      if (refreshToken !== undefined) {
-        await revokeToken(refreshToken, 'refresh_token');
-      }
-      await revokeToken(accessToken, 'access_token');
+      const requests = [revokeToken(accessToken, 'access_token')];
+      if (refreshToken !== undefined) requests.push(revokeToken(refreshToken, 'refresh_token'));
+      const results = await Promise.allSettled(requests);
+      if (results.some((result) => result.status === 'rejected')) throw refused();
     },
   };
 }

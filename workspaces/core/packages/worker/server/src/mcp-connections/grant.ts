@@ -1,7 +1,7 @@
 import { readPersonalMcp } from '@mechane/runtime';
 import { Redacted, Schema } from 'effect';
 import { createOAuthClient, OAuthTokens } from './oauth.ts';
-import { activeConsent, unavailable } from './registry.ts';
+import { matchingConsent, unavailable } from './registry.ts';
 import type { Consent, Selection } from './registry.ts';
 
 const decodeTokens = Schema.decodeUnknownSync(Schema.fromJsonString(OAuthTokens));
@@ -63,32 +63,34 @@ async function authorize(current: Consent) {
 
 export async function disconnect(selection: Selection) {
   const { scope, serverId, records } = selection;
-  const current = await activeConsent(selection);
-  if (current === null) {
-    await records.disconnect({ scope, serverId });
+  const removed = await records.disconnect({ scope, serverId });
+  if (removed === null) return { revoked: false };
 
+  const current = await matchingConsent(selection, removed.binding);
+  if (current === null) return { revoked: false };
+
+  try {
+    const secret = await removed.readSecret();
+    const tokens = decodeTokens(Redacted.value(secret));
+
+    return { revoked: await revoke(current, tokens) };
+  } catch {
     return { revoked: false };
   }
-  const grant = await records.readGrant({ scope, serverId, binding: current.binding });
-
-  if (grant === null || !(await records.disconnect({ scope, serverId, revision: grant.revision }))) {
-    return unavailable();
-  }
-
-  const tokens = decodeTokens(Redacted.value(grant.secret));
-
-  return { revoked: await revoke(current, tokens) };
 }
 
 type ReadRequest = { readonly tool: string; readonly input: Readonly<Record<string, unknown>> };
 
 export async function readConnection(selection: Selection, request: ReadRequest) {
-  const current = await activeConsent(selection);
+  const { scope, serverId, records } = selection;
+  const [saved] = await records.list({ scope, serverId });
+  if (saved === undefined) return unavailable();
+
+  const current = await matchingConsent(selection, saved.binding);
   if (current === null || !current.allowedTools.includes(request.tool)) return unavailable();
 
   const text = await readPersonalMcp({
     serverUrl: current.installation.provider.resource,
-    allowedHosts: [new URL(current.installation.provider.resource).hostname],
     toolName: request.tool,
     allowedTools: current.allowedTools,
     input: request.input,
@@ -96,7 +98,7 @@ export async function readConnection(selection: Selection, request: ReadRequest)
     signal: AbortSignal.timeout(READ_TIMEOUT_MS),
   });
 
-  const latest = await activeConsent(selection);
+  const [latest] = await records.list({ scope, serverId });
   if (latest?.binding !== current.binding) return unavailable();
 
   return { text };

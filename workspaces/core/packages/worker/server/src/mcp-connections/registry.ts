@@ -1,7 +1,7 @@
 import type { ControlStore } from '@mechane/control-store';
 import { KeyMissing, RequestInvalid } from '@mechane/protocol';
 import type { AuthCaller, RuntimeConfiguration } from '@mechane/runtime';
-import { Schema } from 'effect';
+import { Result, Schema } from 'effect';
 import { oauthBinding } from './oauth.ts';
 import type { InstalledOAuthProvider } from './oauth.ts';
 
@@ -28,7 +28,7 @@ const Binding = Schema.Struct({
   connectionId: Schema.String.check(Schema.isUUID()),
   allowedTools: Schema.NonEmptyArray(Schema.NonEmptyString),
 });
-const decodeBinding = Schema.decodeUnknownSync(Schema.fromJsonString(Binding));
+const decodeBinding = Schema.decodeUnknownResult(Schema.fromJsonString(Binding));
 
 export function browserOwner(caller: AuthCaller, workspaceId: string): Owner {
   if (caller.authKind !== 'session') throw new KeyMissing({});
@@ -57,13 +57,17 @@ export function unavailable(): never {
   });
 }
 
-export async function consent(selection: Selection, allowedTools: ReadonlyArray<string>): Promise<Consent> {
+function permittedProvider(selection: Selection, allowedTools: ReadonlyArray<string>) {
   const installation = selection.providers.find((entry) => entry.id === selection.serverId);
-  if (installation === undefined || !installed(selection, installation)) return unavailable();
+  if (installation === undefined || !installed(selection, installation)) return null;
+  if (allowedTools.length === 0 || !allowedTools.every((tool) => installation.tools.includes(tool))) return null;
 
-  if (allowedTools.length === 0 || !allowedTools.every((tool) => installation.tools.includes(tool))) {
-    return unavailable();
-  }
+  return installation;
+}
+
+export async function consent(selection: Selection, allowedTools: ReadonlyArray<string>): Promise<Consent> {
+  const installation = permittedProvider(selection, allowedTools);
+  if (installation === null) return unavailable();
 
   const fingerprint = await oauthBinding(installation);
   const binding = JSON.stringify({ fingerprint, connectionId: crypto.randomUUID(), allowedTools });
@@ -72,15 +76,19 @@ export async function consent(selection: Selection, allowedTools: ReadonlyArray<
 }
 
 export async function matchingConsent(selection: Selection, binding: string): Promise<Consent | null> {
-  const { allowedTools, connectionId } = decodeBinding(binding);
-  const installation = selection.providers.find((entry) => entry.id === selection.serverId);
-  if (installation === undefined || !installed(selection, installation)) return null;
+  const decoded = decodeBinding(binding);
+  if (Result.isFailure(decoded)) return null;
 
-  const fingerprint = await oauthBinding(installation);
-
-  if (JSON.stringify({ fingerprint, connectionId, allowedTools }) !== binding) return null;
+  const { allowedTools, fingerprint } = decoded.success;
+  const installation = permittedProvider(selection, allowedTools);
+  if (installation === null) return null;
+  if ((await oauthBinding(installation)) !== fingerprint) return null;
 
   return { ...selection, installation, allowedTools, binding };
+}
+
+function details({ id, label, tools, provider }: InstalledOAuthProvider) {
+  return { id, label, tools, resource: provider.resource, scopes: provider.scopes };
 }
 
 export async function listConnections(registry: Registry, owner: Owner) {
@@ -102,42 +110,15 @@ export async function listConnections(registry: Registry, owner: Owner) {
       });
       continue;
     }
-    const { id, label, provider, tools } = current.installation;
-
-    connections.push({
-      id,
-      label,
-      resource: provider.resource,
-      scopes: provider.scopes,
-      tools,
-      allowed_tools: current.allowedTools,
-      status: 'connected',
-    });
+    connections.push({ ...details(current.installation), allowed_tools: current.allowedTools, status: 'connected' });
   }
 
+  const savedIds = new Set(saved.map((record) => record.serverId));
   for (const installation of registry.providers) {
-    const { id, label, provider, tools } = installation;
+    if (savedIds.has(installation.id) || !installed(registry, installation)) continue;
 
-    if (!installed(registry, installation) || saved.some((entry) => entry.serverId === id)) continue;
-
-    connections.push({
-      id,
-      label,
-      resource: provider.resource,
-      scopes: provider.scopes,
-      tools,
-      allowed_tools: [],
-      status: 'available',
-    });
+    connections.push({ ...details(installation), allowed_tools: [], status: 'available' });
   }
 
   return { connections };
-}
-
-export async function activeConsent(selection: Selection) {
-  const saved = await selection.records.list({ scope: selection.scope });
-  const current = saved.find((entry) => entry.serverId === selection.serverId);
-  if (current === undefined) return null;
-
-  return await matchingConsent(selection, current.binding);
 }

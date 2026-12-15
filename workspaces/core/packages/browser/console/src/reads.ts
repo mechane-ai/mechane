@@ -90,6 +90,7 @@ type ReadStateOptions<Value> = {
   readonly request: ReadRequest | undefined;
   /** Absent keeps network demand active; false retains local data without polling or repair. */
   readonly isActive?: boolean;
+  readonly shouldRetainPrevious?: boolean;
   readonly observation: ReadObservation;
   /** Undefined means the current receipt does not yet have a complete compatible projection. */
   readonly value: Value | undefined;
@@ -101,6 +102,7 @@ function useReadState<Value>({
   request,
   isActive = true,
   observation,
+  shouldRetainPrevious = true,
   value,
   records,
 }: ReadStateOptions<Value>): ResourceState<Value> {
@@ -125,7 +127,7 @@ function useReadState<Value>({
   const hasSameOwner = lastComplete?.data === data && lastComplete.id === request?.id;
   const ready = canRetain ? (value ?? (hasSameOwner ? lastComplete.value : undefined)) : undefined;
 
-  if (canRetain && value !== undefined && request !== undefined) {
+  if (shouldRetainPrevious && canRetain && value !== undefined && request !== undefined) {
     if (!hasSameOwner || lastComplete.value !== value) {
       setLastComplete({ data, id: request.id, value });
     }
@@ -241,7 +243,14 @@ export function useMcpConnections(data: ConsoleData) {
   const request = useMemo(() => data.reads.mcpConnections(), [data]);
   const observation = useReadReceipt(data, request);
 
-  return useReadState({ data, request, observation, value: data.mcp.list(request), records: [] });
+  return useReadState({
+    data,
+    request,
+    observation,
+    value: data.mcp.list(request),
+    records: [],
+    shouldRetainPrevious: false,
+  });
 }
 
 export function useSharingGrants(data: ConsoleData) {
