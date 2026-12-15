@@ -38,3 +38,4 @@ export {
 } from './store/managed/exo-wake-request-schema.ts';
 export { reviewClientMigrationSql } from './store/managed/review-client-schema.ts';
 export { exoWakeMigrationSql } from './store/managed/exo-wake-schema.ts';
+export { mcpConnectionMigrationSql } from './store/managed/mcp-connection-schema.ts';

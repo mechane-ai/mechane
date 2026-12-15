@@ -12,6 +12,8 @@ import { HttpMethod } from '@mechane/records';
 import { useState } from 'react';
 import type { ReactNode, SubmitEvent } from 'react';
 import { useNavigationPreferences } from '../navigation-preferences.tsx';
+import { RouteLink } from '../navigation.tsx';
+import { useMcpConnections } from '../reads.ts';
 import { DataStatus } from './data-status.tsx';
 import { SharingGrants } from './sharing-grants.tsx';
 
@@ -96,6 +98,7 @@ export function WorkspaceSettings({
               ]}
             />
           </SettingsSection>
+          {workspace.role === MembershipRole.Owner && <ConnectionsLink data={data} />}
           <DataStatus data={data} />
         </Stack>
       ),
@@ -122,6 +125,20 @@ export function WorkspaceSettings({
       : [generalTab, aboutTab];
 
   return <WorkspacePage title="Settings" body={{ kind: 'tabs', label: 'Settings sections', tabs }} />;
+}
+
+function ConnectionsLink({ data }: { readonly data: ConsoleData }): ReactNode {
+  const connections = useMcpConnections(data);
+
+  if (connections.kind === 'pending' || (connections.kind === 'ready' && connections.value.connections.length === 0)) {
+    return null;
+  }
+
+  return (
+    <RouteLink to="/" search={{ view: 'connections', workspace: data.workspace.id }}>
+      Personal connections
+    </RouteLink>
+  );
 }
 
 function AboutSettings(): ReactNode {

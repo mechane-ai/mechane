@@ -284,6 +284,52 @@ synthetic credential and a script that checks one expected UUID in `$1` and exit
 A successful test verifies dispatch. Verify the application’s own final receipt separately before scheduling production
 work.
 
+## Personal MCP connections
+
+The [Console](console.md#read-from-a-personal-connection) can let a workspace owner make an interactive read from an
+approved MCP resource. No providers are installed by default. Check the provider's permitted uses, deletion obligations
+and hosting terms before installation. Enabling an endpoint for personal access grants no agent access.
+
+Register a public authorization-code client in advance. Use the exact public origin of this installation followed by
+`/api/mcp-connections/callback`. Configure the server setting `MECHANE_MCP_OAUTH_PROVIDERS` with a JSON array. This
+example uses reserved addresses and a placeholder public client ID.
+
+```json
+[
+  {
+    "id": "catalog",
+    "label": "Catalog",
+    "tools": ["get_item"],
+    "provider": {
+      "resource": "https://catalog.example.com/mcp",
+      "resourceMetadataUrl": "https://catalog.example.com/.well-known/oauth-protected-resource/mcp",
+      "issuer": "https://id.example.com",
+      "issuerMetadataUrl": "https://id.example.com/.well-known/oauth-authorization-server",
+      "authorizationEndpoint": "https://id.example.com/authorize",
+      "tokenEndpoint": "https://id.example.com/token",
+      "revocationEndpoint": "https://id.example.com/revoke",
+      "redirectUri": "https://console.example.com/api/mcp-connections/callback",
+      "clientId": "registered-public-id",
+      "scopes": ["catalog.read"]
+    }
+  }
+]
+```
+
+Use public HTTPS endpoints and list only reviewed, read-only tools. Discovery must match the configured resource, issuer
+and endpoints. The issuer must advertise S256 PKCE and the authorization response issuer parameter. A code return must
+include the matching `iss`. The provider must issue expiring bearer tokens. Refresh tokens are optional. Never put a
+secret or a token in the configuration.
+
+The owner selects a subset of installed tools. At invocation the server also checks the tool's read-only annotation and
+refuses destructive tools. Results over 16 KiB produce a notice. The server keeps encrypted grants under the
+installation credential keyring. It never attaches them to session vaults. Disconnect before changing a provider
+definition so the old provider can receive the revocation request. A changed definition cannot reuse the old grant.
+
+Keep callback query strings, request bodies and replies out of external logging and tracing. Test with synthetic data
+first. Verify that another principal cannot use the connection, a refresh replaces the old grant, and disconnect denies
+the next read. Check for the synthetic marker in logs, backups and exports before admitting sensitive data.
+
 ## MCP and agent identity
 
 To let agents call an MCP server, set `MECHANE_MCP_ALLOWED_HOSTNAMES` to a JSON array of exact hostnames, such as

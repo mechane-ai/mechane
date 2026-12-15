@@ -237,6 +237,13 @@ export function useSharingPreview(data: ConsoleData, requestId: string) {
   return useReadState({ data, request, observation, value: data.sharing.preview(request), records: [] });
 }
 
+export function useMcpConnections(data: ConsoleData) {
+  const request = useMemo(() => data.reads.mcpConnections(), [data]);
+  const observation = useReadReceipt(data, request);
+
+  return useReadState({ data, request, observation, value: data.mcp.list(request), records: [] });
+}
+
 export function useSharingGrants(data: ConsoleData) {
   const request = useMemo(() => data.reads.sharingGrants(), [data]);
   const observation = useReadReceipt(data, request);

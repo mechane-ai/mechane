@@ -27,6 +27,7 @@ export {
 } from './managed/protocol.ts';
 export { preflightManagedEvents } from './managed/admission.ts';
 
+export { readPersonalMcp } from './managed/mcp/personal-read.ts';
 export { validateManagedMcpServers } from './managed/mcp/settings.ts';
 export { managedIdentityDiscovery } from './managed/mcp/identity-discovery.ts';
 export { assertManagedBudgetModels } from './managed/budget-models.ts';
@@ -40,3 +41,4 @@ export {
   startManagedSandboxWorker,
   touchManagedSandboxWorker,
 } from './tools/managed-sandbox-work.ts';
+export { validatedOperation } from './operations/validated-operation.ts';

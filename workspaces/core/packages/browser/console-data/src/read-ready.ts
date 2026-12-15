@@ -24,6 +24,7 @@ type ReadDefinition = { readonly tables: ReadonlyArray<keyof CanonicalTables>; r
 const readDefinitions = {
   exoWakeRequest: { tables: [], cardinality: 'one' },
   sharingPreview: { tables: [], cardinality: 'one' },
+  mcpConnections: { tables: [], cardinality: 'many' },
   sharingGrants: { tables: [], cardinality: 'many' },
   agents: { tables: ['managedAgents'], cardinality: 'many' },
   agent: { tables: ['managedAgents'], cardinality: 'one' },

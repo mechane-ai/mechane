@@ -122,6 +122,7 @@ function readInterval(request: ReadRequest): number | false {
       return false;
     case 'exoWakeRequest':
     case 'sharingPreview':
+    case 'mcpConnections':
     case 'sharingGrants':
     case 'agent':
     case 'deployments':
@@ -500,6 +501,8 @@ async function createData(options: CreateConsoleData, workspaceOwner: WorkspaceO
       }
       case 'sharingPreview':
         return await api('previewSharingRequest', { requestId: request.requestId }, requestSignal);
+      case 'mcpConnections':
+        return await api('listMcpConnections', { workspaceId }, requestSignal);
       case 'sharingGrants':
         return await api('listSharingGrants', { workspaceId }, requestSignal);
       case 'attention':
@@ -1227,6 +1230,24 @@ async function createData(options: CreateConsoleData, workspaceOwner: WorkspaceO
     workspace: runtime.workspace,
     diagnostics: createReadDiagnostics(queryClient),
     reads: readRequests,
+    mcp: {
+      list: (request: ReadRequest<'mcpConnections'>) =>
+        !signal.aborted && readRevocation(request) === undefined
+          ? queryClient.getQueryData<Output<'listMcpConnections'>>(readQueryKey(scope, request))
+          : undefined,
+      authorize: (id: string, allowedTools: readonly [string, ...ReadonlyArray<string>]) =>
+        api('authorizeMcpConnection', { workspaceId, id, allowedTools }),
+      async disconnect(id: string) {
+        const result = await api('disconnectMcpConnection', { workspaceId, id });
+
+        forgetTabReads((request) => request.kind === 'mcpConnections');
+        void Promise.allSettled([refreshKind('mcpConnections')]);
+
+        return result;
+      },
+      read: (id: string, tool: string, input: Readonly<Record<string, unknown>>, requestSignal: AbortSignal) =>
+        api('readMcpConnection', { workspaceId, id, tool, input }, requestSignal),
+    },
     sharing: {
       ...createSharingCommands({ api, workspaceId, refreshKind }),
       preview: (request: ReadRequest<'sharingPreview'>) =>

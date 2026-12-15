@@ -81,7 +81,7 @@ export async function resolveAuthentication({
 
     await requireIdentityAdmission({ store, configuration, principalId: session.principalId });
 
-    return { authKind: 'session', principalId: session.principalId, keyId: null };
+    return { authKind: 'session', sessionId: tokenHash, principalId: session.principalId, keyId: null };
   }
 
   if (credential.token.startsWith(TokenPrefix.WorkspaceService)) {

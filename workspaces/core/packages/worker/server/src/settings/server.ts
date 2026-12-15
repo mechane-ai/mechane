@@ -5,6 +5,8 @@ import type { AuthenticationConfiguration, RuntimeConfiguration } from '@mechane
 import { Schema } from 'effect';
 import { loadManagedServiceCredentials } from '../managed/service-credentials.ts';
 import type { ManagedServiceCredentials } from '../managed/service-credentials.ts';
+import { installedOAuthProviders } from '../mcp-connections/oauth.ts';
+import type { InstalledOAuthProvider } from '../mcp-connections/oauth.ts';
 import type { SettingsEnvironment } from './environment.ts';
 import { integerSetting, jsonSetting, optionalSetting, requiredSetting } from './environment.ts';
 
@@ -30,6 +32,7 @@ export type ServerSettings = {
   readonly isTrustedProxy: boolean;
   readonly authentication: AuthenticationConfiguration;
   readonly managedIdentity: ManagedServiceCredentials;
+  readonly mcpProviders: ReadonlyArray<InstalledOAuthProvider>;
 };
 
 type ServerSettingsInput = { readonly runtime: RuntimeConfiguration; readonly environment: SettingsEnvironment };
@@ -81,6 +84,7 @@ export function loadServerSettings({ runtime, environment }: ServerSettingsInput
 
   const allowedIdentities = jsonSetting({ environment, name: 'MECHANE_ALLOWED_IDENTITIES', fallback: 'null' });
   const administrators = jsonSetting({ environment, name: 'MECHANE_ADMINISTRATOR_IDENTITIES', fallback: '[]' });
+  const mcpProviders = jsonSetting({ environment, name: 'MECHANE_MCP_OAUTH_PROVIDERS', fallback: '[]' });
 
   const rateLimits = jsonSetting({
     environment,
@@ -104,6 +108,7 @@ export function loadServerSettings({ runtime, environment }: ServerSettingsInput
 
   return {
     managedIdentity: loadManagedServiceCredentials(environment),
+    mcpProviders: installedOAuthProviders(mcpProviders),
     isTrustedProxy:
       Schema.decodeUnknownSync(Schema.Literals(['true', 'false']))(
         optionalSetting({ environment, name: 'MECHANE_TRUSTED_PROXY', fallback: 'false' }),

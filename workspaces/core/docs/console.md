@@ -52,6 +52,21 @@ fixed intervals, create a [mechane routine](notifications.md#schedule-a-routine)
 Command outcomes, transient errors, refresh failures on retained data, and local storage recovery report through the
 shared root `Toaster` and `toast` API from `@mechane-ai/elements/feedback` rather than inline warning or error bars.
 
+## Read from a personal connection
+
+If your operator has [installed a provider](self-hosting.md#personal-mcp-connections), open **Settings → Personal
+connections** in a workspace you own. Select the provider, check its resource address and requested scopes, and choose
+the tools you want to use. Check the account on the provider's consent screen. A successful return confirms the grant.
+It doesn't verify an external account name.
+
+Choose a tool and enter its arguments as a JSON object. The result is plain text on this screen. It will disappear when
+you leave the screen or hide the tab. A live read creates no agent session, transcript or model request. Another owner
+cannot use your connection.
+
+To change permissions or accounts, disconnect first and authorize again. If the provider cannot confirm revocation,
+remove access in its own settings too. When a refresh ends without a confirmed replacement token, reconnect before
+reading again.
+
 ## Share an agent with exo
 
 Start a mechane connection from exo. Sign in to the mechane Console and choose a workspace you own. Check the displayed

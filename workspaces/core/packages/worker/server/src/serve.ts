@@ -15,6 +15,8 @@ import { createProtocolHandler } from './http/protocol.ts';
 import { createManagedGitHandler } from './managed/git.ts';
 import { createManagedHandler } from './managed/handler.ts';
 import type { ManagedRequest } from './managed/types.ts';
+import { createCallback } from './mcp-connections/authorization.ts';
+import { createMcpOperations } from './mcp-connections/operations.ts';
 import { createReleaseHandler } from './releases/handler.ts';
 import { createSandboxOwnersHandler } from './sandboxes/owners.ts';
 import { destroyExternalSandboxSession } from './sandboxes/reconcile-installed.ts';
@@ -51,7 +53,19 @@ export function createServer({
     return await authenticateRequest({ request, peerAddress, store, configuration: authentication });
   }
 
+  const registry = {
+    providers: settings.mcpProviders,
+    origin: authentication.origin,
+    settings: configuration.managedMcp,
+    records: store.managed.mcpConnections,
+  };
+  const callback = createCallback({
+    ...registry,
+    authenticate,
+    authorizeMembership: async (input) => await requireWorkspaceMember({ store, ...input }),
+  });
   const executeOperation = createOperationExecutor({
+    mcpConnections: createMcpOperations(registry),
     deliverExoWake: (target) => deliverExoWake({ store, sessions, configuration, wakeInstalledSession }, target),
     deliverRoutine: (workspaceId, routineId, occurrenceId) =>
       deliverRoutine(
@@ -124,7 +138,7 @@ export function createServer({
 
   const application = createApplication({
     isTrustedProxy: settings.isTrustedProxy,
-    handlers: [git, managed, owners, auth, protocol, releases],
+    handlers: [git, managed, owners, auth, callback, protocol, releases],
     checkHealth: async () => await store.checkHealth(),
   });
 

@@ -1,7 +1,7 @@
 ---
 name: 120-execution-access
 description: "Give tools only current environment authority and keep credentials out of durable execution records."
-governs: ["packages/worker/runtime/**", "packages/worker/control-store/**", "packages/worker/server/src/sandboxes/**", "packages/worker/server/src/managed/installed-*.ts", "packages/shared/protocol/src/operations/connections/**", "packages/shared/protocol/src/operations/credentials/**", "packages/shared/protocol/src/operations/execution-access/**", "packages/shared/protocol/src/operations/sandboxes/**", "packages/shared/sandbox-wire/src/**", "packages/worker/sandbox*/src/**", "packages/node/guest/src/executions/**", "packages/node/guest/src/managed-work/**"]
+governs: ["packages/worker/runtime/**", "packages/worker/server/src/mcp-connections/**", "packages/worker/managed-store/src/store/managed/mcp-*.ts", "packages/shared/protocol/src/operations/mcp-connections/**", "packages/browser/console/src/screens/personal-connections.tsx", "packages/worker/control-store/**", "packages/worker/server/src/sandboxes/**", "packages/worker/server/src/managed/installed-*.ts", "packages/shared/protocol/src/operations/connections/**", "packages/shared/protocol/src/operations/credentials/**", "packages/shared/protocol/src/operations/execution-access/**", "packages/shared/protocol/src/operations/sandboxes/**", "packages/shared/sandbox-wire/src/**", "packages/worker/sandbox*/src/**", "packages/node/guest/src/executions/**", "packages/node/guest/src/managed-work/**"]
 ---
 
 # Execution access
@@ -60,7 +60,17 @@ responses do not release capacity. Release only after confirmed physical stop ma
 Retain the released reservation's sequence so delayed callbacks cannot revive it or release its replacement. Authenticate
 callbacks with the service credential, never a guest key.
 
+Personal connections bind the workspace, owning principal, installed provider and chosen tools. Bind pending
+authorization to the browser session. A new consent replaces the connection identity. A read requires a current
+connection at dispatch and before returning the result. Disconnect locally even if remote revocation fails.
+An owner read sends no request to a model. Never save its arguments or result in sessions, shared caches or logs.
+
 ### Checks
+
+Run `mise -C workspaces/core run server:native:check` from the root. Verify issuer and endpoint checks, tool
+selection, and rejection of credential echoes. Try the same connection from another owner. Disconnect during
+a synthetic read and confirm the result never reaches the caller. Inspect stored state for the synthetic text.
+
 
 Exercise the packaged API and command path with current and revoked grants, a foreign workspace, a reused execution ID,
 and a lost response. Inspect emitted output and persisted records for fixture secrets. A new-notification refusal must
@@ -96,3 +106,8 @@ Derived from the installed command controls in [self-hosting](../../docs/self-ho
 ## Only the installed worker lease exposed to the pending wake tool can claim its run reference once, without a model submission.
 
 Derived from the direct admission and replay scenarios in [managed admission](../../packages/worker/runtime/testing/managed-admission.ts).
+
+## A personal MCP read requires its owner's current consent and leaves no durable content.
+
+Derived from the [personal connection flow](../../docs/console.md#read-from-a-personal-connection) and
+[transient read checks](../../packages/worker/runtime/testing/personal-mcp.ts).

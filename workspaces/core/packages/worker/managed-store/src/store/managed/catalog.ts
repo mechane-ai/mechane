@@ -7,6 +7,7 @@ import { createExoWakeStore } from './exo-wakes.ts';
 import { createManagedFileStore } from './files.ts';
 import { createInstalledCommandAccess } from './installed-command-access.ts';
 import { createInstalledEnvironmentStore } from './installed-environment.ts';
+import { createMcpConnectionStore } from './mcp-connections.ts';
 import { createManagedMemoryStore } from './memory.ts';
 import { createReviewClientPairStore } from './review-client-pairs.ts';
 import { createRoutineStore } from './routines.ts';
@@ -32,6 +33,7 @@ export function createManagedCatalog(context: StoreContext, keyring: CredentialK
     exoWakeRequests: createExoWakeRequestStore(context),
     sessions: createManagedSessionStore(context, keyring),
     worker: createManagedWorkerStore(context),
+    mcpConnections: createMcpConnectionStore(context, keyring),
     memory: createManagedMemoryStore(context),
     sharing: createSharingStore(context),
     skills: createManagedSkillStore(context),

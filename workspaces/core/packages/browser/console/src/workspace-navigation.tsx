@@ -85,7 +85,7 @@ export function WorkspaceAccount({
     <WorkspaceLink
       to="/"
       search={{ workspace: workspaceId, view: 'definition' }}
-      isSelected={location.agent === undefined && location.view === 'definition'}
+      isSelected={location.agent === undefined && (location.view === 'definition' || location.view === 'connections')}
       icon={<Settings size={16} aria-hidden />}
       aria-label={`Settings for ${name}`}
       title={`${name} · Settings`}

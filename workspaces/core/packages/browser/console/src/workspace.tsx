@@ -10,6 +10,7 @@ import {
   ManagedFileListPlaceholder,
   ManagedListPlaceholder,
 } from '@mechane/console-views';
+import { MembershipRole } from '@mechane/protocol';
 import type { Workspace } from '@mechane/protocol';
 import {
   Activity,
@@ -31,6 +32,7 @@ import { readReaderPositions, restoreReaderPositions } from './navigation.tsx';
 import { ResourceView } from './resource.tsx';
 import { WorkspaceDeployments } from './screens/managed-deployments.tsx';
 import { ManagedScreen } from './screens/managed.tsx';
+import { PersonalConnections } from './screens/personal-connections.tsx';
 import { SharingConsent } from './screens/sharing-consent.tsx';
 import { WorkspaceFiles } from './screens/workspace-files.tsx';
 import { WorkspaceSettings } from './screens/workspace-settings.tsx';
@@ -548,7 +550,11 @@ function WorkspaceContent({
     );
   }
 
-  return location.view === 'definition' ? (
+  if (location.view === 'connections' && data.workspace.role === MembershipRole.Owner) {
+    return <PersonalConnections data={data} location={location} />;
+  }
+
+  return location.view === 'definition' || location.view === 'connections' ? (
     <WorkspaceSettings data={data} session={session} workspace={data.workspace} />
   ) : location.view === 'files' ? (
     <WorkspaceFiles data={data} location={location} />

@@ -5,6 +5,8 @@ import type { RoutineId } from '@mechane/records';
 export type ConsoleLocation = ListQuery & {
   /** Absent selects the remembered workspace or opens the workspace chooser. */
   readonly workspace?: string;
+  readonly authorization?: 'failed' | 'success';
+  readonly provider?: string;
   /** An expiring sharing request, resolved and authorized by this installation. */
   readonly shareRequest?: string;
   /** Managed resource selections resolve under the selected installation and workspace. */
@@ -23,7 +25,7 @@ export type ConsoleLocation = ListQuery & {
   /** Absent leaves the session gallery visible without opening one capture. */
   readonly artifact?: string;
   /** Workspace views select settings, files, or deployments; an agent can open its deployments or routines. */
-  readonly view?: 'definition' | 'files' | 'routines' | 'deployments';
+  readonly view?: 'connections' | 'definition' | 'files' | 'routines' | 'deployments';
 };
 
 /** The current shareable selection and its router transition. */

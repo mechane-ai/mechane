@@ -11,6 +11,7 @@ import {
   installedAllocationMigrationSql,
   installedEnvironmentMigrationSql,
   managedOidcMigrationSql,
+  mcpConnectionMigrationSql,
   memoryMigrationSql,
   personalEnvironmentMigrationSql,
   pluggableSandboxMigrationSql,
@@ -541,4 +542,5 @@ $policy$;
   { version: 31, rollout: 'rolling', sql: immutableEnvironmentMigrationSql },
   { version: 32, rollout: 'rolling', sql: commandGrantPrincipalsMigrationSql },
   { version: 33, rollout: 'rolling', sql: exoWakeRenewalMigrationSql },
+  { version: 34, rollout: 'rolling', sql: mcpConnectionMigrationSql },
 ] as const;

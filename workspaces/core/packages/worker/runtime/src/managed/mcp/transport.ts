@@ -8,6 +8,7 @@ import { verifyManagedHost } from '../egress.ts';
 import type { ManagedWireObject } from '../protocol.ts';
 import { issueManagedMcpIdentity, validateManagedMcpIdentity } from './identity.ts';
 import { managedMcpUrl, MCP_RESPONSE_BUFFER_BYTES } from './settings.ts';
+import type { ManagedMcpSettings } from './settings.ts';
 import type { ManagedMcpContext } from './types.ts';
 
 export class ManagedMcpAuthenticationError extends Error {
@@ -86,36 +87,14 @@ export async function connectManagedMcp(
     serverUrl: target,
   };
 
-  const secrets = new Set<string>();
-  const status = { isAuthenticationFailed: false, isSse: false, hasRejectedPost: false, isResponseTruncated: false };
-
-  const request = boundedToolFetch({
-    signal: context.signal,
-    maximumBytes: MCP_RESPONSE_BUFFER_BYTES,
-    onExceeded() {
-      status.isResponseTruncated = true;
-    },
-  });
-
   let hasCredential = false;
 
-  const guardedFetch: typeof fetch = async (input, init) => {
-    const destination = requestUrl(input);
-
-    if (destination.href !== url.href) {
-      const allowsSsePost = status.isSse && init?.method === HttpMethod.Post;
-
-      if (!allowsSsePost || !isSseDestination(destination, url)) {
-        throw new Error('Managed MCP transport destination changed');
-      }
-    }
-
-    await verifyManagedHost({ url: destination, ...context.settings });
-
-    const isCall = methodOf(init?.body) === 'tools/call';
-    const headers = new Headers(init?.headers);
-
-    try {
+  return await connectMcp({
+    url,
+    settings: context.settings,
+    signal: context.signal,
+    beforeDispatch,
+    async authorize({ isCall, destination }) {
       const requested: typeof grant & { threadId?: string } = { ...grant };
 
       if (isCall) {
@@ -150,6 +129,58 @@ export async function connectManagedMcp(
         actor: actor ?? undefined,
       });
 
+      return { token, identity };
+    },
+  });
+}
+
+type Authorization = { readonly isCall: boolean; readonly destination: URL };
+
+type Credentials = {
+  readonly token: Redacted.Redacted | null;
+  readonly identity: Awaited<ReturnType<typeof issueManagedMcpIdentity>>;
+};
+
+type Transport = {
+  readonly url: URL;
+  readonly settings: ManagedMcpSettings;
+  readonly signal: AbortSignal | undefined;
+  readonly authorize: (request: Authorization) => Promise<Credentials>;
+  readonly beforeDispatch: (() => Promise<void>) | undefined;
+};
+
+export async function connectMcp({ url, settings, signal, authorize, beforeDispatch }: Transport): Promise<Connection> {
+  const secrets = new Set<string>();
+  const status = { isAuthenticationFailed: false, isSse: false, hasRejectedPost: false, isResponseTruncated: false };
+
+  const request = boundedToolFetch({
+    signal,
+    maximumBytes: MCP_RESPONSE_BUFFER_BYTES,
+    onExceeded() {
+      status.isResponseTruncated = true;
+    },
+  });
+
+  const guardedFetch: typeof fetch = async (input, init) => {
+    const destination = requestUrl(input);
+
+    if (destination.href !== url.href) {
+      const allowsSsePost = status.isSse && init?.method === HttpMethod.Post;
+
+      if (!allowsSsePost || !isSseDestination(destination, url)) {
+        throw new Error('Managed MCP transport destination changed');
+      }
+    }
+
+    await verifyManagedHost({ url: destination, ...settings });
+
+    const isCall = methodOf(init?.body) === 'tools/call';
+    const headers = new Headers(init?.headers);
+
+    try {
+      signal?.throwIfAborted();
+      const { token, identity } = await authorize({ isCall, destination });
+
       if (token !== null && identity?.header !== 'Authorization') {
         const value = Redacted.value(token);
 
@@ -177,6 +208,8 @@ export async function connectManagedMcp(
       await beforeDispatch();
     }
 
+    signal?.throwIfAborted();
+
     const response = await request(input, { ...init, headers });
 
     if (!isCall && init?.method === HttpMethod.Post && rejectedPostResponses.has(response.status)) {
@@ -194,7 +227,7 @@ export async function connectManagedMcp(
     return await createMCPClient({
       transport: { type, url: url.href, fetch: guardedFetch },
       maxRetries: 0,
-      initializationOptions: { timeout: TOOL_REQUEST_TIMEOUT_MS, maxTotalTimeout: TOOL_REQUEST_TIMEOUT_MS },
+      initializationOptions: requestOptions(signal),
     });
   }
 
@@ -234,13 +267,23 @@ export async function connectManagedMcp(
   }
 }
 
-export async function managedMcpDefinitions(client: MCPClient) {
+function requestOptions(signal?: AbortSignal) {
+  const options = { timeout: TOOL_REQUEST_TIMEOUT_MS, maxTotalTimeout: TOOL_REQUEST_TIMEOUT_MS };
+
+  if (signal === undefined) {
+    return options;
+  }
+
+  return { ...options, signal };
+}
+
+export async function managedMcpDefinitions(client: MCPClient, signal?: AbortSignal) {
   const tools: ListToolsResult['tools'] = [];
   const seen = new Set<string>();
   const page: { cursor?: string } = {};
 
   for (let pageIndex = 0; pageIndex < MCP_MAX_LIST_PAGES; pageIndex += 1) {
-    const entries = await client.listTools({ params: page, options: { timeout: TOOL_REQUEST_TIMEOUT_MS } });
+    const entries = await client.listTools({ params: page, options: requestOptions(signal) });
 
     tools.push(...entries.tools);
 

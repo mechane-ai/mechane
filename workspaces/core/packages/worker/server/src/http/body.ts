@@ -3,7 +3,7 @@ import { Schema } from 'effect';
 
 const REQUEST_BODY_BYTES = 2_097_152;
 
-export async function readTextBody(request: Request, maximumBytes = REQUEST_BODY_BYTES): Promise<string> {
+export async function readTextBody(request: Pick<Request, 'body'>, maximumBytes = REQUEST_BODY_BYTES): Promise<string> {
   if (request.body === null) {
     throw new RequestInvalid({ reason: 'the request body is missing' });
   }
@@ -30,7 +30,7 @@ export async function readTextBody(request: Request, maximumBytes = REQUEST_BODY
   return fragments.join('');
 }
 
-export async function readJsonBody(request: Request, maximumBytes?: number): Promise<unknown> {
+export async function readJsonBody(request: Pick<Request, 'body'>, maximumBytes?: number): Promise<unknown> {
   const body = await readTextBody(request, maximumBytes);
 
   try {

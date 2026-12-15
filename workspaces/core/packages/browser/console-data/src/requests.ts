@@ -21,6 +21,7 @@ const READ_KIND = {
   SessionArtifact: 'sessionArtifact',
   Routines: 'routines',
   SharingPreview: 'sharingPreview',
+  McpConnections: 'mcpConnections',
   SharingGrants: 'sharingGrants',
   ExoWakeRequest: 'exoWakeRequest',
 } as const;
@@ -39,6 +40,7 @@ const ReadTarget = Schema.Union([
     sessionId: ManagedSessionId,
   }),
   Schema.Struct({ kind: Schema.Literal(READ_KIND.SharingPreview), requestId: Schema.NonEmptyString }),
+  Schema.Struct({ kind: Schema.Literal(READ_KIND.McpConnections) }),
   Schema.Struct({ kind: Schema.Literal(READ_KIND.SharingGrants) }),
   Schema.Struct({ kind: Schema.Literal(READ_KIND.Agents), ...listQueryFields('agents'), page: PageCursor }),
   Schema.Struct({ kind: Schema.Literal(READ_KIND.Agent), agentId: ManagedId }),
@@ -106,7 +108,13 @@ export type ReadRequest<Kind extends ReadKind = ReadKind> = Extract<ReadTarget, 
   readonly id: ReadId;
 };
 
-export type TabReadKind = 'sessionEvents' | 'attention' | 'sharingPreview' | 'sharingGrants' | 'exoWakeRequest';
+export type TabReadKind =
+  | 'sessionEvents'
+  | 'attention'
+  | 'sharingPreview'
+  | 'sharingGrants'
+  | 'mcpConnections'
+  | 'exoWakeRequest';
 
 export const isTabRead = Schema.is(
   Schema.Struct({
@@ -114,6 +122,7 @@ export const isTabRead = Schema.is(
       READ_KIND.Attention,
       READ_KIND.SessionEvents,
       READ_KIND.SharingPreview,
+      READ_KIND.McpConnections,
       READ_KIND.SharingGrants,
       READ_KIND.ExoWakeRequest,
     ]),
@@ -159,6 +168,7 @@ type ExoWakeRequestTarget = Pick<ReadRequest<'exoWakeRequest'>, 'agentId' | 'ses
 export const readRequests = {
   exoWakeRequest: (target: ExoWakeRequestTarget) => request({ kind: READ_KIND.ExoWakeRequest, ...target }),
   sharingPreview: (requestId: string) => request({ kind: READ_KIND.SharingPreview, requestId }),
+  mcpConnections: () => request({ kind: READ_KIND.McpConnections }),
   sharingGrants: () => request({ kind: READ_KIND.SharingGrants }),
   attention: (agentId: string) => request({ kind: READ_KIND.Attention, agentId }),
   agents: (page: string | null = null, query?: ListQuery) =>

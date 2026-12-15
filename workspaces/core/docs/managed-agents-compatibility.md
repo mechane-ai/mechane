@@ -24,6 +24,10 @@ mechane operation matrix and the installation's capabilities to choose how to mi
 
 ## MCP credentials and retained results
 
+[Personal connections](console.md#read-from-a-personal-connection) are browser-only reads by an owner. They grant no
+session access. Their OAuth credentials cannot be used as Managed Agents vault credentials. Their results never enter
+the agent event stream.
+
 A consumer assistant connector does not transfer to a Managed Agents installation. The vault accepts `static_bearer` for
 an allowed server URL. Creating or validating an `mcp_oauth` credential is unsupported. An
 [agent identity](self-hosting.md#mcp-and-agent-identity) authenticates the agent to a configured audience. It cannot
