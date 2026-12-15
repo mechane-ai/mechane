@@ -2,6 +2,7 @@
 id: package-layers
 kind: boundary
 owner: mechane
+topology: dependencies.json
 governs:
   - "**/*.ts"
   - "**/*.tsx"
@@ -49,6 +50,9 @@ Violation: `@mechane/client` imports `node:fs` to read a credential file, which 
 Allowed: `@mechane/cli` reads the credential file in its settings module and passes the decoded key to `@mechane/client`.
 
 ### Checks
+
+From the factory root, run `mise run contracts:assess` and inspect `universal@1#module-dag` for violations of the
+package map. Tenet reads the map from this workspace and checks the manifest and source edges.
 
 From `workspaces/core`, run `mise run checks`; its boundaries check cruises once with dependency-cruiser, whose rules the registry generates from `dependencies.json`, one `layer:` rule for each member, one `lane:` rule for each lane's runtime modules and one `confine:` rule for each confined package, and it holds each import between members to the importer's `package.json`.
 For each new edge, does the depending package need the dependency's own concept, or does the code belong in the lower package?

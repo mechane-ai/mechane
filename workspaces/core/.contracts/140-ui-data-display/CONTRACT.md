@@ -2,6 +2,8 @@
 id: ui-data-display
 kind: package
 owner: mechane
+replaces:
+  interval-endpoints: ["ui-waterfall-charts#interval-endpoints"]
 governs:
   - "packages/browser/console-views/src/**"
   - "packages/browser/console/src/**"
@@ -78,10 +80,15 @@ Review a new prop against the names other charts use, and a new kernel part agai
 
 ### Local adaptations
 
-Contracts 077, 115 and 118 keep their rules for time series, Waterfall evidence and prepared analytical input. The
+Contracts 077 and 118 keep their rules for time series and prepared analytical input. The
 `@mechane-ai/elements/charts` library lives in `mechane-ai/mechane-elements-factory` (`mechane-ai/elements`) and is
 consumed here from npm. This contract governs what the chart families share. Where an older rule names a caller-supplied formatter function, a
 declared format with the figure's locale satisfies it under contract 072.
+
+For Waterfall evidence, supply an interval for two known endpoints, a point for a known instant, or an unavailable
+row without a start or duration. Distinguish missing timing from zero duration. Keep one time scale, the supplied
+order and stable record identities. Give the reader the same exact values as text. The consumer owns labels, units
+and selection. Verify keyboard selection and the link to the controlled detail region after reordering rows.
 
 The existing time-series and bar placeholders remain the loading state of their charts, because they reserve a legend
 and summary that `FigureLoading` does not know. Passive graphics such as `Sparkline` and the table cells keep their
@@ -94,5 +101,9 @@ No rule of the registry decides this contract; review does.
 <!-- End of the generated block. -->
 
 ## The plot kernel owns the geometry and surface used to build charts. {#plot-kernel}
+
+Derived from this contract’s Rules and Local adaptations.
+
+## Waterfall intervals render only when both endpoints are known. {#interval-endpoints}
 
 Derived from this contract’s Rules and Local adaptations.

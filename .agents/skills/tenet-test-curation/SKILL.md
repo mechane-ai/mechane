@@ -8,7 +8,7 @@ license: MIT
 
 Investigate broadly during development. Commit the smallest durable suite that protects consequential behavior at the
 lowest owning layer, plus any declared example tests. When running Tenet CLI commands alongside these steps, use Tenet
-1.1.0.
+1.2.0.
 
 ## Move checks onto the mechanical verification ladder
 

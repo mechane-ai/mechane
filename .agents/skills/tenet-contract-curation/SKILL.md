@@ -7,7 +7,7 @@ license: MIT
 # Contract curation
 
 Read the nearest contracts and their indexes first. Edit a requirement only when the task authorizes that change.
-Use the repository's pinned Tenet 1.1.0.
+Use the repository's pinned Tenet 1.2.0.
 
 ## Choose the scope
 
@@ -30,9 +30,12 @@ governs:
 Derived from the gateway request protocol.
 ```
 
-Keep `governs` a nonempty list of positive globs, relative to the directory containing `.contracts`. Tenet takes the
-union of matches. A leading `!` can expand coverage to unrelated files. Check that each pattern selects the intended
-files. Inherit shared obligations and record local choices in the contract.
+Give `governs` at least one positive glob relative to the directory containing `.contracts`. Tenet combines the positive
+matches, then subtracts matches for patterns starting with `!`. Check the resulting scope. Inherit shared obligations
+and record local choices in the contract.
+
+Bind a package map with `topology: dependencies.json` in its owning contract, relative to that same directory.
+Keep the package rows in the map.
 
 Choose the kind that describes the governed behavior.
 
@@ -63,6 +66,6 @@ clause, use a frontmatter `checks` entry keyed by its anchor, such as `checks: {
 Run the command against a real violation before relying on it. A partial check can find a defect while leaving
 other obligations for review.
 
-Run `tenet status --json`, confirm each document is active, and run the repository's contract validation. Use
+Run `tenet status --strict --json`, confirm each document is active, and run the repository's contract validation. Use
 `tenet check --all --mechanical --json` to review the complete scope. Investigate violations and missing evidence
 separately. Report unresolved cases without weakening a clause.

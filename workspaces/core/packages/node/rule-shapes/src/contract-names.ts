@@ -87,7 +87,6 @@ export const CONTRACT_NAMES = [
   'installation-ownership',
   'console-boundaries',
   'ui-stylex-composition',
-  'ui-waterfall-charts',
   'ui-content-rendering',
   'ui-conversation-state',
   'ui-analytical-graphics',

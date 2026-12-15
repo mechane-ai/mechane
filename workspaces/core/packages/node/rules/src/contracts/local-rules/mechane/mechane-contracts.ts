@@ -31,7 +31,6 @@ import { uiDataDisplay } from './ui-data-display.ts';
 import { uiDomainKits } from './ui-domain-kits.ts';
 import { uiStylexComposition } from './ui-stylex-composition.ts';
 import { uiTeachingLayers } from './ui-teaching-layers.ts';
-import { uiWaterfallCharts } from './ui-waterfall-charts.ts';
 
 /** The registry's entry for each contract of mechane's own section, in the order of their folders. */
 export const MECHANE_CONTRACTS = {
@@ -41,7 +40,6 @@ export const MECHANE_CONTRACTS = {
   'installation-ownership': installationOwnership,
   'console-boundaries': consoleBoundaries,
   'ui-stylex-composition': uiStylexComposition,
-  'ui-waterfall-charts': uiWaterfallCharts,
   'ui-content-rendering': uiContentRendering,
   'ui-conversation-state': uiConversationState,
   'ui-analytical-graphics': uiAnalyticalGraphics,

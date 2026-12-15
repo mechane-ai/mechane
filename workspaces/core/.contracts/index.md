@@ -116,7 +116,6 @@ from 101 are mechane's own.
 - [Time series](077-ui-time-series-charts/CONTRACT.md): honest observations and equal pointer, touch, and keyboard inspection.
 - [Keyboard shortcuts](078-ui-keyboard-shortcuts/CONTRACT.md): scoped commands with application-owned eligibility.
 - [StyleX composition](114-ui-stylex-composition/CONTRACT.md): published styles and preserved control props.
-- [Waterfall charts](115-ui-waterfall-charts/CONTRACT.md): interval, point, and unavailable geometry with textual evidence.
 - [Content rendering](116-ui-content-rendering/CONTRACT.md): safe supplied text, exact source identity, and bounded inspection.
 - [Conversation state](117-ui-conversation-state/CONTRACT.md): reader intent, draft preservation, and supplied agent activity.
 - [Analytical graphics](118-ui-analytical-graphics/CONTRACT.md): explicit measurements, missing values, domains, and relationships.
@@ -140,7 +139,7 @@ from 101 are mechane's own.
 - [Sandbox vendor boundary](137-sandbox-vendor-boundary/CONTRACT.md): vendor-blind agent orchestration decoupled behind the Managed Agents Worker Protocol.
 - [Managed files and mounts](138-managed-files-and-mounts/CONTRACT.md): R2-backed workspace files, safe download headers, canonical workspace mount containment, and lease-scoped session output export.
 - [PostgreSQL Hyperdrive pooling](139-postgres-hyperdrive-pooling/CONTRACT.md): uncached TLS-required Hyperdrive pooling with bounded per-isolate `pg` connection ceilings.
-- [Data display](140-ui-data-display/CONTRACT.md): one plot kernel, shared figure props, and one meaning per visual channel across chart families.
+- [Data display](140-ui-data-display/CONTRACT.md): one plot kernel, shared figure props, visual channels and Waterfall timing evidence.
 - [Domain kits](141-ui-domain-kits/CONTRACT.md): domain components composed from the mechane elements families through public entries, with no marks of their own.
 - [Teaching layers](142-ui-teaching-layers/CONTRACT.md): lessons, scenes and articles on one store, one clock and the plot kernel, with states described and motion supplied.
 - [Durable agent runtime](124-durable-agent-runtime/CONTRACT.md): one Pi execution owner, guarded tools, and metered provider attempts.

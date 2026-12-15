@@ -151,7 +151,7 @@ drawer; screens own their resource operations and toolbar actions. Keep lists fl
 the shared detail container for resource details and forms. Keep shell measurements with the mechane elements layout family
 and shared colors and typography with foundations. The shell owns outer separators; child actions own only their internal dividers.
 Navigation controls expose their names in collapsed and mobile states. Storybook examples use the same frame and
-presentation components as the application. Generic component requirements belong to contracts 065–075 and 114–115.
+presentation components as the application. Generic component requirements belong to contracts 065–075, 114 and 140.
 
 Local and hosted services serve the same verified asset inventory. The installation manifest binds the console and
 server digests; failed or incomplete asset publication must not activate a new service. Public source includes every browser

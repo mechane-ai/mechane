@@ -56,7 +56,7 @@ conversion with the consuming application. Review leap days and year transitions
 
 Presentation collection ordering remains with its application owner under contract 070. The instruction to sort a copy
 governs an owner that is allowed to sort; it does not permit generic UI to reorder supplied records.
-Contract 113 defines which request timestamps and usage records exist, and contract 115 defines their generic geometry.
+Contract 113 defines which request timestamps and usage records exist, and contract 140 defines interval geometry.
 
 Agent avatars derive their default appearance from a stable seed and a frozen selection pool. Adding picker choices
 must not change the appearance of existing seeds. Persist explicit shape and palette names rather than array indexes.
