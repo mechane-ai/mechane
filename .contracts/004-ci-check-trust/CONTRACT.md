@@ -56,6 +56,12 @@ Pull requests fetch enough history for this selection. Product checks and full f
 Manual runs and unavailable receipts run the complete static graph and both infrastructure source checks. With a checked base, unknown or removed paths run the complete static graph
 and select infrastructure checks from that exact diff. The selected commit caps the ratchet baselines when available.
 
+Every pull request installs pinned Tenet, including changes that otherwise need only a diff check. After setup,
+run `mise run contracts:ceilings` once with the selected comparison commit as `TENET_BASE`. If selection yields no
+commit, use the pull request event's base SHA. Require complete file and function coverage and reject violations
+or verification errors. Keep full checkout history for the seed and comparison. A standalone publication preview
+has independent temporary history, so this gate stays separate from `check:static`.
+
 Recognized prose changes get Git diff validation. In the private factory, Markdown-only edits in the strategy and
 conventions workspaces and their context index also validate local guidance links with the pinned Node runtime.
 A context page and its index can change together under the guidance checks. Keep diff validation for every

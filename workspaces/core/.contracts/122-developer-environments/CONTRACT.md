@@ -9,7 +9,7 @@ governs:
   - "packages/node/guest/src/{certificate-environment,load-guest-settings,schemas}.ts"
   - "packages/node/stack/**"
   - "packages/worker/server/src/sandboxes/{installed-drain,owners}.ts"
-  - "packages/worker/control-store/src/store/managed/installed-drain.ts"
+  - "packages/worker/managed-store/src/store/managed/installed-drain.ts"
   - "packages/node/testing/src/fixtures/command-gate.ts"
   - "packages/worker/sandbox/src/{checkpoints,executions,maintenance,providers,egress,workspace}/**"
   - "packages/worker/sandbox/src/{constants,sandbox-object}.ts"

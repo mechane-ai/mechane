@@ -7,7 +7,7 @@ governs:
   - "packages/browser/console/src/screens/managed-session.tsx"
   - "packages/browser/console/src/managed-reads.ts"
   - "packages/browser/console-views/src/managed/**"
-  - "packages/browser/console-views/src/events.tsx"
+  - "packages/browser/console-views/src/conversation.tsx"
 ---
 
 # UI conversation state

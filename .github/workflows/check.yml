@@ -39,6 +39,11 @@ jobs:
         with:
           tools: ${{ steps.plan.outputs.tools }}
           install-packages: ${{ steps.plan.outputs.packages }}
+      - name: Check production file and function sizes
+        if: github.event_name == 'pull_request'
+        env:
+          TENET_BASE: ${{ steps.plan.outputs.base || github.event.pull_request.base.sha }}
+        run: mise run contracts:ceilings
       - name: Install locked source check tools
         if: github.event_name == 'pull_request' && steps.plan.outputs.scope == 'browser'
         working-directory: workspaces/core

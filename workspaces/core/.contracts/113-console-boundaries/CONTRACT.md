@@ -5,7 +5,7 @@ owner: mechane
 governs:
   - "packages/browser/**"
   - "packages/worker/server/**"
-  - "packages/worker/runtime/src/views/projections.ts"
+  - "packages/worker/runtime/src/managed/{session-view,session-event-view}.ts"
   - "packages/node/distribution/**"
   - "packages/node/stack/**"
   - "infrastructure/**"
@@ -19,7 +19,7 @@ Keep the console an ordinary API client with admitted data, independently addres
 
 The Console ships at `/console` in the same release as the application Worker. Use the official SDK through
 `/console-api/v1` for the signed-in viewer's Managed Agents operations. External clients use `/v1`.
-Native traces and workspace repair use `/api/operator` with operator authorization. Both API gateways dispatch
+Keep private diagnostics and workspace repair behind operator authorization. Both API gateways dispatch
 the same Managed Agents operations and apply their own admission policy. API misses return API errors.
 
 `console` owns routes, application composition, drafts, and the Storybook runner. `console-data` owns admission,
@@ -47,10 +47,11 @@ disabled so transport budgets cannot multiply. Abort interrupts both waits and a
 validation, successful-response decoding, or writes through this policy. Preserve the pending
 read or admitted warm content during recovery, and expose a real error with manual recovery when the budget ends.
 Use entity and page reads whose server API supplies the required bounds. Preserve
-the server's cursor, ordering, and coverage meaning. `showTurn` returns its selected activation's dispatch collection without
-a server page bound. Merge its activation into the canonical collection and retain the remaining trace evidence in one
-document. Keep this coverage limit explicit. It does not authorize an eager download of another resource's history or
-a custom query or synchronization engine.
+the server's cursor, ordering, and coverage meaning. The managed session view supplies session and thread state.
+The session event view scopes each event page to its session and selected thread. Keep coverage limits explicit.
+For historical traces with an unpaged dispatch collection, merge the selected activation into its canonical
+collection and keep the remaining evidence in one document. Never infer permission to download another resource's
+history eagerly or build a custom synchronization engine.
 Server reads are on demand. Canonical record and receipt tables restore their retained local rows eagerly
 within contract 119's per-scope age and size limits; this local hydration is not a claim that every SQLite read uses a
 bounded subset or that the cache holds complete server history.
@@ -76,12 +77,12 @@ live session/thread events by stable event ID. Open the stream before fetching h
 deltas as presentation updates. Native provider progress and internal context require their own authorized trace view.
 
 Treat each new resource screen, picker, and report as a canonical record consumer. Add its protocol-backed row to
-`console-data/src/records.ts`, native table to `collections.ts`, and bounded request to `requests.ts` and `load-read.ts`.
-Compose its view through the shared live-read hooks in `console/src/reads.ts`, preserving exact receipt membership,
+`console-data/src/managed-records.ts`, native table to `collections.ts`, and bounded request to `requests.ts` and
+`managed-reads.ts`. Compose its view through the shared hooks in `console/src/reads.ts`, preserving exact receipt membership,
 readiness, refresh errors, and owner disposal. React state holds cursor inputs and interaction state, never fetched
 record pages. History and run diagnostics retain their originating session identity.
 Declare each read's table dependencies and cardinality once in `read-ready.ts`. Derive native hydration, subscriptions,
-and row coverage from that declaration. Keep domain compatibility checks explicit, including matching mech revisions.
+and row coverage from that declaration. Check the selected agent, session and resource version before admitting rows.
 Use `ResourceState` and `ResourceView` for ordinary read presentation. A background refresh cannot replace usable content
 with initial placeholders; access loss and failed required storage keep their existing revocation and recovery owners.
 
@@ -116,21 +117,22 @@ Show a recorded shell refusal reason from the runtime's bounded messages. Keep p
 this field. Leave the reason absent in historical records that did not retain it.
 
 Trace intervals name their measured boundaries. Reservation-to-settlement time is not provider inference time;
-missing usage is unknown, never zero. Show recorded turn events through a bounded API page, not a filtered page of
-unrelated recent activity. The event query includes the original receipts of the turn's inputs.
+missing usage is unknown, never zero. Query a bounded page of events for the selected session or thread. Include
+the original input receipts when inspecting a recorded turn. Never infer its events by filtering unrelated activity.
 
 An activation overview shows recorded execution outcomes and explicit communication evidence. Quiet completion has
 no implied reply. Historical reply excerpts remain reachable by their exact event sequence. A notification receipt
 confirms acceptance; associate processing only through recorded mailbox and activation evidence, never one-run-per-input
 assumptions. A cancellation receipt precedes the recorded terminal outcome.
 
-Record links reopen the selected workspace, mech, turn, request or event. Returning through browser history restores
-the originating page, its focused record, and the position in its actual scrolling region. Run inspection occupies a
+Record links reopen the selected workspace, agent, session, thread, request or event. Returning through browser history
+restores the originating page, its focused record, and the position in its actual scrolling region. Inspection occupies a
 full page and temporarily hides workspace navigation without changing the saved sidebar preference. Preserve the
 reader's history offset after asynchronous content mounts. The navigation owner derives scroll-region identities from
-the admitted data scope and resource; different mechs and runs must not share a region identity. Preserve the
-session draft while reading other sessions and owner diagnostics. A direct run link has a usable return to its mech even
-without an originating history entry. Refreshing activity preserves the rows being read until the reader requests the newer page.
+the admitted data scope and resource. Different agents, sessions and traces must not share a region identity. Preserve
+the session draft while reading other sessions and owner diagnostics. Direct links must provide a return to the owning
+session even without an originating history entry. Refreshing activity preserves the rows being read until the reader
+requests the newer page.
 The public entry contains no private snapshot. A transient read failure may retain the last authorized result; access
 loss and removal clear it. A revision conflict preserves edited fields and accepts concurrent changes to untouched fields.
 
@@ -169,7 +171,7 @@ accessibility checks apply. Backend Effect and storage rules retain their existi
 
 A browser React subscription may initialize one local boolean guard and set it false from its cleanup callback to
 invalidate asynchronous completion notifications. This replaces contract 015's loop-only reassignment baseline for
-that subscription-lifetime guard, as used by `mech-page-reads.ts`. Keep the guard
+that subscription-lifetime guard. Keep the guard
 with its subscription and cleanup; this allowance does not cover counters, branch-selected values, or module state.
 
 Only `console-data/src/api.ts` runs shared Effects and translates their typed failures to rejected Promises.
@@ -183,7 +185,7 @@ It also owns bounded disposal and recovery from failed local persistence. Its na
 report local failures, and preserve the original failure. Revocation stays with the runtime owner.
 The canonical writer in `console-data/src/collections.ts` may catch a failed native write to retire its uncertain
 generation before releasing write admission, then preserve the failure for its caller.
-`console-data/src/commands.ts` may catch a post-acknowledgement local failure to record degradation while returning
+`console-data/src/managed-commands.ts` may catch a post-acknowledgement local failure to record degradation while returning
 the acknowledged result.
 These exceptions permit neither running Effects outside the API adapter nor treating a failed server command as a success.
 
@@ -199,14 +201,15 @@ shared timing policy throughout startup, page entry, and resource navigation; a 
 Loading identity is not a React key for the page's ready children. Same-owner refresh and presentation changes retain
 mounted content; a real principal, workspace, or resource change still clears the prior owner's protected state.
 
-The Console's navigation owner applies the same run-entry policy to links and programmatic navigation. Capture the
-origin when entering a run; changing its request, event, or subview preserves that origin and replaces the current run
-entry. Modified clicks and links targeting another tab retain native link behavior without changing the current
-reader's history state.
+Apply the same navigation policy to links and programmatic navigation. Capture the reader's origin when opening
+session evidence. Preserve the gallery's position when opening an artifact. Within a trace, changing its request,
+event or subview preserves the origin and replaces the current entry. Modified clicks and links targeting another
+tab retain native link behavior without changing the current reader's history state.
 
 Selecting a model request makes its evidence reachable without scrolling past the entire request collection. Keep the
 selected record's identity separate from its position in a bounded page. Historical event provenance links to the
-identified run; do not substitute the latest run. Public navigation presents agents, sessions and their conversations. Operator diagnostics present Runs, Events, and Environment.
+original execution and never substitutes the latest one. Public navigation presents agents, sessions, conversations
+and session evidence. Keep historical run diagnostics and environment maintenance outside public navigation.
 Memory and progress are ordinary durable files, not separate runtime CRUD screens.
 
 Show trace-wide evidence limits beside the trace summary across all subviews. A complete-looking overview must not
@@ -230,8 +233,9 @@ seconds and dates, an invalid or excessive deadline, permanent unavailability, a
 response, and owner cancellation during backoff. Exhaustion exposes an actionable error; cancellation sends no later
 attempt and admits no late content. Keep these fault probes within the existing browser qualification owner.
 
-Environment controls observe exact managed-process handles without waking a machine or extending its lease. Load logs
-for the selected handle, preserve terminal output, and retain keyboard focus when Stop removes its own control.
+When presenting installed computer diagnostics, observe exact process handles without waking a machine or extending
+its lease. Load logs for the selected handle, preserve terminal output, and retain keyboard focus when Stop removes
+its own control.
 Evidence opens in a full-page viewer. Preserve the originating page, row and scroll position when returning. A direct
 link to an installed capture identifies its public workspace, agent, session and artifact. It returns to the session's
 capture list and conversation. Archived captures return to their recorded run. A signed-in viewer with access to the
@@ -250,13 +254,15 @@ Verify successful empty results, warm reload, failed refresh with retained conte
 pickers, load another page without dropping earlier choices; reopening must use the normal read lifecycle. The import
 boundary prevents screens from owning Query observers, but does not prove every displayed value's provenance.
 
-Open a run from a scrolled conversation and a later list page, then use browser Back and the run's return control.
-Check row focus, scroll position, draft text, and the sidebar preference. Open the same run URL in a new tab.
+Open session evidence from a scrolled conversation and a capture from a later list page. Use browser Back and the
+viewer's return control. Check row focus, scroll position, draft text, and the sidebar preference.
+Open the same URL in a new tab.
 Switch principal or workspace and confirm shortcuts and appearance choices stay within their owner. Exercise a
-shortcut outside the first mech page, a rejected access read, and a transient read failure.
+shortcut outside the first agent page, a rejected access read, and a transient read failure.
 
-From one run, select requests and original reply events through both links and controls, then return once to the
-originating view. Repeat with a modified click and a new-tab link. Open an earlier activity event and its recorded run.
+Within an authorized historical trace, select requests and original reply events through both links and controls.
+Return once to the originating view. Repeat with a modified click and a new-tab link. Open an earlier activity event
+and its recorded run.
 With a long request collection, select its last row at desktop and narrow widths. Confirm
 the selected evidence is reachable, focus can return to its control, and supplied trace limits remain visible on every tab.
 

@@ -6,7 +6,7 @@ governs:
   - "packages/worker/server/src/auth/**"
   - "packages/worker/server/src/console/**"
   - "packages/worker/server/src/main.ts"
-  - "packages/worker/control-store/src/store/api/auth/**"
+  - "packages/worker/authority-store/src/store/api/auth/**"
   - "packages/browser/console-data/src/browser-authentication.ts"
   - "packages/browser/console-data/src/scope-invalidation.ts"
   - "packages/browser/console-data/src/console-data.ts"

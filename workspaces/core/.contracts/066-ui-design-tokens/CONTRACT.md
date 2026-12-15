@@ -5,7 +5,6 @@ owner: mechane
 governs:
   - "packages/browser/**/src/**/*.ts"
   - "packages/browser/**/src/**/*.tsx"
-  - "packages/browser/**/src/**/*.css"
 ---
 
 # UI design tokens

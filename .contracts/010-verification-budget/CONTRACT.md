@@ -59,6 +59,11 @@ Tenet-only pin and lock update keeps static checks without compiling the provide
 select their own check. Unknown tool configuration, missing evidence or bootstrap changes require both.
 Run `mise run factory:check` after changing the selector or the input boundary.
 
+The production size ratchet in [core contract 008](../../workspaces/core/.contracts/008-code-module-file-roles/CONTRACT.md)
+is an explicit exception to lint admission. It limits new or growing excess while preserving cohesive code and
+immutable migrations. Run only Tenet's two ceiling clauses within the pull request budget. They launch no native
+tools and stay outside both five-second local loops. This decision authorizes no other style or extraction quotas.
+
 See [Verification philosophy](../../.context/design/verification-philosophy.md) for the three-tier verification model and measurement benchmarks.
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->

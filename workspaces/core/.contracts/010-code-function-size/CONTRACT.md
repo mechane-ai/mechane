@@ -26,8 +26,10 @@ Run migration-lock and migration-file checks. Review readability directly rather
 
 ### Local adaptations
 
-The November 2, 2026 cohesion adoption replaces the upstream structural quotas with ownership and readability review.
-Existing special-purpose files remain valid; changing a caller count does not require moving declarations.
+Keep the November 2, 2026 cohesion decision, including existing special-purpose files and stable ownership
+when caller counts change. [Contract 008](../008-code-module-file-roles/CONTRACT.md#concept-cohesion) governs
+the shared production size ratchet. Check changed functions against that allowance and review the whole operation
+for readability. Keep deployed migrations immutable even when Tenet reports existing debt.
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 

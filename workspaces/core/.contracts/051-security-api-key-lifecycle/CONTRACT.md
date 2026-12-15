@@ -5,11 +5,11 @@ owner: mechane
 governs:
   - "packages/worker/server/src/auth/**"
   - "packages/worker/runtime/src/operations/**"
-  - "packages/worker/control-store/src/store/api/auth/**"
+  - "packages/worker/authority-store/src/store/api/auth/**"
   - "packages/shared/protocol/src/operations/auth/**"
   - "packages/shared/protocol/src/operations/service-principals/**"
   - "packages/worker/server/src/managed/service-credentials.ts"
-  - "packages/worker/control-store/src/store/api/configuration/workspaces.ts"
+  - "packages/worker/authority-store/src/store/api/configuration/workspaces.ts"
 ---
 
 # Security API key lifecycle

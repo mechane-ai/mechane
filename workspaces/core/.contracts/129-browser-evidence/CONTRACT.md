@@ -5,19 +5,20 @@ owner: mechane
 governs:
   - "packages/shared/records/src/evidence*.ts"
   - "packages/shared/protocol/src/operations/evidence/**"
-  - "packages/shared/protocol/src/pages/*evidence*.ts"
+  - "packages/shared/sandbox-wire/src/installed-computer.ts"
   - "packages/worker/sandbox-store/src/evidence/**"
   - "packages/worker/sandbox/src/evidence/**"
   - "packages/worker/sandbox/src/service/**"
   - "packages/worker/runtime/src/tools/**"
-  - "packages/worker/runtime/src/operations/evidence.ts"
+  - "packages/worker/managed-store/src/store/managed/evidence-store.ts"
   - "packages/worker/server/src/**"
   - "packages/node/browser/src/browser-{artifacts,recording,provenance}.ts"
   - "packages/node/browser/src/store/**"
   - "packages/browser/console-data/src/**"
-  - "packages/browser/console-views/src/{evidence,trace}.tsx"
+  - "packages/browser/console-views/src/{managed/evidence,evidence-capture}.tsx"
   - "packages/browser/console/src/{console-route,navigation,router}.tsx"
-  - "packages/browser/console/src/screens/{evidence,run-evidence,trace}.tsx"
+  - "packages/browser/console/src/screens/managed-evidence.tsx"
+  - "packages/browser/console/src/session-evidence-read.ts"
   - "packages/browser/console/src/routes/*evidence*.tsx"
 ---
 
@@ -27,8 +28,10 @@ Preserve browser captures as private, authenticated artifacts with truthful prov
 
 ### Rules
 
-Bind evidence to its workspace, mech, session, run, tool call, and capture identity in trusted runtime code. Record pending
-intent before capture. A repeated identity rejoins its existing outcome; it never silently captures a changed page.
+Bind each capture to its admitted workspace, agent and session. For installed sessions the sandbox's `mechId`
+identifies the owner derived from workspace, environment and session. Preserve the original run, tool call,
+work generation and capture identity. Record pending intent before capture. A repeated identity rejoins its
+existing outcome and never silently captures a changed page.
 Keep pending, ready, and failed states distinct. Claim saved evidence only after the expected bytes and digest are
 validated in durable storage.
 Give the installed worker a reviewer URL on a ready native capture and subsequent artifact lookup. Build it from the
@@ -47,17 +50,19 @@ artifacts across machine replacement and workspace-generation cleanup. Bound ind
 Keep object keys and authentication material out of model-visible links. Forks do not copy evidence ownership or active
 capture state.
 
-Check current workspace membership on every metadata and media read. Resolve the artifact within its admitted mech.
+Check current workspace membership on every metadata and media read. Resolve the artifact within the admitted
+agent's session. Apply the same scope to managed evidence records and private sandbox reads.
 Return the same missing result for foreign and absent artifacts. A viewer URL grants no access. Preserve a validated
 viewer destination through sign-in without allowing an arbitrary redirect.
-Serve recognized viewer deep links through the Console entry point. Entering and leaving evidence keeps the same mech's
-unsent draft and actual reader origin. A direct link returns to its run without synthesizing a Back loop.
+Serve recognized viewer deep links through the Console entry point. Preserve the session's unsent draft and actual
+reader origin. A direct link returns through the session's capture list to its conversation without a Back loop.
+Keep the original run identity for archived evidence.
 
 Serve only declared media types with private, no-store caching, `nosniff`, and safe filenames. Authorize byte-range reads
 before streaming video. Validate range bounds and distinguish a partial response from a complete file. Never expose a
 public bucket URL as a substitute for an authenticated media route.
 
-Stream private media across the standard Durable Object `fetch` boundary after service authentication and scoped
+Stream sandbox media across the standard Durable Object `fetch` boundary after service authentication and scoped
 namespace binding. Keep metadata on JSON RPC. The object's fetch handler accepts only its canonical scoped media GET
 route and rechecks the bound evidence owner before accessing R2. Preserve range and response headers without buffering
 the whole artifact or returning a streaming `Response` through cross-object RPC.
@@ -73,10 +78,11 @@ disclosure implicitly. An explicitly approved provider copy has an independent a
 
 ### Checks
 
-Review the domain evidence operations, authenticated Worker HTTP routes, and sandbox evidence store together.
+Trace the Console's `session-evidence-read.ts` requests through `managed/console-evidence.ts`. Check the managed
+session evidence store and installed computer routes against the same workspace, agent and session.
 Through the actual API, verify saved media remains readable after machine replacement, failed saves are unavailable,
 and repeated capture identities do not create new content. Remove workspace membership and verify both metadata and
-content reads fail, including byte-range requests. Check another mech's artifact has the same response as an absent one.
+content reads fail, including byte-range requests. Check another session's artifact has the same response as an absent one.
 
 Exercise full, open-ended, suffix, and invalid video ranges. Follow a viewer link through sign-in. Inspect returned
 provenance for an observed checkout and an unrelated URL. Confirm neither capture state nor a caller-provided label

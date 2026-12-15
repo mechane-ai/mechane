@@ -4,14 +4,12 @@ kind: machine
 owner: mechane
 governs:
   - "packages/shared/sandbox-wire/src/{startup,environment-state}.ts"
-  - "packages/shared/protocol/src/operations/environment/**"
-  - "packages/worker/runtime/src/operations/environment.ts"
+  - "packages/shared/sandbox-wire/src/{installed-computer,internal-maintenance}.ts"
+  - "packages/worker/server/src/managed/installed-computer.ts"
+  - "packages/worker/server/src/sandboxes/installed-drain.ts"
   - "packages/worker/sandbox/src/**"
   - "packages/worker/sandbox-store/src/{machines,processes}/**"
   - "packages/node/guest/src/**"
-  - "packages/browser/console-views/src/environment*.tsx"
-  - "packages/node/cli/src/runs/sandboxes/run-sandbox-show.ts"
-  - "packages/node/stack/src/capture-environment-reports.ts"
   - "packages/node/testing/src/**"
   - "packages/node/smoke/src/compute/**"
 ---
@@ -73,13 +71,16 @@ Retain only the latest capture's machine, generation, fixed outcome, time, durat
 cannot fail startup or retirement. A rejected snapshot clears its selected identity before any portable fallback;
 fallback still requires positive native absence and retains the original startup budget.
 
-Console and CLI consume the same single report, including optional recorded process status. An unavailable process
-observation is distinct from a successful empty list. Reuse Console's canonical environment record and mechane elements presentation.
+The installed computer's `GET workspace` operation and installed drain inspection share the authenticated
+`SandboxReport`. Read pending saves, stop phases and recovery state from that report. Keep an unavailable process
+observation distinct from a successful empty list. Any Console presentation must use the canonical record and mechane elements.
 Present startup separately from saved-file durability. Draw completed timing intervals only with recorded endpoints;
 ongoing phases remain explicitly open. Preserve ready content during refresh and display failures immediately.
 
 ### Checks
 
+Trace the workspace read through `worker/server/src/managed/installed-computer.ts` and the pending save inspection
+in `worker/server/src/sandboxes/installed-drain.ts`. Check that reading alone cannot start or extend work.
 Run `mise run check:fast` from the factory root. Type checking restricts inspection's store authority and shared report
 shapes; `sandbox-inspection-owner` enforces its import boundary. Run the existing interrupted-command and file-restoration
 scenarios against a real celld guest. While a command is held, read environment status with a bounded request and verify

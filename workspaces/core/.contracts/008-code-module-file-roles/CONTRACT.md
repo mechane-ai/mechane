@@ -27,8 +27,14 @@ Run the compiler, import-boundary checks, and stored-format checks. Review modul
 
 ### Local adaptations
 
-The November 2, 2026 cohesion adoption replaces the upstream structural quotas with ownership and readability review.
-Existing special-purpose files remain valid; changing a caller count does not require moving declarations.
+Keep the November 2, 2026 cohesion decision. Existing special-purpose files remain valid. A change in caller
+count alone never requires moving declarations.
+
+`code-module-file-roles#concept-cohesion` authorizes the `core-production-size` ratchet in the repository's
+`.contracts/decisions.yaml` for production files and functions in `workspaces/core` only. Tenet allows 300 lines
+per new file and 50 per new function. For existing code, the limit is the greater of that threshold and the
+smaller of the seed and comparison sizes. Excess within the limit is advisory. Once reduced, it cannot grow back.
+Run `TENET_BASE=origin/main mise run contracts:ceilings` from the repository root. Review cohesion separately.
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 

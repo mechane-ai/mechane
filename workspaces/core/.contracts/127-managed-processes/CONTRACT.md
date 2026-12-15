@@ -4,18 +4,14 @@ kind: machine
 owner: mechane
 governs:
   - "packages/shared/sandbox-wire/**"
-  - "packages/shared/protocol/src/operations/environment/**"
   - "packages/worker/runtime/src/tools/**"
-  - "packages/worker/runtime/src/operations/environment.ts"
-  - "packages/worker/runtime/src/execution/completion.ts"
-  - "packages/worker/server/src/sandboxes/completion.ts"
+  - "packages/worker/server/src/managed/{installed-computer,installed-process-start}.ts"
   - "packages/worker/sandbox/src/**"
   - "packages/worker/sandbox/src/service/**"
   - "packages/worker/sandbox-store/src/**"
   - "packages/node/guest/src/**"
   - "packages/node/guest/image/Dockerfile"
-  - "packages/browser/console/src/screens/environment.tsx"
-  - "packages/browser/console-views/src/{environment,environment-durability}.tsx"
+  - "packages/node/guest/image/mechane-computer"
 ---
 
 # Managed processes
@@ -130,8 +126,9 @@ Count explicit process and browser tool activity toward the existing machine idl
 internal observation alone do not retain paid compute indefinitely. Retire all handles when their machine ends.
 Once a stop has claimed a machine's drain, later activity cannot postpone that stop by extending its idle deadline.
 Continue a matching unfinished stop even when a previously stored idle deadline is still in the future.
-Console polling is passive observation. Route it through the admitted runtime owner, preserving authorization and exact process
-identity, without renewing a lease or allocating a replacement machine.
+Process and completion polling through the installed computer is passive. Authorize each read against the admitted
+session and preserve the exact process identity without renewing a lease or allocating a replacement machine.
+Starting or stopping a process requires the session worker's current tool authority.
 Startup credentials follow [execution access](../120-execution-access/CONTRACT.md). A stopped handle does not establish
 provider credential revocation, and a running handle does not promise that startup credentials remain valid.
 
@@ -152,7 +149,8 @@ Return unavailable for a failed health probe while retaining its identity and ac
 Repeat with an ended pointer and the same latest assigned recovery identity; refuse renewal for a later replacement.
 Confirm that provider absence preserves the head, recovery, and reservation and ends retention scheduling.
 
-Start an installed process through a real session lease and record its machine and action ID. Observe terminal exit,
+Use `mechane-computer` under a real session lease. Follow the start through `managed/installed-computer.ts` and
+`managed/installed-process-start.ts`. Record the machine and action ID. Observe terminal exit,
 explicit stop and machine loss. Restart the service and reread the original receipt. Require one unchanged entry
 with its authenticated work and generation. Walk the history across a full page and repeat a terminal observation.
 Lookups must leave the model request count and public session events unchanged. Reject changed starts and access

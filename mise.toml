@@ -10,7 +10,7 @@ node = "24.22.1"
 bun = "1.4.5"
 go = "1.27.3"
 opentofu = "1.13.0"
-"github:macromackie/tenet" = "1.3.0"
+"github:macromackie/tenet" = "1.3.1"
 "github:macromackie/ev-grep" = "0.7.0"
 "aqua:koalaman/shellcheck" = "0.11.0"
 "aqua:rhysd/actionlint" = "1.7.12"
@@ -62,6 +62,10 @@ run = ["tenet status --json > /dev/null", "node workspaces/core/packages/node/ru
 [tasks."check:brand"]
 description = "Check product spelling in repository copy"
 run = "node .config/check-brand.mjs"
+
+[tasks."contracts:ceilings"]
+description = "Check production file and function sizes against TENET_BASE"
+run = "bash .config/check-ceilings.sh"
 
 [tasks."contracts:assess"]
 description = "Assess all Tenet clauses offline and fail on violations or unverified clauses"

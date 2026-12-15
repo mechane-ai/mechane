@@ -254,7 +254,7 @@ tools=()
 packages=false
 case "$scope" in
   full)
-    tools=(node bun github:macromackie/tenet github:macromackie/ev-grep aqua:koalaman/shellcheck aqua:rhysd/actionlint)
+    tools=(node bun github:macromackie/ev-grep aqua:koalaman/shellcheck aqua:rhysd/actionlint)
     packages=true
     ;;
   product|browser)
@@ -266,6 +266,9 @@ case "$scope" in
   diff|verified) ;;
   *) echo "Invalid source check scope" >&2; exit 1 ;;
 esac
+if [[ "$scope" == full || ${GITHUB_EVENT_NAME:-} == pull_request ]]; then
+  tools+=(github:macromackie/tenet)
+fi
 if [[ $check_provider == true ]]; then tools+=(go); fi
 if [[ $check_tofu == true ]]; then tools+=(opentofu); fi
 
