@@ -46,7 +46,7 @@ export async function claimInstalledWork(context: StoreContext, input: Installed
          AND EXISTS (
            SELECT 1 FROM mechane.managed_sessions s WHERE s.workspace_id=w.workspace_id AND s.id=w.session_id
              AND s.environment_id=w.environment_id AND s.status<>'terminated' AND s.archived_at IS NULL)
-         AND NOT effects_exposed AND (lease_until IS NULL OR lease_until<=clock_timestamp())
+         AND stopped_at IS NULL AND NOT effects_exposed AND (lease_until IS NULL OR lease_until<=clock_timestamp())
          AND (state='queued' OR (state='starting' AND lease_until IS NOT NULL))
          AND NOT EXISTS (
            SELECT 1 FROM mechane.managed_work dirty WHERE dirty.workspace_id=w.workspace_id

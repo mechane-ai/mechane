@@ -31,9 +31,9 @@ export function workerMemory(context: StoreContext) {
     }
 
     return await context.atomic(async (transaction) => {
-      const resources = await readWorkerSessionResources(transaction, session);
-
       await lockManagedResourceWork(transaction, { ...session, token: input.token });
+
+      const resources = await readWorkerSessionResources(transaction, session);
 
       const mount = resources.find(
         (resource) => resource['type'] === 'memory_store' && resource['memory_store_id'] === storeId,

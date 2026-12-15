@@ -22,7 +22,9 @@ export function createInstalledEnvironmentStore(context: StoreContext) {
            JOIN mechane.managed_sessions s ON (s.workspace_id,s.id)=(w.workspace_id,w.session_id)
            LEFT JOIN occupancy ON occupancy.workspace_id=w.workspace_id
            WHERE e.is_installed AND (
-             (w.effects_exposed AND w.lease_id IS NOT NULL AND (w.stopped_at IS NOT NULL OR w.lease_until<=now()))
+             (w.effects_exposed AND w.lease_id IS NOT NULL AND (w.stopped_at IS NOT NULL OR w.lease_until<=now())
+               AND NOT EXISTS (SELECT 1 FROM mechane.managed_installed_allocations a
+                 WHERE (a.work_id,a.lease_id)=(w.id,w.lease_id) AND a.release_started_at IS NOT NULL AND a.released_at IS NULL))
              OR (s.archived_at IS NULL AND s.status<>'terminated' AND w.state IN ('queued','starting') AND (w.lease_until IS NULL OR w.lease_until<=now())
                AND NOT coalesce((space.policy->>'isSuspended')::boolean,false)
                AND coalesce((space.policy->>'hasSandboxes')::boolean,true)

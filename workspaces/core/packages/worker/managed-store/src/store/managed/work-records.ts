@@ -130,7 +130,7 @@ export async function registerManagedSessionWork(
 
   await transaction.client.query(
     `UPDATE mechane.managed_work SET state='stopped',stopped_at=now()
-     WHERE workspace_id=$1 AND session_id=$2 AND lease_until<=clock_timestamp() AND (
+     WHERE workspace_id=$1 AND session_id=$2 AND stopped_at IS NULL AND lease_until<=clock_timestamp() AND (
        state='stopping' OR (installation_owned AND state='active' AND NOT effects_exposed))`,
     [input.workspaceId, input.sessionId],
   );

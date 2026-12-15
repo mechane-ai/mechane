@@ -87,6 +87,7 @@ export function createInstalledAllocationStore(context: StoreContext) {
            WHERE a.released_at IS NULL AND (
              ($3::uuid IS NULL AND a.next_check_at<=now())
              OR (a.workspace_id=$3 AND a.environment_id=$4 AND a.session_id=$5
+                 AND (a.release_started_at IS NULL OR a.release_started_at>now()-$2*interval '1 second' OR a.next_check_at<=now())
                  AND ($6::bigint IS NULL OR a.generation=$6)))
            ORDER BY a.next_check_at,a.workspace_id,a.session_id LIMIT $1 FOR UPDATE SKIP LOCKED),
          leases AS MATERIALIZED (
