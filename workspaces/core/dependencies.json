@@ -486,7 +486,7 @@
     "confines": ["@tanstack/react-db"]
   },
   "@mechane/catalog": {
-    "owns": "Shared development-only Storybook configuration, theme controls, and StyleX compiler settings",
+    "owns": "Shared development-only Storybook configuration and theme controls",
     "layer": 2,
     "lane": "browser",
     "dialect": "plain",

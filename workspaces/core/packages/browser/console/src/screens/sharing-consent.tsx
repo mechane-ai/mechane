@@ -1,18 +1,19 @@
 import { Button, Muted, Row, Stack, Subheading } from '@mechane-ai/elements';
-import { Details, DetailsPlaceholder } from '@mechane-ai/elements/collections';
-import { toast } from '@mechane-ai/elements/feedback';
-import { Field, FormStatus, SelectControl } from '@mechane-ai/elements/forms';
-import { WorkspacePage } from '@mechane-ai/elements/layout';
+import { detailItems, Details, detailsSurface } from '@mechane-ai/elements/collections';
+import { FormField, formSurface } from '@mechane-ai/elements/forms';
+import type { FormSubmitResult } from '@mechane-ai/elements/forms';
+import { readingSurface, WorkspacePage } from '@mechane-ai/elements/layout';
+import { problemMessage } from '@mechane/console-data';
 import type { ConsoleData } from '@mechane/console-data';
-import { ConsoleTimestamp } from '@mechane/console-views';
+import { consoleTimestampOptions } from '@mechane/console-views';
 import { MembershipRole, SharingGrantDays } from '@mechane/protocol';
 import { ManagedAgentId, RoutineId } from '@mechane/records';
-import { Result } from 'effect';
+import { DateTime, Result } from 'effect';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { useManagedCommand } from '../managed-command.ts';
 import { useSharingPreview } from '../reads.ts';
-import { ResourceView } from '../resource.tsx';
+import { pageRead } from '../resource.tsx';
+import { useScreenLifetime } from '../use-screen-lifetime.ts';
 import { ShareAgentPicker, SharedDeploymentPicker, SharedRoutinePicker } from './sharing-selection.tsx';
 
 const durationOptions = [
@@ -24,172 +25,167 @@ const durationOptions = [
 type ConsentProps = { readonly data: ConsoleData; readonly requestId: string; readonly onCancel: () => void };
 type AgentChoice = { readonly id: string; readonly name: string };
 
+type Access = {
+  readonly routineIds: ReadonlyArray<string>;
+  readonly deploymentIds: ReadonlyArray<string>;
+  readonly durationDays: string;
+};
+
+const initialAccess: Access = { routineIds: [], deploymentIds: [], durationDays: String(SharingGrantDays.Default) };
+
 export function SharingConsent({ data, requestId, onCancel }: ConsentProps): ReactNode {
   const preview = useSharingPreview(data, requestId);
   const [selected, select] = useState<AgentChoice>();
+  const isCurrent = useScreenLifetime();
+  const title = 'Share an agent with exo';
+  const read = pageRead(preview, `${data.scope}:sharing:${requestId}`);
 
-  return (
-    <WorkspacePage
-      title="Share an agent with exo"
-      body={{
-        kind: 'single',
-        bleed: 'reading',
-        surface: (
-          <>
-            <ResourceView
-              state={preview}
-              label="Verifying sharing request"
-              placeholder={<DetailsPlaceholder rows={4} label="Verifying sharing request" />}
-            >
-              {(request, notice) => (
-                <Stack>
-                  {notice}
-                  <Details
-                    items={[
-                      { label: 'Application', value: new URL(request.redirectUri).origin },
-                      { label: 'exo workspace', value: request.exoWorkspaceId },
-                      { label: 'mechane workspace', value: data.workspace.name },
-                      { label: 'Approve before', value: <ConsoleTimestamp value={request.expiresAt} /> },
-                    ]}
-                  />
-                  {data.workspace.role === MembershipRole.Owner ? (
-                    selected === undefined ? (
-                      <Stack>
-                        <Subheading>Select an agent</Subheading>
-                        <ShareAgentPicker data={data} select={select} />
-                        <Button onClick={onCancel}>Cancel</Button>
-                      </Stack>
-                    ) : (
-                      <ApproveSelection
-                        key={selected.id}
-                        data={data}
-                        requestId={requestId}
-                        onCancel={onCancel}
-                        selected={selected}
-                        redirectUri={request.redirectUri}
-                        changeAgent={() => select(undefined)}
-                      />
-                    )
-                  ) : (
-                    <Stack>
-                      <Muted>Choose a mechane workspace you own to share an agent.</Muted>
-                      <Button onClick={onCancel}>Cancel</Button>
-                    </Stack>
-                  )}
-                </Stack>
-              )}
-            </ResourceView>
-            {preview.kind === 'failed' && (
-              <Stack>
-                <Muted>For an expired or already used request, start a new connection from exo.</Muted>
-                <Button onClick={onCancel}>Close request</Button>
-              </Stack>
-            )}
-          </>
-        ),
-      }}
-    />
-  );
-}
-
-function ApproveSelection({
-  data,
-  requestId,
-  onCancel,
-  selected,
-  redirectUri,
-  changeAgent,
-}: ConsentProps & {
-  readonly selected: AgentChoice;
-  readonly redirectUri: string;
-  readonly changeAgent: () => void;
-}): ReactNode {
-  const [routineIds, setRoutines] = useState<ReadonlyArray<string>>([]);
-  const [deploymentIds, setDeployments] = useState<ReadonlyArray<string>>([]);
-  const [durationDays, setDurationDays] = useState<number>(SharingGrantDays.Default);
-  const command = useManagedCommand();
-  const isPending = command.pending !== undefined;
-
-  function approve(): void {
-    command.run(
-      'approve',
-      () =>
-        data.sharing.approve(
-          {
-            requestId,
-            agentId: ManagedAgentId.make(selected.id),
-            routineIds: routineIds.map((id) => RoutineId.make(id)),
-            deploymentIds,
-            durationDays,
-          },
-          redirectUri,
-        ),
-      (result) => {
-        if (Result.isFailure(result)) {
-          toast.error({
-            title: 'Sharing callback did not match the registered destination',
-            description: 'Start a new connection from exo.',
-          });
-
-          return;
-        }
-
-        globalThis.location.replace(result.success.href);
-      },
+  if (preview.kind === 'failed') {
+    return (
+      <WorkspacePage
+        title={title}
+        actions={[{ kind: 'local', label: 'Close request', onAction: onCancel }]}
+        alert={{
+          title: 'Unable to verify sharing request',
+          tone: 'negative',
+          message: problemMessage(preview.problem),
+          action: { kind: 'local', label: 'Try again', onAction: preview.retry, isDisabled: preview.isRetrying },
+        }}
+        body={{
+          kind: 'single',
+          surface: readingSurface({
+            sections: [{ body: 'For an expired or already used request, start a new connection from exo.' }],
+          }),
+        }}
+      />
     );
   }
 
+  if (preview.kind === 'pending') {
+    return (
+      <WorkspacePage
+        title={title}
+        read={read}
+        body={{ kind: 'single', surface: detailsSurface({ fields: [], placeholderRows: 4 }) }}
+      />
+    );
+  }
+
+  const request = preview.value;
+  const fields = [
+    detailItems.text('Application', new URL(request.redirectUri).origin),
+    detailItems.copyId('exo workspace', request.exoWorkspaceId),
+    detailItems.text('mechane workspace', data.workspace.name),
+    detailItems.timestamp('Approve before', DateTime.toEpochMillis(request.expiresAt), consoleTimestampOptions),
+  ];
+
+  if (data.workspace.role !== MembershipRole.Owner) {
+    return (
+      <WorkspacePage
+        title={title}
+        read={read}
+        actions={[{ kind: 'local', label: 'Cancel', onAction: onCancel }]}
+        alert={{ title: 'Choose a mechane workspace you own to share an agent.', tone: 'warning' }}
+        body={{ kind: 'single', surface: detailsSurface({ fields }) }}
+      />
+    );
+  }
+
+  async function approve({ routineIds, deploymentIds, durationDays }: Access): Promise<FormSubmitResult<Access>> {
+    if (selected === undefined) {
+      return { status: 'error', message: 'Choose an agent to share.' };
+    }
+
+    try {
+      const result = await data.sharing.approve(
+        {
+          requestId,
+          agentId: ManagedAgentId.make(selected.id),
+          routineIds: routineIds.map((id) => RoutineId.make(id)),
+          deploymentIds,
+          durationDays: Number(durationDays),
+        },
+        request.redirectUri,
+      );
+
+      if (Result.isFailure(result)) {
+        return {
+          status: 'error',
+          message: 'Sharing callback did not match the registered destination. Start a new connection from exo.',
+        };
+      }
+
+      if (isCurrent()) {
+        globalThis.location.replace(result.success.href);
+      }
+
+      return { status: 'ok' };
+    } catch (failure) {
+      return { status: 'error', message: problemMessage(failure) };
+    }
+  }
+
   return (
-    <Stack>
-      <Row>
-        <Subheading>{selected.name}</Subheading>
-        <Button onClick={changeAgent} disabled={isPending}>
-          Change agent
-        </Button>
-      </Row>
-      <Muted>
-        exo can read this agent’s identity and the schedules and recent run receipts you select. Leave both lists empty
-        to share only the identity. You can revoke access in Settings.
-      </Muted>
-      <SharedRoutinePicker
-        data={data}
-        agentId={selected.id}
-        selected={routineIds}
-        onChange={setRoutines}
-        disabled={isPending}
-      />
-      <SharedDeploymentPicker
-        data={data}
-        agentId={selected.id}
-        selected={deploymentIds}
-        onChange={setDeployments}
-        disabled={isPending}
-      />
-      <Field.Root name="durationDays" disabled={isPending}>
-        <Field.Label>Access duration</Field.Label>
-        <SelectControl
-          label="Access duration"
-          placeholder="Choose a duration"
-          value={String(durationDays)}
-          items={durationOptions}
-          onValueChange={(value) => {
-            if (value !== null) {
-              setDurationDays(Number(value));
-            }
-          }}
-          disabled={isPending}
-          required
-        />
-      </Field.Root>
-      {command.error !== undefined && <FormStatus status="error" message={command.error} />}
-      <Row>
-        <Button onClick={onCancel} disabled={isPending}>
-          Cancel
-        </Button>
-        <Button variant="solid" isPending={isPending} pendingLabel="Sharing…" onClick={approve}>
-          Share read-only access
-        </Button>
-      </Row>
-    </Stack>
+    <WorkspacePage
+      title={title}
+      read={read}
+      body={{
+        kind: 'single',
+        surface: formSurface<Access>({
+          recordKey: selected?.id,
+          initialValue: initialAccess,
+          onSubmit: approve,
+          submitLabel: 'Share read-only access',
+          pendingLabel: 'Sharing…',
+          isDisabled: selected === undefined,
+          onCancel,
+          children: ({ values, setFieldValue, isSubmitting }) => (
+            <Stack>
+              <Details items={fields} />
+              {selected === undefined ? (
+                <Stack>
+                  <Subheading>Select an agent</Subheading>
+                  <ShareAgentPicker data={data} select={select} />
+                </Stack>
+              ) : (
+                <Stack key={selected.id}>
+                  <Row>
+                    <Subheading>{selected.name}</Subheading>
+                    <Button type="button" onClick={() => select(undefined)} disabled={isSubmitting}>
+                      Change agent
+                    </Button>
+                  </Row>
+                  <Muted>
+                    exo can read this agent’s identity and the schedules and recent run receipts you select. Leave both
+                    lists empty to share only the identity. You can revoke access in Settings.
+                  </Muted>
+                  <SharedRoutinePicker
+                    data={data}
+                    agentId={selected.id}
+                    selected={values.routineIds}
+                    onChange={(ids) => setFieldValue('routineIds', ids)}
+                    disabled={isSubmitting}
+                  />
+                  <SharedDeploymentPicker
+                    data={data}
+                    agentId={selected.id}
+                    selected={values.deploymentIds}
+                    onChange={(ids) => setFieldValue('deploymentIds', ids)}
+                    disabled={isSubmitting}
+                  />
+                  <FormField.Select
+                    name="durationDays"
+                    label="Access duration"
+                    placeholder="Choose a duration"
+                    items={durationOptions}
+                    required
+                  />
+                </Stack>
+              )}
+            </Stack>
+          ),
+        }),
+      }}
+    />
   );
 }

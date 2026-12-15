@@ -49,7 +49,7 @@ export async function consoleKeepsSessionDraftsIsolated({ stack }: ScenarioInput
           events: [{ type: 'user.message', content: [{ type: 'text', text: hold }] }],
         });
         await model.waitForCall({ marker: hold, index: 0 });
-        await page.getByRole('button', { name: `Back to ${agent.name} sessions`, exact: true }).click();
+        await page.getByRole('link', { name: `Back to ${agent.name} sessions`, exact: true }).click();
 
         const working = page.getByRole('row').filter({ hasText: 'Working now' });
 

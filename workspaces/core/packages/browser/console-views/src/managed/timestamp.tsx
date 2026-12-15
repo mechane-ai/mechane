@@ -7,6 +7,12 @@ const timestampFormatter = new Intl.DateTimeFormat('en-US', {
   timeZone: 'UTC',
 });
 
+export const managedTime = {
+  format: (ms: number) => `${timestampFormatter.format(ms)} UTC`,
+  tooltip: (ms: number) => new Date(ms).toISOString(),
+  fallback: 'Unknown time',
+};
+
 export function ManagedTimestamp({ value }: { readonly value: string }): ReactNode {
   const timestamp = new Date(value);
 
@@ -14,7 +20,5 @@ export function ManagedTimestamp({ value }: { readonly value: string }): ReactNo
     return 'Unknown time';
   }
 
-  return (
-    <Timestamp dateTime={timestamp.toISOString()} label={`${timestampFormatter.format(timestamp)} UTC`} title={value} />
-  );
+  return <Timestamp dateTime={timestamp.toISOString()} label={managedTime.format(timestamp.valueOf())} title={value} />;
 }

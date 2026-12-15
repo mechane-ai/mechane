@@ -40,7 +40,8 @@ export function createRoutineCommands({ api, workspaceId, refreshKind }: Routine
 
       return api('approveExoWakeRequest', { workspaceId, ...target, grantDays });
     },
-    listWakeCredentials: (sessionId: ManagedSessionId) => api('listExoWakes', { workspaceId, sessionId }),
+    listWakeCredentials: (sessionId: ManagedSessionId, signal?: AbortSignal) =>
+      api('listExoWakes', { workspaceId, sessionId }, signal),
     issueWakeCredential: (sessionId: ManagedSessionId, grantDays: ExoWakeGrantDays) => {
       if (grantDays === EXO_WAKE_SHORT_GRANT_DAYS) {
         return api('issueExoWake', { workspaceId, sessionId });

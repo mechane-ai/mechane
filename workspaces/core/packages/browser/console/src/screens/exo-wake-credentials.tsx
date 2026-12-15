@@ -1,15 +1,18 @@
 import { Button, Muted, Row, Stack } from '@mechane-ai/elements';
-import { Details } from '@mechane-ai/elements/collections';
-import { Field, FormStatus, SelectControl } from '@mechane-ai/elements/forms';
+import { detailItems, Details, DetailsPlaceholder } from '@mechane-ai/elements/collections';
+import { Field, FormStatus, Input, SelectControl } from '@mechane-ai/elements/forms';
 import { Dialog } from '@mechane-ai/elements/overlays';
 import type { ConsoleData } from '@mechane/console-data';
-import { ConsoleTimestamp } from '@mechane/console-views';
+import { consoleTimestampOptions } from '@mechane/console-views';
 import { EXO_WAKE_LONG_GRANT_DAYS, EXO_WAKE_SHORT_GRANT_DAYS } from '@mechane/protocol';
 import type { ExoWakeGrantDays } from '@mechane/protocol';
 import { ManagedSessionId } from '@mechane/records';
-import { useState } from 'react';
+import { DateTime } from 'effect';
+import { useCallback, useState } from 'react';
 import type { ReactNode } from 'react';
 import { useManagedCommand } from '../managed-command.ts';
+import { ResourceView } from '../resource.tsx';
+import { useWakeAccessRead } from './wake-access-read.ts';
 import { WakeReviewClients } from './wake-review-clients.tsx';
 
 const durationOptions = [
@@ -23,20 +26,13 @@ type IssuedGrant = Awaited<ReturnType<ConsoleData['routines']['issueWakeCredenti
 
 export function ExoWakeCredentials({ data, sessionId, isLive }: Props): ReactNode {
   const [isOpen, setOpen] = useState(false);
-  const [grants, setGrants] = useState<Grants>();
   const [issued, setIssued] = useState<IssuedGrant>();
   const [grantDays, setGrantDays] = useState<ExoWakeGrantDays>(EXO_WAKE_SHORT_GRANT_DAYS);
   const command = useManagedCommand();
   const target = ManagedSessionId.make(sessionId);
   const isPending = command.pending !== undefined;
-
-  function load(): void {
-    command.run(
-      'load',
-      () => data.routines.listWakeCredentials(target),
-      (result) => setGrants(result.items),
-    );
-  }
+  const load = useCallback((signal: AbortSignal) => data.routines.listWakeCredentials(target, signal), [data, target]);
+  const { state, invalidate } = useWakeAccessRead(isOpen ? load : undefined);
 
   return (
     <Dialog.Root
@@ -48,11 +44,9 @@ export function ExoWakeCredentials({ data, sessionId, isLive }: Props): ReactNod
 
         setOpen(next);
 
-        if (next) {
-          load();
-        } else {
+        if (!next) {
           setIssued(undefined);
-          setGrants(undefined);
+          invalidate();
           setGrantDays(EXO_WAKE_SHORT_GRANT_DAYS);
         }
       }}
@@ -64,39 +58,54 @@ export function ExoWakeCredentials({ data, sessionId, isLive }: Props): ReactNod
         <Dialog.Description>Authorize exo to wake this session when scheduled work is ready.</Dialog.Description>
         <Stack>
           <Details
-            items={[
-              { label: 'Workspace ID', value: data.workspace.id },
-              { label: 'Session ID', value: sessionId },
-            ]}
+            items={[detailItems.copyId('Workspace ID', data.workspace.id), detailItems.copyId('Session ID', sessionId)]}
           />
           {command.error !== undefined && <FormStatus status="error" message={command.error} />}
           {issued !== undefined && (
-            <Details
-              items={[
-                { label: 'Copy this credential to exo. It is shown once.', value: issued.credential },
-                { label: 'Grant duration', value: `${issued.grantDays} days` },
-                { label: 'Expires', value: <ConsoleTimestamp value={issued.expiresAt} /> },
-              ]}
-            />
+            <Stack isCompact>
+              <Field.Root isSensitive>
+                <Field.Label>Copy this credential to exo. It is shown once.</Field.Label>
+                <Input isSensitive readOnly autoComplete="off" spellCheck={false} value={issued.credential} />
+              </Field.Root>
+              <Details
+                items={[
+                  detailItems.text('Grant duration', `${issued.grantDays} days`),
+                  detailItems.timestamp('Expires', DateTime.toEpochMillis(issued.expiresAt), consoleTimestampOptions),
+                ]}
+              />
+            </Stack>
           )}
-          {grants?.length === 0 && <Muted>No active wake credentials.</Muted>}
-          {grants?.map((grant) => (
-            <WakeGrantRow
-              key={grant.grantId}
-              grant={grant}
-              isPending={isPending}
-              onRevoke={() =>
-                command.run(
-                  'revoke',
-                  () => data.routines.revokeWakeCredential(target, grant.grantId),
-                  () => {
-                    setIssued(undefined);
-                    load();
-                  },
-                )
-              }
-            />
-          ))}
+          <ResourceView
+            state={state}
+            label="Loading wake credentials"
+            placeholder={<DetailsPlaceholder rows={2} label="Loading wake credentials" />}
+          >
+            {({ items }) => (
+              <>
+                {items.length === 0 && <Muted>No active wake credentials.</Muted>}
+                {items.map((grant) => (
+                  <WakeGrantRow
+                    key={grant.grantId}
+                    grant={grant}
+                    isPending={isPending}
+                    onRevoke={() =>
+                      command.run(
+                        'revoke',
+                        () => data.routines.revokeWakeCredential(target, grant.grantId),
+                        () => {
+                          if (issued?.grantId === grant.grantId) {
+                            setIssued(undefined);
+                          }
+
+                          invalidate();
+                        },
+                      )
+                    }
+                  />
+                ))}
+              </>
+            )}
+          </ResourceView>
           <Field.Root name="grantDays" disabled={isPending || !isLive}>
             <Field.Label>Grant duration</Field.Label>
             <SelectControl
@@ -122,14 +131,16 @@ export function ExoWakeCredentials({ data, sessionId, isLive }: Props): ReactNod
             <Dialog.Close render={<Button disabled={isPending} />}>Close</Dialog.Close>
             <Button
               variant="solid"
-              disabled={isPending || !isLive}
+              disabled={isPending || !isLive || state.kind === 'pending'}
+              isPending={command.pending === 'issue'}
+              pendingLabel="Issuing…"
               onClick={() =>
                 command.run(
                   'issue',
                   () => data.routines.issueWakeCredential(target, grantDays),
                   (value) => {
                     setIssued(value);
-                    load();
+                    invalidate();
                   },
                 )
               }
@@ -154,7 +165,12 @@ function WakeGrantRow({
 }): ReactNode {
   return (
     <Row>
-      <Details items={[{ label: grant.grantId, value: <ConsoleTimestamp value={grant.expiresAt} /> }]} />
+      <Details
+        items={[
+          detailItems.copyId('Grant ID', grant.grantId),
+          detailItems.timestamp('Expires', DateTime.toEpochMillis(grant.expiresAt), consoleTimestampOptions),
+        ]}
+      />
       <Button tone="danger" disabled={isPending} onClick={onRevoke}>
         Revoke
       </Button>

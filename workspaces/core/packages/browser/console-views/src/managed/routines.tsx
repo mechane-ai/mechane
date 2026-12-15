@@ -1,61 +1,132 @@
-import { Button, Row, Stack, Status, Subheading, TextLink } from '@mechane-ai/elements';
-import { Details } from '@mechane-ai/elements/collections';
-import { EmptyState } from '@mechane-ai/elements/feedback';
+import { Button, Row, Stack } from '@mechane-ai/elements';
+import { collectionSurface, detailItems, Details, tableColumns } from '@mechane-ai/elements/collections';
+import type { CollectionSurfaceSpec } from '@mechane-ai/elements/collections';
+import type { ReadState } from '@mechane-ai/elements/feedback';
+import { Dialog } from '@mechane-ai/elements/overlays';
 import type { Routine } from '@mechane/protocol';
-import { Option } from 'effect';
+import { DateTime, Option } from 'effect';
 import type { ReactNode } from 'react';
-import { ConsoleTimestamp } from '../record-time.tsx';
+import { consoleTimestampOptions } from '../record-time.ts';
+import { MANAGED_NAME_WIDTH_PX } from './lists.tsx';
+import { managedTime } from './timestamp.tsx';
 
-type RoutineListProps = {
-  readonly routines: ReadonlyArray<Routine>;
-  readonly pending: string | undefined;
+type RoutineListProps = Pick<CollectionSurfaceSpec<Routine>, 'pagination'> & {
+  readonly read: ReadState<ReadonlyArray<Routine>>;
   readonly sessionHref: (sessionId: string) => string;
-  readonly onRun: (routine: Routine) => void;
-  readonly onPause: (routine: Routine) => void;
+  readonly onSelect: (routineId: string) => void;
 };
 
-export function RoutineList({ routines, pending, sessionHref, onRun, onPause }: RoutineListProps): ReactNode {
-  if (routines.length === 0) {
-    return <EmptyState title="No routines">Create a routine to send work to an existing session.</EmptyState>;
-  }
+function wakeTime(time: Option.Option<DateTime.Utc>): number | undefined {
+  return Option.isSome(time) ? DateTime.toEpochMillis(time.value) : undefined;
+}
+
+export function routineListSurface({ read, sessionHref, onSelect, ...paging }: RoutineListProps) {
+  return collectionSurface<Routine>({
+    read,
+    ...paging,
+    caption: 'Routines',
+    emptyTitle: 'No routines',
+    emptyMessage: 'Create a routine to send work to an existing session.',
+    getRowId: (routine) => routine.routineId,
+    rowAction: {
+      kind: 'local',
+      label: (routine) => `Manage ${routine.name}`,
+      onAction: (routine) => onSelect(routine.routineId),
+    },
+    columns: [
+      tableColumns.primary({
+        id: 'name',
+        label: 'Routine',
+        width: MANAGED_NAME_WIDTH_PX,
+        text: (routine) => routine.name,
+        secondary: (routine) => `Every ${routine.intervalMinutes} min`,
+      }),
+      tableColumns.status({
+        id: 'status',
+        label: 'Status',
+        value: (routine) => (routine.isPaused ? 'Paused' : 'Active'),
+        tone: (routine) => (routine.isPaused ? 'neutral' : 'positive'),
+      }),
+      tableColumns.link({
+        id: 'target',
+        label: 'Target session',
+        isSecondary: true,
+        text: () => 'Open session',
+        href: (routine) => sessionHref(routine.sessionId),
+      }),
+      tableColumns.timestamp({
+        id: 'next',
+        label: 'Next wake (UTC)',
+        isSecondary: true,
+        ms: (routine) => wakeTime(routine.nextDueAt),
+        fallback: 'Not scheduled',
+        ...consoleTimestampOptions,
+      }),
+      tableColumns.timestamp({
+        id: 'last',
+        label: 'Last wake (UTC)',
+        isSecondary: true,
+        ms: (routine) => wakeTime(routine.lastDeliveredAt),
+        fallback: 'None recorded',
+        ...consoleTimestampOptions,
+      }),
+    ],
+  });
+}
+
+type RoutineActionsProps = {
+  readonly routine: Routine;
+  readonly sessionHref: string;
+  readonly pending: string | undefined;
+  readonly onRun: (routine: Routine) => void;
+  readonly onPause: (routine: Routine) => void;
+  readonly onClose: () => void;
+};
+
+export function RoutineActions({
+  routine,
+  sessionHref,
+  pending,
+  onRun,
+  onPause,
+  onClose,
+}: RoutineActionsProps): ReactNode {
+  const isPending = pending !== undefined;
+  const scheduleAction = routine.isPaused ? 'Resume' : 'Pause';
 
   return (
-    <Stack>
-      {routines.map((routine) => (
-        <Stack key={routine.routineId} isCompact>
-          <Row>
-            <Subheading>{routine.name}</Subheading>
-            <Status tone={routine.isPaused ? 'neutral' : 'positive'}>{routine.isPaused ? 'Paused' : 'Active'}</Status>
-          </Row>
+    <Dialog.Root
+      open
+      onOpenChange={(open) => {
+        if (!open && !isPending) {
+          onClose();
+        }
+      }}
+    >
+      <Dialog.Backdrop />
+      <Dialog.Popup>
+        <Dialog.Title>{routine.name}</Dialog.Title>
+        <Dialog.Description>
+          {routine.isPaused ? 'Paused' : 'Active'} · Every {routine.intervalMinutes} min
+        </Dialog.Description>
+        <Stack>
           <Details
             items={[
-              {
-                label: 'Target session',
-                value: <TextLink href={sessionHref(routine.sessionId)}>Open session</TextLink>,
-              },
-              { label: 'Schedule', value: `Every ${routine.intervalMinutes} min` },
-              {
-                label: 'Next wake',
-                value: Option.isSome(routine.nextDueAt) ? (
-                  <ConsoleTimestamp value={routine.nextDueAt.value} />
-                ) : (
-                  'Not scheduled'
-                ),
-              },
-              {
-                label: 'Last wake delivered',
-                value: Option.isSome(routine.lastDeliveredAt) ? (
-                  <ConsoleTimestamp value={routine.lastDeliveredAt.value} />
-                ) : (
-                  'None recorded'
-                ),
-              },
+              detailItems.link('Target session', 'Open session', sessionHref),
+              detailItems.timestamp('Next wake', wakeTime(routine.nextDueAt), {
+                ...managedTime,
+                fallback: 'Not scheduled',
+              }),
+              detailItems.timestamp('Last wake delivered', wakeTime(routine.lastDeliveredAt), {
+                ...managedTime,
+                fallback: 'None recorded',
+              }),
             ]}
           />
           <Row>
             <Button
               aria-label={`Run ${routine.name} now`}
-              disabled={pending !== undefined}
+              disabled={isPending}
               isPending={pending === `${routine.routineId}:run`}
               pendingLabel="Requesting run…"
               onClick={() => onRun(routine)}
@@ -63,17 +134,18 @@ export function RoutineList({ routines, pending, sessionHref, onRun, onPause }: 
               Run now
             </Button>
             <Button
-              aria-label={`${routine.isPaused ? 'Resume' : 'Pause'} ${routine.name}`}
-              disabled={pending !== undefined}
+              aria-label={`${scheduleAction} ${routine.name}`}
+              disabled={isPending}
               isPending={pending === `${routine.routineId}:schedule`}
               pendingLabel={routine.isPaused ? 'Resuming…' : 'Pausing…'}
               onClick={() => onPause(routine)}
             >
-              {routine.isPaused ? 'Resume' : 'Pause'}
+              {scheduleAction}
             </Button>
+            <Dialog.Close render={<Button disabled={isPending} />}>Close</Dialog.Close>
           </Row>
         </Stack>
-      ))}
-    </Stack>
+      </Dialog.Popup>
+    </Dialog.Root>
   );
 }

@@ -1,7 +1,9 @@
-import { Button, CopyValue, Muted, Status } from '@mechane-ai/elements';
-import { Details } from '@mechane-ai/elements/collections';
+import { Button, Muted, Status } from '@mechane-ai/elements';
+import { detailItems } from '@mechane-ai/elements/collections';
+import type { DetailItem } from '@mechane-ai/elements/collections';
 import { MediaViewer, MediaViewerPlaceholder } from '@mechane-ai/elements/content';
 import { EmptyState } from '@mechane-ai/elements/feedback';
+import type { StatusSpec } from '@mechane-ai/elements/layout';
 import type { EvidenceArtifact, EvidenceDescriptor } from '@mechane/protocol';
 import { Duration, Option } from 'effect';
 import type { ReactNode } from 'react';
@@ -21,15 +23,53 @@ export function captureLabel(kind: EvidenceArtifact['kind']): string {
   return kind === 'screenshot' ? 'Screenshot' : 'Screen recording';
 }
 
-export function CaptureStatus({ status }: { readonly status: EvidenceArtifact['status'] }): ReactNode {
+export function captureStatus(status: EvidenceArtifact['status']): StatusSpec {
   switch (status) {
     case 'ready':
-      return <Status>Captured</Status>;
+      return { label: 'Captured', tone: 'neutral' };
     case 'pending':
-      return <Status>Capturing</Status>;
+      return { label: 'Capturing', tone: 'neutral' };
     case 'failed':
-      return <Status tone="negative">Capture failed</Status>;
+      return { label: 'Failed', tone: 'negative' };
   }
+}
+
+export function captureDetails(artifact: RecordedCapture): ReadonlyArray<DetailItem> {
+  if (artifact.status !== 'ready' || Option.isNone(artifact.descriptor)) {
+    return [];
+  }
+
+  const descriptor = artifact.descriptor.value;
+  const { provenance } = descriptor;
+  const items = [
+    detailItems.text('Captured', preciseTimeLabel(descriptor.capturedAt)),
+    detailItems.text('Captured URL', descriptor.url),
+    detailItems.text('Dimensions', `${descriptor.widthPixels} × ${descriptor.heightPixels} pixels`),
+  ];
+
+  if (artifact.kind === 'recording') {
+    items.push(detailItems.text('Duration', durationLabel(Duration.toMillis(descriptor.duration))));
+  }
+
+  items.push(
+    detailItems.text('Media', `${descriptor.mediaType} · ${descriptor.sizeBytes.toLocaleString('en-US')} bytes`),
+  );
+
+  if (provenance._tag === 'ObservedGit') {
+    items.push(
+      detailItems.copyId('Source revision', provenance.head),
+      detailItems.text('Working tree', provenance.isDirty ? 'Uncommitted changes observed' : 'Clean at capture'),
+      detailItems.text('Dirty patch hash', Option.getOrUndefined(provenance.dirtyPatchSha256), {
+        fallback: 'Not recorded',
+      }),
+    );
+  } else {
+    items.push(detailItems.text('Source revision', `Unknown — ${provenance.reason}`));
+  }
+
+  items.push(detailItems.copyId('Content hash', descriptor.sha256));
+
+  return items;
 }
 
 export function CaptureMedia({
@@ -59,44 +99,7 @@ export function CaptureMedia({
     return <Muted>Media details are unavailable for this capture.</Muted>;
   }
 
-  return (
-    <>
-      <RecordedMedia kind={artifact.kind} descriptor={descriptor} {...playback} />
-      <Details
-        items={[
-          { label: 'Captured', value: preciseTimeLabel(descriptor.capturedAt) },
-          { label: 'Captured URL', value: descriptor.url },
-          { label: 'Dimensions', value: `${descriptor.widthPixels} × ${descriptor.heightPixels} pixels` },
-          ...(artifact.kind === 'recording'
-            ? [{ label: 'Duration', value: durationLabel(Duration.toMillis(descriptor.duration)) }]
-            : []),
-          { label: 'Media', value: `${descriptor.mediaType} · ${descriptor.sizeBytes.toLocaleString('en-US')} bytes` },
-          {
-            label: 'Source revision',
-            value:
-              descriptor.provenance._tag === 'ObservedGit' ? (
-                <CopyValue label="source revision" value={descriptor.provenance.head} />
-              ) : (
-                `Unknown: ${descriptor.provenance.reason}`
-              ),
-          },
-          ...(descriptor.provenance._tag === 'ObservedGit'
-            ? [
-                {
-                  label: 'Working tree',
-                  value: descriptor.provenance.isDirty ? 'Uncommitted changes observed' : 'Clean at capture',
-                },
-                {
-                  label: 'Dirty patch hash',
-                  value: Option.getOrElse(descriptor.provenance.dirtyPatchSha256, () => 'Not recorded'),
-                },
-              ]
-            : []),
-          { label: 'Content hash', value: <CopyValue label="content hash" value={descriptor.sha256} /> },
-        ]}
-      />
-    </>
-  );
+  return <RecordedMedia kind={artifact.kind} descriptor={descriptor} {...playback} />;
 }
 
 function RecordedMedia({

@@ -38,21 +38,14 @@ Review changed public components: does the guidance say when to choose each over
 
 Use the public `docs/visual-system.md#composition-decisions` as the shared component-selection guide.
 Colocated guidance names the containing task, its inset and scroll owner, and the nearby alternative that changes behavior.
-Choose one of the five closed page archetypes (`CollectionPage`, `RecordPage.View`, `WorkspacePage`,
-`WorkbenchPage` / `Workbench`, `FocusPage`) as the default for every route. Cap each screen or active tab to 1–2 blocks
-(one primary surface, or one inset summary strip paired with one primary surface) and move additional views into
-unified full-width sticky top tabs on `WorkspacePage` or `RecordPage.View` (`tabs` / `route-tabs`, `>= 2` tabs) or
-separate sidebar routes. Tabbed `RecordPage.View` screens place zero `description`, `metrics`, or `hero` content above
-the tab bar (put record identity, status, and actions in the top breadcrumb toolbar and move overview content into the
-first tab), and any `CollectionSection` rendered inside a tabbed view automatically hoists its search/filter controls
-into the tab-bar actions slot. Never wrap tables, metrics, or charts in bordered `Panel` cards; use flat `LinkCard` for
-destination links and `ActionCallout` for inline attention strips (`UnsafePanel`, `UnsafeRecordPage`, `UnsafeFigureGrid`,
-`UnsafeContentTabs`, `UnsafeAsyncRegion`, and other demoted primitives live in `@mechane-ai/elements/unsafe` and require
-a concrete `reason`).
-Let the archetypes own intrinsic geometry: full-bleed collections and tables span their containing pane without manual
-insets, while `WorkspacePage` (`bleed="inset" | "full" | "reading"`), `RecordPage.View` (`bleed="inset" | "full" |
-"reading"`), and `WorkbenchScroll bleed="inset"` apply insets automatically. Use `ThemeProvider` from `/theme` for
-document-root light/dark/system theming, `WorkspacePagePlaceholder` / `DetailsPlaceholder` / `ConversationPlaceholder` /
+Use `MechaneApp` for the shell. Choose `CollectionPage` for lists, `RecordPage` for details, `WorkspacePage`
+for overviews, `WorkbenchPage` for simultaneous panes and `FocusPage` for focused tasks. Each single body
+or active tab supplies a typed surface. Keep facts, metrics and properties on that body. Use at least two tabs
+for local or routed views. Build columns with `tableColumns` and properties with `detailItems`.
+Let the surface own its geometry. The embedded read adapter in `resource.tsx` is the only consumer of
+`UnsafeAsyncRegion`. It preserves nested pickers, drafts and the workspace admission fallback. Use the page's
+`read` for a route-level request and give each request a stable identity.
+Use `WorkspacePagePlaceholder` / `DetailsPlaceholder` / `ConversationPlaceholder` /
 `FieldPlaceholder` for zero-CLS cold shells, `Freshness` for live/stale header status, `ConfirmDialog` for destructive
 confirmations, `JsonViewer allowRawToggle` for inspectable structured payloads, `ViewportFrame` for bounded media or
 replay canvases, and `ChartGrid` (`layout="auto" | "2-up" | "hero-aside" | "3-up"`) for coordinated multi-chart layouts.
@@ -74,7 +67,7 @@ Use `NavigationSection` to demonstrate navigation groups; supplied sidebar-heade
 
 Distinguish workspace views, titled collections, compact chart captions and prose or form subheadings in the shared
 selection guide. Use `CollectionPage` or `CollectionSection` for a titled collection, `WorkspacePage` (and its `tabs` /
-`route-tabs`) for overview or multi-view workspaces, and `RecordPage.View` for record detail views. `SectionHeading` is
+`route-tabs`) for overview or multi-view workspaces, and `RecordPage` for record detail views. `SectionHeading` is
 an internal or `/unsafe` escape hatch (`UnsafeSectionHeading`), not a default primary building block.
 A chart's `report` owns its private compact caption; callers supply scoped actions through `report.actions`.
 Use `Subheading` within prose or forms. Do not reuse a page heading inside a chart caption or add a public heading-size
@@ -85,10 +78,7 @@ contents. Show wrapping and coarse-pointer targets beside the default compositio
 shared recipe; it does not propagate through the page or report. Keep the caption quiet inside its one subtle frame,
 while preserving page insets and full-width table breakdowns. Charts expose exact values through inspection and accessible values without adding default dialog controls.
 
-The chart report examples place summaries inside their explanatory charts or in `WorkspacePage`'s `summary-and-surface`
-body (`bleed="inset"`, `bleed="full"`, or `bleed="reading"`), while `RecordPage.View` applies its per-body or per-tab
-bleed (`inset`, `full`, or `reading`) intrinsically. Recipes, use and review skills must demonstrate the same ownership
-as the default public composition.
+Place chart summaries inside their explanatory chart or in the active body's summary slot.
 Verify it with `mechane-elements-check` (`oxc-parser` AST checks, including `--max-unsafe=<N>` ratcheting),
 `verifyMechaneDocument` (Vitest/JSDOM, including `table-secondary-too-long` and `tab-bar-not-top-level`),
 `verifyMechanePage` (Playwright), and `verifyNavigationNoFlash` / `assertNoNavigationFlash` (cached route round-trips),

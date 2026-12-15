@@ -1,15 +1,7 @@
 import { toast } from '@mechane-ai/elements/feedback';
+import { readingSurface, WorkspacePage } from '@mechane-ai/elements/layout';
 import { createConsoleData, isStorageFailure, problemMessage } from '@mechane/console-data';
 import type { ConsoleData, ConsoleDataOwner, ViewerSession } from '@mechane/console-data';
-import {
-  ConsoleShell,
-  ConversationPlaceholder,
-  DeploymentListPlaceholder,
-  EvidencePagePlaceholder,
-  ManagedEvidenceListPlaceholder,
-  ManagedFileListPlaceholder,
-  ManagedListPlaceholder,
-} from '@mechane/console-views';
 import { MembershipRole } from '@mechane/protocol';
 import type { Workspace } from '@mechane/protocol';
 import {
@@ -29,16 +21,16 @@ import { initialReads } from './initial-reads.ts';
 import { MechAppearanceProvider } from './mech-appearance.tsx';
 import { NavigationPreferenceProvider } from './navigation-preferences.tsx';
 import { readReaderPositions, restoreReaderPositions } from './navigation.tsx';
-import { ResourceView } from './resource.tsx';
+import { pageRead } from './resource.tsx';
 import { WorkspaceDeployments } from './screens/managed-deployments.tsx';
 import { ManagedScreen } from './screens/managed.tsx';
 import { PersonalConnections } from './screens/personal-connections.tsx';
 import { SharingConsent } from './screens/sharing-consent.tsx';
 import { WorkspaceFiles } from './screens/workspace-files.tsx';
 import { WorkspaceSettings } from './screens/workspace-settings.tsx';
-import type { ConsoleLocation, ConsoleNavigation, ReaderPosition } from './types.ts';
+import type { ConsoleNavigation, ReaderPosition } from './types.ts';
 import { useScreenLifetime } from './use-screen-lifetime.ts';
-import { WorkspaceAccount, WorkspaceNavigation } from './workspace-navigation.tsx';
+import { WorkspaceNavigation } from './workspace-navigation.tsx';
 
 type WorkspaceScreenProps = ConsoleNavigation & {
   readonly owner: ConsoleDataOwner;
@@ -93,30 +85,6 @@ function restoreWorkspacePosition(target: WorkspacePosition): void {
   restoreReaderPositions(target.readers);
 }
 
-function workspacePlaceholder(selected: ConsoleLocation): ReactNode {
-  if (selected.artifact !== undefined) {
-    return <EvidencePagePlaceholder />;
-  }
-
-  if (selected.isSessionEvidence === true) {
-    return <ManagedEvidenceListPlaceholder />;
-  }
-
-  if (selected.session !== undefined) {
-    return <ConversationPlaceholder />;
-  }
-
-  if (selected.agent === undefined && selected.view === 'files') {
-    return <ManagedFileListPlaceholder />;
-  }
-
-  if (selected.view === 'deployments') {
-    return <DeploymentListPlaceholder />;
-  }
-
-  return <ManagedListPlaceholder kind={selected.agent === undefined ? 'agents' : 'sessions'} />;
-}
-
 export function WorkspaceScreen(props: WorkspaceScreenProps): ReactNode {
   const { session, workspace, location } = props;
 
@@ -146,6 +114,7 @@ function WorkspaceRuntime({
   onSessionEnded,
 }: WorkspaceScreenProps): ReactNode {
   const [runtime, setRuntime] = useState<WorkspaceRuntimeState>({ kind: 'pending', data: undefined });
+  const [restoration, setRestoration] = useState(0);
   const [attempt, setAttempt] = useState(0);
   const current = useRef<ConsoleData | undefined>(undefined);
   const lifetime = useRef<AbortController | undefined>(undefined);
@@ -234,6 +203,7 @@ function WorkspaceRuntime({
 
     function onPageShow(event: PageTransitionEvent): void {
       if (event.persisted && lifetime.current?.signal.aborted === true) {
+        setRestoration((previous) => previous + 1);
         openRuntime();
       }
     }
@@ -338,27 +308,18 @@ function WorkspaceRuntime({
 
   const selected = { ...location, workspace: workspace.id };
 
-  const placeholder = workspacePlaceholder(selected);
-
   return (
-    <ConsoleShell
-      workspaces={session.workspaces}
-      workspaceId={workspace.id}
+    <WorkspaceNavigation
+      data={runtime.kind === 'ready' ? runtime.data : undefined}
+      session={session}
+      location={selected}
+      restoration={restoration}
       onWorkspace={(id) =>
         navigate({
           ...(location.shareRequest === undefined ? {} : { shareRequest: location.shareRequest }),
           workspace: id,
         })
       }
-      shouldFocus={selected.artifact !== undefined}
-      homeLink={
-        runtime.data === undefined ? null : (
-          <Activity mode={runtime.kind === 'ready' ? 'visible' : 'hidden'}>
-            <WorkspaceNavigation data={runtime.data} location={selected} />
-          </Activity>
-        )
-      }
-      accountLink={<WorkspaceAccount workspaceId={workspace.id} name={session.principal.name} location={selected} />}
     >
       {runtime.data !== undefined && (
         <Activity mode={runtime.kind === 'ready' ? 'visible' : 'hidden'}>
@@ -381,15 +342,15 @@ function WorkspaceRuntime({
         </Activity>
       )}
       {runtime.kind !== 'ready' && (
-        <ResourceView
-          state={runtime.kind === 'failed' ? { ...runtime, retry, isRetrying: false } : runtime}
-          placeholder={placeholder}
-          label="Opening workspace"
-        >
-          {() => null}
-        </ResourceView>
+        <WorkspacePage
+          title="Workspace"
+          read={pageRead(runtime.kind === 'failed' ? { ...runtime, retry, isRetrying: false } : runtime, workspace.id)}
+          errorTitle="Unable to open workspace"
+          retryLabel="Try again"
+          body={{ kind: 'single', surface: readingSurface({ sections: [] }) }}
+        />
       )}
-    </ConsoleShell>
+    </WorkspaceNavigation>
   );
 }
 

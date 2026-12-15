@@ -1,5 +1,5 @@
 import { Collapsible, Muted, Stack } from '@mechane-ai/elements';
-import { Details } from '@mechane-ai/elements/collections';
+import { Details, detailItems } from '@mechane-ai/elements/collections';
 import type { ConsoleData } from '@mechane/console-data';
 import { useCallback, useSyncExternalStore } from 'react';
 import type { ReactNode } from 'react';
@@ -9,6 +9,7 @@ export function DataStatus({ data }: { readonly data: ConsoleData }): ReactNode 
   const subscribe = useCallback((notify: () => void) => data.subscribeHealth(notify), [data]);
   const read = useCallback(() => data.readHealth(), [data]);
   const health = useSyncExternalStore(subscribe, read);
+  const storage = health.issue?.message ?? (health.isDisposed ? 'Storage owner closed' : 'wa-sqlite / OPFS available');
 
   return (
     <Collapsible.Root>
@@ -17,15 +18,11 @@ export function DataStatus({ data }: { readonly data: ConsoleData }): ReactNode 
         <Stack isCompact>
           <Details
             items={[
-              {
-                label: 'Storage',
-                value:
-                  health.issue?.message ?? (health.isDisposed ? 'Storage owner closed' : 'wa-sqlite / OPFS available'),
-              },
-              { label: 'Scope', value: 'Current admitted account and workspace' },
-              { label: 'Active reads', value: counts.active },
-              { label: 'Refreshing', value: counts.refreshing },
-              { label: 'Failed reads', value: counts.failed },
+              detailItems.text('Storage', storage),
+              detailItems.text('Scope', 'Current admitted account and workspace'),
+              detailItems.text('Active reads', counts.active),
+              detailItems.text('Refreshing', counts.refreshing),
+              detailItems.text('Failed reads', counts.failed),
             ]}
           />
           <Muted>HTTP read activity belongs to this tab.</Muted>

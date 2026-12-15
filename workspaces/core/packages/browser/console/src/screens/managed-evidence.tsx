@@ -1,25 +1,18 @@
-import { EmptyState } from '@mechane-ai/elements/feedback';
-import { Workbench, WorkbenchScroll } from '@mechane-ai/elements/layout';
+import { CollectionPage } from '@mechane-ai/elements/collections';
+import type { PageRead } from '@mechane-ai/elements/feedback';
+import { readingSurface, RecordPage } from '@mechane-ai/elements/layout';
 import type { ConsoleData, ManagedSession, ReadRequest } from '@mechane/console-data';
-import {
-  EvidenceDetailsPlaceholder,
-  ManagedEvidenceDetails,
-  ManagedEvidenceList,
-  ManagedEvidenceListPlaceholder,
-  ManagedEvidenceRecord,
-  SessionPagination,
-} from '@mechane/console-views';
+import { managedEvidenceSurface, ManagedEvidenceRecord } from '@mechane/console-views';
 import { consoleSessionEvidencePath, consoleSessionEvidenceViewerPath } from '@mechane/protocol';
 import { useRouter, useRouterState } from '@tanstack/react-router';
 import { useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import { ListPage } from '../list-page.tsx';
+import { useListQuery } from '../list-query.ts';
 import { managedDestination } from '../managed-navigation.ts';
-import { useManagedPaging } from '../managed-paging.ts';
-import { useSessionArtifact, useSessionEvidence } from '../managed-reads.ts';
-import { RouteLink, useReaderPosition } from '../navigation.tsx';
-import { ResourceView } from '../resource.tsx';
-import type { ResourceState } from '../resource.tsx';
+import { collectionPagination, useManagedPaging } from '../managed-paging.ts';
+import { sessionPageRead, useSessionArtifact, useSessionEvidence } from '../managed-reads.ts';
+import { useReaderPosition } from '../navigation.tsx';
+import { pageRead } from '../resource.tsx';
 import { sessionEvidenceRead } from '../session-evidence-read.ts';
 import type { ConsoleLocation } from '../types.ts';
 
@@ -29,13 +22,19 @@ type CaptureBack = { readonly backHref: string; readonly onBack: () => void };
 
 type EvidenceScreenProps = {
   readonly data: ConsoleData;
-  readonly read: ResourceState<ManagedSession>;
+  readonly sessionRead: PageRead<ManagedSession>;
   readonly agentId: string;
   readonly sessionId: string;
   readonly location: ConsoleLocation;
 };
 
-export function ManagedSessionEvidence({ data, read, agentId, sessionId, location }: EvidenceScreenProps): ReactNode {
+export function ManagedSessionEvidence({
+  data,
+  sessionRead,
+  agentId,
+  sessionId,
+  location,
+}: EvidenceScreenProps): ReactNode {
   const router = useRouter();
   const history = useRouterState({ select: (state) => state.location.state });
   const scope = { workspaceId: data.workspace.id, agentId, sessionId };
@@ -72,66 +71,69 @@ export function ManagedSessionEvidence({ data, read, agentId, sessionId, locatio
       },
     };
 
-    if (read.kind === 'ready' && request?.kind === 'sessionArtifact') {
+    if (request?.kind === 'sessionArtifact') {
       return (
-        <SessionCapture key={request.id} data={data} scope={scope} request={request} back={back} readerId={reader.id} />
+        <SessionCapture
+          key={request.id}
+          data={data}
+          sessionRead={sessionRead}
+          scope={scope}
+          request={request}
+          back={back}
+          readerId={reader.id}
+        />
       );
     }
 
     return (
-      <ManagedEvidenceRecord {...back}>
-        <ResourceView state={read} label="Loading session evidence" placeholder={<EvidenceDetailsPlaceholder />}>
-          {() => <EmptyState title="Evidence link unavailable" />}
-        </ResourceView>
-      </ManagedEvidenceRecord>
+      <RecordPage
+        back={{ label: 'Back to evidence', href: back.backHref, onBack: back.onBack }}
+        title="Capture"
+        read={sessionRead}
+        body={{ kind: 'single', surface: readingSurface({ sections: [{ body: 'Evidence link unavailable' }] }) }}
+      />
+    );
+  }
+
+  const destination = managedDestination({
+    ...origin?.selection,
+    workspace: scope.workspaceId,
+    agent: scope.agentId,
+    session: scope.sessionId,
+  });
+  const back = {
+    label: 'Back to session',
+    href: router.buildLocation(destination).publicHref,
+    onBack: () => {
+      if (origin === undefined) {
+        void router.navigate({ ...destination, replace: true });
+
+        return;
+      }
+      router.history.go(-origin.steps);
+    },
+  };
+
+  if (request?.kind !== 'sessionEvidence') {
+    return (
+      <RecordPage
+        title="Evidence"
+        back={back}
+        body={{ kind: 'single', surface: readingSurface({ sections: [{ body: 'Evidence link unavailable' }] }) }}
+      />
     );
   }
 
   return (
-    <ListPage
-      kind="sessionEvidence"
+    <SessionCaptures
+      data={data}
+      request={request}
+      scope={scope}
       location={location}
-      title={read.kind === 'ready' ? `Evidence · ${read.value.title ?? read.value.agentName}` : 'Evidence'}
-      leading={
-        <RouteLink
-          {...managedDestination({
-            ...origin?.selection,
-            workspace: scope.workspaceId,
-            agent: scope.agentId,
-            session: scope.sessionId,
-          })}
-          replace
-          onClick={(event) => {
-            const isCommand = event.metaKey || event.ctrlKey;
-            const isModified = isCommand || event.shiftKey || event.altKey;
-
-            if (origin === undefined || event.button !== 0 || isModified) {
-              return;
-            }
-
-            event.preventDefault();
-            router.history.go(-origin.steps);
-          }}
-        >
-          Back to session
-        </RouteLink>
-      }
-    >
-      <ResourceView state={read} label="Loading session evidence" placeholder={<ManagedEvidenceListPlaceholder />}>
-        {(_session, notice) => (
-          <Workbench>
-            <WorkbenchScroll label="Session evidence" scrollRestorationId={reader.id} bleed="full">
-              {notice}
-              {request?.kind === 'sessionEvidence' ? (
-                <SessionCaptures data={data} location={location} scope={scope} request={request} />
-              ) : (
-                <EmptyState title="Evidence link unavailable" />
-              )}
-            </WorkbenchScroll>
-          </Workbench>
-        )}
-      </ResourceView>
-    </ListPage>
+      readerId={reader.id}
+      back={back}
+      sessionRead={sessionRead}
+    />
   );
 }
 
@@ -140,59 +142,72 @@ function SessionCaptures({
   location,
   request,
   scope,
+  sessionRead,
+  readerId,
+  back,
 }: {
   readonly data: ConsoleData;
   readonly location: ConsoleLocation;
   readonly request: ReadRequest<'sessionEvidence'>;
   readonly scope: SessionScope;
+  readonly sessionRead: PageRead<ManagedSession>;
+  readonly readerId: string;
+  readonly back: { label: string; href: string; onBack: () => void };
 }): ReactNode {
   const router = useRouter();
   const selectedRow = useRouterState({ select: (state) => state.location.state.sessionEvidenceReturn });
-  const page = useSessionEvidence(data, request);
+  const session = sessionRead.data;
+  const evidence = useSessionEvidence(data, session === undefined ? undefined : request);
+  const read = sessionPageRead(sessionRead, pageRead(evidence, request.id));
   const paging = useManagedPaging(location, scope.workspaceId);
+  const query = useListQuery('sessionEvidence', location);
 
   return (
-    <ResourceView state={page} placeholder={<ManagedEvidenceListPlaceholder />} label="Loading session captures">
-      {(value, notice) => (
-        <>
-          {notice}
-          <ManagedEvidenceList
-            artifacts={value.items}
-            focusRowId={selectedRow}
-            href={(artifactId) => consoleSessionEvidenceViewerPath({ ...scope, artifactId })}
-            onOpen={(artifactId) => {
-              globalThis.history.replaceState(
-                { ...router.history.location.state, sessionEvidenceReturn: artifactId },
-                '',
-              );
-              void router.navigate({
-                to: '/workspaces/$workspaceId/agents/$agentId/sessions/$sessionId/evidence/$artifactId',
-                params: { ...scope, artifactId },
-                state: (prior) => ({ ...prior, sessionGalleryOrigin: location }),
-              });
-            }}
-          />
-          <SessionPagination onPrevious={paging.previous} onNext={paging.next(value.next)} />
-        </>
-      )}
-    </ResourceView>
+    <CollectionPage
+      read={read}
+      back={back}
+      title={session === undefined ? 'Evidence' : `Evidence · ${session.title ?? session.agentName}`}
+      scrollRestorationId={readerId}
+      body={{
+        kind: 'single',
+        surface: managedEvidenceSurface({
+          query,
+          focusRowId: selectedRow,
+          ...collectionPagination(paging.previous, paging.next(read.data?.next ?? null)),
+          href: (artifactId) => consoleSessionEvidenceViewerPath({ ...scope, artifactId }),
+          onOpen: (artifactId) => {
+            globalThis.history.replaceState(
+              { ...router.history.location.state, sessionEvidenceReturn: artifactId },
+              '',
+            );
+            void router.navigate({
+              to: '/workspaces/$workspaceId/agents/$agentId/sessions/$sessionId/evidence/$artifactId',
+              params: { ...scope, artifactId },
+              state: (prior) => ({ ...prior, sessionGalleryOrigin: location }),
+            });
+          },
+        }),
+      }}
+    />
   );
 }
 
 function SessionCapture({
   back,
+  sessionRead,
   readerId,
   data,
   request,
   scope,
 }: {
   readonly data: ConsoleData;
+  readonly sessionRead: PageRead<ManagedSession>;
   readonly request: ReadRequest<'sessionArtifact'>;
   readonly back: CaptureBack;
   readonly readerId: string;
   readonly scope: SessionScope;
 }): ReactNode {
-  const state = useSessionArtifact(data, request);
+  const state = useSessionArtifact(data, sessionRead.data === undefined ? undefined : request);
   const [mediaAttempt, setMediaAttempt] = useState(0);
   const [hasMediaFailed, setFailed] = useState(false);
   const path = { ...scope, artifactId: request.artifactId };
@@ -203,28 +218,20 @@ function SessionCapture({
     <ManagedEvidenceRecord
       {...back}
       readerId={readerId}
-      kind={state.kind === 'ready' ? state.value.kind : undefined}
-      evidenceLink={state.kind === 'ready' ? evidenceLink : undefined}
-    >
-      <ResourceView state={state} placeholder={<EvidenceDetailsPlaceholder />} label="Loading capture">
-        {(artifact) => (
-          <ManagedEvidenceDetails
-            artifact={artifact}
-            contentSrc={consoleSessionEvidencePath({ ...path, includeContent: true })}
-            mediaAttempt={mediaAttempt}
-            mediaFailure={hasMediaFailed ? 'unavailable' : undefined}
-            onMediaError={() => {
-              setFailed(true);
-              void Promise.allSettled([data.refresh(request)]);
-            }}
-            onRetryMedia={() => {
-              setFailed(false);
-              setMediaAttempt((attempt) => attempt + 1);
-              void Promise.allSettled([data.refresh(request)]);
-            }}
-          />
-        )}
-      </ResourceView>
-    </ManagedEvidenceRecord>
+      read={sessionPageRead(sessionRead, pageRead(state, request.id))}
+      evidenceLink={evidenceLink}
+      contentSrc={consoleSessionEvidencePath({ ...path, includeContent: true })}
+      mediaAttempt={mediaAttempt}
+      mediaFailure={hasMediaFailed ? 'unavailable' : undefined}
+      onMediaError={() => {
+        setFailed(true);
+        void Promise.allSettled([data.refresh(request)]);
+      }}
+      onRetryMedia={() => {
+        setFailed(false);
+        setMediaAttempt((attempt) => attempt + 1);
+        void Promise.allSettled([data.refresh(request)]);
+      }}
+    />
   );
 }

@@ -64,7 +64,8 @@ export const codeTypescriptModuleBoundaries = {
       name: 'not-to-unresolvable',
       comment: 'Import a file that exists or a declared package, such as `./store.ts` or `effect`',
       from: {},
-      to: { couldNotResolve: true, pathNot: '^cloudflare:' },
+      // Vite resolves the published stylesheet URL in the Console build. Node only sees the literal query suffix.
+      to: { couldNotResolve: true, pathNot: '^(?:cloudflare:|@mechane-ai/elements/styles[.]css[?]url$)' },
       standard: '004',
     },
     {

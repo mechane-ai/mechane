@@ -1,27 +1,20 @@
 export { ConsoleShell } from './shell.tsx';
-export { ConversationPlaceholder } from './conversation.tsx';
-export { EvidenceDetailsPlaceholder, EvidencePagePlaceholder } from './evidence.tsx';
-export { StartSessionForm, SessionComposer, SessionThreadPicker } from './managed/forms.tsx';
-export { ManagedAgentList, ManagedListPlaceholder, ManagedSessionList, SessionPagination } from './managed/lists.tsx';
-export { SessionStatus } from './managed/session-status.tsx';
+export { pendingConversationSurface } from './conversation.tsx';
+export { SessionComposer, SessionThreadPicker } from './managed/forms.tsx';
+export { managedAgentSurface, managedSessionSurface, SessionPagination } from './managed/lists.tsx';
+export { sessionStatus } from './managed/session-status.tsx';
 export { SessionTranscript } from './managed/transcript.tsx';
-export { CreateEnvironmentForm, StartAgentForm } from './managed/setup.tsx';
-export { MechPinButton } from './mech-pin.tsx';
+export { agentFormSurface, environmentFormSurface, sessionFormSurface } from './managed/setup.tsx';
+export { managedEvidenceSurface, ManagedEvidenceRecord } from './managed/evidence.tsx';
+export { managedFileSurface, uploadFileSurface, FileDetails } from './managed/files.tsx';
+export { routineFormSurface } from './managed/routine-form.tsx';
+export { RoutineActions, routineListSurface } from './managed/routines.tsx';
+export { deploymentFormSurface } from './managed/deployment-form.tsx';
 export {
-  ManagedEvidenceDetails,
-  ManagedEvidenceList,
-  ManagedEvidenceListPlaceholder,
-  ManagedEvidenceRecord,
-} from './managed/evidence.tsx';
-export { ManagedFileList, ManagedFileListPlaceholder, UploadFileForm } from './managed/files.tsx';
-export { RoutineForm } from './managed/routine-form.tsx';
-export { RoutineList } from './managed/routines.tsx';
-export { DeploymentForm } from './managed/deployment-form.tsx';
-export {
-  DeploymentList,
-  DeploymentListPlaceholder,
+  deploymentSurface,
+  DeploymentDetails,
   DeploymentRunList,
   DeploymentRunsPlaceholder,
 } from './managed/deployments.tsx';
 export type { DeploymentItem } from './managed/deployments.tsx';
-export { ConsoleTimestamp } from './record-time.tsx';
+export { consoleTimestampOptions } from './record-time.ts';

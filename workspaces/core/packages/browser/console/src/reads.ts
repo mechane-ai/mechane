@@ -253,11 +253,13 @@ export function useMcpConnections(data: ConsoleData) {
   });
 }
 
-export function useSharingGrants(data: ConsoleData) {
-  const request = useMemo(() => data.reads.sharingGrants(), [data]);
+export function useSharingGrants(data: ConsoleData, isActive: boolean) {
+  const request = useMemo(() => (isActive ? data.reads.sharingGrants() : undefined), [data, isActive]);
   const observation = useReadReceipt(data, request);
 
-  return useReadState({ data, request, observation, value: data.sharing.grants(request), records: [] });
+  const value = request === undefined ? undefined : data.sharing.grants(request);
+
+  return useReadState({ data, request, observation, value, records: [] });
 }
 
 export function useExoWakeRequest(data: ConsoleData, request: ReadRequest<'exoWakeRequest'>) {

@@ -1,51 +1,45 @@
-import { Status } from '@mechane-ai/elements';
-import type { ReactNode } from 'react';
+import type { StatusSpec } from '@mechane-ai/elements/layout';
 
-export function SessionStatus({
+export function sessionStatus({
   status,
   stopReason,
   isExecuting,
-  isWaiting,
   queuePosition,
 }: {
   readonly status: string;
-  readonly isExecuting?: boolean | undefined;
-  readonly isWaiting?: boolean | undefined;
+  readonly isExecuting?: boolean;
   readonly queuePosition?: number | undefined;
   readonly stopReason?: string | null | undefined;
-}): ReactNode {
+}): StatusSpec {
   if (isExecuting === true) {
-    return <Status tone="positive">Working now</Status>;
+    return { label: 'Working now', tone: 'positive' };
   }
 
-  if (isWaiting === true) {
-    const label =
-      queuePosition !== undefined && queuePosition > 0 ? `Waiting for agent (#${queuePosition})` : 'Waiting for agent';
-
-    return <Status>{label}</Status>;
+  if (queuePosition !== undefined && queuePosition > 0) {
+    return { label: `Queued (#${queuePosition})`, tone: 'neutral' };
   }
 
   switch (status) {
     case 'running':
-      return <Status>Running</Status>;
+      return { label: 'Running', tone: 'neutral' };
     case 'rescheduling':
-      return <Status tone="warning">Rescheduling</Status>;
+      return { label: 'Rescheduling', tone: 'warning' };
     case 'terminated':
-      return <Status>Ended</Status>;
+      return { label: 'Ended', tone: 'neutral' };
     case 'idle':
       switch (stopReason ?? '') {
         case 'requires_action':
-          return <Status tone="warning">Needs action</Status>;
+          return { label: 'Needs action', tone: 'warning' };
         case 'budget_reached':
-          return <Status tone="warning">Budget reached</Status>;
+          return { label: 'Budget reached', tone: 'warning' };
         case 'refusal':
-          return <Status tone="warning">Refused</Status>;
+          return { label: 'Refused', tone: 'warning' };
         case 'retries_exhausted':
-          return <Status tone="negative">Retries exhausted</Status>;
+          return { label: 'Retries exhausted', tone: 'negative' };
         default:
-          return <Status>Idle</Status>;
+          return { label: 'Idle', tone: 'neutral' };
       }
     default:
-      return <Status>{status}</Status>;
+      return { label: status, tone: 'neutral' };
   }
 }

@@ -1,3 +1,5 @@
+import { readAfter } from '@mechane-ai/elements/feedback';
+import type { PageRead } from '@mechane-ai/elements/feedback';
 import { decodeSessionEvidenceArtifact } from '@mechane/console-data';
 import type {
   ConsoleData,
@@ -102,10 +104,14 @@ function captures(rows: ReadonlyArray<SessionEvidenceRow>, receipt: ReadReceipt)
   return { items: rows.map(decodeSessionEvidenceArtifact), next: receipt.nextPage ?? null };
 }
 
-export function useSessionEvidence(data: ConsoleData, request: ReadRequest<'sessionEvidence'>) {
+export function sessionPageRead<Data>(session: PageRead<ManagedSession>, child: PageRead<Data>): PageRead<Data> {
+  return { ...readAfter<ManagedSession, Data>(session, () => child), resourceKey: child.resourceKey };
+}
+
+export function useSessionEvidence(data: ConsoleData, request: ReadRequest<'sessionEvidence'> | undefined) {
   return useCollectionRead({ data, request, collection: data.collections.sessionEvidence, project: captures });
 }
 
-export function useSessionArtifact(data: ConsoleData, request: ReadRequest<'sessionArtifact'>) {
+export function useSessionArtifact(data: ConsoleData, request: ReadRequest<'sessionArtifact'> | undefined) {
   return useCollectionRead({ data, request, collection: data.collections.sessionEvidence, project: capture });
 }

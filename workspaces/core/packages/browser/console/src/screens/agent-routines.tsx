@@ -1,30 +1,32 @@
-import { Button, Muted, Row, Stack, Subheading } from '@mechane-ai/elements';
-import { DetailsPlaceholder } from '@mechane-ai/elements/collections';
-import { FieldPlaceholder, toast } from '@mechane-ai/elements/feedback';
-import { Field, SelectControl } from '@mechane-ai/elements/forms';
-import { Workbench, WorkbenchScroll } from '@mechane-ai/elements/layout';
-import type { ConsoleData } from '@mechane/console-data';
-import { RoutineForm, RoutineList, SessionPagination } from '@mechane/console-views';
+import { Muted, Stack } from '@mechane-ai/elements';
+import { FieldPlaceholder, mapReadState, toast } from '@mechane-ai/elements/feedback';
+import { FormField } from '@mechane-ai/elements/forms';
+import type { ConsoleData, ManagedAgent } from '@mechane/console-data';
+import { RoutineActions, routineFormSurface, routineListSurface, SessionPagination } from '@mechane/console-views';
 import type { Routine } from '@mechane/protocol';
 import { ManagedSessionId, RoutineId, RoutineOccurrenceId } from '@mechane/records';
 import { useMemo, useRef, useState } from 'react';
 import type { ReactNode } from 'react';
-import { useManagedCommand } from '../managed-command.ts';
+import { submitManaged, useManagedCommand } from '../managed-command.ts';
+import { collectionPagination } from '../managed-paging.ts';
 import { useManagedSessions } from '../managed-reads.ts';
-import { ResourceView } from '../resource.tsx';
+import { pageRead, ResourceView } from '../resource.tsx';
 import { useRoutines } from '../routine-reads.ts';
+import type { ConsoleNavigation } from '../types.ts';
+import { AgentPage } from './agent-page.tsx';
 
-type AgentRoutinesProps = {
+type AgentRoutinesProps = Pick<ConsoleNavigation, 'navigate'> & {
   readonly data: ConsoleData;
-  readonly agentId: string;
+  readonly agent: ManagedAgent;
   readonly sessionHref: (sessionId: string) => string;
 };
 
-export function AgentRoutines({ data, agentId, sessionHref }: AgentRoutinesProps): ReactNode {
+export function AgentRoutines({ data, agent, navigate, sessionHref }: AgentRoutinesProps): ReactNode {
   const [routineId, setRoutineId] = useState<RoutineId>();
+  const [selectedId, setSelectedId] = useState<string>();
   const [pages, setPages] = useState<ReadonlyArray<string>>([]);
   const cursor = pages.at(-1) ?? null;
-  const list = useMemo(() => data.reads.routines(agentId, cursor), [data, agentId, cursor]);
+  const list = useMemo(() => data.reads.routines(agent.id, cursor), [data, agent.id, cursor]);
   const routines = useRoutines(data, list);
 
   const command = useManagedCommand({
@@ -65,80 +67,72 @@ export function AgentRoutines({ data, agentId, sessionHref }: AgentRoutinesProps
     );
   }
 
-  return (
-    <Workbench
-      header={
-        <Row shouldSpaceBetween>
-          <Subheading>{routineId === undefined ? 'Routines' : 'New routine'}</Subheading>
-          {routineId === undefined && (
-            <Button variant="solid" onClick={create}>
-              New routine
-            </Button>
-          )}
-        </Row>
-      }
-    >
-      <WorkbenchScroll label="Routines" bleed="inset">
-        {routineId === undefined ? (
-          <ResourceView
-            state={routines}
-            label="Loading routines"
-            placeholder={<DetailsPlaceholder rows={4} label="Loading routines" />}
-          >
-            {(page, notice) => {
-              const next = page.next;
-              const goNext = next === null ? undefined : () => setPages([...pages, next]);
+  if (routineId !== undefined) {
+    return (
+      <CreateAgentRoutine
+        data={data}
+        agent={agent}
+        navigate={navigate}
+        routineId={routineId}
+        onCancel={() => setRoutineId(undefined)}
+        onCreated={() => {
+          setPages([]);
+          setRoutineId(undefined);
+          toast.success({ title: 'Routine created' });
+        }}
+      />
+    );
+  }
 
-              return (
-                <>
-                  {notice}
-                  <RoutineList
-                    routines={page.items}
-                    pending={command.pending}
-                    sessionHref={sessionHref}
-                    onRun={run}
-                    onPause={changeSchedule}
-                  />
-                  <SessionPagination
-                    onPrevious={pages.length > 0 ? () => setPages(pages.slice(0, -1)) : undefined}
-                    onNext={goNext}
-                  />
-                </>
-              );
-            }}
-          </ResourceView>
-        ) : (
-          <CreateAgentRoutine
-            data={data}
-            agentId={agentId}
-            routineId={routineId}
-            onCancel={() => setRoutineId(undefined)}
-            onCreated={() => {
-              setPages([]);
-              setRoutineId(undefined);
-              toast.success({ title: 'Routine created' });
-            }}
-          />
-        )}
-      </WorkbenchScroll>
-    </Workbench>
+  const read = pageRead(routines, list.id);
+  const selected = read.data?.items.find((routine) => routine.routineId === selectedId);
+  const next = read.data?.next ?? null;
+  const previousPage = pages.length === 0 ? undefined : () => setPages(pages.slice(0, -1));
+  const nextPage = next === null ? undefined : () => setPages([...pages, next]);
+
+  return (
+    <>
+      <AgentPage
+        data={data}
+        agent={agent}
+        navigate={navigate}
+        section="routines"
+        body={{
+          kind: 'single',
+          tools: [{ kind: 'local', label: 'New routine', emphasis: 'primary', onAction: create }],
+          surface: routineListSurface({
+            read: mapReadState(read, (page: NonNullable<typeof read.data>) => page.items),
+            sessionHref,
+            onSelect: setSelectedId,
+            ...collectionPagination(previousPage, nextPage),
+          }),
+        }}
+      />
+      {selected !== undefined && (
+        <RoutineActions
+          routine={selected}
+          sessionHref={sessionHref(selected.sessionId)}
+          pending={command.pending}
+          onRun={run}
+          onPause={changeSchedule}
+          onClose={() => setSelectedId(undefined)}
+        />
+      )}
+    </>
   );
 }
 
-type CreateRoutineProps = Pick<AgentRoutinesProps, 'data' | 'agentId'> & {
+type CreateRoutineProps = Omit<AgentRoutinesProps, 'sessionHref'> & {
   readonly routineId: RoutineId;
   readonly onCreated: () => void;
   readonly onCancel: () => void;
 };
 
-function CreateAgentRoutine({ data, agentId, routineId, onCreated, onCancel }: CreateRoutineProps): ReactNode {
-  const [sessionId, selectSession] = useState<string | null>(null);
+function CreateAgentRoutine({ data, agent, navigate, routineId, onCreated, onCancel }: CreateRoutineProps): ReactNode {
   const [pages, setPages] = useState<ReadonlyArray<string>>([]);
   const cursor = pages.at(-1) ?? null;
-  const request = useMemo(() => data.reads.sessions(agentId, cursor), [data, agentId, cursor]);
+  const request = useMemo(() => data.reads.sessions(agent.id, cursor), [data, agent.id, cursor]);
   const sessions = useManagedSessions(data, request);
-  const command = useManagedCommand();
-  const isPending = command.pending !== undefined;
 
   const available =
     sessions.kind === 'ready'
@@ -147,61 +141,61 @@ function CreateAgentRoutine({ data, agentId, routineId, onCreated, onCancel }: C
         )
       : [];
 
-  const selection = available.find((session) => session.id === sessionId);
-  const previous = pages.length > 0 && !isPending ? () => setPages(pages.slice(0, -1)) : undefined;
-  const selectedId = selection?.id ?? null;
-
   const options = available.map((session) => {
     const title = session.title ?? '';
 
     return { value: session.id, label: title.length === 0 ? session.id : title };
   });
 
+  function sessionPicker(isSubmitting: boolean): ReactNode {
+    return (
+      <ResourceView
+        state={sessions}
+        label="Loading target sessions"
+        placeholder={<FieldPlaceholder label="Target session" />}
+      >
+        {(page, notice) => {
+          const next = page.next;
+
+          return (
+            <Stack isCompact>
+              {notice}
+              {options.length === 0 ? (
+                <Muted>No active sessions on this page.</Muted>
+              ) : (
+                <FormField.Select name="sessionId" label="Target session" items={options} required />
+              )}
+              <SessionPagination
+                onPrevious={pages.length > 0 && !isSubmitting ? () => setPages(pages.slice(0, -1)) : undefined}
+                onNext={next === null || isSubmitting ? undefined : () => setPages([...pages, next])}
+              />
+            </Stack>
+          );
+        }}
+      </ResourceView>
+    );
+  }
+
   return (
-    <RoutineForm
-      sessionId={selectedId}
-      error={command.error}
-      isPending={isPending}
-      onCancel={onCancel}
-      onCreate={(draft) => {
-        const target = ManagedSessionId.make(draft.sessionId);
-
-        command.run('create', () => data.routines.create({ ...draft, routineId, sessionId: target }), onCreated);
+    <AgentPage
+      data={data}
+      agent={agent}
+      navigate={navigate}
+      section="routines"
+      body={{
+        kind: 'single',
+        surface: routineFormSurface({
+          recordKey: routineId,
+          sessionIds: options.map((item) => item.value),
+          sessionPicker,
+          onCancel,
+          onCreate: (draft) =>
+            submitManaged(() =>
+              data.routines.create({ ...draft, routineId, sessionId: ManagedSessionId.make(draft.sessionId) }),
+            ),
+          onSuccess: onCreated,
+        }),
       }}
-      sessionPicker={
-        <ResourceView
-          state={sessions}
-          label="Loading target sessions"
-          placeholder={<FieldPlaceholder label="Target session" />}
-        >
-          {(page, notice) => {
-            const next = page.next;
-            const goNext = next === null || isPending ? undefined : () => setPages([...pages, next]);
-
-            return (
-              <Stack isCompact>
-                {notice}
-                {options.length === 0 ? (
-                  <Muted>No active sessions on this page.</Muted>
-                ) : (
-                  <Field.Root name="sessionId" disabled={isPending}>
-                    <Field.Label>Target session</Field.Label>
-                    <SelectControl
-                      label="Target session"
-                      value={selectedId}
-                      items={options}
-                      onValueChange={selectSession}
-                      disabled={isPending}
-                      required
-                    />
-                  </Field.Root>
-                )}
-                <SessionPagination onPrevious={previous} onNext={goNext} />
-              </Stack>
-            );
-          }}
-        </ResourceView>
-      }
     />
   );
 }

@@ -1,126 +1,109 @@
-import { AgentAvatar, Button } from '@mechane-ai/elements';
-import { DataTablePlaceholder, DataTableText } from '@mechane-ai/elements/collections';
-import type { DataTableColumnLayout, TableQuery } from '@mechane-ai/elements/collections';
-import { EmptyState } from '@mechane-ai/elements/feedback';
-import { UnsafeDataTable, UnsafeListFooter } from '@mechane-ai/elements/unsafe';
+import { Button, Row } from '@mechane-ai/elements';
+import { collectionSurface, tableColumns } from '@mechane-ai/elements/collections';
+import type { CollectionSurfaceSpec } from '@mechane-ai/elements/collections';
+import type { ReadState } from '@mechane-ai/elements/feedback';
 import type { ReactNode } from 'react';
-import { SessionStatus } from './session-status.tsx';
-import { ManagedTimestamp } from './timestamp.tsx';
+import { consoleTimestampOptions } from '../record-time.ts';
+import { sessionStatus } from './session-status.tsx';
+
+export const MANAGED_NAME_WIDTH_PX = 216;
 
 type Agent = { readonly id: string; readonly name: string; readonly model: string; readonly version: number };
-
 type Session = {
   readonly id: string;
   readonly title: string | null;
   readonly status: string;
   readonly updatedAt: string;
 };
+type Navigation<Row extends object> = Pick<CollectionSurfaceSpec<Row>, 'pagination' | 'query'> & {
+  readonly read: ReadState<ReadonlyArray<Row>>;
+  readonly href: (id: string) => string;
+  readonly onOpen: (id: string) => void;
+};
 
-type RowNavigation = { readonly href: (id: string) => string; readonly onOpen: (id: string) => void };
-
-const agentColumns = [
-  { id: 'agent', label: 'Agent', role: 'primary' },
-  { id: 'model', label: 'Model', role: 'text', isSecondary: true },
-  { id: 'version', label: 'Version', role: 'number', width: 80 },
-] as const satisfies ReadonlyArray<DataTableColumnLayout>;
-
-const sessionColumns = [
-  { id: 'session', label: 'Session', role: 'primary' },
-  { id: 'status', label: 'Status', role: 'status', width: 132 },
-  { id: 'updated', label: 'Updated', role: 'timestamp', width: 216, isSecondary: true },
-] as const satisfies ReadonlyArray<DataTableColumnLayout>;
-
-export function ManagedListPlaceholder({ kind }: { readonly kind: 'agents' | 'sessions' }): ReactNode {
-  return (
-    <DataTablePlaceholder
-      caption={kind === 'agents' ? 'Agents' : 'Sessions'}
-      columns={kind === 'agents' ? agentColumns : sessionColumns}
-    />
-  );
+export function managedAgentSurface({ href, onOpen, ...controls }: Navigation<Agent>) {
+  return collectionSurface<Agent>({
+    ...controls,
+    caption: 'Directory',
+    getRowId: (agent) => agent.id,
+    rowAction: {
+      kind: 'navigation',
+      href: (agent) => href(agent.id),
+      onNavigate: (agent) => onOpen(agent.id),
+      label: (agent) => `Open ${agent.name || agent.id}`,
+    },
+    columns: [
+      tableColumns.primary({ id: 'agent', label: 'Agent', text: (agent) => agent.name || agent.id }),
+      tableColumns.text({ id: 'model', label: 'Model', text: (agent) => agent.model, isSecondary: true }),
+      tableColumns.number({
+        id: 'version',
+        label: 'Version',
+        value: (agent) => agent.version,
+        locale: 'en-US',
+        format: { useGrouping: false },
+      }),
+    ],
+    emptyTitle: 'No agents in this workspace',
+    filteredEmptyTitle: 'No matching records.',
+  });
 }
 
-export function ManagedAgentList({
-  query,
-  agents,
+export function managedSessionSurface({
   href,
   onOpen,
-}: RowNavigation & { readonly query: TableQuery<Agent>; readonly agents: ReadonlyArray<Agent> }): ReactNode {
-  return (
-    <UnsafeDataTable
-      reason="Server-paged agent list reads query state from ListPage TableQueryFrame or story query"
-      query={query}
-      caption="Agents"
-      hideCaption
-      rows={agents}
-      getRowId={(agent) => agent.id}
-      rowAction={{
-        href: (agent) => href(agent.id),
-        onActivate: (agent) => onOpen(agent.id),
-        label: (agent) => `Open ${agent.name}`,
-      }}
-      columns={[
-        {
-          ...agentColumns[0],
-          cell: (agent) => (
-            <DataTableText leading={<AgentAvatar seed={agent.id} size="md" />}>{agent.name}</DataTableText>
-          ),
-        },
-        { ...agentColumns[1], cell: (agent) => <DataTableText>{agent.model}</DataTableText> },
-        { ...agentColumns[2], cell: (agent) => agent.version },
-      ]}
-      empty={<EmptyState title="No agents in this workspace" />}
-    />
-  );
-}
-
-export function ManagedSessionList({
-  query,
-  sessions,
   activeSessionId,
   queuedSessionIds,
-  href,
-  onOpen,
-}: RowNavigation & {
-  readonly query: TableQuery<Session>;
-  readonly sessions: ReadonlyArray<Session>;
+  ...controls
+}: Navigation<Session> & {
   readonly activeSessionId?: string | null | undefined;
   readonly queuedSessionIds?: ReadonlyArray<string> | undefined;
-}): ReactNode {
-  return (
-    <UnsafeDataTable
-      reason="Server-paged session list reads query state from ListPage TableQueryFrame or story query"
-      query={query}
-      caption="Sessions"
-      hideCaption
-      rows={sessions}
-      getRowId={(session) => session.id}
-      rowAction={{
-        href: (session) => href(session.id),
-        onActivate: (session) => onOpen(session.id),
-        label: (session) => `Open ${session.title ?? session.id}`,
-      }}
-      columns={[
-        { ...sessionColumns[0], cell: (session) => <DataTableText>{session.title ?? session.id}</DataTableText> },
-        {
-          ...sessionColumns[1],
-          cell: (session) => {
-            const queueIndex = queuedSessionIds?.indexOf(session.id) ?? -1;
+}) {
+  function status(session: Session) {
+    const queueIndex = queuedSessionIds?.indexOf(session.id) ?? -1;
 
-            return (
-              <SessionStatus
-                status={session.status}
-                isExecuting={session.id === activeSessionId}
-                isWaiting={queueIndex >= 0}
-                queuePosition={queueIndex >= 0 ? queueIndex + 1 : undefined}
-              />
-            );
-          },
-        },
-        { ...sessionColumns[2], cell: (session) => <ManagedTimestamp value={session.updatedAt} /> },
-      ]}
-      empty={<EmptyState title="No sessions yet">Start a session to work with this agent.</EmptyState>}
-    />
-  );
+    return sessionStatus({
+      status: session.status,
+      isExecuting: session.id === activeSessionId,
+      queuePosition: queueIndex + 1,
+    });
+  }
+
+  return collectionSurface<Session>({
+    ...controls,
+    caption: 'Sessions',
+    getRowId: (session) => session.id,
+    rowAction: {
+      kind: 'navigation',
+      href: (session) => href(session.id),
+      onNavigate: (session) => onOpen(session.id),
+      label: (session) => `Open ${session.title || session.id}`,
+    },
+    columns: [
+      tableColumns.primary({
+        id: 'session',
+        label: 'Session',
+        width: MANAGED_NAME_WIDTH_PX,
+        text: (session) => session.title || session.id,
+      }),
+      tableColumns.status({
+        id: 'status',
+        label: 'Status',
+        value: (session) => status(session).label,
+        tone: (session) => status(session).tone,
+      }),
+      tableColumns.timestamp({
+        id: 'updated',
+        label: 'Updated (UTC)',
+        ms: (session) => Date.parse(session.updatedAt),
+        ...consoleTimestampOptions,
+        fallback: 'Unknown time',
+        isSecondary: true,
+      }),
+    ],
+    emptyTitle: 'No sessions yet',
+    emptyMessage: 'Start a session to work with this agent.',
+    filteredEmptyTitle: 'No matching records.',
+  });
 }
 
 export function SessionPagination({
@@ -135,18 +118,13 @@ export function SessionPagination({
   }
 
   return (
-    <UnsafeListFooter
-      reason="Cursor-based Previous/Next pagination controls for server-paged managed lists"
-      actions={
-        <>
-          <Button onClick={onPrevious} disabled={onPrevious === undefined}>
-            Previous
-          </Button>
-          <Button onClick={onNext} disabled={onNext === undefined}>
-            Next
-          </Button>
-        </>
-      }
-    />
+    <Row>
+      <Button type="button" onClick={onPrevious} disabled={onPrevious === undefined}>
+        Previous
+      </Button>
+      <Button type="button" onClick={onNext} disabled={onNext === undefined}>
+        Next
+      </Button>
+    </Row>
   );
 }

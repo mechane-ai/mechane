@@ -1,105 +1,77 @@
-import { Button, Row, Stack } from '@mechane-ai/elements';
-import { Field, FormStatus, Input, Textarea } from '@mechane-ai/elements/forms';
-import { useState } from 'react';
-import type { ReactNode, SubmitEvent } from 'react';
+import { FormField, formSurface } from '@mechane-ai/elements/forms';
+import type { FormSurfaceProps } from '@mechane-ai/elements/forms';
+import type { ReactNode } from 'react';
+import { SessionPagination } from './lists.tsx';
 
-type FormFeedback = { readonly isPending: boolean; readonly error?: string | undefined; readonly onCancel: () => void };
+type CreateProps<Values extends Record<string, unknown>> = Pick<
+  FormSurfaceProps<Values>,
+  'recordKey' | 'onSubmit' | 'onCancel' | 'onSuccess'
+>;
+type AgentInput = { name: string; model: string; system: string };
+type SessionInput = { environmentId: string; title: string; firstMessage: string };
 
-type AgentInput = { readonly name: string; readonly model: string; readonly system: string };
-
-export function StartAgentForm({
-  isPending,
-  error,
-  onCancel,
-  onStart,
-}: FormFeedback & { readonly onStart: (input: AgentInput) => void }): ReactNode {
-  const [name, setName] = useState('');
-  const [model, setModel] = useState('');
-  const [system, setSystem] = useState('');
-
-  function submit(event: SubmitEvent<HTMLFormElement>): void {
-    event.preventDefault();
-
-    if (name.trim().length > 0 && model.trim().length > 0 && !isPending) {
-      onStart({ name: name.trim(), model: model.trim(), system });
-    }
-  }
-
-  return (
-    <form onSubmit={submit}>
-      <Stack>
-        <Field.Root name="name" disabled={isPending}>
-          <Field.Label>Agent name</Field.Label>
-          <Input required value={name} onChange={(event) => setName(event.currentTarget.value)} />
-        </Field.Root>
-        <Field.Root name="model" disabled={isPending}>
-          <Field.Label>Model ID</Field.Label>
-          <Input required value={model} onChange={(event) => setModel(event.currentTarget.value)} />
-          <Field.Description>Use a model available on this installation.</Field.Description>
-        </Field.Root>
-        <Field.Root name="system" disabled={isPending}>
-          <Field.Label>Instructions (optional)</Field.Label>
-          <Textarea value={system} onChange={(event) => setSystem(event.currentTarget.value)} />
-        </Field.Root>
-        {error !== undefined && <FormStatus status="error" message={error} />}
-        <Row>
-          <Button
-            type="submit"
-            variant="solid"
-            disabled={name.trim().length === 0 || model.trim().length === 0}
-            isPending={isPending}
-            pendingLabel="Creating…"
-          >
-            Create agent
-          </Button>
-          <Button type="button" disabled={isPending} onClick={onCancel}>
-            Cancel
-          </Button>
-        </Row>
-      </Stack>
-    </form>
-  );
+export function agentFormSurface(props: CreateProps<AgentInput>) {
+  return formSurface<AgentInput>({
+    ...props,
+    submitLabel: 'Create agent',
+    pendingLabel: 'Creating…',
+    initialValue: { name: '', model: '', system: '' },
+    validate: ({ name, model }) => ({
+      ...(!name.trim() && { name: 'Enter an agent name.' }),
+      ...(!model.trim() && { model: 'Enter a model ID.' }),
+    }),
+    children: (
+      <>
+        <FormField.Text name="name" label="Agent name" required />
+        <FormField.Text name="model" label="Model ID" required hint="Use a model available on this installation." />
+        <FormField.Textarea name="system" label="Instructions (optional)" isSensitive />
+      </>
+    ),
+  });
 }
 
-export function CreateEnvironmentForm({
-  isPending,
-  error,
-  onCancel,
-  onCreate,
-}: FormFeedback & { readonly onCreate: (input: { readonly name: string }) => void }): ReactNode {
-  const [name, setName] = useState('');
+export function environmentFormSurface(props: CreateProps<{ name: string }>) {
+  return formSurface({
+    ...props,
+    submitLabel: 'Create environment',
+    pendingLabel: 'Creating…',
+    initialValue: { name: '' },
+    validate: ({ name }) => (name.trim() ? undefined : { name: 'Enter an environment name.' }),
+    children: <FormField.Text name="name" label="Environment name" required />,
+  });
+}
 
-  function submit(event: SubmitEvent<HTMLFormElement>): void {
-    event.preventDefault();
-
-    if (name.trim().length > 0 && !isPending) {
-      onCreate({ name: name.trim() });
-    }
-  }
-
-  return (
-    <form onSubmit={submit}>
-      <Stack>
-        <Field.Root name="name" disabled={isPending}>
-          <Field.Label>Environment name</Field.Label>
-          <Input required value={name} onChange={(event) => setName(event.currentTarget.value)} />
-        </Field.Root>
-        {error !== undefined && <FormStatus status="error" message={error} />}
-        <Row>
-          <Button
-            type="submit"
-            variant="solid"
-            disabled={name.trim().length === 0}
-            isPending={isPending}
-            pendingLabel="Creating…"
-          >
-            Create environment
-          </Button>
-          <Button type="button" disabled={isPending} onClick={onCancel}>
-            Cancel
-          </Button>
-        </Row>
-      </Stack>
-    </form>
-  );
+export function sessionFormSurface({
+  environments,
+  environmentPicker,
+  previous,
+  next,
+  ...props
+}: CreateProps<SessionInput> & {
+  readonly environments: ReadonlyArray<{ readonly id: string }>;
+  readonly environmentPicker: ReactNode;
+  readonly isDisabled: boolean;
+  readonly previous: (() => void) | undefined;
+  readonly next: (() => void) | undefined;
+}) {
+  return formSurface<SessionInput>({
+    ...props,
+    submitLabel: 'Start session',
+    pendingLabel: 'Starting…',
+    initialValue: {
+      environmentId: environments.length === 1 ? (environments[0]?.id ?? '') : '',
+      title: '',
+      firstMessage: '',
+    },
+    validate: ({ environmentId }) =>
+      environments.some((item) => item.id === environmentId) ? undefined : { environmentId: 'Choose an environment.' },
+    children: ({ isSubmitting }) => (
+      <>
+        {environmentPicker}
+        {!isSubmitting && <SessionPagination onPrevious={previous} onNext={next} />}
+        <FormField.Text name="title" label="Title (optional)" />
+        <FormField.Textarea name="firstMessage" label="First message (optional)" isSensitive />
+      </>
+    ),
+  });
 }

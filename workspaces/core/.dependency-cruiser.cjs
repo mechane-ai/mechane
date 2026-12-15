@@ -22,7 +22,7 @@ module.exports = {
       comment: 'Import a file that exists or a declared package, such as `./store.ts` or `effect`',
       severity: 'error',
       from: {},
-      to: { couldNotResolve: true, pathNot: '^cloudflare:' },
+      to: { couldNotResolve: true, pathNot: '^(?:cloudflare:|@mechane-ai/elements/styles[.]css[?]url$)' },
     },
     {
       name: 'postgres-store-owner',

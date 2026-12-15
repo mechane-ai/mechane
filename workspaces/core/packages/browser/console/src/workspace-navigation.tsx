@@ -1,140 +1,193 @@
 import { AgentAvatar } from '@mechane-ai/elements';
-import { Navigation, NavigationLink, NavigationSection } from '@mechane-ai/elements/layout';
+import type { SidebarGroup, SidebarLink } from '@mechane-ai/elements/layout';
 import { canRetainResult } from '@mechane/console-data';
-import type { ConsoleData } from '@mechane/console-data';
-import { createLink } from '@tanstack/react-router';
+import type { ConsoleData, ViewerSession } from '@mechane/console-data';
+import { ConsoleShell } from '@mechane/console-views';
+import { useRouter, useRouterState } from '@tanstack/react-router';
 import { CalendarClock, FileText, Grid2X2, Settings } from 'lucide-react';
-import { useMemo } from 'react';
+import { useCallback, useLayoutEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { managedDestination } from './managed-navigation.ts';
 import { useManagedAgent } from './managed-reads.ts';
 import { useMechAppearance } from './mech-appearance.tsx';
 import { useNavigationPreferences } from './navigation-preferences.tsx';
-import { ResourceView } from './resource.tsx';
 import type { ConsoleLocation } from './types.ts';
 
-const WorkspaceLink = createLink(NavigationLink);
+type WorkspaceNavigationProps = {
+  readonly data: ConsoleData | undefined;
+  readonly session: ViewerSession;
+  readonly location: ConsoleLocation & { readonly workspace: string };
+  readonly restoration: number;
+  readonly onWorkspace: (id: string) => void;
+  readonly children: ReactNode;
+};
+
+type Shortcut = { readonly owner: ConsoleData; readonly label: string };
 
 export function WorkspaceNavigation({
   data,
+  session,
   location,
-}: {
-  readonly data: ConsoleData;
-  readonly location: ConsoleLocation;
-}): ReactNode {
+  restoration,
+  onWorkspace,
+  children,
+}: WorkspaceNavigationProps): ReactNode {
+  const router = useRouter();
+  const href = useRouterState({ select: (state) => state.location.href });
   const { pinned, recent } = useNavigationPreferences();
+  const [shortcuts, setShortcuts] = useState<ReadonlyMap<string, Shortcut>>(new Map());
+  const { workspace, agent, view } = location;
+  const homeHref = router.buildLocation({ to: '/', search: { workspace } }).publicHref;
 
-  return (
-    <Navigation label="Workspace">
-      <NavigationSection label="Overview">
-        <WorkspaceLink
-          to="/"
-          search={{ workspace: data.workspace.id }}
-          isSelected={location.agent === undefined && location.view === undefined}
-          icon={<Grid2X2 size={16} aria-hidden />}
-        >
-          Agents
-        </WorkspaceLink>
-        <WorkspaceLink
-          to="/"
-          search={{ workspace: data.workspace.id, view: 'deployments' }}
-          isSelected={location.agent === undefined && location.view === 'deployments'}
-          icon={<CalendarClock size={16} aria-hidden />}
-        >
-          Deployments
-        </WorkspaceLink>
-        <WorkspaceLink
-          to="/"
-          search={{ workspace: data.workspace.id, view: 'files' }}
-          isSelected={location.agent === undefined && location.view === 'files'}
-          icon={<FileText size={16} aria-hidden />}
-        >
-          Files
-        </WorkspaceLink>
-      </NavigationSection>
-      {pinned.length > 0 && (
-        <NavigationSection label="Pinned">
-          {pinned.map((id) => (
-            <MechShortcut key={id} data={data} mechId={id} isSelected={location.agent === id} />
-          ))}
-        </NavigationSection>
-      )}
-      {recent.length > 0 && (
-        <NavigationSection label="Recent">
-          {recent
-            .filter((id) => !pinned.includes(id))
-            .map((id) => (
-              <MechShortcut key={id} data={data} mechId={id} isSelected={location.agent === id} />
-            ))}
-        </NavigationSection>
-      )}
-    </Navigation>
-  );
-}
+  const updateShortcut = useCallback((id: string, shortcut: Shortcut | undefined) => {
+    setShortcuts((previous) => {
+      const next = new Map(previous);
 
-export function WorkspaceAccount({
-  workspaceId,
-  name,
-  location,
-}: {
-  readonly workspaceId: string;
-  readonly name: string;
-  readonly location: ConsoleLocation;
-}): ReactNode {
-  return (
-    <WorkspaceLink
-      to="/"
-      search={{ workspace: workspaceId, view: 'definition' }}
-      isSelected={location.agent === undefined && (location.view === 'definition' || location.view === 'connections')}
-      icon={<Settings size={16} aria-hidden />}
-      aria-label={`Settings for ${name}`}
-      title={`${name} · Settings`}
-    >
-      {name}
-    </WorkspaceLink>
-  );
-}
+      if (shortcut === undefined) {
+        next.delete(id);
+      } else {
+        next.set(id, shortcut);
+      }
 
-function MechShortcut({
-  data,
-  mechId,
-  isSelected,
-}: {
-  readonly data: ConsoleData;
-  readonly mechId: string;
-  readonly isSelected: boolean;
-}): ReactNode {
-  const request = useMemo(() => data.reads.agent(mechId), [data, mechId]);
-  const state = useManagedAgent(data, request);
-  const { appearance } = useMechAppearance(mechId);
-  const isRemoved = state.kind === 'failed' && !canRetainResult(state.problem);
+      return next;
+    });
+  }, []);
 
-  if (isRemoved) {
-    return null;
+  const groups: Array<SidebarGroup> = [
+    {
+      label: 'Overview',
+      links: [
+        {
+          id: 'agents',
+          label: 'Agents',
+          href: homeHref,
+          isSelected: agent === undefined && view === undefined,
+          icon: <Grid2X2 size={16} aria-hidden />,
+        },
+        {
+          id: 'deployments',
+          label: 'Deployments',
+          href: router.buildLocation({ to: '/', search: { workspace, view: 'deployments' } }).publicHref,
+          isSelected: agent === undefined && view === 'deployments',
+          icon: <CalendarClock size={16} aria-hidden />,
+        },
+        {
+          id: 'files',
+          label: 'Files',
+          href: router.buildLocation({ to: '/', search: { workspace, view: 'files' } }).publicHref,
+          isSelected: agent === undefined && view === 'files',
+          icon: <FileText size={16} aria-hidden />,
+        },
+      ],
+    },
+  ];
+
+  function shortcutLinks(ids: ReadonlyArray<string>): ReadonlyArray<SidebarLink> {
+    return ids.flatMap((id) => {
+      const shortcut = shortcuts.get(id);
+
+      if (shortcut === undefined || shortcut.owner !== data) {
+        return [];
+      }
+
+      return [
+        {
+          id,
+          label: shortcut.label,
+          href: router.buildLocation(managedDestination({ workspace, agent: id })).publicHref,
+          icon: <ShortcutAvatar id={id} />,
+          isSelected: agent === id,
+        },
+      ];
+    });
   }
 
-  const icon = <AgentAvatar seed={mechId} appearance={appearance} size="sm" />;
+  const unpinned = recent.filter((id) => !pinned.includes(id));
+  const pinnedLinks = shortcutLinks(pinned);
+  const recentLinks = shortcutLinks(unpinned);
+
+  if (pinnedLinks.length > 0) {
+    groups.push({ label: 'Pinned', links: pinnedLinks });
+  }
+
+  if (recentLinks.length > 0) {
+    groups.push({ label: 'Recent', links: recentLinks });
+  }
+
+  groups.push({
+    label: 'Account',
+    links: [
+      {
+        id: 'settings',
+        label: `Settings for ${session.principal.name}`,
+        href: router.buildLocation({ to: '/', search: { workspace, view: 'definition' } }).publicHref,
+        isSelected: agent === undefined && (view === 'definition' || view === 'connections'),
+        icon: <Settings size={16} aria-hidden />,
+      },
+    ],
+  });
 
   return (
-    <ResourceView
-      state={state}
-      label="Loading agent shortcut"
-      placeholder={<NavigationLink isLoading icon={icon} />}
-      failure={
-        <WorkspaceLink {...managedDestination({ workspace: data.workspace.id, agent: mechId })} icon={icon}>
-          Agent unavailable
-        </WorkspaceLink>
-      }
+    <ConsoleShell
+      routeKey={JSON.stringify([href, restoration])}
+      homeHref={homeHref}
+      groups={groups}
+      workspaceId={workspace}
+      workspaces={session.workspaces}
+      onWorkspace={onWorkspace}
+      onNavigate={(target) => {
+        void router.navigate({ href: target });
+      }}
+      shouldFocus={location.artifact !== undefined}
     >
-      {(mech) => (
-        <WorkspaceLink
-          {...managedDestination({ workspace: data.workspace.id, agent: mechId })}
-          isSelected={isSelected}
-          icon={icon}
-        >
-          {mech.name}
-        </WorkspaceLink>
-      )}
-    </ResourceView>
+      {data !== undefined &&
+        [...pinned, ...unpinned].map((id) => <ShortcutRead key={id} id={id} data={data} update={updateShortcut} />)}
+      {children}
+    </ConsoleShell>
   );
+}
+
+function ShortcutAvatar({ id }: { readonly id: string }): ReactNode {
+  const { appearance } = useMechAppearance(id);
+
+  return <AgentAvatar seed={id} appearance={appearance} size="sm" />;
+}
+
+// Each shortcut needs its own admitted read, even when the agent is outside the current list page.
+function ShortcutRead({
+  id,
+  data,
+  update,
+}: {
+  readonly id: string;
+  readonly data: ConsoleData;
+  readonly update: (id: string, shortcut: Shortcut | undefined) => void;
+}): ReactNode {
+  const request = useMemo(() => data.reads.agent(id), [data, id]);
+  const state = useManagedAgent(data, request);
+  const { forget } = useNavigationPreferences();
+  const isRemoved =
+    (state.kind === 'failed' && !canRetainResult(state.problem)) ||
+    (state.kind === 'ready' && typeof state.value.archivedAt === 'string');
+  const label = state.kind === 'ready' ? state.value.name : state.kind === 'failed' ? 'Agent unavailable' : undefined;
+
+  useLayoutEffect(() => {
+    if (isRemoved) {
+      if (!data.readHealth().isRevoked) {
+        forget(id);
+      }
+
+      return;
+    }
+
+    if (label === undefined) {
+      return;
+    }
+
+    update(id, { owner: data, label });
+
+    return () => update(id, undefined);
+  }, [id, data, label, isRemoved, forget, update]);
+
+  return null;
 }

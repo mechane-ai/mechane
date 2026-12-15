@@ -1,4 +1,3 @@
-import { stylexPlugin } from '@mechane/catalog';
 import { BrowserAuthenticationPath } from '@mechane/protocol';
 import { HttpHeader, HttpStatusCode } from '@mechane/records';
 import { tanstackStart } from '@tanstack/react-start/plugin/vite';
@@ -52,6 +51,8 @@ function browserAuthenticationEntry(): Plugin {
 
 export default defineConfig({
   base: '/console/',
+  // The shell and its views share one registry for elements surfaces and navigation.
+  resolve: { dedupe: ['@mechane-ai/elements'] },
   preview: {
     host: '127.0.0.1',
     headers: {
@@ -71,7 +72,6 @@ export default defineConfig({
   plugins: [
     browserAuthenticationEntry(),
     workerLicenses.outputPlugin,
-    stylexPlugin,
     tanstackStart({
       router: { basepath: '/console' },
       spa: { enabled: true, prerender: { outputPath: '/index.html' } },

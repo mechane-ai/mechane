@@ -1,7 +1,7 @@
+import css from '@mechane-ai/elements/styles.css?url';
 import { createFileRoute } from '@tanstack/react-router';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { Welcome } from '../entrance.tsx';
-import css from '../styles.css?url';
 
 // This build-time document needs only the same stylesheet and sign-in link as an expired session.
 export const Route = createFileRoute('/welcome')({

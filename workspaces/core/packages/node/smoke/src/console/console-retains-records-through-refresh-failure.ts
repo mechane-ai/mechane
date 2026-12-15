@@ -48,7 +48,7 @@ export async function consoleRetainsRecordsThroughRefreshFailure({ stack }: Scen
         });
       });
 
-      const retry = page.getByRole('button', { name: 'Retry refresh', exact: true });
+      const retry = page.getByRole('button', { name: 'Retry', exact: true });
 
       try {
         const pending = page.waitForRequest((request) => isSessionList(new URL(request.url())), ready);

@@ -1,16 +1,18 @@
-import { Button, Muted, Stack } from '@mechane-ai/elements';
-import { Details, DetailsPlaceholder } from '@mechane-ai/elements/collections';
-import { FormStatus, SettingsSection } from '@mechane-ai/elements/forms';
+import { Button, Muted, Row, Stack } from '@mechane-ai/elements';
+import { detailItems, Details, DetailsPlaceholder } from '@mechane-ai/elements/collections';
+import { Field, FormStatus, Input, SettingsSection } from '@mechane-ai/elements/forms';
 import { ReadingColumn } from '@mechane-ai/elements/layout';
-import { problemMessage } from '@mechane/console-data';
 import type { ConsoleData, ManagedSession } from '@mechane/console-data';
-import { ConsoleTimestamp } from '@mechane/console-views';
+import { consoleTimestampOptions } from '@mechane/console-views';
 import { EXO_WAKE_LONG_GRANT_DAYS, EXO_WAKE_SHORT_GRANT_DAYS, REVIEW_CLIENT_PAIR_DAYS } from '@mechane/protocol';
 import { ManagedSessionId } from '@mechane/records';
 import type { RoutineId } from '@mechane/records';
-import { useEffect, useState } from 'react';
+import { DateTime } from 'effect';
+import { useCallback } from 'react';
 import type { ReactNode } from 'react';
 import { useManagedCommand } from '../managed-command.ts';
+import { ResourceView } from '../resource.tsx';
+import { useWakeAccessRead } from './wake-access-read.ts';
 
 type PairProps = {
   readonly data: ConsoleData;
@@ -19,134 +21,114 @@ type PairProps = {
   readonly close: () => void;
 };
 
-type Pair = Awaited<ReturnType<ConsoleData['routines']['reviewPair']>>;
+const expiresLabel = {
+  pending: 'Pair before',
+  paired: 'Pairing expires',
+  expired: 'Pairing expired',
+  revoked: 'Pairing expiration',
+};
 
 export function WakeReviewPair({ data, session, pairId, close }: PairProps): ReactNode {
-  const [pair, setPair] = useState<Pair>();
-  const [error, setError] = useState<string>();
   const sessionId = ManagedSessionId.make(session.id);
+  const load = useCallback(
+    (signal: AbortSignal) => data.routines.reviewPair({ sessionId, pairId }, signal),
+    [data, sessionId, pairId],
+  );
+  const { state, invalidate } = useWakeAccessRead(load);
   const command = useManagedCommand();
   const isPending = command.pending !== undefined;
-  const isArchived = typeof session.archivedAt === 'string';
-  const isLive = !isArchived && session.status !== 'terminated';
-
-  useEffect(() => {
-    const controller = new AbortController();
-
-    async function load(): Promise<void> {
-      try {
-        const result = await data.routines.reviewPair({ sessionId, pairId }, controller.signal);
-
-        if (!controller.signal.aborted) {
-          setPair(result);
-        }
-      } catch (cause) {
-        if (!controller.signal.aborted) {
-          setError(problemMessage(cause));
-        }
-      }
-    }
-
-    void load();
-
-    return () => controller.abort();
-  }, [data, sessionId, pairId]);
+  const isLive = typeof session.archivedAt !== 'string' && session.status !== 'terminated';
 
   function approve(): void {
-    const userCode = pair?.userCode;
-
-    if (!isLive || pair?.status !== 'pending' || userCode === undefined) {
+    if (!isLive || state.kind !== 'ready' || state.value.status !== 'pending') {
       return;
     }
 
-    command.run(
-      'approve',
-      async () => {
-        await data.routines.approveReviewPair({ sessionId, pairId, userCode });
+    const { userCode } = state.value;
 
-        return await data.routines.reviewPair({ sessionId, pairId });
-      },
-      setPair,
-    );
+    if (userCode !== undefined) {
+      command.run('approve', () => data.routines.approveReviewPair({ sessionId, pairId, userCode }), invalidate);
+    }
   }
 
   function revoke(): void {
-    command.run(
-      'revoke',
-      async () => {
-        await data.routines.revokeReviewPair({ sessionId, pairId });
-
-        return await data.routines.reviewPair({ sessionId, pairId });
-      },
-      setPair,
-    );
+    command.run('revoke', () => data.routines.revokeReviewPair({ sessionId, pairId }), invalidate);
   }
-
-  const errorMessage = error ?? command.error;
-  const isLoading = pair === undefined && error === undefined;
-  const isReadyToPair = pair?.status === 'pending' && pair.userCode !== undefined;
-  const isPairDisabled = !isLive || isPending;
-
-  const expiresLabel = {
-    pending: 'Pair before',
-    paired: 'Pairing expires',
-    expired: 'Pairing expired',
-    revoked: 'Pairing expiration',
-  };
 
   return (
     <ReadingColumn>
       <SettingsSection title="Pair a chat host for wake reviews">
         <Stack>
-          {errorMessage !== undefined && <FormStatus status="error" message={errorMessage} />}
-          {isLoading && <DetailsPlaceholder rows={5} label="Loading pairing details" />}
-          {pair !== undefined && (
-            <Details
-              items={[
-                { label: 'Workspace', value: data.workspace.name },
-                { label: 'Agent', value: session.agentName },
-                { label: 'Session ID', value: sessionId },
-                { label: 'Pairing ID', value: pairId },
-                { label: expiresLabel[pair.status], value: <ConsoleTimestamp value={pair.expiresAt} /> },
-                ...(isReadyToPair ? [{ label: 'Pairing code', value: pair.userCode }] : []),
-              ]}
-            />
-          )}
-          {isReadyToPair && (
-            <>
-              <Muted>
-                Confirm this code matches your CLI. For {REVIEW_CLIENT_PAIR_DAYS} days, this host can review and approve
-                or deny exo wake requests for this session. Each approval gives exo a wake credential for{' '}
-                {EXO_WAKE_SHORT_GRANT_DAYS} or {EXO_WAKE_LONG_GRANT_DAYS} days. Pair a host you trust to relay your
-                choice.
-              </Muted>
-              {!isLive && <FormStatus status="error" message="Choose an active session to pair a chat host." />}
-              <Button
-                onClick={approve}
-                variant="solid"
-                disabled={isPairDisabled}
-                isPending={command.pending === 'approve'}
-                pendingLabel="Pairing…"
-              >
-                Pair this chat host
-              </Button>
-            </>
-          )}
-          {pair?.status === 'paired' && (
-            <>
-              <output>Chat host paired. Return to the CLI to finish setup.</output>
-              <Button onClick={revoke} disabled={isPending} tone="danger">
-                Revoke this pairing
-              </Button>
-            </>
-          )}
-          {pair?.status === 'expired' && <Muted>This pairing expired. Start a new pairing from the CLI.</Muted>}
-          {pair?.status === 'revoked' && <output>Chat host pairing revoked.</output>}
-          <div>
+          {command.error !== undefined && <FormStatus status="error" message={command.error} />}
+          <ResourceView
+            state={state}
+            label="Loading pairing details"
+            placeholder={<DetailsPlaceholder rows={5} label="Loading pairing details" />}
+          >
+            {(pair) => (
+              <Stack>
+                <Details
+                  items={[
+                    detailItems.text('Workspace', data.workspace.name),
+                    detailItems.text('Agent', session.agentName),
+                    detailItems.copyId('Session ID', sessionId),
+                    detailItems.copyId('Pairing ID', pairId),
+                    detailItems.timestamp(
+                      expiresLabel[pair.status],
+                      DateTime.toEpochMillis(pair.expiresAt),
+                      consoleTimestampOptions,
+                    ),
+                  ]}
+                />
+                {pair.status === 'pending' && pair.userCode !== undefined && (
+                  <>
+                    <Field.Root isSensitive>
+                      <Field.Label>Pairing code</Field.Label>
+                      <Input isSensitive readOnly autoComplete="off" value={pair.userCode} />
+                    </Field.Root>
+                    <Muted>
+                      Confirm this code matches your CLI. For {REVIEW_CLIENT_PAIR_DAYS.toLocaleString('en-US')} days,
+                      this host can review and approve or deny exo wake requests for this session. Each approval gives
+                      exo a wake credential for {EXO_WAKE_SHORT_GRANT_DAYS} or{' '}
+                      {EXO_WAKE_LONG_GRANT_DAYS.toLocaleString('en-US')} days. Pair a host you trust to relay your
+                      choice.
+                    </Muted>
+                    {!isLive && <FormStatus status="error" message="Choose an active session to pair a chat host." />}
+                    <Button
+                      onClick={approve}
+                      variant="solid"
+                      disabled={!isLive || isPending}
+                      isPending={command.pending === 'approve'}
+                      pendingLabel="Pairing…"
+                    >
+                      Pair this chat host
+                    </Button>
+                  </>
+                )}
+                {pair.status === 'paired' && (
+                  <>
+                    <output>Chat host paired. Return to the CLI to finish setup.</output>
+                    <Button
+                      onClick={revoke}
+                      disabled={isPending}
+                      tone="danger"
+                      isPending={command.pending === 'revoke'}
+                      pendingLabel="Revoking…"
+                    >
+                      Revoke this pairing
+                    </Button>
+                  </>
+                )}
+                {pair.status === 'expired' && <Muted>This pairing expired. Start a new pairing from the CLI.</Muted>}
+                {pair.status === 'revoked' && <output>Chat host pairing revoked.</output>}
+              </Stack>
+            )}
+          </ResourceView>
+          <Row>
             <Button onClick={close} disabled={isPending}>
               Close pairing
             </Button>
-          </div>
+          </Row>
         </Stack>
       </SettingsSection>
     </ReadingColumn>

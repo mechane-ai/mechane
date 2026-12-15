@@ -46,7 +46,11 @@ export function ShareAgentPicker({
           {notice}
           {result.items.length === 0 && <Muted>No available agents on this page.</Muted>}
           {result.items.map((item) => (
-            <Button key={item.id} onClick={() => select({ id: item.id, name: item.name === '' ? item.id : item.name })}>
+            <Button
+              type="button"
+              key={item.id}
+              onClick={() => select({ id: item.id, name: item.name === '' ? item.id : item.name })}
+            >
               {item.name === '' ? item.id : item.name}
             </Button>
           ))}

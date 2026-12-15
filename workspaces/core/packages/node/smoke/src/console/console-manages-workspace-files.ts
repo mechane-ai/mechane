@@ -78,6 +78,8 @@ export async function consoleManagesWorkspaceFiles({ stack }: ScenarioInput): Pr
       await page.reload();
       await page.getByText(filename, { exact: true }).waitFor(ready);
 
+      await page.getByRole('button', { name: `Open ${filename}`, exact: true }).click(ready);
+
       const [download] = await Promise.all([
         page.waitForEvent('download', ready),
         page.getByRole('button', { name: `Download ${filename}`, exact: true }).click(),

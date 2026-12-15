@@ -1,3 +1,4 @@
+import type { CollectionSurfaceSpec } from '@mechane-ai/elements/collections';
 import { useNavigate, useRouterState } from '@tanstack/react-router';
 import type { HistoryState } from '@tanstack/react-router';
 import { managedDestination, tableSearch } from './managed-navigation.ts';
@@ -51,5 +52,22 @@ export function useManagedPaging(location: ConsoleLocation, workspaceId: string)
   return {
     previous: page === null ? undefined : () => open(trail?.at(-1) ?? null, trail?.slice(0, -1) ?? []),
     next: (cursor: string | null) => (cursor === null ? undefined : () => open(cursor, [...(trail ?? []), page])),
+  };
+}
+
+export function collectionPagination(
+  previous?: () => void,
+  next?: () => void,
+): Pick<CollectionSurfaceSpec<object>, 'pagination'> {
+  if (previous === undefined && next === undefined) {
+    return {};
+  }
+
+  return {
+    pagination: {
+      description: previous === undefined ? 'First page' : next === undefined ? 'Last page' : 'More results',
+      previous: { disabled: previous === undefined, onClick: () => previous?.() },
+      next: { disabled: next === undefined, onClick: () => next?.() },
+    },
   };
 }

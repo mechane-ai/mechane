@@ -1,10 +1,21 @@
-import { Button, Row, Stack, Status, Subheading, TextLink } from '@mechane-ai/elements';
-import { Details, DetailsPlaceholder } from '@mechane-ai/elements/collections';
+import { Button, Row, Stack, Status } from '@mechane-ai/elements';
+import {
+  collectionSurface,
+  detailItems,
+  Details,
+  DetailsPlaceholder,
+  tableColumns,
+} from '@mechane-ai/elements/collections';
+import type { CollectionSurfaceSpec, DetailItem } from '@mechane-ai/elements/collections';
 import { EmptyState } from '@mechane-ai/elements/feedback';
-import { ConfirmDialog } from '@mechane-ai/elements/overlays';
+import type { ReadState } from '@mechane-ai/elements/feedback';
+import type { StatusSpec } from '@mechane-ai/elements/layout';
+import { ConfirmDialog, Dialog } from '@mechane-ai/elements/overlays';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
-import { ManagedTimestamp } from './timestamp.tsx';
+import { consoleTimestampOptions } from '../record-time.ts';
+import { MANAGED_NAME_WIDTH_PX } from './lists.tsx';
+import { ManagedTimestamp, managedTime } from './timestamp.tsx';
 
 const CENTS_PER_DOLLAR = 100;
 const CURRENCY_DECIMALS = 2;
@@ -50,8 +61,9 @@ type DeploymentRunItem = {
   readonly createdAt: string;
 };
 
-type DeploymentListProps = {
-  readonly deployments: ReadonlyArray<DeploymentItem>;
+type DeploymentDetailsProps = {
+  readonly deployment: DeploymentItem;
+  readonly onClose: () => void;
   readonly pending: string | undefined;
   readonly selectedRunsDeploymentId: string | undefined;
   readonly renderRuns: (deployment: DeploymentItem) => ReactNode;
@@ -69,121 +81,142 @@ type DeploymentRunListProps = {
   readonly sessionHref: (agentId: string, sessionId: string) => string;
 };
 
-type DetailEntry = { readonly label: string; readonly value: ReactNode };
-
-function formatBudgetCents(budgetCents: string): string {
-  const numericCents = Number(budgetCents);
-
-  if (!Number.isFinite(numericCents)) {
-    return `${budgetCents}¢`;
-  }
-
-  return `$${(numericCents / CENTS_PER_DOLLAR).toFixed(CURRENCY_DECIMALS)}`;
-}
-
-function DeploymentStatus({ deployment }: { readonly deployment: DeploymentItem }): ReactNode {
+function deploymentStatus(deployment: DeploymentItem): StatusSpec {
   if (deployment.archivedAt !== null) {
-    return <Status tone="neutral">Archived</Status>;
+    return { label: 'Archived', tone: 'neutral' };
   }
 
   if (deployment.pausedReason?.type === 'error') {
-    return <Status tone="negative">Paused (error)</Status>;
+    return { label: 'Paused (error)', tone: 'negative' };
   }
 
   if (deployment.status === 'paused') {
-    return <Status tone="neutral">Paused</Status>;
+    return { label: 'Paused', tone: 'neutral' };
   }
 
-  return <Status tone="positive">Active</Status>;
+  return { label: 'Active', tone: 'positive' };
 }
 
-function renderAgentValue(
-  deployment: DeploymentItem,
-  agentHref: ((agentId: string) => string) | undefined,
-  agentName: ((agentId: string) => string | undefined) | undefined,
-): ReactNode {
-  const resolvedName = agentName?.(deployment.agentId) ?? deployment.agentId;
-
-  if (agentHref !== undefined) {
-    return (
-      <>
-        <TextLink href={agentHref(deployment.agentId)}>{resolvedName}</TextLink>
-        {` (v${deployment.agentVersion})`}
-      </>
-    );
-  }
-
-  return `${resolvedName} · v${deployment.agentVersion}`;
+function scheduleLabel({ schedule }: DeploymentItem): string {
+  return schedule === null ? 'Manual only' : `${schedule.expression} · ${schedule.timezone}`;
 }
 
-function buildDeploymentDetails(
-  deployment: DeploymentItem,
-  agentHref: ((agentId: string) => string) | undefined,
-  agentName: ((agentId: string) => string | undefined) | undefined,
-): ReadonlyArray<DetailEntry> {
-  const items: Array<DetailEntry> = [];
+export function deploymentSurface({
+  agentName,
+  onOpen,
+  ...paging
+}: Pick<CollectionSurfaceSpec<DeploymentItem>, 'pagination' | 'focusRowId'> &
+  Pick<DeploymentDetailsProps, 'agentName'> & {
+    readonly read: ReadState<ReadonlyArray<DeploymentItem>>;
+    readonly onOpen: (deployment: DeploymentItem) => void;
+  }) {
+  return collectionSurface<DeploymentItem>({
+    ...paging,
+    caption: 'Deployments',
+    getRowId: (deployment) => deployment.id,
+    rowAction: { kind: 'local', label: (deployment) => `Open ${deployment.name}`, onAction: onOpen },
+    columns: [
+      tableColumns.primary({
+        id: 'deployment',
+        label: 'Deployment',
+        width: MANAGED_NAME_WIDTH_PX,
+        text: (deployment) => deployment.name,
+      }),
+      ...(agentName === undefined
+        ? []
+        : [
+            tableColumns.text<DeploymentItem>({
+              id: 'agent',
+              label: 'Agent',
+              text: (deployment) => agentName(deployment.agentId) ?? deployment.agentId,
+              isSecondary: true,
+            }),
+          ]),
+      tableColumns.status({
+        id: 'status',
+        label: 'Status',
+        value: (deployment) => deploymentStatus(deployment).label,
+        tone: (deployment) => deploymentStatus(deployment).tone,
+      }),
+      tableColumns.text({
+        id: 'schedule',
+        label: 'Schedule',
+        text: (deployment) => deployment.schedule?.expression ?? 'Manual only',
+        secondary: (deployment) => deployment.schedule?.timezone,
+        isSecondary: true,
+      }),
+      tableColumns.timestamp({
+        id: 'next',
+        label: 'Next run (UTC)',
+        isSecondary: true,
+        ...consoleTimestampOptions,
+        fallback: 'Not scheduled',
+        ms: (deployment) => {
+          const next = deployment.schedule?.upcomingRunsAt[0];
 
-  if (deployment.description !== null && deployment.description.length > 0) {
-    items.push({ label: 'Description', value: deployment.description });
+          return next === undefined ? null : Date.parse(next);
+        },
+      }),
+    ],
+    emptyTitle: 'No deployments',
+    emptyMessage: 'Start a new agent session on a cron schedule or on demand.',
+  });
+}
+
+function deploymentDetails(
+  deployment: DeploymentItem,
+  agentHref: DeploymentDetailsProps['agentHref'],
+  agentName: DeploymentDetailsProps['agentName'],
+): ReadonlyArray<DetailItem> {
+  const status = deploymentStatus(deployment);
+  const items = [detailItems.status('Status', status.label, status.tone)];
+
+  if (deployment.description) {
+    items.push(detailItems.text('Description', deployment.description));
   }
 
   if (deployment.pausedReason?.type === 'error') {
-    items.push({
-      label: 'Paused reason',
-      value: (
-        <Status tone="negative">
-          Auto-paused after scheduled run error ({deployment.pausedReason.errorType}). Unpause once resolved.
-        </Status>
+    items.push(
+      detailItems.text(
+        'Paused reason',
+        `Scheduled run failed (${deployment.pausedReason.errorType}). Unpause once resolved.`,
       ),
-    });
+    );
   }
 
-  items.push({ label: 'Agent', value: renderAgentValue(deployment, agentHref, agentName) });
-
+  const name = `${agentName?.(deployment.agentId) ?? deployment.agentId} · v${deployment.agentVersion}`;
   const schedule = deployment.schedule;
-
-  items.push({
-    label: 'Schedule',
-    value: schedule === null ? 'Manual only' : `${schedule.expression} · ${schedule.timezone}`,
-  });
-
-  const nextRunAt = schedule?.upcomingRunsAt[0];
-
-  items.push({
-    label: 'Next run',
-    value: nextRunAt === undefined ? 'Not scheduled' : <ManagedTimestamp value={nextRunAt} />,
-  });
-
-  if (schedule !== null && schedule.upcomingRunsAt.length > FOLLOWING_RUN_START_INDEX) {
-    const followingRuns = schedule.upcomingRunsAt.slice(
+  items.push(
+    agentHref === undefined
+      ? detailItems.text('Agent', name)
+      : detailItems.link('Agent', name, agentHref(deployment.agentId)),
+    detailItems.text('Schedule', scheduleLabel(deployment)),
+    detailItems.timestamp('Next run', schedule?.upcomingRunsAt[0], { ...managedTime, fallback: 'Not scheduled' }),
+  );
+  const upcoming =
+    schedule?.upcomingRunsAt.slice(
       FOLLOWING_RUN_START_INDEX,
       FOLLOWING_RUN_START_INDEX + MAX_FOLLOWING_UPCOMING_RUNS,
-    );
+    ) ?? [];
 
-    items.push({
-      label: 'Upcoming runs',
-      value: (
-        <Row>
-          {followingRuns.map((timestamp) => (
-            <ManagedTimestamp key={timestamp} value={timestamp} />
-          ))}
-        </Row>
-      ),
-    });
+  if (upcoming.length > 0) {
+    items.push(
+      detailItems.text('Upcoming runs', upcoming.map((time) => managedTime.format(Date.parse(time))).join(' · ')),
+    );
   }
 
-  items.push({
-    label: 'Last scheduled run',
-    value:
-      schedule !== null && schedule.lastRunAt !== null ? (
-        <ManagedTimestamp value={schedule.lastRunAt} />
-      ) : (
-        'None recorded'
-      ),
-  });
+  items.push(
+    detailItems.timestamp('Last scheduled run', schedule?.lastRunAt, { ...managedTime, fallback: 'None recorded' }),
+  );
 
   if (deployment.budgetCents !== null) {
-    items.push({ label: 'Spend limit', value: formatBudgetCents(deployment.budgetCents) });
+    items.push(
+      detailItems.currency('Spend limit', {
+        usd: Number(deployment.budgetCents) / CENTS_PER_DOLLAR,
+        decimals: CURRENCY_DECIMALS,
+        locale: 'en-US',
+      }),
+    );
   }
 
   return items;
@@ -191,25 +224,22 @@ function buildDeploymentDetails(
 
 function buildRunDetails(
   run: DeploymentRunItem,
-  sessionHref: (agentId: string, sessionId: string) => string,
-): ReadonlyArray<DetailEntry> {
-  const items: Array<DetailEntry> = [];
+  sessionHref: DeploymentRunListProps['sessionHref'],
+): ReadonlyArray<DetailItem> {
+  const items: Array<DetailItem> = [];
 
   if (run.sessionId !== null) {
-    items.push({
-      label: 'Session',
-      value: <TextLink href={sessionHref(run.agentId, run.sessionId)}>{`Open session (${run.sessionId})`}</TextLink>,
-    });
+    items.push(detailItems.link('Session', `Open session (${run.sessionId})`, sessionHref(run.agentId, run.sessionId)));
   }
 
   if (run.scheduledAt !== null) {
-    items.push({ label: 'Scheduled for', value: <ManagedTimestamp value={run.scheduledAt} /> });
+    items.push(detailItems.timestamp('Scheduled for', run.scheduledAt, managedTime));
   }
 
-  items.push({ label: 'Agent version', value: `v${run.agentVersion}` });
+  items.push(detailItems.text('Agent version', `v${run.agentVersion}`));
 
   if (run.errorMessage !== null) {
-    items.push({ label: 'Error', value: run.errorMessage });
+    items.push(detailItems.text('Error', run.errorMessage));
   }
 
   return items;
@@ -253,21 +283,13 @@ function ArchiveDeploymentControl({
   );
 }
 
-export function DeploymentListPlaceholder(): ReactNode {
-  return (
-    <Stack>
-      <DetailsPlaceholder rows={4} label="Loading deployments" />
-      <DetailsPlaceholder rows={4} />
-    </Stack>
-  );
-}
-
 export function DeploymentRunsPlaceholder(): ReactNode {
   return <DetailsPlaceholder rows={3} label="Loading deployment runs" />;
 }
 
-export function DeploymentList({
-  deployments,
+export function DeploymentDetails({
+  deployment,
+  onClose,
   pending,
   selectedRunsDeploymentId,
   renderRuns,
@@ -278,73 +300,72 @@ export function DeploymentList({
   onTogglePause,
   onArchive,
   onToggleRuns,
-}: DeploymentListProps): ReactNode {
-  if (deployments.length === 0) {
-    return <EmptyState title="No deployments">Start a new agent session on a cron schedule or on demand.</EmptyState>;
-  }
+}: DeploymentDetailsProps): ReactNode {
+  const isArchived = deployment.archivedAt !== null;
+  const isPaused = deployment.status === 'paused';
+  const isShowingRuns = selectedRunsDeploymentId === deployment.id;
 
   return (
-    <Stack>
-      {deployments.map((deployment) => {
-        const isArchived = deployment.archivedAt !== null;
-        const isPaused = deployment.status === 'paused';
-        const isShowingRuns = selectedRunsDeploymentId === deployment.id;
-
-        return (
-          <Stack key={deployment.id} isCompact>
+    <Dialog.Root
+      open
+      onOpenChange={(open) => {
+        if (!open && pending === undefined) {
+          onClose();
+        }
+      }}
+    >
+      <Dialog.Backdrop />
+      <Dialog.Popup>
+        <Dialog.Title>{deployment.name}</Dialog.Title>
+        <Stack>
+          <Details items={deploymentDetails(deployment, agentHref, agentName)} />
+          {!isArchived && (
             <Row>
-              <Subheading>{deployment.name}</Subheading>
-              <DeploymentStatus deployment={deployment} />
-            </Row>
-            <Details items={buildDeploymentDetails(deployment, agentHref, agentName)} />
-            <Row>
-              {!isArchived && (
-                <>
-                  <Button
-                    aria-label={`Run ${deployment.name} now`}
-                    disabled={pending !== undefined}
-                    isPending={pending === `${deployment.id}:run`}
-                    pendingLabel="Starting run…"
-                    onClick={() => onRun(deployment)}
-                  >
-                    Run now
-                  </Button>
-                  <Button
-                    aria-label={`Edit ${deployment.name}`}
-                    disabled={pending !== undefined}
-                    onClick={() => onEdit(deployment)}
-                  >
-                    Edit
-                  </Button>
-                  <Button
-                    aria-label={`${isPaused ? 'Unpause' : 'Pause'} ${deployment.name}`}
-                    disabled={pending !== undefined}
-                    isPending={pending === `${deployment.id}:pause`}
-                    pendingLabel={isPaused ? 'Unpausing…' : 'Pausing…'}
-                    onClick={() => onTogglePause(deployment)}
-                  >
-                    {isPaused ? 'Unpause' : 'Pause'}
-                  </Button>
-                  <ArchiveDeploymentControl
-                    deployment={deployment}
-                    isDisabled={pending !== undefined}
-                    isPending={pending === `${deployment.id}:archive`}
-                    onArchive={onArchive}
-                  />
-                </>
-              )}
               <Button
-                aria-label={`${isShowingRuns ? 'Hide runs for' : 'Show run history for'} ${deployment.name}`}
-                onClick={() => onToggleRuns(deployment)}
+                aria-label={`Run ${deployment.name} now`}
+                disabled={pending !== undefined}
+                isPending={pending === `${deployment.id}:run`}
+                pendingLabel="Starting run…"
+                onClick={() => onRun(deployment)}
               >
-                {isShowingRuns ? 'Hide runs' : 'Run history'}
+                Run now
               </Button>
+              <Button
+                aria-label={`Edit ${deployment.name}`}
+                disabled={pending !== undefined}
+                onClick={() => onEdit(deployment)}
+              >
+                Edit
+              </Button>
+              <Button
+                aria-label={`${isPaused ? 'Unpause' : 'Pause'} ${deployment.name}`}
+                disabled={pending !== undefined}
+                isPending={pending === `${deployment.id}:pause`}
+                pendingLabel={isPaused ? 'Unpausing…' : 'Pausing…'}
+                onClick={() => onTogglePause(deployment)}
+              >
+                {isPaused ? 'Unpause' : 'Pause'}
+              </Button>
+              <ArchiveDeploymentControl
+                deployment={deployment}
+                isDisabled={pending !== undefined}
+                isPending={pending === `${deployment.id}:archive`}
+                onArchive={onArchive}
+              />
             </Row>
-            {isShowingRuns && renderRuns(deployment)}
-          </Stack>
-        );
-      })}
-    </Stack>
+          )}
+          <Button
+            aria-label={`${isShowingRuns ? 'Hide runs for' : 'Show run history for'} ${deployment.name}`}
+            onClick={() => onToggleRuns(deployment)}
+          >
+            {isShowingRuns ? 'Hide runs' : 'Run history'}
+          </Button>
+          {isShowingRuns && renderRuns(deployment)}
+
+          <Dialog.Close render={<Button disabled={pending !== undefined} />}>Close</Dialog.Close>
+        </Stack>
+      </Dialog.Popup>
+    </Dialog.Root>
   );
 }
 

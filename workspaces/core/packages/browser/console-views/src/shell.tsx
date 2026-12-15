@@ -1,13 +1,11 @@
 import { Avatar } from '@mechane-ai/elements';
-import {
-  AppShell,
-  DevToolsBar,
-  Navigation,
-  SidebarFooter,
-  SidebarSwitcher,
-  useDevToolsBar,
-} from '@mechane-ai/elements/layout';
+import { Toaster } from '@mechane-ai/elements/feedback';
+import { DevToolsBar, MechaneApp, useDevToolsBar } from '@mechane-ai/elements/layout';
+import type { ShellScopeSwitcher, SidebarGroup } from '@mechane-ai/elements/layout';
+import { Menu } from '@mechane-ai/elements/overlays';
+import { useTheme } from '@mechane-ai/elements/theme';
 import type { Workspace } from '@mechane/protocol';
+import { Grid2X2, SunMoon } from 'lucide-react';
 import type { ReactNode } from 'react';
 
 type WorkspaceSwitcherProps = {
@@ -16,66 +14,75 @@ type WorkspaceSwitcherProps = {
   readonly onWorkspace: (id: string) => void;
 };
 
-function WorkspaceSwitcher({ workspaces, workspaceId, onWorkspace }: WorkspaceSwitcherProps): ReactNode {
+function workspaceScope({ workspaces, workspaceId, onWorkspace }: WorkspaceSwitcherProps): ShellScopeSwitcher {
   const selected = workspaces.find((workspace) => workspace.id === workspaceId);
-
-  const selectedLabel =
-    selected === undefined ? 'Workspace' : selected.kind === 'personal' ? 'Personal' : selected.name;
-
+  const title = selected?.kind === 'personal' ? 'Personal' : (selected?.name ?? 'Workspace');
   const shared = workspaces.filter((workspace) => workspace.kind === 'shared');
   const personal = workspaces.filter((workspace) => workspace.kind === 'personal');
 
-  const options = [...shared, ...personal].map((workspace) => ({
-    value: workspace.id,
-    label: workspace.kind === 'personal' ? 'Personal' : workspace.name,
-    detail: workspace.kind === 'personal' ? workspace.name : 'Team workspace',
-  }));
+  return {
+    label: `Workspace: ${title}`,
+    title,
+    icon: <Avatar label={title} fallback={title.slice(0, 1).toUpperCase()} size="sm" />,
+    value: workspaceId,
+    options: [...shared, ...personal].map((workspace) => ({
+      value: workspace.id,
+      label: workspace.kind === 'personal' ? 'Personal' : workspace.name,
+      detail: workspace.kind === 'personal' ? workspace.name : 'Team workspace',
+    })),
+    onSelect: onWorkspace,
+  };
+}
+
+function ThemeChoices(): ReactNode {
+  const { preference, setPreference } = useTheme();
 
   return (
-    <SidebarSwitcher
-      label={`Workspace: ${selectedLabel}`}
-      title={selectedLabel}
-      icon={<Avatar label={selectedLabel} fallback={selectedLabel.slice(0, 1).toUpperCase()} size="sm" />}
-      value={workspaceId}
-      options={options}
-      onSelect={onWorkspace}
-    />
+    <Menu.RadioGroup value={preference} onValueChange={setPreference} aria-label="Theme">
+      <Menu.RadioItem value="system">System</Menu.RadioItem>
+      <Menu.RadioItem value="light">Light</Menu.RadioItem>
+      <Menu.RadioItem value="dark">Dark</Menu.RadioItem>
+    </Menu.RadioGroup>
   );
 }
 
-export function ConsoleShell({
-  workspaces,
-  workspaceId,
-  onWorkspace,
-  homeLink,
-  accountLink,
-  children,
-  shouldFocus = false,
-}: {
-  readonly workspaces: ReadonlyArray<Workspace>;
-  readonly workspaceId: string;
-  readonly onWorkspace: (id: string) => void;
-  readonly homeLink: ReactNode;
-  readonly accountLink: ReactNode;
+type ConsoleShellProps = WorkspaceSwitcherProps & {
+  readonly routeKey: string;
+  readonly homeHref: string;
+  readonly groups: ReadonlyArray<SidebarGroup>;
+  readonly onNavigate?: (href: string) => void;
   readonly children: ReactNode;
   readonly shouldFocus?: boolean;
-}): ReactNode {
+};
+
+export function ConsoleShell(props: ConsoleShellProps): ReactNode {
+  const { routeKey, homeHref, groups, onNavigate, children, shouldFocus = false } = props;
   const isDevToolsVisible = useDevToolsBar('mechane.devtools.visible');
+  const area = { id: 'workspace', label: 'Workspace', icon: <Grid2X2 size={16} aria-hidden />, href: homeHref, groups };
 
   return (
-    <AppShell
-      mainId="main"
-      bottomBar={isDevToolsVisible ? <DevToolsBar /> : null}
-      sidebarHeader={<WorkspaceSwitcher workspaces={workspaces} workspaceId={workspaceId} onWorkspace={onWorkspace} />}
-      sidebar={homeLink}
-      shouldFocus={shouldFocus}
-      footer={
-        <SidebarFooter layout="navigation">
-          <Navigation label="Account">{accountLink}</Navigation>
-        </SidebarFooter>
-      }
-    >
-      {children}
-    </AppShell>
+    <>
+      {/* elements 0.144 suppresses its own default toaster inside MechaneApp. */}
+      <Toaster />
+      <MechaneApp
+        name="mechane"
+        route={{ key: routeKey, areaId: shouldFocus ? null : area.id, title: 'Console' }}
+        areas={[area]}
+        onNavigate={onNavigate}
+        scope={workspaceScope(props)}
+        accountFooter={{
+          menu: { label: 'Theme', icon: <SunMoon size={16} aria-hidden />, children: <ThemeChoices /> },
+        }}
+        bottomBar={isDevToolsVisible ? <DevToolsBar /> : null}
+      >
+        {shouldFocus ? (
+          <main id="main" tabIndex={-1}>
+            {children}
+          </main>
+        ) : (
+          children
+        )}
+      </MechaneApp>
+    </>
   );
 }

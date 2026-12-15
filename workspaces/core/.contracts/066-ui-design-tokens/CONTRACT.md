@@ -48,13 +48,10 @@ Run the repository's lint from the repository root and confirm that it reports a
 
 ### Local adaptations
 
-Shared variable roles are imported from `@mechane-ai/elements/tokens.stylex` (defined in
-`mechane-ai/mechane-elements-factory` / `mechane-ai/elements`).
-Literal conditions and constants live beside them in `@mechane-ai/elements/constants.stylex`; both are defining StyleX modules.
+The published stylesheet owns token definitions and conditions under contract 114.
 The foundation's `pageGeometry` owns page insets, toolbar height, and section gaps for layout and collections.
 Keep those families independent; neither imports the other to obtain shared geometry. Other shell measurements belong to `@mechane-ai/elements/layout`.
-The supported themes are light and dark. Apply the chosen theme to the document root with `ThemeProvider` or `themeProps`
-from `@mechane-ai/elements/theme` so portaled content inherits it.
+`MechaneApp` applies the chosen theme to the document root so portaled content inherits it.
 Text uses the declared `textContrast` and `largeTextContrast` ratios against its actual
 surface, with WCAG 2.2 AA's exceptions for inactive controls and decorative text.
 
@@ -103,34 +100,28 @@ typed `xstyle` placement. The primitive's injected props, rendered native elemen
 This rule does not resolve arbitrary stylesheet references or prove that a prop spread contains only composition data.
 
 Use one tab geometry for route links and local panels. `PageNavigation` and the unified top sticky tab bars on
-`WorkspacePage` and `RecordPage.View` share the navigation family's `tab-styles.ts`; their semantics differ, not their
+`WorkspacePage` and `RecordPage` share the navigation family's `tab-styles.ts`; their semantics differ, not their
 typography, inset, height or selected indicator. Put adjacent view controls in `PageNavigation.actions` (or let a hosted
 `CollectionSection` hoist its search/filter controls into the tab-bar actions slot), outside the scrolling links. Do not
 nest page navigation in a padded collection toolbar. Embedded navigation belongs only inside a containing toolbar that
 already owns its separator.
 
-Compose page headers through the closed archetypes (`WorkspacePage`, `RecordPage.View`, `CollectionPage`,
-`CollectionSection`, `WorkbenchPage`) and their bounded typed `PageActions` (`create`, `navigate`, `export`, `copy`,
-`menu`, `action`, `destructive`), including navigation links and clipboard copy behavior. Use `RecordPage.View` for
-record bodies and `WorkspacePage` (`bleed: 'inset' | 'full' | 'reading'`) for report and workspace sections inside the
-page frame. These archetypes own page insets and section gaps. Use `FormActions` for form submission rows and
+Compose page headers through `WorkspacePage`, `RecordPage`, `CollectionPage` and `WorkbenchPage`.
+Supply bounded actions in the page's typed slots and use a single body or tabs with named surface builders.
+These archetypes own page insets and section gaps. Use `FormActions` for form submission rows and
 `SettingsRow` for settings labels and their shared field column. The containing form owns separation above its actions.
 Do not repair these compositions with local gutters or action margins.
 
 Assign each edge one separator and each gutter one layout owner. A table owns its cell insets; its page does not add
-a second inset around rows. A reading column (`bleed: 'reading'` or `ReadingColumn`) may constrain prose without
-constraining the toolbar or table. Use supported layout modes rather than negative margins or application selectors
-targeting component internals. Full-bleed surfaces in `WorkspacePage` (`bleed: 'full'`), `CollectionPage`,
-`CollectionSection`, `RecordPage.View` (`bleed: 'full'`), and `WorkbenchScroll` span the available content pane.
-The outer edges of a collection header and its table meet both pane edges. Inset prose and forms locally with
-`bleed: 'reading'` or `bleed: 'inset'`, or pass an inset summary in `WorkspacePage`'s `summary-and-surface` body. At
+a second inset around rows. Use `ReadingColumn` to constrain prose without constraining the toolbar or table.
+Let full-width surfaces own their insets. Keep summary metrics in the single body's summary slot. At
 desktop and phone widths, compare both edges of the rendered heading and table to the pane independently of their
 internal text insets.
 
 Parent `Row` and `Stack` own alignment and gaps. Structural gaps use the shared 4px scale; borders and measured optical
 alignment have separate geometry. Detail titles and prose wrap without widening their container.
 
-Use the shared header-row recipe across `CollectionPage`, `CollectionSection`, `WorkspacePage`, `RecordPage.View`, and
+Use the shared header-row recipe across `CollectionPage`, `CollectionSection`, `WorkspacePage`, `RecordPage`, and
 `WorkbenchPage`. A standard single-line row fits `pageGeometry.toolbarHeight`, including its separator; wrapping may grow
 it. Shell toolbar and navigation-cell rules do not consume the area used to centre their contents. Keep `pageGeometry`,
 `controls`, and `tableGeometry` independent by role, even where values match. The public
@@ -144,8 +135,7 @@ subtle outer frame. Page and collection headings remain standard even beside a c
 Give the expanded sidebar header its inset at the slot, rather than in supplied branding or selectors. Use
 `NavigationSection` for group-label geometry. Keep collapsed rails and phone drawers within their supported layout;
 an expanded header's padding must not squeeze a collapsed control. Ordinary navigation uses the shared control height.
-Workspace selectors belong in `AppShell.sidebarControls`. In expanded navigation and the drawer, their outer edges
-align with the navigation row backgrounds. In the collapsed sidebar those controls leave the layout and Tab order.
+Workspace selectors belong in `MechaneApp.scope`. The shell owns their positioning in the sidebar and drawer.
 Expanded navigation uses 8px outer and item insets; collapsed items centre in the rail. Logos and avatars retain their
 content geometry instead of inheriting an icon size.
 

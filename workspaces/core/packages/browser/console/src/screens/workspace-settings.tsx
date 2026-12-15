@@ -1,23 +1,20 @@
-import { Button, Muted, Stack, Status, TextLink } from '@mechane-ai/elements';
-import { Details } from '@mechane-ai/elements/collections';
-import { toast } from '@mechane-ai/elements/feedback';
-import { SettingsSection } from '@mechane-ai/elements/forms';
+import { Stack, Status } from '@mechane-ai/elements';
+import { detailItems, Details, detailsSurface } from '@mechane-ai/elements/collections';
+import { formSurface } from '@mechane-ai/elements/forms';
+import type { FormSubmitResult } from '@mechane-ai/elements/forms';
 import { WorkspacePage } from '@mechane-ai/elements/layout';
 import type { WorkspaceTab } from '@mechane-ai/elements/layout';
 import { browserAuthenticationMessage, completeBrowserAuthentication } from '@mechane/console-data';
 import type { ConsoleData, ViewerSession } from '@mechane/console-data';
 import { BrowserAuthenticationPath, MembershipRole } from '@mechane/protocol';
 import type { Workspace } from '@mechane/protocol';
-import { HttpMethod } from '@mechane/records';
 import { useState } from 'react';
-import type { ReactNode, SubmitEvent } from 'react';
+import type { ReactNode } from 'react';
 import { useNavigationPreferences } from '../navigation-preferences.tsx';
 import { RouteLink } from '../navigation.tsx';
 import { useMcpConnections } from '../reads.ts';
 import { DataStatus } from './data-status.tsx';
-import { SharingGrants } from './sharing-grants.tsx';
-
-type FinishSignOutInput = { readonly lifetime: AbortController };
+import { useSharingTab } from './sharing-grants.tsx';
 
 export function WorkspaceSettings({
   data,
@@ -29,102 +26,90 @@ export function WorkspaceSettings({
   readonly workspace: Workspace;
 }): ReactNode {
   const { hasPersistenceError } = useNavigationPreferences();
-  const [isSigningOut, setSigningOut] = useState(false);
+  const [selectedId, onSelect] = useState('general');
+  const isOwner = workspace.role === MembershipRole.Owner;
+  const sharing = useSharingTab(data, isOwner && selectedId === 'sharing');
 
-  function finishSignOut({ lifetime }: FinishSignOutInput): void {
-    const authentication = completeBrowserAuthentication({
-      url: new URL(BrowserAuthenticationPath.SignOut, globalThis.location.origin),
-      signal: lifetime.signal,
-    });
-
-    void authentication.then(
-      (destination) => {
-        lifetime.abort();
-        globalThis.location.assign(destination.href);
-      },
-      (failure: unknown) => {
-        lifetime.abort();
-        toast.error({ title: 'Could not sign out', description: browserAuthenticationMessage({ failure }) });
-        setSigningOut(false);
-      },
-    );
-  }
-
-  function signOut(event: SubmitEvent<HTMLFormElement>): void {
-    event.preventDefault();
-
-    if (isSigningOut) {
-      return;
-    }
-
+  async function signOut(): Promise<FormSubmitResult<Record<string, never>>> {
     const lifetime = new AbortController();
-
     globalThis.addEventListener('pagehide', () => lifetime.abort(), { once: true, signal: lifetime.signal });
-    setSigningOut(true);
-    void data.clearScope().then(
-      () => finishSignOut({ lifetime }),
-      () => finishSignOut({ lifetime }),
-    );
+
+    try {
+      await Promise.allSettled([data.clearScope()]);
+      const destination = await completeBrowserAuthentication({
+        url: new URL(BrowserAuthenticationPath.SignOut, globalThis.location.origin),
+        signal: lifetime.signal,
+      });
+
+      globalThis.location.assign(destination.href);
+
+      return { status: 'ok' };
+    } catch (failure) {
+      return { status: 'error', message: browserAuthenticationMessage({ failure }) };
+    } finally {
+      lifetime.abort();
+    }
   }
 
-  const generalTab: WorkspaceTab = {
+  const general: WorkspaceTab<void> = {
     id: 'general',
     label: 'General',
-    content: {
+    body: {
       kind: 'single',
-      bleed: 'reading',
-      surface: (
-        <Stack>
-          <SettingsSection title="Workspace">
-            <Details items={[{ label: 'Name', value: workspace.name }]} />
+      surface: formSurface({
+        initialValue: {},
+        submitLabel: 'Sign out',
+        pendingLabel: 'Signing out…',
+        onSubmit: signOut,
+        actionsAlign: 'start',
+        children: (
+          <Stack>
+            <Details
+              items={[
+                detailItems.text('Workspace', workspace.name),
+                detailItems.text('Signed in as', session.principal.name),
+              ]}
+            />
             {hasPersistenceError && (
               <Status tone="negative">This browser could not save your pins and recent agents.</Status>
             )}
-          </SettingsSection>
-          <SettingsSection title="Account">
-            <Details
-              items={[
-                { label: 'Signed in as', value: session.principal.name },
-                {
-                  label: 'Session',
-                  value: (
-                    <form method={HttpMethod.Post} action={BrowserAuthenticationPath.SignOut} onSubmit={signOut}>
-                      <Button type="submit" isPending={isSigningOut} pendingLabel="Signing out…">
-                        Sign out
-                      </Button>
-                    </form>
-                  ),
-                },
-              ]}
-            />
-          </SettingsSection>
-          {workspace.role === MembershipRole.Owner && <ConnectionsLink data={data} />}
-          <DataStatus data={data} />
-        </Stack>
-      ),
+            {isOwner && <ConnectionsLink data={data} />}
+            <DataStatus data={data} />
+          </Stack>
+        ),
+      }),
     },
   };
 
-  const aboutTab: WorkspaceTab = {
+  const about: WorkspaceTab<void> = {
     id: 'about',
     label: 'About',
-    content: { kind: 'single', bleed: 'reading', surface: <AboutSettings /> },
+    body: {
+      kind: 'single',
+      surface: detailsSurface({
+        fields: [
+          detailItems.text('Product', 'mechane'),
+          detailItems.link('Documentation', 'mechane on GitHub', 'https://github.com/mechane-ai/mechane', undefined, {
+            isExternal: true,
+          }),
+          detailItems.link('Licenses', 'Open-source notices', '/console/THIRD_PARTY_LICENSES.txt'),
+        ],
+      }),
+    },
   };
 
-  const tabs: readonly [WorkspaceTab, WorkspaceTab, ...ReadonlyArray<WorkspaceTab>] =
-    workspace.role === MembershipRole.Owner
-      ? [
-          generalTab,
-          {
-            id: 'sharing',
-            label: 'Sharing',
-            content: { kind: 'single', bleed: 'reading', surface: <SharingGrants data={data} /> },
-          },
-          aboutTab,
-        ]
-      : [generalTab, aboutTab];
-
-  return <WorkspacePage title="Settings" body={{ kind: 'tabs', label: 'Settings sections', tabs }} />;
+  return (
+    <WorkspacePage
+      title="Settings"
+      body={{
+        kind: 'tabs',
+        label: 'Settings sections',
+        selectedId: !isOwner && selectedId === 'sharing' ? 'general' : selectedId,
+        onSelect,
+        tabs: isOwner ? [general, sharing, about] : [general, about],
+      }}
+    />
+  );
 }
 
 function ConnectionsLink({ data }: { readonly data: ConsoleData }): ReactNode {
@@ -138,19 +123,5 @@ function ConnectionsLink({ data }: { readonly data: ConsoleData }): ReactNode {
     <RouteLink to="/" search={{ view: 'connections', workspace: data.workspace.id }}>
       Personal connections
     </RouteLink>
-  );
-}
-
-function AboutSettings(): ReactNode {
-  return (
-    <SettingsSection title="About">
-      <Stack isCompact>
-        <TextLink href="https://github.com/mechane-ai/mechane" target="_blank" rel="noreferrer">
-          Documentation
-        </TextLink>
-        <TextLink href="/console/THIRD_PARTY_LICENSES.txt">Open-source notices</TextLink>
-        <Muted>mechane</Muted>
-      </Stack>
-    </SettingsSection>
   );
 }

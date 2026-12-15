@@ -1,12 +1,13 @@
-import { Button, Muted, Stack } from '@mechane-ai/elements';
-import { Details, DetailsPlaceholder } from '@mechane-ai/elements/collections';
+import { Button, Muted, Row, Stack } from '@mechane-ai/elements';
+import { detailItems, Details, DetailsPlaceholder } from '@mechane-ai/elements/collections';
 import { FormStatus, SettingsSection } from '@mechane-ai/elements/forms';
 import { ReadingColumn } from '@mechane-ai/elements/layout';
 import type { ConsoleData, ManagedSession } from '@mechane/console-data';
-import { ConsoleTimestamp } from '@mechane/console-views';
+import { consoleTimestampOptions } from '@mechane/console-views';
 import type { ExoWakeGrantDays } from '@mechane/protocol';
 import { ManagedAgentId, ManagedSessionId } from '@mechane/records';
 import type { RoutineId } from '@mechane/records';
+import { DateTime } from 'effect';
 import { useMemo } from 'react';
 import type { ReactNode } from 'react';
 import { useManagedCommand } from '../managed-command.ts';
@@ -58,34 +59,41 @@ export function ExoWakeApproval({ data, session, agentId, requestId, close }: Ap
 
   return (
     <ReadingColumn>
-      <SettingsSection title="Approve exo Work access">
+      <SettingsSection title="exo Work access request">
         <Stack>
           <ResourceView
             state={read}
             label="Verifying wake request"
             placeholder={<DetailsPlaceholder rows={7} label="Verifying wake request" />}
           >
-            {(wake) => (
+            {(wake, notice) => (
               <Stack>
-                <Muted>
-                  Compare this request ID with the one in the CLI. Approval lets exo wake this exact session. Manage or
-                  revoke the grant from exo Work access on this session.
-                </Muted>
-                {wake.renewGrantId !== undefined && (
-                  <p>
+                {notice}
+                {wake.status === 'pending' && (
+                  <Muted>
+                    Compare this request ID with the one in the CLI. Approval lets exo wake this session. You can revoke
+                    the grant in exo Work access.
+                  </Muted>
+                )}
+                {wake.status === 'pending' && wake.renewGrantId !== undefined && (
+                  <Muted>
                     Renew grant {wake.renewGrantId}? Approval immediately invalidates its current credential and
                     preserves pending work.
-                  </p>
+                  </Muted>
                 )}
                 <Details
                   items={[
-                    { label: 'Workspace', value: data.workspace.name },
-                    { label: 'Workspace ID', value: data.workspace.id },
-                    { label: 'Agent', value: session.agentName },
-                    { label: 'Session ID', value: sessionId },
-                    { label: 'Request ID', value: requestId },
-                    { label: 'Grant duration', value: `${wake.grantDays} days` },
-                    { label: 'Approve before', value: <ConsoleTimestamp value={wake.expiresAt} /> },
+                    detailItems.text('Workspace', data.workspace.name),
+                    detailItems.copyId('Workspace ID', data.workspace.id),
+                    detailItems.text('Agent', session.agentName),
+                    detailItems.copyId('Session ID', sessionId),
+                    detailItems.copyId('Request ID', requestId),
+                    detailItems.text('Grant duration', `${wake.grantDays.toLocaleString('en-US')} days`),
+                    detailItems.timestamp(
+                      wake.status === 'pending' ? 'Approve before' : 'Request deadline',
+                      DateTime.toEpochMillis(wake.expiresAt),
+                      consoleTimestampOptions,
+                    ),
                   ]}
                 />
                 {wake.status === 'approved' && (
@@ -100,7 +108,7 @@ export function ExoWakeApproval({ data, session, agentId, requestId, close }: Ap
                 )}
                 {command.error !== undefined && <FormStatus status="error" message={command.error} />}
                 {wake.status === 'pending' && (
-                  <div>
+                  <Row>
                     <Button
                       onClick={() => approve(wake.grantDays, wake.renewGrantId)}
                       variant="solid"
@@ -110,16 +118,16 @@ export function ExoWakeApproval({ data, session, agentId, requestId, close }: Ap
                     >
                       Approve wake access
                     </Button>
-                  </div>
+                  </Row>
                 )}
               </Stack>
             )}
           </ResourceView>
-          <div>
+          <Row>
             <Button disabled={isPending} onClick={close}>
               Close request
             </Button>
-          </div>
+          </Row>
         </Stack>
       </SettingsSection>
     </ReadingColumn>

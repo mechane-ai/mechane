@@ -89,18 +89,9 @@ Compound APIs such as Field and Dialog are documented through their family compo
 Storybook prop tables are partial with the pinned compiler. Read the owning source types for inherited native and UI SDK
 props; the tables are not an exhaustive API reference.
 
-Import variables from `@mechane-ai/elements/tokens.stylex` and compile-time constants from
-`@mechane-ai/elements/constants.stylex`. StyleX needs their direct definitions; the consumer compiles constants
-alongside its styles. Variables are CSS values; chart scales need numeric geometry in the caller’s unit. Shared page
-insets, toolbar height, and section gaps live in the foundation's `pageGeometry`; other shell measurements belong to
-`elements/layout`. Light and dark themes share the same roles. Wrap the application root in `ThemeProvider` from
-`@mechane-ai/elements/theme` (or apply `applyDocumentTheme` / `themeProps` directly to the document root in SSR shells)
-so portaled controls inherit the active theme automatically.
-
-Use CSS `calc()` when deriving CSS dimensions from imported StyleX constants. JavaScript arithmetic on a transformed
-token can emit an invalid declaration even when TypeScript accepts it. Inspect the compiled value and the resulting
-geometry. Likewise, conditionally applied styles must preserve their base values; verify both desktop and narrow
-layouts.
+Import `@mechane-ai/elements/styles.css` once at the Console and Storybook entries. Both builds resolve one copy of the
+package across the shell and view library. The package owns its compiled styles. Keep layout in the supplied slots and
+use `MechaneApp` for document theming, including portaled menus.
 
 Keep the compact desktop type and spacing scale. Text-entry controls use 16px text on coarse pointers, and standalone
 controls provide 44px touch targets. Hover styles apply only to a fine pointer that supports hover. Shared tokens own
@@ -125,17 +116,11 @@ immediately on focus; the destination must accept focus. The keyboard-navigation
 Pending actions keep focus and reserve space for both labels. Unavailable actions remain disabled. Use concise labels
 that describe the operation; a refresh failure belongs beside the retained content, not in a replacement empty screen.
 
-Use the five closed page archetypes inside `AppShell`: `CollectionPage` for full-width searchable/filterable lists,
-`RecordPage.View` for full-page record details, `WorkspacePage` for 1–2 block overviews and multi-view workspaces,
-`WorkbenchPage` / `Workbench` for simultaneous-context split panes, and `FocusPage` for centered single-column tasks.
-Both `WorkspacePage` and `RecordPage.View` provide unified full-width sticky top tabs (`tabs` and `route-tabs`, minimum
-2 tabs); tabbed `RecordPage.View` disallows `description`, `metrics`, and `hero` above the tab bar (keep compact
-identity metadata in `meta` and move overview content into the first tab), and a hosted `CollectionSection`
-automatically hoists its search, filter, and action controls into the tab bar. Use `bleed: 'full' | 'inset' | 'reading'`
-for intrinsic geometry, `SettingsSection` and `SettingsRow` for aligned settings fields, and `railFooter` on `AppShell`
-to group utility navigation and the account menu cleanly. Demoted low-level wrappers (`UnsafePageLayout`,
-`UnsafePageSection`, `UnsafePageInset`, `UnsafeRecordPage`, `UnsafePanel`, etc.) live exclusively in
-`@mechane-ai/elements/unsafe` and require a concrete `reason`.
+Use `MechaneApp` with `scope` and `accountFooter` for workspace and account controls. Choose `CollectionPage` for lists,
+`RecordPage` for details, `WorkspacePage` for overviews, `WorkbenchPage` for simultaneous panes and `FocusPage` for
+centered tasks. A single body or each active tab supplies a typed surface. Use the published builders for surfaces,
+table columns and details. Give the page read a stable resource key. Keep a same-resource refresh mounted and discard
+the old content on a changed identity or lost permission.
 
 Field associates its label, description, and error with the input. Native input events remain available. Choose a
 controlled value with its change callback or an uncontrolled default value. A read-only value remains selectable; a
@@ -152,16 +137,15 @@ semantics. The
 [Dialog examples](https://github.com/mechane-ai/elements/blob/main/packages/overlays/src/dialog.stories.tsx) show
 trigger composition.
 
-StyleX owns appearance, density and the focus treatment. A part's `xstyle`, where supported, accepts typed placement
-properties such as width or alignment. Forward the supplied ref, handlers, DOM attributes, class and style when
-composing a part through a render function.
+The published stylesheet owns appearance, density and focus. Forward the supplied ref, handlers, DOM attributes, class
+and style when composing a part through a render function.
 
 Keep a successful result mounted during refreshes without manual Refresh buttons. Surface subscription health with
 `Freshness`, and back page reads with a persistent client cache (`@tanstack/db` or `@tanstack/query-core`) so revisiting
 a route renders cached content on the first frame with zero skeleton flash (verified with `verifyNavigationNoFlash`).
 Use `ReadView` (`ReadState<T>`, `mapReadState`, `combineReadStates`) from `/feedback` — or pass `read` directly to
-`RecordPage.View`, `CollectionPage`, or `CollectionSection` — and `EmptyState` for a successful empty result. The
-application decides when access loss or a resource change requires clearing data.
+`RecordPage`, `CollectionPage`, or `CollectionSection` — and `EmptyState` for a successful empty result. The application
+decides when access loss or a resource change requires clearing data.
 
 `ReadView` requires a `read` state, accessible `label`, and destination-specific `placeholder`. Pending reserves the
 placeholder geometry immediately and reveals it after two seconds with a 120ms entrance. Ready content enters in 80ms;
@@ -218,7 +202,7 @@ viewport control reviews the same examples at narrow widths. Open disclosures an
 trigger does not show the panel's layout. Source disclosures use the same Collapsible as activity views. Cartesian Chart
 data actions open the shared Dialog with keyboard focus return.
 
-`pnpm --filter @mechane/console build-storybook` uses the application’s React and StyleX compiler settings (mechane
+`pnpm --filter @mechane/console build-storybook` uses the application’s React and elements resolution settings (mechane
 elements’ own Storybook catalog builds in `mechane-ai/mechane-elements-factory`). Stories are developer documentation:
 the preview removes the inherited test tag, and no play assertion runs by default. Add a retained interaction check only
 for a consequential gap under the repository’s test-curation rules. Browser acceptance against the packaged Console

@@ -330,7 +330,7 @@ children.
 
 ### A host that holds the beat
 
-An application whose own navigation lists the beats, such as a rail in an `AppShell`, holds the beat: it passes `beat`
+An application whose own navigation lists the beats, such as a rail in a `MechaneApp`, holds the beat: it passes `beat`
 and `onBeatChange` through `lessonProps`, and `hasContents={false}` leaves the article's own list out at every width
 without changing the text's measure. Scrolling a beat into the reading band reports it to the host with the reason
 `scroll`, and a beat the host sets scrolls into view.

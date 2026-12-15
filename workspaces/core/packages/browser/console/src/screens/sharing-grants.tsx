@@ -1,69 +1,117 @@
-import { Muted, MutationButton, Stack, Subheading } from '@mechane-ai/elements';
-import { Details, DetailsPlaceholder } from '@mechane-ai/elements/collections';
-import { SettingsSection } from '@mechane-ai/elements/forms';
+import { collectionSurface, detailItems, detailsSurface, tableColumns } from '@mechane-ai/elements/collections';
+import { mapReadState } from '@mechane-ai/elements/feedback';
+import { sectionsSurface } from '@mechane-ai/elements/layout';
+import type { ActionConfirmation, WorkspaceTab } from '@mechane-ai/elements/layout';
 import type { ConsoleData } from '@mechane/console-data';
-import { ConsoleTimestamp } from '@mechane/console-views';
-import type { ReactNode } from 'react';
+import { consoleTimestampOptions } from '@mechane/console-views';
+import { DateTime } from 'effect';
+import { useState } from 'react';
 import { useManagedWrite } from '../managed-command.ts';
 import { useSharingGrants } from '../reads.ts';
-import { ResourceView } from '../resource.tsx';
+import { pageRead } from '../resource.tsx';
 
-export function SharingGrants({ data }: { readonly data: ConsoleData }): ReactNode {
-  const grants = useSharingGrants(data);
+type Grants = NonNullable<ReturnType<ConsoleData['sharing']['grants']>>;
+type Grant = Grants['items'][number];
 
-  return (
-    <SettingsSection title="Shared automations">
-      <ResourceView
-        state={grants}
-        label="Loading access grants"
-        placeholder={<DetailsPlaceholder rows={4} label="Loading access grants" />}
-      >
-        {(result, notice) => (
-          <Stack>
-            {notice}
-            {result.items.length === 0 && <Muted>No active sharing grants.</Muted>}
-            {result.items.map((grant) => (
-              <Stack isCompact key={grant.grantId}>
-                <Subheading>{grant.agentId}</Subheading>
-                <Details
-                  items={[
-                    { label: 'exo workspace', value: grant.exoWorkspaceId },
-                    { label: 'Routines', value: grant.routineIds.length === 0 ? 'None' : grant.routineIds.join(', ') },
-                    {
-                      label: 'Deployments',
-                      value: grant.deploymentIds.length === 0 ? 'None' : grant.deploymentIds.join(', '),
-                    },
-                    { label: 'Expires', value: <ConsoleTimestamp value={grant.expiresAt} /> },
-                  ]}
-                />
-                <RevokeSharing revoke={() => data.sharing.revoke(grant.grantId)} agentId={grant.agentId} />
-              </Stack>
-            ))}
-          </Stack>
-        )}
-      </ResourceView>
-    </SettingsSection>
-  );
+const columns = [
+  tableColumns.primary<Grant>({ id: 'agent', label: 'Agent', text: (grant) => grant.agentId }),
+  tableColumns.identifier<Grant>({
+    id: 'workspace',
+    label: 'exo workspace',
+    value: (grant) => grant.exoWorkspaceId,
+    shouldTruncate: true,
+  }),
+  tableColumns.number<Grant>({
+    id: 'routines',
+    label: 'Routines',
+    locale: 'en-US',
+    value: (grant) => grant.routineIds.length,
+  }),
+  tableColumns.number<Grant>({
+    id: 'deployments',
+    label: 'Deployments',
+    locale: 'en-US',
+    value: (grant) => grant.deploymentIds.length,
+  }),
+  tableColumns.timestamp<Grant>({
+    id: 'expires',
+    label: 'Expires',
+    ms: (grant) => DateTime.toEpochMillis(grant.expiresAt),
+    ...consoleTimestampOptions,
+  }),
+];
+
+export function sharingConfirmation(agentId: string): ActionConfirmation {
+  return {
+    title: `Revoke access to ${agentId}?`,
+    description: 'exo will lose read access through this grant. Your automations keep their schedules.',
+    confirmLabel: 'Revoke access',
+  };
 }
 
-export function RevokeSharing({
-  revoke,
-  agentId,
-}: {
-  readonly revoke: () => Promise<unknown>;
-  readonly agentId: string;
-}): ReactNode {
-  const run = useManagedWrite({ run: revoke, success: 'Access revoked' });
+export function useSharingTab(data: ConsoleData, isActive: boolean): WorkspaceTab<void> {
+  const grants = useSharingGrants(data, isActive);
+  const [selectedId, select] = useState<string>();
+  const selected =
+    grants.kind === 'ready' ? grants.value.items.find((grant) => grant.grantId === selectedId) : undefined;
+  const read = mapReadState(pageRead(grants, `${data.scope}:sharing`), (result: Grants) => result.items);
+  const revoke = useManagedWrite({
+    run: async () => {
+      if (selected === undefined) {
+        throw new Error('Select a sharing grant.');
+      }
+      await data.sharing.revoke(selected.grantId);
+      select(undefined);
+    },
+    success: 'Access revoked',
+  });
 
-  return (
-    <MutationButton
-      label="Revoke access"
-      tone="negative"
-      onRun={run}
-      confirm={{
-        title: `Revoke access to ${agentId}?`,
-        description: 'exo will lose read access through this grant. Your automations keep their schedules.',
-      }}
-    />
-  );
+  const table = collectionSurface<Grant>({
+    title: 'Shared automations',
+    read,
+    columns,
+    getRowId: (grant) => grant.grantId,
+    activeRowId: selected?.grantId,
+    focusRowId: selected?.grantId,
+    rowAction: {
+      kind: 'local',
+      label: (grant) => `Review access to ${grant.agentId} from ${grant.exoWorkspaceId}`,
+      onAction: (grant) => select(grant.grantId),
+    },
+    emptyTitle: 'No active sharing grants.',
+  });
+
+  const tab = { id: 'sharing', label: 'Sharing' };
+
+  if (selected === undefined) {
+    return { ...tab, body: { kind: 'single', surface: table } };
+  }
+
+  const details = detailsSurface({
+    fields: [
+      detailItems.copyId('Grant ID', selected.grantId),
+      detailItems.copyId('Agent', selected.agentId),
+      detailItems.copyId('exo workspace', selected.exoWorkspaceId),
+      detailItems.text('Routines', selected.routineIds.join(', ') || 'None'),
+      detailItems.text('Deployments', selected.deploymentIds.join(', ') || 'None'),
+    ],
+  });
+
+  return {
+    ...tab,
+    body: {
+      kind: 'single',
+      surface: sectionsSurface({ sections: [table, details] }),
+      tools: [
+        {
+          kind: 'mutate',
+          id: selected.grantId,
+          label: 'Revoke access',
+          consequence: 'destructive',
+          onRun: revoke,
+          confirm: sharingConfirmation(selected.agentId),
+        },
+      ],
+    },
+  };
 }

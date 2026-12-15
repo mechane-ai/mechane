@@ -67,3 +67,12 @@ export function useManagedWrite({ run, success }: ManagedWrite): () => Promise<v
     }
   };
 }
+
+export async function submitManaged(operation: () => Promise<unknown>) {
+  try {
+    await operation();
+    return { status: 'ok' } as const;
+  } catch (error) {
+    return { status: 'error', message: problemMessage(error) } as const;
+  }
+}

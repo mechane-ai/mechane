@@ -176,6 +176,9 @@ export function SessionTranscript({
   agentName,
   threadId,
   controls,
+  composer,
+  header,
+  review,
   onOpenThread,
   eventHref,
   selectedEventId,
@@ -186,6 +189,9 @@ export function SessionTranscript({
   readonly agentName: string;
   readonly threadId?: string | undefined;
   readonly controls?: ReactNode;
+  readonly composer?: ReactNode;
+  readonly header?: ReactNode;
+  readonly review?: ReactNode;
   readonly eventHref?: ((id: string, through: string) => string) | undefined;
   readonly selectedEventId?: string | undefined;
   readonly reader: {
@@ -196,11 +202,14 @@ export function SessionTranscript({
 }): ReactNode {
   return (
     <Conversation.Root
-      shouldFollow={selectedEventId === undefined}
-      initialPosition={selectedEventId === undefined ? reader.position : 'end'}
+      key={reader.id}
+      shouldFollow={selectedEventId === undefined && !review}
+      initialPosition={review ? 'start' : selectedEventId === undefined ? reader.position : 'end'}
     >
+      {header}
       <Conversation.Viewport label="Session conversation" scrollRestorationId={reader.id}>
         <Conversation.Content>
+          {review}
           {controls}
           {events.length === 0 && <EmptyState title="No events yet" />}
           {events.map((event) => {
@@ -227,6 +236,7 @@ export function SessionTranscript({
         </Conversation.Content>
       </Conversation.Viewport>
       <Conversation.JumpToLatest />
+      {composer && <Conversation.Controls>{composer}</Conversation.Controls>}
     </Conversation.Root>
   );
 }

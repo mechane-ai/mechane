@@ -1,108 +1,82 @@
-import { Button, Row, Stack } from '@mechane-ai/elements';
-import { Field, FormStatus, Input, Textarea } from '@mechane-ai/elements/forms';
+import { FormField, formSurface } from '@mechane-ai/elements/forms';
+import type { FormSubmitResult } from '@mechane-ai/elements/forms';
 import { RoutineInstructions, RoutineInterval, RoutineName } from '@mechane/protocol';
 import { Schema } from 'effect';
-import { useState } from 'react';
-import type { ReactNode, SubmitEvent } from 'react';
+import type { ReactNode } from 'react';
 
-type RoutineDraft = {
+type RoutineValues = {
   readonly name: string;
   readonly sessionId: string;
   readonly instructions: string;
-  readonly intervalMinutes: number;
+  readonly intervalMinutes: string;
 };
 
+type RoutineDraft = Omit<RoutineValues, 'intervalMinutes'> & { readonly intervalMinutes: number };
+
 type RoutineFormProps = {
-  readonly sessionId: string | null;
-  readonly sessionPicker: ReactNode;
-  readonly isPending: boolean;
-  readonly error: string | undefined;
-  readonly onCreate: (draft: RoutineDraft) => void;
+  readonly recordKey: string;
+  readonly sessionIds: ReadonlyArray<string>;
+  readonly sessionPicker: (isSubmitting: boolean) => ReactNode;
+  readonly onCreate: (draft: RoutineDraft) => Promise<FormSubmitResult<RoutineValues>>;
+  readonly onSuccess?: () => void;
   readonly onCancel: () => void;
 };
 
-export function RoutineForm({
-  sessionId,
+export function routineFormSurface({
+  recordKey,
+  sessionIds,
   sessionPicker,
-  isPending,
-  error,
   onCreate,
+  onSuccess,
   onCancel,
-}: RoutineFormProps): ReactNode {
-  const [name, setName] = useState('');
-  const [interval, setInterval] = useState('60');
-  const [instructions, setInstructions] = useState('');
-  const [validation, setValidation] = useState<string>();
+}: RoutineFormProps) {
+  return formSurface<RoutineValues>({
+    title: 'New routine',
+    recordKey,
+    initialValue: { name: '', sessionId: '', instructions: '', intervalMinutes: '60' },
+    submitLabel: 'Create routine',
+    pendingLabel: 'Creating…',
+    validate: ({ name, sessionId, instructions, intervalMinutes }) => {
+      if (!Schema.is(RoutineName)(name.trim())) {
+        return { name: 'Enter a valid routine name.' };
+      }
 
-  function submit(event: SubmitEvent<HTMLFormElement>): void {
-    event.preventDefault();
+      if (!sessionIds.includes(sessionId)) {
+        return { sessionId: 'Choose an active session on this page.' };
+      }
 
-    if (isPending || sessionId === null) {
-      return;
-    }
+      if (!Schema.is(RoutineInstructions)(instructions.trim())) {
+        return { instructions: 'Enter valid instructions.' };
+      }
 
-    const intervalMinutes = Number(interval);
-    const routineName = name.trim();
-    const content = instructions.trim();
+      if (!Schema.is(RoutineInterval)(Number(intervalMinutes))) {
+        return { intervalMinutes: 'Enter an interval in whole minutes.' };
+      }
 
-    if (
-      !Schema.is(RoutineInterval)(intervalMinutes) ||
-      !Schema.is(RoutineName)(routineName) ||
-      !Schema.is(RoutineInstructions)(content)
-    ) {
-      setValidation('Enter a valid routine name, instructions, and an interval in whole minutes.');
-
-      return;
-    }
-
-    setValidation(undefined);
-    onCreate({ name: routineName, sessionId, instructions: content, intervalMinutes });
-  }
-
-  return (
-    <form onSubmit={submit}>
-      <Stack>
-        <Field.Root name="routineName" disabled={isPending}>
-          <Field.Label>Routine name</Field.Label>
-          <Input required value={name} onChange={(event) => setName(event.currentTarget.value)} />
-        </Field.Root>
-        {sessionPicker}
-        <Field.Root name="instructions" disabled={isPending}>
-          <Field.Label>Instructions</Field.Label>
-          <Textarea required value={instructions} onValueChange={setInstructions} />
-          <Field.Description>
-            Each wake sends these instructions to the same session. Use <code>{'{{occurrence_id}}'}</code> as the retry
-            key.
-          </Field.Description>
-        </Field.Root>
-        <Field.Root name="intervalMinutes" disabled={isPending}>
-          <Field.Label>Run every (minutes)</Field.Label>
-          <Input
-            required
-            type="number"
-            min={1}
-            step={1}
-            value={interval}
-            onChange={(event) => setInterval(event.currentTarget.value)}
-          />
-        </Field.Root>
-        {validation !== undefined && <FormStatus status="error" message={validation} />}
-        {error !== undefined && <FormStatus status="error" message={error} />}
-        <Row>
-          <Button
-            type="submit"
-            variant="solid"
-            disabled={sessionId === null}
-            isPending={isPending}
-            pendingLabel="Creating…"
-          >
-            Create routine
-          </Button>
-          <Button type="button" disabled={isPending} onClick={onCancel}>
-            Cancel
-          </Button>
-        </Row>
-      </Stack>
-    </form>
-  );
+      return null;
+    },
+    onSubmit: ({ name, sessionId, instructions, intervalMinutes }) =>
+      onCreate({
+        name: name.trim(),
+        sessionId,
+        instructions: instructions.trim(),
+        intervalMinutes: Number(intervalMinutes),
+      }),
+    onSuccess,
+    onCancel,
+    children: ({ isSubmitting }) => (
+      <>
+        <FormField.Text name="name" label="Routine name" required />
+        {sessionPicker(isSubmitting)}
+        <FormField.Textarea
+          name="instructions"
+          label="Instructions"
+          isSensitive
+          hint="Each wake sends these instructions to the same session. Use {{occurrence_id}} as the retry key."
+          required
+        />
+        <FormField.Text name="intervalMinutes" type="number" inputMode="numeric" label="Run every (minutes)" required />
+      </>
+    ),
+  });
 }

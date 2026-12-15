@@ -1,81 +1,64 @@
 import { Button, Muted, Row, Stack, Subheading } from '@mechane-ai/elements';
-import { Details, DetailsPlaceholder } from '@mechane-ai/elements/collections';
+import { detailItems, Details, DetailsPlaceholder } from '@mechane-ai/elements/collections';
 import { FormStatus } from '@mechane-ai/elements/forms';
-import { problemMessage } from '@mechane/console-data';
 import type { ConsoleData } from '@mechane/console-data';
-import { ConsoleTimestamp } from '@mechane/console-views';
+import { consoleTimestampOptions } from '@mechane/console-views';
 import type { ManagedSessionId, RoutineId } from '@mechane/records';
-import { useEffect, useState } from 'react';
+import { DateTime } from 'effect';
+import { useCallback } from 'react';
 import type { ReactNode } from 'react';
 import { useManagedCommand } from '../managed-command.ts';
-
-type Pairings = Awaited<ReturnType<ConsoleData['routines']['listReviewPairs']>>['items'];
+import { ResourceView } from '../resource.tsx';
+import { useWakeAccessRead } from './wake-access-read.ts';
 
 type ReviewClientsProps = { readonly data: ConsoleData; readonly sessionId: ManagedSessionId };
 
 export function WakeReviewClients({ data, sessionId }: ReviewClientsProps): ReactNode {
-  const [pairings, setPairings] = useState<Pairings>();
-  const [readError, setReadError] = useState<string>();
+  const load = useCallback(
+    (signal: AbortSignal) => data.routines.listReviewPairs(sessionId, signal),
+    [data, sessionId],
+  );
+  const { state, invalidate } = useWakeAccessRead(load);
   const command = useManagedCommand();
-  const isPending = command.pending !== undefined;
-
-  useEffect(() => {
-    const controller = new AbortController();
-
-    async function load(): Promise<void> {
-      try {
-        const result = await data.routines.listReviewPairs(sessionId, controller.signal);
-
-        if (!controller.signal.aborted) {
-          setPairings(result.items);
-        }
-      } catch (cause) {
-        if (!controller.signal.aborted) {
-          setReadError(problemMessage(cause));
-        }
-      }
-    }
-
-    void load();
-
-    return () => controller.abort();
-  }, [data, sessionId]);
 
   function revoke(pairId: RoutineId): void {
-    command.run(
-      pairId,
-      async () => {
-        await data.routines.revokeReviewPair({ sessionId, pairId });
-
-        return await data.routines.listReviewPairs(sessionId);
-      },
-      ({ items }) => setPairings(items),
-    );
+    command.run(pairId, () => data.routines.revokeReviewPair({ sessionId, pairId }), invalidate);
   }
-
-  const error = readError ?? command.error;
-  const isLoading = pairings === undefined && readError === undefined;
 
   return (
     <Stack>
       <Subheading>Paired chat hosts</Subheading>
-      {error !== undefined && <FormStatus status="error" message={error} />}
-      {isLoading && <DetailsPlaceholder rows={2} label="Loading paired chat hosts" />}
-      {pairings?.length === 0 && <Muted>No active chat hosts for this session.</Muted>}
-      {pairings?.map(({ pairId, expiresAt }) => (
-        <Row key={pairId}>
-          <Details items={[{ label: pairId, value: <ConsoleTimestamp value={expiresAt} /> }]} />
-          <Button
-            onClick={() => revoke(pairId)}
-            tone="danger"
-            disabled={isPending}
-            isPending={command.pending === pairId}
-            pendingLabel="Revoking…"
-          >
-            Revoke host
-          </Button>
-        </Row>
-      ))}
+      {command.error !== undefined && <FormStatus status="error" message={command.error} />}
+      <ResourceView
+        state={state}
+        label="Loading paired chat hosts"
+        placeholder={<DetailsPlaceholder rows={2} label="Loading paired chat hosts" />}
+      >
+        {({ items }) => (
+          <>
+            {items.length === 0 && <Muted>No active chat hosts for this session.</Muted>}
+            {items.map(({ pairId, expiresAt }) => (
+              <Row key={pairId}>
+                <Details
+                  items={[
+                    detailItems.copyId('Pairing ID', pairId),
+                    detailItems.timestamp('Expires', DateTime.toEpochMillis(expiresAt), consoleTimestampOptions),
+                  ]}
+                />
+                <Button
+                  onClick={() => revoke(pairId)}
+                  tone="danger"
+                  disabled={command.pending !== undefined}
+                  isPending={command.pending === pairId}
+                  pendingLabel="Revoking…"
+                >
+                  Revoke host
+                </Button>
+              </Row>
+            ))}
+          </>
+        )}
+      </ResourceView>
     </Stack>
   );
 }

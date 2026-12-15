@@ -1,17 +1,56 @@
-import { ReadView, toast } from '@mechane-ai/elements/feedback';
-import type { ReadState } from '@mechane-ai/elements/feedback';
-import { problemMessage } from '@mechane/console-data';
-import { useEffect, useId, useRef } from 'react';
+import { ActionCallout, Button } from '@mechane-ai/elements';
+import { EmptyState } from '@mechane-ai/elements/feedback';
+import type { PageRead } from '@mechane-ai/elements/feedback';
+import { UnsafeAsyncRegion } from '@mechane-ai/elements/unsafe';
+import { canRetainResult, problemMessage } from '@mechane/console-data';
 import type { ReactNode } from 'react';
 
-type RefreshState =
-  | { readonly kind: 'idle' | 'pending' }
-  | { readonly kind: 'failed'; readonly problem: unknown; readonly retry: () => void; readonly isRetrying: boolean };
+type ReadFailure = {
+  readonly kind: 'failed';
+  readonly problem: unknown;
+  readonly retry: () => void;
+  readonly isRetrying: boolean;
+};
+
+type RefreshState = { readonly kind: 'idle' | 'pending' } | ReadFailure;
 
 export type ResourceState<T> =
   | { readonly kind: 'pending' }
-  | { readonly kind: 'failed'; readonly problem: unknown; readonly retry: () => void; readonly isRetrying: boolean }
+  | ReadFailure
   | { readonly kind: 'ready'; readonly value: T; readonly refresh: RefreshState };
+
+export function pageRead<T>(state: ResourceState<T>, resourceKey: string): PageRead<T> {
+  if (state.kind === 'pending') {
+    return { status: 'pending', resourceKey };
+  }
+
+  if (state.kind === 'failed') {
+    return {
+      status: 'failed',
+      resourceKey,
+      message: problemMessage(state.problem),
+      kind: canRetainResult(state.problem) ? 'retryable' : 'forbidden',
+      onRetry: state.isRetrying ? undefined : state.retry,
+    };
+  }
+
+  const { value: data, refresh } = state;
+
+  switch (refresh.kind) {
+    case 'idle':
+      return { status: 'ready', resourceKey, data };
+    case 'pending':
+      return { status: 'pending', resourceKey, data };
+    case 'failed':
+      return {
+        status: 'failed',
+        resourceKey,
+        data,
+        message: `Showing the last result. ${problemMessage(refresh.problem)}`,
+        onRetry: refresh.isRetrying ? undefined : refresh.retry,
+      };
+  }
+}
 
 type ResourceViewProps<T> = {
   readonly state: ResourceState<T>;
@@ -21,6 +60,14 @@ type ResourceViewProps<T> = {
   readonly failure?: ReactNode;
 };
 
+function Retry({ failure, label }: { readonly failure: ReadFailure; readonly label: string }): ReactNode {
+  return (
+    <Button type="button" onClick={failure.retry} isPending={failure.isRetrying} pendingLabel="Retrying…">
+      {label}
+    </Button>
+  );
+}
+
 export function ResourceView<T>({
   state,
   placeholder,
@@ -28,61 +75,55 @@ export function ResourceView<T>({
   failure,
   label = 'Loading content',
 }: ResourceViewProps<T>): ReactNode {
-  const refreshToastId = useId();
-  const latestRetry = useRef<(() => void) | undefined>(undefined);
-  const failedRefresh = state.kind === 'ready' && state.refresh.kind === 'failed' ? state.refresh : undefined;
-  const refreshProblem = failedRefresh === undefined ? undefined : problemMessage(failedRefresh.problem);
+  const region = { label, placeholder };
 
-  latestRetry.current = failedRefresh?.retry;
-
-  useEffect(() => {
-    if (failedRefresh === undefined || refreshProblem === undefined) {
-      toast.dismiss({ id: refreshToastId });
-
-      return;
-    }
-
-    if (failedRefresh.isRetrying) {
-      toast.loading({ id: refreshToastId, title: 'Retrying refresh', description: 'Showing the last result.' });
-
-      return;
-    }
-
-    toast.error({
-      id: refreshToastId,
-      title: 'Refresh failed',
-      description: `Showing the last result. ${refreshProblem}`,
-      shouldPersist: true,
-      action: { label: 'Retry refresh', shouldDismiss: false, onClick: () => latestRetry.current?.() },
-    });
-  }, [failedRefresh, refreshProblem, refreshToastId]);
-
-  useEffect(
-    () => () => {
-      toast.dismiss({ id: refreshToastId });
-    },
-    [refreshToastId],
-  );
-
-  if (state.kind === 'failed' && failure !== undefined) {
-    return failure;
+  if (state.kind === 'pending') {
+    return (
+      <UnsafeAsyncRegion
+        reason="Reserve the exact embedded picker or workspace admission layout while waiting for its first result"
+        {...region}
+        state="pending"
+        readState="cold"
+      />
+    );
   }
 
-  const read: ReadState<T> =
-    state.kind === 'pending'
-      ? { status: 'pending' }
-      : state.kind === 'ready'
-        ? { status: 'ready', data: state.value }
-        : { status: 'failed', message: problemMessage(state.problem), onRetry: state.retry };
+  if (state.kind === 'failed') {
+    return (
+      <UnsafeAsyncRegion
+        reason="Initial embedded read failures need a local retry or the supplied navigation fallback"
+        {...region}
+        state="failed"
+        readState="failed"
+      >
+        {failure ?? (
+          <EmptyState role="alert" title="Unable to load" action={<Retry failure={state} label="Try again" />}>
+            {problemMessage(state.problem)}
+          </EmptyState>
+        )}
+      </UnsafeAsyncRegion>
+    );
+  }
+
+  const { refresh } = state;
+  const notice = refresh.kind === 'failed' && (
+    <ActionCallout
+      title="Refresh failed"
+      description={`Showing the last result. ${problemMessage(refresh.problem)}`}
+      tone="warning"
+      action={<Retry failure={refresh} label="Retry refresh" />}
+    />
+  );
 
   return (
-    <ReadView
-      label={label}
-      read={read}
-      placeholder={placeholder}
-      errorTitle="Unable to load"
-      retryLabel="Try again"
-      render={(value) => children(value, null)}
-    />
+    <UnsafeAsyncRegion
+      reason="Keep custom pickers and drafts mounted across refreshes inside a parent form or workspace"
+      {...region}
+      state="ready"
+      readState={refresh.kind === 'idle' ? 'ready' : 'retained'}
+      isRefreshing={refresh.kind === 'pending' || (refresh.kind === 'failed' && refresh.isRetrying)}
+    >
+      {children(state.value, notice)}
+    </UnsafeAsyncRegion>
   );
 }

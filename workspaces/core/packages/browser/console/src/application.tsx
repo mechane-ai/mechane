@@ -1,7 +1,8 @@
-import { Button, Heading, Muted, Stack } from '@mechane-ai/elements';
-import { EmptyState } from '@mechane-ai/elements/feedback';
+import { detailItems, detailsSurface } from '@mechane-ai/elements/collections';
+import { readingSurface } from '@mechane-ai/elements/layout';
 import { createConsoleDataOwner, isSignedOut, loadViewerSession, problemMessage } from '@mechane/console-data';
 import type { ConsoleDataOwner, ViewerSession } from '@mechane/console-data';
+import { useRouter } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ConsoleEntrance, ConsolePending, Welcome } from './entrance.tsx';
@@ -55,20 +56,18 @@ export function ConsoleApplication({ location, navigate }: ConsoleNavigation): R
 
   if (state.kind === 'failed') {
     return (
-      <ConsoleEntrance>
-        <div role="alert">
-          <EmptyState
-            title="Unable to connect"
-            action={
-              <Button onClick={reconnect} isPending={state.isRetrying} pendingLabel="Trying again…">
-                Try again
-              </Button>
-            }
-          >
-            {problemMessage(state.error)}
-          </EmptyState>
-        </div>
-      </ConsoleEntrance>
+      <ConsoleEntrance
+        title="mechane"
+        read={{
+          status: 'failed',
+          resourceKey: 'viewer',
+          message: problemMessage(state.error),
+          onRetry: state.isRetrying ? undefined : reconnect,
+        }}
+        errorTitle="Unable to connect"
+        retryLabel="Try again"
+        body={{ kind: 'single', surface: readingSurface({ sections: [] }) }}
+      />
     );
   }
 
@@ -95,6 +94,7 @@ function WorkspaceSelection({
   readonly session: ViewerSession;
   readonly reconnect: () => void;
 }): ReactNode {
+  const router = useRouter();
   const preferenceKey = `mechane:workspace:${session.principal.id}`;
 
   const [preferred] = useState(() => {
@@ -125,40 +125,42 @@ function WorkspaceSelection({
     }
   }, [preferenceKey, workspace]);
 
-  if (selectedId === undefined) {
-    return (
-      <ConsoleEntrance>
-        <Stack>
-          <Heading>Choose a workspace</Heading>
-          <Muted>Your choice will be remembered on this browser.</Muted>
-          {[...shared, ...personal].map((candidate) => (
-            <Button
-              key={candidate.id}
-              onClick={() =>
-                navigate({
-                  ...(location.shareRequest === undefined ? {} : { shareRequest: location.shareRequest }),
-                  workspace: candidate.id,
-                })
-              }
-            >
-              {candidate.kind === 'personal' ? `Personal · ${candidate.name}` : candidate.name}
-            </Button>
-          ))}
-        </Stack>
-      </ConsoleEntrance>
-    );
-  }
-
   if (workspace === undefined) {
+    const fields = [...shared, ...personal].map((candidate, index) => {
+      const search = {
+        ...(location.shareRequest === undefined ? {} : { shareRequest: location.shareRequest }),
+        workspace: candidate.id,
+      };
+
+      return detailItems.link(
+        candidate.kind === 'personal' ? 'Personal' : `Team ${index + 1}`,
+        candidate.name,
+        router.buildLocation({ to: '/', search }).publicHref,
+        () => navigate(search),
+      );
+    });
+
+    const guidance =
+      selectedId === undefined
+        ? 'This browser will remember your choice.'
+        : 'Your account cannot open this workspace. Choose another workspace.';
+
     return (
-      <ConsoleEntrance>
-        <EmptyState
-          title="Workspace unavailable"
-          action={<Button onClick={() => navigate({})}>Choose another workspace</Button>}
-        >
-          Your account cannot open this workspace.
-        </EmptyState>
-      </ConsoleEntrance>
+      <ConsoleEntrance
+        title={selectedId === undefined ? 'Choose a workspace' : 'Workspace unavailable'}
+        body={{
+          kind: 'single',
+          surface: readingSurface({
+            sections: [
+              {
+                body:
+                  fields.length === 0 ? 'Your account has no workspaces. Ask a workspace owner for access.' : guidance,
+              },
+            ],
+          }),
+          properties: detailsSurface({ fields }),
+        }}
+      />
     );
   }
 

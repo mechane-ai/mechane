@@ -1,9 +1,7 @@
 import type { StorybookConfig } from '@storybook/react-vite';
-import { stylexPlugin } from './stylex-plugin.ts';
 
 type CatalogConfigurationInput = { readonly stories: ReadonlyArray<string>; readonly viteConfigurationPath: string };
 
-/** Both catalogs compile StyleX and expose the same documentation, accessibility, and theme controls. */
 export function catalogConfiguration({
   stories,
   viteConfigurationPath,
@@ -14,6 +12,5 @@ export function catalogConfiguration({
     previewHead: (head = '') => head.replace(/<base target="_parent"\s*\/?>/iu, '<base target="_self" />'),
     addons: ['@storybook/addon-docs', '@storybook/addon-a11y', '@storybook/addon-themes'],
     stories: [...stories],
-    viteFinal: (configuration) => ({ ...configuration, plugins: [...(configuration.plugins ?? []), stylexPlugin] }),
   };
 }

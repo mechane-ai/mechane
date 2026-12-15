@@ -1,7 +1,6 @@
-import { Button, Row, Stack } from '@mechane-ai/elements';
-import { Field, FormStatus, Input, SelectControl, Textarea } from '@mechane-ai/elements/forms';
-import { useState } from 'react';
-import type { ReactNode, SubmitEvent } from 'react';
+import { FormField, formSurface } from '@mechane-ai/elements/forms';
+import type { FormLifecycleState, FormSubmitResult } from '@mechane-ai/elements/forms';
+import type { ReactNode } from 'react';
 
 const CRON_FIELD_COUNT = 5;
 const DEFAULT_CRON_EXPRESSION = '0 9 * * 1-5';
@@ -9,7 +8,15 @@ const DEFAULT_TIMEZONE = 'UTC';
 const MIN_BUDGET_CENTS = 1;
 const DIGITS_ONLY_PATTERN = /^\d+$/;
 
-type TriggerMode = 'cron' | 'manual';
+type DeploymentValues = {
+  name: string;
+  description: string;
+  prompt: string;
+  triggerMode: 'cron' | 'manual';
+  expression: string;
+  timezone: string;
+  budgetCents: string;
+};
 
 const TRIGGER_MODE_ITEMS = [
   { value: 'cron', label: 'Cron schedule' },
@@ -43,9 +50,10 @@ type DeploymentFormProps = {
   readonly agentPicker?: ReactNode;
   readonly environmentId: string | null;
   readonly environmentPicker: ReactNode;
-  readonly isPending: boolean;
-  readonly error: string | undefined;
-  readonly onCreate: (draft: DeploymentDraft) => void;
+  readonly recordKey?: string;
+  readonly onLifecycleChange?: (state: FormLifecycleState) => void;
+  readonly onCreate: (draft: DeploymentDraft) => Promise<FormSubmitResult<DeploymentValues>>;
+  readonly onSaved: (name: string) => void;
   readonly onCancel: () => void;
 };
 
@@ -89,173 +97,127 @@ function isFiveFieldCron(expression: string): boolean {
   return expression.split(/\s+/).length === CRON_FIELD_COUNT;
 }
 
-export function DeploymentForm({
+export function deploymentFormSurface({
   mode = 'create',
+  recordKey,
   initial,
   agentId,
-  agentPicker,
   environmentId,
+  agentPicker,
   environmentPicker,
-  isPending,
-  error,
-  onCreate,
+  onLifecycleChange,
   onCancel,
-}: DeploymentFormProps): ReactNode {
+  onSaved,
+  onCreate,
+}: DeploymentFormProps) {
   const isEditing = mode === 'edit';
   const isPromptOptional = isEditing && initial?.prompt === null;
 
-  const [name, setName] = useState(initial?.name ?? '');
-  const [description, setDescription] = useState(initial?.description ?? '');
-  const [prompt, setPrompt] = useState(initial?.prompt ?? '');
-
-  const [triggerMode, setTriggerMode] = useState<TriggerMode>(() => {
-    if (initial === undefined) {
-      return 'cron';
-    }
-
-    return initial.schedule === null ? 'manual' : 'cron';
-  });
-
-  const [expression, setExpression] = useState(initial?.schedule?.expression ?? DEFAULT_CRON_EXPRESSION);
-  const [timezone, setTimezone] = useState(() => initial?.schedule?.timezone ?? resolveBrowserTimezone());
-  const [budgetCentsInput, setBudgetCentsInput] = useState(initial?.budgetCents ?? '');
-  const [validation, setValidation] = useState<string>();
-
-  function submit(event: SubmitEvent<HTMLFormElement>): void {
-    event.preventDefault();
-
-    if (isPending || agentId === null || environmentId === null) {
-      return;
-    }
-
-    const trimmedName = name.trim();
-    const trimmedPrompt = prompt.trim();
-
-    if (trimmedName.length === 0 || (!isPromptOptional && trimmedPrompt.length === 0)) {
-      setValidation(isPromptOptional ? 'Enter a deployment name.' : 'Enter a deployment name and an initial prompt.');
-
-      return;
-    }
-
-    let schedule: DeploymentScheduleDraft = null;
-
-    if (triggerMode === 'cron') {
-      const trimmedExpression = expression.trim();
-      const trimmedTimezone = timezone.trim();
-
-      if (!isFiveFieldCron(trimmedExpression) || trimmedTimezone.length === 0) {
-        setValidation('Enter a 5-field POSIX cron expression and a non-empty IANA timezone.');
-
-        return;
+  return formSurface<DeploymentValues>({
+    recordKey,
+    initialValue: {
+      name: initial?.name ?? '',
+      description: initial?.description ?? '',
+      prompt: initial?.prompt ?? '',
+      triggerMode: initial?.schedule === null ? 'manual' : 'cron',
+      expression: initial?.schedule?.expression ?? DEFAULT_CRON_EXPRESSION,
+      timezone: initial?.schedule?.timezone ?? resolveBrowserTimezone(),
+      budgetCents: initial?.budgetCents ?? '',
+    },
+    submitLabel: isEditing ? 'Save changes' : 'Create deployment',
+    pendingLabel: isEditing ? 'Saving changes…' : 'Creating deployment…',
+    onLifecycleChange,
+    onCancel,
+    onSuccess: (values) => onSaved(values.name.trim()),
+    onSubmit: async (values) => {
+      if (agentId === null || environmentId === null) {
+        return { status: 'error', message: 'Choose an agent and environment.' };
       }
 
-      schedule = { expression: trimmedExpression, timezone: trimmedTimezone };
-    }
+      const name = values.name.trim();
+      const prompt = values.prompt.trim();
 
-    const budgetResult = validateBudgetCents(budgetCentsInput);
+      if (!name) {
+        return { status: 'field-errors', fieldErrors: { name: 'Enter a deployment name.' } };
+      }
 
-    if (!budgetResult.isValid) {
-      setValidation('Spend limit must be a positive whole number of USD cents, or left blank.');
+      if (!isPromptOptional && !prompt) {
+        return { status: 'field-errors', fieldErrors: { prompt: 'Enter an initial prompt.' } };
+      }
 
-      return;
-    }
+      const schedule =
+        values.triggerMode === 'manual'
+          ? null
+          : { expression: values.expression.trim(), timezone: values.timezone.trim() };
 
-    const trimmedDescription = description.trim();
+      if (schedule !== null && !isFiveFieldCron(schedule.expression)) {
+        return { status: 'field-errors', fieldErrors: { expression: 'Enter a 5-field POSIX cron expression.' } };
+      }
 
-    setValidation(undefined);
-    onCreate({
-      name: trimmedName,
-      description: trimmedDescription.length > 0 ? trimmedDescription : undefined,
-      agentId,
-      environmentId,
-      prompt: trimmedPrompt,
-      schedule,
-      budgetCents: budgetResult.value,
-    });
-  }
+      if (schedule !== null && !schedule.timezone) {
+        return { status: 'field-errors', fieldErrors: { timezone: 'Enter an IANA timezone.' } };
+      }
 
-  const feedbackMessage = validation ?? error;
-  const isSubmitDisabled = agentId === null || environmentId === null;
+      const budget = validateBudgetCents(values.budgetCents);
 
-  return (
-    <form onSubmit={submit}>
-      <Stack>
-        <Field.Root name="deploymentName" disabled={isPending}>
-          <Field.Label>Deployment name</Field.Label>
-          <Input required value={name} onChange={(event) => setName(event.currentTarget.value)} />
-        </Field.Root>
-        <Field.Root name="deploymentDescription" disabled={isPending}>
-          <Field.Label>Description (optional)</Field.Label>
-          <Input value={description} onChange={(event) => setDescription(event.currentTarget.value)} />
-        </Field.Root>
+      if (!budget.isValid) {
+        return {
+          status: 'field-errors',
+          fieldErrors: { budgetCents: 'Enter a positive whole number of USD cents or leave blank.' },
+        };
+      }
+
+      return onCreate({
+        name,
+        description: values.description.trim() || undefined,
+        agentId,
+        environmentId,
+        prompt,
+        schedule,
+        budgetCents: budget.value,
+      });
+    },
+    children: ({ values }) => (
+      <>
+        <FormField.Text name="name" label="Deployment name" required />
+        <FormField.Text name="description" label="Description (optional)" />
         {agentPicker}
         {environmentPicker}
-        <Field.Root name="initialPrompt" disabled={isPending}>
-          <Field.Label>{isPromptOptional ? 'Initial prompt (optional)' : 'Initial prompt'}</Field.Label>
-          <Textarea required={!isPromptOptional} value={prompt} onValueChange={setPrompt} />
-          <Field.Description>
-            {isPromptOptional
+        <FormField.Textarea
+          name="prompt"
+          isSensitive
+          label={isPromptOptional ? 'Initial prompt (optional)' : 'Initial prompt'}
+          required={!isPromptOptional}
+          hint={
+            isPromptOptional
               ? 'Leave blank to keep the existing initial events, or enter text to replace them.'
-              : 'Each run starts a new session with this prompt as its first message.'}
-          </Field.Description>
-        </Field.Root>
-        <Field.Root name="triggerMode" disabled={isPending}>
-          <Field.Label>Trigger mode</Field.Label>
-          <SelectControl<TriggerMode>
-            label="Trigger mode"
-            name="triggerMode"
-            value={triggerMode}
-            items={TRIGGER_MODE_ITEMS}
-            onValueChange={(nextValue) => {
-              if (nextValue !== null) {
-                setTriggerMode(nextValue);
-              }
-            }}
-            disabled={isPending}
-            required
-          />
-        </Field.Root>
-        {triggerMode === 'cron' && (
+              : 'Each run starts a new session with this prompt as its first message.'
+          }
+        />
+        <FormField.Select name="triggerMode" label="Trigger mode" items={TRIGGER_MODE_ITEMS} required />
+        {values.triggerMode === 'cron' && (
           <>
-            <Field.Root name="cronExpression" disabled={isPending}>
-              <Field.Label>Cron expression</Field.Label>
-              <Input required value={expression} onChange={(event) => setExpression(event.currentTarget.value)} />
-              <Field.Description>5-field POSIX cron: minute hour day-of-month month day-of-week.</Field.Description>
-            </Field.Root>
-            <Field.Root name="scheduleTimezone" disabled={isPending}>
-              <Field.Label>Timezone</Field.Label>
-              <Input required value={timezone} onChange={(event) => setTimezone(event.currentTarget.value)} />
-              <Field.Description>IANA timezone identifier, such as America/Los_Angeles or UTC.</Field.Description>
-            </Field.Root>
+            <FormField.Text
+              name="expression"
+              label="Cron expression"
+              hint="Use five fields for minute, hour, day of month, month and day of week."
+              required
+            />
+            <FormField.Text
+              name="timezone"
+              label="Timezone"
+              hint="Use an IANA timezone such as America/Los_Angeles or UTC."
+              required
+            />
           </>
         )}
-        <Field.Root name="budgetCents" disabled={isPending}>
-          <Field.Label>Spend limit per session in USD cents (optional)</Field.Label>
-          <Input
-            type="number"
-            min={MIN_BUDGET_CENTS}
-            step={MIN_BUDGET_CENTS}
-            value={budgetCentsInput}
-            onChange={(event) => setBudgetCentsInput(event.currentTarget.value)}
-          />
-          <Field.Description>Leave blank for no per-session spend limit.</Field.Description>
-        </Field.Root>
-        {feedbackMessage !== undefined && <FormStatus status="error" message={feedbackMessage} />}
-        <Row>
-          <Button
-            type="submit"
-            variant="solid"
-            disabled={isSubmitDisabled}
-            isPending={isPending}
-            pendingLabel={isEditing ? 'Saving changes…' : 'Creating deployment…'}
-          >
-            {isEditing ? 'Save changes' : 'Create deployment'}
-          </Button>
-          <Button type="button" disabled={isPending} onClick={onCancel}>
-            Cancel
-          </Button>
-        </Row>
-      </Stack>
-    </form>
-  );
+        <FormField.Text
+          name="budgetCents"
+          type="number"
+          label="Spend limit per session in USD cents (optional)"
+          hint="Leave blank for no per-session spend limit."
+        />
+      </>
+    ),
+  });
 }

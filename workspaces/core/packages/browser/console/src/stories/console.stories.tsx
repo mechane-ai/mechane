@@ -1,31 +1,24 @@
-import { AgentAvatar, Subheading } from '@mechane-ai/elements';
-import { Toaster } from '@mechane-ai/elements/feedback';
-import {
-  Navigation,
-  NavigationLink,
-  NavigationSection,
-  Workbench,
-  WorkbenchFooter,
-  WorkbenchPage,
-  WorkbenchScroll,
-  WorkspacePage,
-} from '@mechane-ai/elements/layout';
+import { AgentAvatar } from '@mechane-ai/elements';
+import { CollectionPage, detailItems, detailsSurface } from '@mechane-ai/elements/collections';
+import { viewportSurface } from '@mechane-ai/elements/content';
+import { FormField } from '@mechane-ai/elements/forms';
+import { WorkbenchPage, WorkspacePage, workbenchSurface } from '@mechane-ai/elements/layout';
 import {
   ConsoleShell,
-  ConversationPlaceholder,
-  DeploymentForm,
-  DeploymentList,
+  DeploymentDetails,
   DeploymentRunList,
-  ManagedEvidenceDetails,
   ManagedEvidenceRecord,
-  ManagedAgentList,
-  ManagedListPlaceholder,
-  ManagedSessionList,
-  RoutineForm,
-  RoutineList,
+  RoutineActions,
   SessionComposer,
-  SessionStatus,
   SessionTranscript,
+  deploymentFormSurface,
+  deploymentSurface,
+  managedAgentSurface,
+  managedSessionSurface,
+  pendingConversationSurface,
+  routineFormSurface,
+  routineListSurface,
+  sessionStatus,
 } from '@mechane/console-views';
 import type { DeploymentItem } from '@mechane/console-views';
 import { ConsoleSessionEvidenceArtifact, Routine, WorkspaceList } from '@mechane/protocol';
@@ -34,15 +27,15 @@ import { Schema } from 'effect';
 import { Bot, Settings } from 'lucide-react';
 import { useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
-import { ResourceView } from '../resource.tsx';
-import { ArchiveManagedResource } from '../screens/archive-managed-resource.tsx';
-import { RevokeSharing } from '../screens/sharing-grants.tsx';
+import { useManagedWrite } from '../managed-command.ts';
+import { useArchiveAction } from '../screens/archive-managed-resource.tsx';
+import { sharingConfirmation } from '../screens/sharing-grants.tsx';
 
 const meta = {
   title: 'Screens/Console',
   tags: ['!supported'],
   component: ConsoleShell,
-  subcomponents: { ManagedAgentList, ManagedSessionList, SessionTranscript, SessionComposer },
+  subcomponents: { SessionTranscript, SessionComposer },
   parameters: {
     layout: 'fullscreen',
     docs: {
@@ -103,63 +96,73 @@ function StoryShell({
       workspaces={workspaceList.workspaces}
       onWorkspace={setWorkspaceId}
       shouldFocus={shouldFocus}
-      homeLink={
-        <Navigation>
-          <NavigationSection label="Overview">
-            <NavigationLink href="#agents" icon={<Bot size={16} />} isSelected>
-              Agents
-            </NavigationLink>
-          </NavigationSection>
-          <NavigationSection label="Pinned">
-            <NavigationLink href="#scout" icon={<AgentAvatar seed={scout.id} />}>
-              {scout.name}
-            </NavigationLink>
-          </NavigationSection>
-          <NavigationSection label="Recent">
-            {agents.slice(1).map((agent) => (
-              <NavigationLink key={agent.id} href={`#${agent.id}`} icon={<AgentAvatar seed={agent.id} />}>
-                {agent.name}
-              </NavigationLink>
-            ))}
-          </NavigationSection>
-        </Navigation>
-      }
-      accountLink={
-        <NavigationLink href="#settings" icon={<Settings size={16} />} aria-label="Settings for Jordan Lee">
-          Jordan Lee
-        </NavigationLink>
-      }
+      homeHref="#agents"
+      routeKey={workspaceId}
+      groups={[
+        {
+          label: 'Overview',
+          links: [
+            { id: 'agents', label: 'Agents', href: '#agents', icon: <Bot size={16} aria-hidden />, isSelected: true },
+          ],
+        },
+        {
+          label: 'Pinned',
+          links: [{ id: scout.id, label: scout.name, href: '#scout', icon: <AgentAvatar seed={scout.id} /> }],
+        },
+        {
+          label: 'Recent',
+          links: agents
+            .slice(1)
+            .map((agent) => ({
+              id: agent.id,
+              label: agent.name,
+              href: `#${agent.id}`,
+              icon: <AgentAvatar seed={agent.id} />,
+            })),
+        },
+        {
+          label: 'Account',
+          links: [
+            {
+              id: 'settings',
+              label: 'Settings for Jordan Lee',
+              href: '#settings',
+              icon: <Settings size={16} aria-hidden />,
+            },
+          ],
+        },
+      ]}
     >
       {children}
-      <Toaster />
     </ConsoleShell>
   );
 }
 
-function DirectoryStory({ isEmpty = false }: { readonly isEmpty?: boolean }): ReactNode {
+function DirectoryStory({
+  isEmpty = false,
+  isPending = false,
+}: {
+  readonly isEmpty?: boolean;
+  readonly isPending?: boolean;
+}): ReactNode {
   return (
     <StoryShell>
-      <WorkspacePage
+      <CollectionPage
         title="Agents"
         body={{
           kind: 'single',
-          bleed: 'full',
-          surface: (
-            <Workbench>
-              <WorkbenchScroll label="Agents">
-                <ManagedAgentList
-                  query={{
-                    mode: 'local',
-                    search: (agent) => [agent.name, agent.id, agent.model].join(' '),
-                    filters: [{ id: 'model', label: 'Model', value: (agent) => agent.model }],
-                  }}
-                  agents={isEmpty ? [] : agents}
-                  href={(id) => `#${id}`}
-                  onOpen={() => undefined}
-                />
-              </WorkbenchScroll>
-            </Workbench>
-          ),
+          surface: managedAgentSurface({
+            read: isPending
+              ? { status: 'pending', resourceKey: 'agents' }
+              : { status: 'ready', resourceKey: 'agents', data: isEmpty ? [] : agents },
+            query: {
+              mode: 'local',
+              search: (agent) => [agent.name, agent.id, agent.model].join(' '),
+              filters: [{ id: 'model', label: 'Model', value: (agent) => agent.model }],
+            },
+            href: (id) => `#${id}`,
+            onOpen: () => undefined,
+          }),
         }}
       />
     </StoryShell>
@@ -167,22 +170,8 @@ function DirectoryStory({ isEmpty = false }: { readonly isEmpty?: boolean }): Re
 }
 
 export const Agents: Story = { render: () => <DirectoryStory /> };
-
 export const Empty: Story = { render: () => <DirectoryStory isEmpty /> };
-
-export const Loading: Story = {
-  render: () => (
-    <StoryShell>
-      <ResourceView
-        state={{ kind: 'pending' }}
-        label="Loading agents"
-        placeholder={<ManagedListPlaceholder kind="agents" />}
-      >
-        {() => null}
-      </ResourceView>
-    </StoryShell>
-  ),
-};
+export const Loading: Story = { render: () => <DirectoryStory isPending /> };
 
 const releaseReview = {
   id: 'ses_release_review',
@@ -233,39 +222,48 @@ const reviewEvents: SessionEvents = [
   },
 ];
 
-function SessionStory(): ReactNode {
+function SessionStory({ isPending = false }: { readonly isPending?: boolean }): ReactNode {
   const [draft, setDraft] = useState('');
   const [events, setEvents] = useState(reviewEvents);
 
+  function send(): void {
+    if (draft.trim() === '') {
+      return;
+    }
+
+    setEvents([
+      ...events,
+      { ...eventFields, id: `sevt_draft_${events.length}`, type: 'user.message', text: draft, processedAt: null },
+    ]);
+    setDraft('');
+  }
+
   return (
     <StoryShell>
-      <WorkbenchPage title={releaseReview.title} header={<SessionStatus status={releaseReview.status} />}>
-        <SessionTranscript events={events} agentName={scout.name} reader={{ id: 'story-release-review' }} />
-        <WorkbenchFooter>
-          <SessionComposer
-            value={draft}
-            onChange={setDraft}
-            isPending={false}
-            onSend={() => {
-              if (draft.trim() === '') {
-                return;
-              }
-
-              setEvents([
-                ...events,
-                {
-                  ...eventFields,
-                  id: `sevt_draft_${events.length}`,
-                  type: 'user.message',
-                  text: draft,
-                  processedAt: null,
-                },
-              ]);
-              setDraft('');
-            }}
-          />
-        </WorkbenchFooter>
-      </WorkbenchPage>
+      <WorkbenchPage
+        title={releaseReview.title}
+        status={sessionStatus({ status: releaseReview.status })}
+        read={isPending ? { status: 'pending', resourceKey: releaseReview.id } : undefined}
+        body={{
+          kind: 'single',
+          surface: isPending
+            ? pendingConversationSurface()
+            : workbenchSurface({
+                surface: viewportSurface({
+                  label: 'Session activity',
+                  aspectRatio: 'fill',
+                  render: () => (
+                    <SessionTranscript
+                      events={events}
+                      agentName={scout.name}
+                      reader={{ id: 'story-release-review' }}
+                      composer={<SessionComposer value={draft} onChange={setDraft} isPending={false} onSend={send} />}
+                    />
+                  ),
+                }),
+              }),
+        }}
+      />
     </StoryShell>
   );
 }
@@ -273,28 +271,21 @@ function SessionStory(): ReactNode {
 export const Sessions: Story = {
   render: () => (
     <StoryShell>
-      <WorkspacePage
+      <CollectionPage
         title={scout.name}
         body={{
           kind: 'single',
-          bleed: 'full',
-          surface: (
-            <Workbench>
-              <WorkbenchScroll label="Sessions">
-                <ManagedSessionList
-                  query={{
-                    mode: 'local',
-                    search: (session) => [session.title, session.id].join(' '),
-                    filters: [{ id: 'status', label: 'Status', value: (session) => session.status }],
-                  }}
-                  sessions={[dependencyUpdate, releaseReview]}
-                  activeSessionId={dependencyUpdate.id}
-                  href={(id) => `#${id}`}
-                  onOpen={() => undefined}
-                />
-              </WorkbenchScroll>
-            </Workbench>
-          ),
+          surface: managedSessionSurface({
+            read: { status: 'ready', resourceKey: scout.id, data: [dependencyUpdate, releaseReview] },
+            query: {
+              mode: 'local',
+              search: (session) => [session.title, session.id].join(' '),
+              filters: [{ id: 'status', label: 'Status', value: (session) => session.status }],
+            },
+            activeSessionId: dependencyUpdate.id,
+            href: (id) => `#${id}`,
+            onOpen: () => undefined,
+          }),
         }}
       />
     </StoryShell>
@@ -302,16 +293,7 @@ export const Sessions: Story = {
 };
 
 export const SessionConversation: Story = { render: () => <SessionStory /> };
-
-export const SessionLoading: Story = {
-  render: () => (
-    <StoryShell>
-      <ResourceView state={{ kind: 'pending' }} label="Loading session" placeholder={<ConversationPlaceholder />}>
-        {() => null}
-      </ResourceView>
-    </StoryShell>
-  ),
-};
+export const SessionLoading: Story = { render: () => <SessionStory isPending /> };
 
 const previewRoutine = Schema.decodeUnknownSync(Routine)({
   routine_id: 'deff134b-c2af-4ad5-8556-1831eadc26a7',
@@ -330,43 +312,63 @@ const previewRoutine = Schema.decodeUnknownSync(Routine)({
 function RoutineStory({ isCreating = false }: { readonly isCreating?: boolean }): ReactNode {
   const [routine, setRoutine] = useState(previewRoutine);
   const [prepared, setPrepared] = useState<string>();
+  const [selectedId, setSelected] = useState<string>();
+
+  if (isCreating) {
+    return (
+      <StoryShell>
+        <WorkspacePage
+          title="New routine"
+          alert={prepared === undefined ? undefined : { title: 'Routine prepared', tone: 'neutral', message: prepared }}
+          body={{
+            kind: 'single',
+            surface: routineFormSurface({
+              recordKey: previewRoutine.routineId,
+              sessionIds: [previewRoutine.sessionId],
+              sessionPicker: () => (
+                <FormField.Select
+                  name="sessionId"
+                  label="Target session"
+                  items={[{ value: previewRoutine.sessionId, label: 'Preview session' }]}
+                  required
+                />
+              ),
+              onCreate: async (draft) => {
+                setPrepared(draft.instructions);
+
+                return { status: 'ok' };
+              },
+              onCancel: () => undefined,
+            }),
+          }}
+        />
+      </StoryShell>
+    );
+  }
 
   return (
     <StoryShell>
-      <WorkspacePage
-        title="Repository scout"
+      <CollectionPage
+        title="Routines"
         body={{
           kind: 'single',
-          bleed: 'full',
-          surface: (
-            <Workbench header={<Subheading>{isCreating ? 'New routine' : 'Routines'}</Subheading>}>
-              <WorkbenchScroll label="Routines" bleed="inset">
-                {isCreating ? (
-                  <>
-                    <RoutineForm
-                      sessionId={previewRoutine.sessionId}
-                      sessionPicker={null}
-                      isPending={false}
-                      error={undefined}
-                      onCreate={(draft) => setPrepared(draft.instructions)}
-                      onCancel={() => undefined}
-                    />
-                    {prepared === undefined ? null : <output>{prepared}</output>}
-                  </>
-                ) : (
-                  <RoutineList
-                    routines={[routine]}
-                    pending={undefined}
-                    sessionHref={() => '#target-session'}
-                    onRun={() => undefined}
-                    onPause={() => setRoutine({ ...routine, isPaused: !routine.isPaused })}
-                  />
-                )}
-              </WorkbenchScroll>
-            </Workbench>
-          ),
+          surface: routineListSurface({
+            read: { status: 'ready', data: [routine] },
+            sessionHref: () => '#target-session',
+            onSelect: setSelected,
+          }),
         }}
       />
+      {selectedId === routine.routineId && (
+        <RoutineActions
+          routine={routine}
+          sessionHref="#target-session"
+          pending={undefined}
+          onClose={() => setSelected(undefined)}
+          onRun={() => undefined}
+          onPause={() => setRoutine({ ...routine, isPaused: !routine.isPaused })}
+        />
+      )}
     </StoryShell>
   );
 }
@@ -447,57 +449,65 @@ const previewDeploymentRuns: PreviewDeploymentRuns = [
 function DeploymentsStory(): ReactNode {
   const [items, setItems] = useState(previewDeployments);
   const [selectedRunsId, setSelectedRunsId] = useState<string | undefined>('dep_weekday_briefing');
+  const [selectedId, setSelectedId] = useState<string>();
+  const selected = items.find((item) => item.id === selectedId);
+  const agentName = (id: string) => agents.find((agent) => agent.id === id)?.name;
 
   return (
     <StoryShell>
-      <WorkspacePage
+      <CollectionPage
         title="Deployments"
         body={{
           kind: 'single',
-          bleed: 'inset',
-          surface: (
-            <DeploymentList
-              deployments={items}
-              pending={undefined}
-              selectedRunsDeploymentId={selectedRunsId}
-              agentHref={(id) => `#${id}`}
-              agentName={(id) => agents.find((agent) => agent.id === id)?.name}
-              onRun={() => undefined}
-              onEdit={() => undefined}
-              onTogglePause={(deployment) => {
-                setItems((current) =>
-                  current.map((item) =>
-                    item.id === deployment.id
-                      ? {
-                          ...item,
-                          status: item.status === 'paused' ? 'active' : 'paused',
-                          pausedReason: item.status === 'paused' ? null : { type: 'manual' },
-                        }
-                      : item,
-                  ),
-                );
-              }}
-              onArchive={(deployment, close) => {
-                setItems((current) =>
-                  current.map((item) =>
-                    item.id === deployment.id ? { ...item, archivedAt: '2026-11-25T18:00:00Z' } : item,
-                  ),
-                );
-                close();
-              }}
-              onToggleRuns={(deployment) => {
-                setSelectedRunsId((current) => (current === deployment.id ? undefined : deployment.id));
-              }}
-              renderRuns={(deployment) => (
-                <DeploymentRunList
-                  runs={deployment.id === 'dep_weekday_briefing' ? previewDeploymentRuns : []}
-                  sessionHref={(_agentId, sessionId) => `#${sessionId}`}
-                />
-              )}
-            />
-          ),
+          surface: deploymentSurface({
+            read: { status: 'ready', resourceKey: 'deployments', data: items },
+            agentName,
+            onOpen: (deployment) => setSelectedId(deployment.id),
+          }),
         }}
       />
+      {selected !== undefined && (
+        <DeploymentDetails
+          deployment={selected}
+          onClose={() => setSelectedId(undefined)}
+          pending={undefined}
+          selectedRunsDeploymentId={selectedRunsId}
+          agentHref={(id) => `#${id}`}
+          agentName={agentName}
+          onRun={() => undefined}
+          onEdit={() => undefined}
+          onTogglePause={(deployment) => {
+            setItems((current) =>
+              current.map((item) =>
+                item.id === deployment.id
+                  ? {
+                      ...item,
+                      status: item.status === 'paused' ? 'active' : 'paused',
+                      pausedReason: item.status === 'paused' ? null : { type: 'manual' },
+                    }
+                  : item,
+              ),
+            );
+          }}
+          onArchive={(deployment, close) => {
+            setItems((current) =>
+              current.map((item) =>
+                item.id === deployment.id ? { ...item, archivedAt: '2026-11-25T18:00:00Z' } : item,
+              ),
+            );
+            close();
+          }}
+          onToggleRuns={(deployment) => {
+            setSelectedRunsId((current) => (current === deployment.id ? undefined : deployment.id));
+          }}
+          renderRuns={(deployment) => (
+            <DeploymentRunList
+              runs={deployment.id === 'dep_weekday_briefing' ? previewDeploymentRuns : []}
+              sessionHref={(_agentId, sessionId) => `#${sessionId}`}
+            />
+          )}
+        />
+      )}
     </StoryShell>
   );
 }
@@ -509,23 +519,19 @@ function DeploymentCreationStory(): ReactNode {
     <StoryShell>
       <WorkspacePage
         title="New deployment"
+        alert={
+          prepared === undefined ? undefined : { title: 'Deployment prepared', tone: 'neutral', message: prepared }
+        }
         body={{
           kind: 'single',
-          bleed: 'inset',
-          surface: (
-            <>
-              <DeploymentForm
-                agentId={scout.id}
-                environmentId="env_primary"
-                environmentPicker={null}
-                isPending={false}
-                error={undefined}
-                onCreate={(draft) => setPrepared(draft.name)}
-                onCancel={() => undefined}
-              />
-              {prepared === undefined ? null : <output>{prepared}</output>}
-            </>
-          ),
+          surface: deploymentFormSurface({
+            agentId: scout.id,
+            environmentId: 'env_primary',
+            environmentPicker: null,
+            onCreate: async () => ({ status: 'ok' }),
+            onSaved: setPrepared,
+            onCancel: () => undefined,
+          }),
         }}
       />
     </StoryShell>
@@ -554,20 +560,16 @@ const failedCapture = Schema.decodeUnknownSync(ConsoleSessionEvidenceArtifact)({
 
 export const CaptureFailure: Story = {
   render: () => (
-    <StoryShell>
+    <StoryShell shouldFocus>
       <ManagedEvidenceRecord
-        kind={failedCapture.kind}
+        read={{ status: 'ready', resourceKey: failedCapture.artifactId, data: failedCapture }}
         backHref="#evidence"
         evidenceLink={`https://example.test/evidence/${failedCapture.artifactId}`}
-      >
-        <ManagedEvidenceDetails
-          artifact={failedCapture}
-          contentSrc=""
-          mediaAttempt={0}
-          onMediaError={() => undefined}
-          onRetryMedia={() => undefined}
-        />
-      </ManagedEvidenceRecord>
+        contentSrc=""
+        mediaAttempt={0}
+        onMediaError={() => undefined}
+        onRetryMedia={() => undefined}
+      />
     </StoryShell>
   ),
 };
@@ -577,46 +579,53 @@ const WRITE_DELAY_MS = 500;
 function ConfirmedWritesStory(): ReactNode {
   const [archiveAttempts, setArchiveAttempts] = useState(0);
   const [revokeAttempts, setRevokeAttempts] = useState(0);
+  const archive = useArchiveAction('agent', scout.name, async () => {
+    setArchiveAttempts((previous) => previous + 1);
+    await simulateWrite(archiveAttempts);
+  });
+
+  const revoke = useManagedWrite({
+    success: 'Access revoked',
+    run: async () => {
+      setRevokeAttempts((previous) => previous + 1);
+      await simulateWrite(revokeAttempts);
+    },
+  });
 
   return (
     <StoryShell>
       <WorkspacePage
         title="Agent settings"
+        actions={[
+          archive,
+          {
+            kind: 'mutate',
+            label: 'Revoke access',
+            onRun: revoke,
+            consequence: 'destructive',
+            confirm: sharingConfirmation(scout.id),
+          },
+        ]}
         body={{
           kind: 'single',
-          surface: (
-            <>
-              <ArchiveManagedResource
-                kind="agent"
-                name={scout.name}
-                archive={async () => {
-                  setArchiveAttempts((previous) => previous + 1);
-                  await new Promise((resolve) => setTimeout(resolve, WRITE_DELAY_MS));
-
-                  if (archiveAttempts === 0) {
-                    throw new Error('Synthetic transport failure');
-                  }
-                }}
-              />
-              <RevokeSharing
-                agentId={scout.id}
-                revoke={async () => {
-                  setRevokeAttempts((previous) => previous + 1);
-                  await new Promise((resolve) => setTimeout(resolve, WRITE_DELAY_MS));
-
-                  if (revokeAttempts === 0) {
-                    throw new Error('Synthetic transport failure');
-                  }
-                }}
-              />
-              <output>Archive attempts {archiveAttempts}</output>
-              <output>Revoke attempts {revokeAttempts}</output>
-            </>
-          ),
+          surface: detailsSurface({
+            fields: [
+              detailItems.text('Archive attempts', archiveAttempts),
+              detailItems.text('Revoke attempts', revokeAttempts),
+            ],
+          }),
         }}
       />
     </StoryShell>
   );
+}
+
+async function simulateWrite(attempts: number): Promise<void> {
+  await new Promise((resolve) => setTimeout(resolve, WRITE_DELAY_MS));
+
+  if (attempts === 0) {
+    throw new Error('Synthetic transport failure');
+  }
 }
 
 export const ConfirmedWrites: Story = { render: () => <ConfirmedWritesStory /> };

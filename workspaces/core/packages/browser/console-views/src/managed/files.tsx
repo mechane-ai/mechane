@@ -1,13 +1,12 @@
-import { Button, IconButton, Row, Stack, Status } from '@mechane-ai/elements';
-import { DataTable, DataTablePlaceholder, DataTableText } from '@mechane-ai/elements/collections';
-import type { DataTableColumnLayout } from '@mechane-ai/elements/collections';
-import { EmptyState } from '@mechane-ai/elements/feedback';
-import { Field, FilePicker, FormStatus } from '@mechane-ai/elements/forms';
-import { ConfirmDialog } from '@mechane-ai/elements/overlays';
-import { Download, Trash2 } from 'lucide-react';
-import { useState } from 'react';
-import type { ReactNode, SubmitEvent } from 'react';
-import { ManagedTimestamp } from './timestamp.tsx';
+import { Button, MutationButton, Stack } from '@mechane-ai/elements';
+import { collectionSurface, detailItems, Details, tableColumns } from '@mechane-ai/elements/collections';
+import type { CollectionSurfaceSpec } from '@mechane-ai/elements/collections';
+import { Field, FilePicker, formSurface } from '@mechane-ai/elements/forms';
+import type { FormSurfaceProps } from '@mechane-ai/elements/forms';
+import { Dialog } from '@mechane-ai/elements/overlays';
+import type { ReactNode } from 'react';
+import { consoleTimestampOptions } from '../record-time.ts';
+import { managedTime } from './timestamp.tsx';
 
 const BYTES_PER_KIBIBYTE = 1024;
 const BYTES_PER_MEBIBYTE = BYTES_PER_KIBIBYTE * BYTES_PER_KIBIBYTE;
@@ -25,15 +24,6 @@ type WorkspaceFile = {
   readonly scopeId: string | null;
 };
 
-const fileColumns = [
-  { id: 'file', label: 'File', role: 'primary' },
-  { id: 'type', label: 'Type', role: 'text', isSecondary: true },
-  { id: 'scope', label: 'Scope', role: 'status', width: 132 },
-  { id: 'size', label: 'Size', role: 'number', width: 112 },
-  { id: 'created', label: 'Created', role: 'timestamp', width: 216, isSecondary: true },
-  { id: 'actions', label: 'Actions', role: 'actions', width: 120 },
-] as const satisfies ReadonlyArray<DataTableColumnLayout>;
-
 function formatFileSize(sizeBytes: number): string {
   if (sizeBytes >= BYTES_PER_MEBIBYTE) {
     return `${(sizeBytes / BYTES_PER_MEBIBYTE).toFixed(FIXED_DECIMALS)} MiB`;
@@ -46,153 +36,118 @@ function formatFileSize(sizeBytes: number): string {
   return `${sizeBytes} B`;
 }
 
-export function ManagedFileListPlaceholder(): ReactNode {
-  return <DataTablePlaceholder caption="Files" columns={fileColumns} />;
+type FilePage = { readonly items: ReadonlyArray<WorkspaceFile> };
+
+export function managedFileSurface({
+  onOpen,
+  ...paging
+}: Pick<CollectionSurfaceSpec<WorkspaceFile>, 'pagination' | 'focusRowId'> & {
+  readonly onOpen: (id: string) => void;
+}) {
+  return collectionSurface<WorkspaceFile, FilePage>({
+    ...paging,
+    caption: 'Files',
+    data: (page) => page.items,
+    getRowId: (file) => file.id,
+    rowAction: { kind: 'local', label: (file) => `Open ${file.filename}`, onAction: (file) => onOpen(file.id) },
+    columns: [
+      tableColumns.primary({ id: 'file', label: 'File', text: (file) => file.filename }),
+      tableColumns.text({ id: 'type', label: 'Type', text: (file) => file.mimeType, isSecondary: true }),
+      tableColumns.text({
+        id: 'scope',
+        label: 'Scope',
+        isSecondary: true,
+        text: (file) => (file.scopeId === null ? 'Workspace' : 'Session output'),
+      }),
+      tableColumns.number({ id: 'size', label: 'Size', value: (file) => file.sizeBytes, format: formatFileSize }),
+      tableColumns.timestamp({
+        id: 'created',
+        label: 'Created (UTC)',
+        ms: (file) => Date.parse(file.createdAt),
+        ...consoleTimestampOptions,
+        fallback: 'Unknown time',
+        isSecondary: true,
+      }),
+    ],
+    emptyTitle: 'No files in this workspace',
+    emptyMessage: 'Upload a file or run a session that writes outputs.',
+  });
 }
 
-export function UploadFileForm({
-  isPending,
-  error,
-  onCancel,
-  onUpload,
-}: {
-  readonly isPending: boolean;
-  readonly error?: string | undefined;
-  readonly onCancel: () => void;
-  readonly onUpload: (file: File) => void;
-}): ReactNode {
-  const [selected, setSelected] = useState<File>();
+type Upload = { file: File | undefined };
 
-  function submit(event: SubmitEvent<HTMLFormElement>): void {
-    event.preventDefault();
-
-    if (selected !== undefined && !isPending) {
-      onUpload(selected);
-    }
-  }
-
-  return (
-    <form onSubmit={submit}>
-      <Stack>
-        <Field.Root name="file" disabled={isPending}>
-          <Field.Label>File</Field.Label>
-          <FilePicker required maxSize={MAX_UPLOAD_BYTES} onValueChange={(files) => setSelected(files[0])} />
-          <Field.Description>Upload a file up to 32 MiB to mount in sessions.</Field.Description>
-        </Field.Root>
-        {error !== undefined && <FormStatus status="error" message={error} />}
-        <Row>
-          <Button
-            type="submit"
-            variant="solid"
-            disabled={selected === undefined}
-            isPending={isPending}
-            pendingLabel="Uploading…"
-          >
-            Upload
-          </Button>
-          <Button type="button" disabled={isPending} onClick={onCancel}>
-            Cancel
-          </Button>
-        </Row>
-      </Stack>
-    </form>
-  );
+export function uploadFileSurface(
+  props: Pick<FormSurfaceProps<Upload>, 'recordKey' | 'onSubmit' | 'onSuccess' | 'onCancel'>,
+) {
+  return formSurface<Upload>({
+    ...props,
+    initialValue: { file: undefined },
+    submitLabel: 'Upload',
+    pendingLabel: 'Uploading…',
+    children: ({ isDisabled, setFieldValue }) => (
+      <Field.Root name="file" disabled={isDisabled}>
+        <Field.Label>File</Field.Label>
+        <FilePicker required maxSize={MAX_UPLOAD_BYTES} onValueChange={(files) => setFieldValue('file', files[0])} />
+        <Field.Description>Upload a file up to 32 MiB to mount in sessions.</Field.Description>
+      </Field.Root>
+    ),
+  });
 }
 
-function DeleteFileControl({
-  filename,
-  isPending,
-  error,
-  onDelete,
-}: {
-  readonly filename: string;
-  readonly isPending: boolean;
-  readonly error?: string | undefined;
-  readonly onDelete: (close: () => void) => void;
-}): ReactNode {
-  const [isOpen, setOpen] = useState(false);
-
-  return (
-    <>
-      <IconButton variant="ghost" aria-label={`Delete ${filename}`} onClick={() => setOpen(true)}>
-        <Trash2 size={16} aria-hidden />
-      </IconButton>
-      <ConfirmDialog
-        isOpen={isOpen}
-        onOpenChange={setOpen}
-        title={`Delete ${filename}?`}
-        description="This file will be permanently removed from this workspace and can no longer be downloaded or mounted."
-        confirmLabel="Delete file"
-        tone="danger"
-        isPending={isPending}
-        error={error}
-        onConfirm={() => onDelete(() => setOpen(false))}
-      />
-    </>
-  );
-}
-
-export function ManagedFileList({
-  files,
-  downloadingId,
-  deletingId,
-  deleteError,
+export function FileDetails({
+  file,
+  onClose,
   onDownload,
   onDelete,
 }: {
-  readonly files: ReadonlyArray<WorkspaceFile>;
-  readonly downloadingId?: string | undefined;
-  readonly deletingId?: string | undefined;
-  readonly deleteError?: string | undefined;
-  readonly onDownload: (file: WorkspaceFile) => void;
-  readonly onDelete: (fileId: string, close: () => void) => void;
+  readonly file: WorkspaceFile;
+  readonly onClose: () => void;
+  readonly onDownload: () => Promise<void>;
+  readonly onDelete: () => Promise<void>;
 }): ReactNode {
   return (
-    <DataTable
-      query={{ mode: 'static', reason: 'Workspace files are cursor-paged by creation time without server search.' }}
-      rowAction={{
-        mode: 'static',
-        reason: 'Workspace files expose Download and Delete buttons per row without a detail route.',
+    <Dialog.Root
+      open
+      onOpenChange={(open) => {
+        if (!open) {
+          onClose();
+        }
       }}
-      caption="Files"
-      hideCaption
-      rows={files}
-      getRowId={(file) => file.id}
-      columns={[
-        { ...fileColumns[0], cell: (file) => <DataTableText>{file.filename}</DataTableText> },
-        { ...fileColumns[1], cell: (file) => <DataTableText>{file.mimeType}</DataTableText> },
-        {
-          ...fileColumns[2],
-          cell: (file) => <Status>{file.scopeId === null ? 'Workspace' : 'Session output'}</Status>,
-        },
-        { ...fileColumns[3], cell: (file) => formatFileSize(file.sizeBytes) },
-        { ...fileColumns[4], cell: (file) => <ManagedTimestamp value={file.createdAt} /> },
-        {
-          ...fileColumns[5],
-          cell: (file) => (
-            <Row>
-              <IconButton
-                variant="ghost"
-                aria-label={`Download ${file.filename}`}
-                disabled={!file.isDownloadable || deletingId === file.id}
-                isPending={downloadingId === file.id}
-                onClick={() => onDownload(file)}
-              >
-                <Download size={16} aria-hidden />
-              </IconButton>
-              <DeleteFileControl
-                filename={file.filename}
-                isPending={deletingId === file.id}
-                error={deletingId === file.id ? deleteError : undefined}
-                onDelete={(close) => onDelete(file.id, close)}
-              />
-            </Row>
-          ),
-        },
-      ]}
-      empty={
-        <EmptyState title="No files in this workspace">Upload a file or run a session that writes outputs.</EmptyState>
-      }
-    />
+    >
+      <Dialog.Backdrop />
+      <Dialog.Popup>
+        <Dialog.Title>File · {file.filename}</Dialog.Title>
+        <Stack>
+          <Details
+            items={[
+              detailItems.text('Type', file.mimeType),
+              detailItems.text('Size', formatFileSize(file.sizeBytes)),
+              detailItems.timestamp('Created', file.createdAt, managedTime),
+              detailItems.text('Scope', file.scopeId === null ? 'Workspace' : 'Session output'),
+              ...(file.scopeId === null ? [] : [detailItems.copyId('Scope ID', file.scopeId)]),
+            ]}
+          />
+          <MutationButton
+            label={`Download ${file.filename}`}
+            disabled={!file.isDownloadable}
+            onRun={onDownload}
+            errorTitle={`Could not download ${file.filename}`}
+          />
+          <MutationButton
+            label={`Delete ${file.filename}`}
+            consequence="destructive"
+            onRun={onDelete}
+            confirm={{
+              title: `Delete ${file.filename}?`,
+              description:
+                'This file will be permanently removed from this workspace and can no longer be downloaded or mounted.',
+              tone: 'negative',
+              confirmLabel: 'Delete file',
+            }}
+          />
+          <Dialog.Close render={<Button />}>Close</Dialog.Close>
+        </Stack>
+      </Dialog.Popup>
+    </Dialog.Root>
   );
 }

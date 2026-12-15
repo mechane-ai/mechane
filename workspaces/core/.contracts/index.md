@@ -115,7 +115,7 @@ from 101 are mechane's own.
 - [Data tables](076-ui-data-tables/CONTRACT.md): prepared rows, stable identity, and controlled sort and page intent.
 - [Time series](077-ui-time-series-charts/CONTRACT.md): honest observations and equal pointer, touch, and keyboard inspection.
 - [Keyboard shortcuts](078-ui-keyboard-shortcuts/CONTRACT.md): scoped commands with application-owned eligibility.
-- [StyleX composition](114-ui-stylex-composition/CONTRACT.md): direct token imports and preserved composed control props.
+- [StyleX composition](114-ui-stylex-composition/CONTRACT.md): published styles and preserved control props.
 - [Waterfall charts](115-ui-waterfall-charts/CONTRACT.md): interval, point, and unavailable geometry with textual evidence.
 - [Content rendering](116-ui-content-rendering/CONTRACT.md): safe supplied text, exact source identity, and bounded inspection.
 - [Conversation state](117-ui-conversation-state/CONTRACT.md): reader intent, draft preservation, and supplied agent activity.

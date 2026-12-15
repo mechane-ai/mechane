@@ -1,51 +1,53 @@
-import { Heading, LinkCard, Muted, Stack, TextLink } from '@mechane-ai/elements';
-import { ReadView } from '@mechane-ai/elements/feedback';
-import { FocusPage } from '@mechane-ai/elements/layout';
-import { SkipLink } from '@mechane-ai/elements/navigation';
+import { detailItems, detailsSurface } from '@mechane-ai/elements/collections';
+import { FocusPage, MechaneApp, readingSurface } from '@mechane-ai/elements/layout';
+import type { FocusPageProps } from '@mechane-ai/elements/layout';
 import { signInPath } from '@mechane/protocol';
 import type { ReactNode } from 'react';
 
-export function ConsoleEntrance({ children }: { readonly children: ReactNode }): ReactNode {
+export function ConsoleEntrance(props: FocusPageProps & { readonly title: string }): ReactNode {
   return (
-    <>
-      <SkipLink href="#main">Skip to content</SkipLink>
-      <FocusPage>
-        <strong>mechane</strong>
-        {children}
-      </FocusPage>
-    </>
+    <MechaneApp
+      name="mechane"
+      areas={[{ id: 'workspace', label: 'Workspace', icon: null, href: '/console', groups: [] }]}
+      route={{ key: props.title, areaId: null, title: props.title }}
+    >
+      <FocusPage {...props} />
+    </MechaneApp>
   );
 }
 
 export function ConsolePending(): ReactNode {
   return (
-    <>
-      <SkipLink href="#main">Skip to content</SkipLink>
-      <FocusPage>
-        <ReadView
-          read={{ status: 'pending' }}
-          label="Opening your workspace"
-          placeholder={<Muted>Opening workspace…</Muted>}
-          render={() => null}
-        />
-      </FocusPage>
-    </>
+    <ConsoleEntrance
+      title="mechane"
+      read={{ status: 'pending', resourceKey: 'viewer' }}
+      body={{ kind: 'single', surface: readingSurface({ sections: [] }) }}
+    />
   );
 }
 
 export function Welcome({ returnTo = '/console' }: { readonly returnTo?: string }): ReactNode {
   return (
-    <ConsoleEntrance>
-      <Stack>
-        <Stack isCompact>
-          <Heading>Run your agents on mechane</Heading>
-          <Muted>Use the Claude Managed Agents SDK to start sessions and schedule work.</Muted>
-        </Stack>
-        <LinkCard title="Continue with GitHub" href={signInPath({ returnTo })} />
-        <TextLink href="https://github.com/mechane-ai/mechane/blob/main/workspaces/core/docs/migrate-managed-agents.md">
-          Migrate from Claude Managed Agents
-        </TextLink>
-      </Stack>
-    </ConsoleEntrance>
+    <ConsoleEntrance
+      title="mechane"
+      actions={[
+        { kind: 'navigation', label: 'Continue with GitHub', href: signInPath({ returnTo }), emphasis: 'primary' },
+      ]}
+      body={{
+        kind: 'single',
+        surface: readingSurface({
+          sections: [{ body: 'Run agents, start sessions and schedule work with the Claude Managed Agents SDK.' }],
+        }),
+        properties: detailsSurface({
+          fields: [
+            detailItems.link(
+              'Guide',
+              'Migrate from Claude Managed Agents',
+              'https://github.com/mechane-ai/mechane/blob/main/workspaces/core/docs/migrate-managed-agents.md',
+            ),
+          ],
+        }),
+      }}
+    />
   );
 }

@@ -54,7 +54,7 @@ Review changed custom table layouts: do unusual grouped or spanning cells use se
 Give a titled collection one owner (`CollectionPage` or `CollectionSection`, with `layout="fill"` inside tabbed shells)
 for the heading, collapsed query controls, typed header `actions` (`PageActions`), `status`, `freshness`,
 `selectionActions`, pending geometry, and full-width rows. When `CollectionSection` renders inside a tabbed
-`WorkspacePage` or `RecordPage.View`, it automatically hoists its search, filter, and action controls into the top
+`WorkspacePage` or `RecordPage`, it automatically hoists its search, filter, and action controls into the top
 tab-bar actions slot and suppresses a redundant sub-header (unless `showHeader` is explicitly set). Both accept unified
 `ReadState<ReadonlyArray<Row>>` or `CollectionRead<Row>` in `read`. Local and server-controlled queries use the same
 composition through the public `/collections` entry. `Dialog.Popup` and `Popover.Popup` reset `QueryFrameContext`
@@ -80,7 +80,7 @@ to their pane edges, while dialogs, inspectors and structured message Cards supp
 boundary. Keep primary browsing tables outside centered `ReadingColumn` and any manual inset wrapper
 (`UnsafePageInset`). Read-only static reference tables that explain nearby prose, such as argument definitions, can
 remain in `ReadingColumn`. Keep page context above the collection, and use `WorkspacePage` (`tabs` / `route-tabs`) or
-`RecordPage.View` (`tabs` / `route-tabs`) when choosing one task view at a time is useful. Supply real destinations and
+`RecordPage` (`tabs` / `route-tabs`) when choosing one task view at a time is useful. Supply real destinations and
 controlled selection for shareable tasks. An isolated dialog, navigation pane, or workbench inspector owns its own
 scrolling boundary.
 
@@ -94,7 +94,7 @@ scroll chaining is reviewed alongside the page compositions and their stories.
 and callbacks hide TanStack implementation types.
 
 Require `rowAction` on every `CollectionPage`, `CollectionSection`, and `DataTable`. Entity rows are clickable by default
-through `rowAction={{ href }}` (full-page `RecordPage.View` drill-down) or `rowAction={{ onAction }}`; genuinely static
+through `rowAction={{ href }}` (full-page `RecordPage` drill-down) or `rowAction={{ onAction }}`; genuinely static
 reference or breakdown rows must opt out explicitly with `rowAction={{ mode: 'static', reason: '…' }}` (non-empty
 reason). Make a row's primary native link or button cover its noninteractive cells. Navigation keeps native
 middle-click, modifier-click, context-menu, and keyboard behavior; do not forward row clicks through a synthetic control

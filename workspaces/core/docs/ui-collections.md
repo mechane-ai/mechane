@@ -10,8 +10,8 @@ Use `CollectionPage` for a primary list and `CollectionSection` (`layout="fill"`
 collection inside a record or `WorkspacePage` tab. Both belong to `/collections`. Supply a local query for a complete
 authorized dataset, or controlled query values and callbacks for a paged source. The composition supplies its own
 title-row controls, accessible table, and read boundary — and when `CollectionSection` renders inside a tabbed
-`WorkspacePage` or `RecordPage.View`, it automatically hoists its search, filter, and action controls into the top tab
-bar (override with `showHeader`). Link every entity row to its full-page `RecordPage.View` detail route via required
+`WorkspacePage` or `RecordPage`, it automatically hoists its search, filter, and action controls into the top tab bar
+(override with `showHeader`). Link every entity row to its full-page `RecordPage` detail route via required
 `rowAction={{ href }}`. The catalog's `searchable-collection` recipe runs the ordinary composition.
 
 For example, a local project collection declares its query alongside the columns.
@@ -98,7 +98,7 @@ outside the current page. Shift and a click select the range from the row chosen
 every supplied row. Individual cells can perform actions without turning a table row into a button.
 
 `rowAction` is **required** on every `CollectionPage`, `CollectionSection`, and `DataTable`. Entity rows are clickable
-by default: pass `rowAction={{ href }}` (for a real link to the full-page `RecordPage.View` route) or
+by default: pass `rowAction={{ href }}` (for a real link to the full-page `RecordPage` route) or
 `rowAction={{ onAction }}` (for a local button action); opt out explicitly with `rowAction={{ mode: 'static', reason }}`
 only for static reference tables. Modified link clicks retain normal browser behavior. Other cell controls keep their
 own actions, and text selection does not open the record. The record actions share one Tab stop on the UI SDK grid
@@ -172,13 +172,13 @@ shows a scoped palette opener and an unavailable action.
 
 ## Split workbenches and collection controls
 
-Use `WorkbenchPage` / `Workbench` (with `WorkbenchScroll`, `WorkbenchFooter`, and its `inspector` slot) from
+Use `WorkbenchPage` (with `WorkbenchScroll`, `WorkbenchFooter`, and its `inspector` slot) from
 `@mechane-ai/elements/layout` when a workflow genuinely requires simultaneous context across split panes (such as
 scrubbing a trace timeline beside its `Details` panel). Low-level `UnsafeResizable` lives in
 `@mechane-ai/elements/unsafe`.
 
 `CollectionPage` and `CollectionSection` own search disclosure, filter picking, applied chips, scoped Find shortcuts,
 and focus restoration internally as one UI SDK toolbar (single Tab stop with arrow-key movement across chips, Find, and
-Filters). When hosted inside a tabbed `WorkspacePage` or `RecordPage.View`, `CollectionSection` hoists those controls
-into the top tab bar automatically. Legacy standalone hooks and toolbars (`useUnsafeCollectionControls`,
+Filters). When hosted inside a tabbed `WorkspacePage` or `RecordPage`, `CollectionSection` hoists those controls into
+the top tab bar automatically. Legacy standalone hooks and toolbars (`useUnsafeCollectionControls`,
 `UnsafeCollectionToolbar`) live in `@mechane-ai/elements/unsafe`.
