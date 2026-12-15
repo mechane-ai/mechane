@@ -8,16 +8,15 @@ license: MIT
 
 Investigate broadly during development. Commit the smallest durable suite that protects consequential behavior at the
 lowest owning layer, plus any declared example tests. When running Tenet CLI commands alongside these steps, use Tenet
-0.50.0 or later.
+1.1.0.
 
 ## Move checks onto the mechanical verification ladder
 
 Start at the lowest-cost mechanical rung that proves an invariant, and escalate to Rungs 3–5 when risk demands it.
-Rungs 1–3 and blind-examined keepers ship today; Rungs 4–5 are proposed escalation paths owned by the codebase:
 
 1. **Compiler types, lints, abstract syntax tree (AST), and boundary checks**: make invalid states, broken signatures,
    and forbidden imports fail statically at compile or lint time.
-2. **Targeted scripted contract checks (`assets/checks/`)**: verify deterministic behavioral assertions, serialization
+2. **Targeted scripted contract checks (frontmatter `checks`)**: verify deterministic behavioral assertions, serialization
    round-trips, and failure mapping inside a sandbox (especially on `boundary` pieces).
 3. **Property-based testing (PBT) on `function` pieces**: check mathematical and domain invariants across generated
    inputs instead of piling up redundant hand-written examples.
@@ -60,8 +59,7 @@ Remove duplicated coverage and assertions about incidental wording, formatting, 
 Test a guarantee at its owning boundary; repeat it at integration level only when the wiring can fail independently.
 Use explicit synchronization for concurrency tests. A timeout bounds a hung test; it should not define expected timing.
 
-The packs' `typescript-testing`, `python-testing` and `rust-testing` contracts hold the rules for assertions,
-determinism and test names. This skill decides which tests to keep.
+Follow the governing contracts for assertion integrity, determinism, and test names.
 
 Do not optimize a test count or combine unrelated scenarios into one large test. Keep only assertions needed to tell
 whether the important result is correct. Types and clear implementation can carry straightforward structure.

@@ -1,10 +1,14 @@
 ---
-name: 069-ui-react-interaction-ownership
-description: "Keep each interaction's state, transitions, subscriptions, and cleanup under one component or hook."
-governs: ["packages/browser/**/src/**"]
+id: ui-react-interaction-ownership
+kind: machine
+owner: mechane
+governs:
+  - "packages/browser/**/src/**"
 ---
 
 # UI react interaction ownership
+
+Keep each interaction's state, transitions, subscriptions, and cleanup under one component or hook.
 
 ### Rules
 
@@ -68,6 +72,6 @@ Values: `plugins` `react`.
 
 <!-- End of the generated block. -->
 
-## A component or hook owns each interaction state together with its invariant-maintaining handlers.
+## A component or hook owns each interaction state together with its invariant-maintaining handlers. {#interaction-owner}
 
 Derived from this contract’s Rules and Local adaptations.

@@ -1,10 +1,14 @@
 ---
-name: 013-code-exhaustive-branches
-description: "Write an `else if` chain of equality tests on one value as a `switch`, and name every member of a declared closed set instead of a default or wildcard."
-governs: ["**/*.ts"]
+id: code-exhaustive-branches
+kind: function
+owner: mechane
+governs:
+  - "**/*.ts"
 ---
 
 # Code exhaustive branches
+
+Write an `else if` chain of equality tests on one value as a `switch`, and name every member of a declared closed set instead of a default or wildcard.
 
 ### Rules
 
@@ -71,6 +75,6 @@ This replaces "Where the repository's lint can load the configuration in this co
 
 <!-- End of the generated block. -->
 
-## Equality cases on the same value use a switch.
+## Equality cases on the same value use a switch. {#equality-switch}
 
 Derived from this contract’s Rules and Local adaptations.

@@ -1,10 +1,15 @@
 ---
-name: 077-ui-time-series-charts
-description: "Render application-prepared series faithfully and give pointer, touch, and keyboard users the same inspected values."
-governs: ["packages/browser/console-views/src/**/*.tsx", "packages/browser/console/src/**/*.tsx"]
+id: ui-time-series-charts
+kind: function
+owner: mechane
+governs:
+  - "packages/browser/console-views/src/**/*.tsx"
+  - "packages/browser/console/src/**/*.tsx"
 ---
 
 # UI time series charts
+
+Render application-prepared series faithfully and give pointer, touch, and keyboard users the same inspected values.
 
 ### Rules
 
@@ -102,10 +107,10 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## A time series has finite, strictly increasing timestamps and one value per series per timestamp.
+## A time series has finite, strictly increasing timestamps and one value per series per timestamp. {#ordered-observations}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## An unavailable observation stays unavailable in chart geometry.
+## An unavailable observation stays unavailable in chart geometry. {#missing-observations}
 
 Derived from this contract’s Rules and Local adaptations.

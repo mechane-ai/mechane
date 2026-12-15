@@ -1,10 +1,14 @@
 ---
-name: 044-data-record-identifiers
-description: "Give each new record a random UUID, derive an id only where a retry or rebuild must reproduce it, build each derived kind in one named function, and never parse an id."
-governs: ["**/*.ts"]
+id: data-record-identifiers
+kind: machine
+owner: mechane
+governs:
+  - "**/*.ts"
 ---
 
 # Data record identifiers
+
+Give each new record a random UUID, derive an id only where a retry or rebuild must reproduce it, build each derived kind in one named function, and never parse an id.
 
 ### Rules
 
@@ -66,10 +70,10 @@ basis, trial identity, and submitted request identities so interrupted evaluatio
 
 <!-- End of the generated block. -->
 
-## A new record, job, or effect has a stable identifier established at creation.
+## A new record, job, or effect has a stable identifier established at creation. {#creation-identity}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## An identifier keeps the same value through a retried operation.
+## An identifier keeps the same value through a retried operation. {#retry-identity}
 
 Derived from this contract’s Rules and Local adaptations.

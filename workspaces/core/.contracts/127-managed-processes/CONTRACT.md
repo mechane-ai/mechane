@@ -1,11 +1,26 @@
 ---
-name: 127-managed-processes
-description: "Keep managed processes bound to their original machine and preserve files when checkpointing or stopping them."
-governs: ["packages/shared/sandbox-wire/**", "packages/shared/protocol/src/operations/environment/**", "packages/worker/runtime/src/tools/**", "packages/worker/runtime/src/operations/environment.ts", "packages/worker/runtime/src/execution/completion.ts", "packages/worker/server/src/sandboxes/completion.ts", "packages/worker/sandbox/src/**", "packages/worker/sandbox/src/service/**", "packages/worker/sandbox-store/src/**", "packages/node/guest/src/**", "packages/node/guest/image/Dockerfile", "packages/browser/console/src/screens/environment.tsx", "packages/browser/console-views/src/{environment,environment-durability}.tsx"]
+id: managed-processes
 kind: machine
+owner: mechane
+governs:
+  - "packages/shared/sandbox-wire/**"
+  - "packages/shared/protocol/src/operations/environment/**"
+  - "packages/worker/runtime/src/tools/**"
+  - "packages/worker/runtime/src/operations/environment.ts"
+  - "packages/worker/runtime/src/execution/completion.ts"
+  - "packages/worker/server/src/sandboxes/completion.ts"
+  - "packages/worker/sandbox/src/**"
+  - "packages/worker/sandbox/src/service/**"
+  - "packages/worker/sandbox-store/src/**"
+  - "packages/node/guest/src/**"
+  - "packages/node/guest/image/Dockerfile"
+  - "packages/browser/console/src/screens/environment.tsx"
+  - "packages/browser/console-views/src/{environment,environment-durability}.tsx"
 ---
 
 # Managed processes
+
+Keep managed processes bound to their original machine and preserve files when checkpointing or stopping them.
 
 ### Rules
 
@@ -179,10 +194,10 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## A stable start intent names the assigned machine before process dispatch.
+## A stable start intent names the assigned machine before process dispatch. {#start-intent}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## The process handle stays bound to its original machine.
+## The process handle stays bound to its original machine. {#machine-affinity}
 
 Derived from this contract’s Rules and Local adaptations.

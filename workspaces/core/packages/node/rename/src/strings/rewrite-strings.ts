@@ -25,9 +25,8 @@ type RewriteStringsInput = {
 type IsRewrittenInput = { readonly path: string; readonly assets: ReadonlySet<string> };
 
 /**
- * Rewrites the map's wire strings in every text file of the factory but the dated notes, which keep the names of their
- * day, and the installed assets, which `tenet validate` locks. In a contract only the local adaptations change, since a
- * library pins the text above them.
+ * Dated notes keep their historical names and installed assets must match their locked hashes. Only local adaptations
+ * can change in a contract. Its shared prose and anchored clauses stay intact.
  */
 export const rewriteStrings = Effect.fn('rewriteStrings')(function* ({
   renames,

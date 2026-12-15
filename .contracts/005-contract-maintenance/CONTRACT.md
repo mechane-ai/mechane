@@ -1,10 +1,20 @@
 ---
-name: 005-contract-maintenance
-description: "Keep adopted contracts scoped, reviewable, and consistent with their implementation."
-governs: [".contracts/*/CONTRACT.md", ".contracts/index.md", "workspaces/core/.contracts/*/CONTRACT.md", "workspaces/core/.contracts/*/assets/**", "workspaces/core/.contracts/index.md", ".tenet.lock", "tenet.toml"]
+id: contract-maintenance
+kind: package
+owner: mechane-factory
+governs:
+  - ".contracts/*/CONTRACT.md"
+  - ".contracts/index.md"
+  - "workspaces/core/.contracts/*/CONTRACT.md"
+  - "workspaces/core/.contracts/*/assets/**"
+  - "workspaces/core/.contracts/index.md"
+  - ".tenet.lock"
+  - "tenet.toml"
 ---
 
 # Contract maintenance
+
+Keep adopted contracts scoped, reviewable, and consistent with their implementation.
 
 ### Rules
 
@@ -52,7 +62,9 @@ Inspect any obligation left to judgment rather than assuming that passing the me
 ### Local adaptations
 
 From the factory root, run `mise run contracts:check` to load and validate the complete contract map through the pinned
-Tenet CLI. Write each verdict-bearing clause as a sentence under a second-level heading with its source line. Supporting
+Tenet CLI. Set the frontmatter `id` to the registry name (the folder name without its number), declare the `kind`
+and `owner`, and list scope-relative globs in `governs`. Write each verdict-bearing clause as a second-level sentence
+heading with a stable anchor such as `{#verification-path}`, followed by its source line. Supporting
 rules, checks, examples and local adaptations use third-level headings. During curation, use a mechanical check where it
 can distinguish a violation, and retain code review for obligations that require judgment.
 The reviewed tenet-contracts revisions and shipped asset hashes remain recorded in `.tenet.lock`. Its document hashes
@@ -63,8 +75,8 @@ Each value a tool enforces is held once in the rule registry, in the module of t
 The registry generates every tool's configuration and a block at the end of each contract's local adaptations that states the contract's values and rules; the prose names a value by its key, so no copy can drift.
 `mise run fix` writes the generated files, and `rules:check` in `mise run check` fails on one that differs.
 Use `mise run contracts:assess` from the factory root for a strict offline assessment. Its unverified clauses stay
-visible until verification is available. Model-assisted keeper and exam commands require explicit operator authorization
-and stay outside `mise run check`.
+visible until verification is available. Model-assisted reviews require explicit operator authorization and stay
+outside `mise run check`.
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 
@@ -72,14 +84,14 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## Each contract has one reviewable concern, a clear scope, and an identifiable violation.
+## Each contract has one reviewable concern, a clear scope, and an identifiable violation. {#contract-scope}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## Each contract rule has a reproducible verification path or a concrete review question.
+## Each contract rule has a reproducible verification path or a concrete review question. {#verification-path}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## An adopted contract retains its local adaptations when its source revision changes.
+## An adopted contract retains its local adaptations when its source revision changes. {#local-adaptations}
 
 Derived from this contract’s Rules and Local adaptations.

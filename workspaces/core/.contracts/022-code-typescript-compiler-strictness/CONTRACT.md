@@ -1,10 +1,14 @@
 ---
-name: 022-code-typescript-compiler-strictness
-description: "Type-check every TypeScript package under strict compiler settings that no file relaxes."
-governs: ["**/tsconfig*.json"]
+id: code-typescript-compiler-strictness
+kind: package
+owner: mechane
+governs:
+  - "**/tsconfig*.json"
 ---
 
 # Code typescript compiler strictness
+
+Type-check every TypeScript package under strict compiler settings that no file relaxes.
 
 ### Rules
 
@@ -80,6 +84,6 @@ The generated configurations carry `lanePrograms`.
 
 <!-- End of the generated block. -->
 
-## Every TypeScript package inherits the strict compiler options.
+## Every TypeScript package inherits the strict compiler options. {#inherited-strictness}
 
 Derived from this contract’s Rules and Local adaptations.

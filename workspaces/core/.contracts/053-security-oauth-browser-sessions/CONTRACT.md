@@ -1,10 +1,23 @@
 ---
-name: 053-security-oauth-browser-sessions
-description: "Keep OAuth tokens server-side behind host-only HttpOnly cookies with exact-origin checks."
-governs: ["packages/worker/server/src/auth/**", "packages/worker/server/src/console/**", "packages/worker/server/src/main.ts", "packages/worker/control-store/src/store/api/auth/**", "packages/browser/console-data/src/browser-authentication.ts", "packages/browser/console-data/src/scope-invalidation.ts", "packages/browser/console-data/src/console-data.ts", "packages/browser/console/src/auth/**", "packages/browser/console/src/screens/workspace-settings.tsx", "packages/browser/console/vite.config.ts"]
+id: security-oauth-browser-sessions
+kind: boundary
+owner: mechane
+governs:
+  - "packages/worker/server/src/auth/**"
+  - "packages/worker/server/src/console/**"
+  - "packages/worker/server/src/main.ts"
+  - "packages/worker/control-store/src/store/api/auth/**"
+  - "packages/browser/console-data/src/browser-authentication.ts"
+  - "packages/browser/console-data/src/scope-invalidation.ts"
+  - "packages/browser/console-data/src/console-data.ts"
+  - "packages/browser/console/src/auth/**"
+  - "packages/browser/console/src/screens/workspace-settings.tsx"
+  - "packages/browser/console/vite.config.ts"
 ---
 
 # Security oauth browser sessions
+
+Keep OAuth tokens server-side behind host-only HttpOnly cookies with exact-origin checks.
 
 ### Rules
 
@@ -81,6 +94,6 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## OAuth access, ID, and refresh tokens remain outside browser-readable state.
+## OAuth access, ID, and refresh tokens remain outside browser-readable state. {#token-isolation}
 
 Derived from this contract’s Rules and Local adaptations.

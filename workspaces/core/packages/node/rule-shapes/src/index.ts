@@ -20,6 +20,7 @@ export {
   Severity,
   WordList,
 } from './constants.ts';
+export type { ContractLayout } from './contract-layout.ts';
 export { ADAPTATIONS_HEADING, ContractBlock, contractLayout } from './contract-layout.ts';
 export type { ContractName } from './contract-names.ts';
 export { Lane, ManifestFamily, PackageKind, SUBJECT_SEPARATOR } from './manifest.constants.ts';

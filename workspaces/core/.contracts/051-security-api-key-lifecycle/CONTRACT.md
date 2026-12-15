@@ -1,10 +1,20 @@
 ---
-name: 051-security-api-key-lifecycle
-description: "Store issued keys as hashes bound to owner, scope, and expiry, revoke them permanently, and fail with distinct unauthenticated errors."
-governs: ["packages/worker/server/src/auth/**", "packages/worker/runtime/src/operations/**", "packages/worker/control-store/src/store/api/auth/**", "packages/shared/protocol/src/operations/auth/**", "packages/shared/protocol/src/operations/service-principals/**", "packages/worker/server/src/managed/service-credentials.ts", "packages/worker/control-store/src/store/api/configuration/workspaces.ts"]
+id: security-api-key-lifecycle
+kind: boundary
+owner: mechane
+governs:
+  - "packages/worker/server/src/auth/**"
+  - "packages/worker/runtime/src/operations/**"
+  - "packages/worker/control-store/src/store/api/auth/**"
+  - "packages/shared/protocol/src/operations/auth/**"
+  - "packages/shared/protocol/src/operations/service-principals/**"
+  - "packages/worker/server/src/managed/service-credentials.ts"
+  - "packages/worker/control-store/src/store/api/configuration/workspaces.ts"
 ---
 
 # Security API key lifecycle
+
+Store issued keys as hashes bound to owner, scope, and expiry, revoke them permanently, and fail with distinct unauthenticated errors.
 
 ### Rules
 
@@ -79,10 +89,10 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## An API key is generated from a cryptographically secure random source.
+## An API key is generated from a cryptographically secure random source. {#key-entropy}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## A stored application API key uses a digest for lookup and verification.
+## A stored application API key uses a digest for lookup and verification. {#digest-lookup}
 
 Derived from this contract’s Rules and Local adaptations.

@@ -1,10 +1,14 @@
 ---
-name: 043-cli-output-channels
-description: "Write a command-line program's result to standard output and every other line to standard error through one output module, and end the process only from its entry point with a declared exit status."
-governs: ["**/*.ts"]
+id: cli-output-channels
+kind: boundary
+owner: mechane
+governs:
+  - "**/*.ts"
 ---
 
 # CLI output channels
+
+Write a command-line program's result to standard output and every other line to standard error through one output module, and end the process only from its entry point with a declared exit status.
 
 ### Rules
 
@@ -74,6 +78,6 @@ The CLI's exit statuses, as its command reference publishes them: `Ok` 0, `Faile
 
 <!-- End of the generated block. -->
 
-## A command keeps machine-readable stdout separate from diagnostic output.
+## A command keeps machine-readable stdout separate from diagnostic output. {#output-separation}
 
 Derived from this contract’s Rules and Local adaptations.

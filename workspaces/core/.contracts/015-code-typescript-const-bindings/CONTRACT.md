@@ -1,10 +1,14 @@
 ---
-name: 015-code-typescript-const-bindings
-description: "Declare TypeScript variables with `const`, initialize each `let` and reassign it only in a loop or callback, step with `+= 1`, and bind functions as declarations or typed constants."
-governs: ["**/*.ts"]
+id: code-typescript-const-bindings
+kind: package
+owner: mechane
+governs:
+  - "**/*.ts"
 ---
 
 # Code typescript const bindings
+
+Declare TypeScript variables with `const`, initialize each `let` and reassign it only in a loop or callback, step with `+= 1`, and bind functions as declarations or typed constants.
 
 ### Rules
 
@@ -69,6 +73,6 @@ The shipped let-reassignments asset stays unloaded while the reassignment review
 
 <!-- End of the generated block. -->
 
-## A TypeScript binding that is never reassigned uses const.
+## A TypeScript binding that is never reassigned uses const. {#const-bindings}
 
 Derived from this contract’s Rules and Local adaptations.

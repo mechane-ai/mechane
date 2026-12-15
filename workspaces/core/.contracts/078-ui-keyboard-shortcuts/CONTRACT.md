@@ -1,10 +1,15 @@
 ---
-name: 078-ui-keyboard-shortcuts
-description: "Register each keyboard command with its action owner, in the narrowest scope, without overriding typing or native keys."
-governs: ["packages/browser/console/src/**","packages/browser/console-views/src/**"]
+id: ui-keyboard-shortcuts
+kind: package
+owner: mechane
+governs:
+  - "packages/browser/console/src/**"
+  - "packages/browser/console-views/src/**"
 ---
 
 # UI keyboard shortcuts
+
+Register each keyboard command with its action owner, in the narrowest scope, without overriding typing or native keys.
 
 ### Rules
 
@@ -64,6 +69,6 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## The application action owner registers its keyboard command.
+## The application action owner registers its keyboard command. {#command-owner}
 
 Derived from this contract’s Rules and Local adaptations.

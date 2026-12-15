@@ -1,11 +1,24 @@
 ---
-name: 131-environment-startup
-description: "Keep computer preparation bounded, inspectable and independent of its readers."
-governs: ["packages/shared/sandbox-wire/src/{startup,environment-state}.ts", "packages/shared/protocol/src/operations/environment/**", "packages/worker/runtime/src/operations/environment.ts", "packages/worker/sandbox/src/**", "packages/worker/sandbox-store/src/{machines,processes}/**", "packages/node/guest/src/**", "packages/browser/console-views/src/environment*.tsx", "packages/node/cli/src/runs/sandboxes/run-sandbox-show.ts", "packages/node/stack/src/capture-environment-reports.ts", "packages/node/testing/src/**", "packages/node/smoke/src/compute/**"]
+id: environment-startup
 kind: machine
+owner: mechane
+governs:
+  - "packages/shared/sandbox-wire/src/{startup,environment-state}.ts"
+  - "packages/shared/protocol/src/operations/environment/**"
+  - "packages/worker/runtime/src/operations/environment.ts"
+  - "packages/worker/sandbox/src/**"
+  - "packages/worker/sandbox-store/src/{machines,processes}/**"
+  - "packages/node/guest/src/**"
+  - "packages/browser/console-views/src/environment*.tsx"
+  - "packages/node/cli/src/runs/sandboxes/run-sandbox-show.ts"
+  - "packages/node/stack/src/capture-environment-reports.ts"
+  - "packages/node/testing/src/**"
+  - "packages/node/smoke/src/compute/**"
 ---
 
 # Environment startup
+
+Keep computer preparation bounded, inspectable and independent of its readers.
 
 ### Rules
 
@@ -90,6 +103,6 @@ confirm that start and settlement share its identity. A throwing log writer must
 
 <!-- End of the generated block. -->
 
-## Environment preparation belongs to the existing Sandbox machine lifecycle.
+## Environment preparation belongs to the existing Sandbox machine lifecycle. {#machine-startup}
 
 Derived from this contract’s Rules and Local adaptations.

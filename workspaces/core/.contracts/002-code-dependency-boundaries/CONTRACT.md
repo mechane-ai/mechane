@@ -1,10 +1,16 @@
 ---
-name: 002-code-dependency-boundaries
-description: "Declare which packages each package may depend on once, in configuration that checks enforce, and keep that declaration acyclic and exact."
-governs: ["dependencies.json", "**/package.json", "**/*.ts"]
+id: code-dependency-boundaries
+kind: boundary
+owner: mechane
+governs:
+  - "dependencies.json"
+  - "**/package.json"
+  - "**/*.ts"
 ---
 
 # Code dependency boundaries
+
+Declare which packages each package may depend on once, in configuration that checks enforce, and keep that declaration acyclic and exact.
 
 ### Rules
 
@@ -44,10 +50,10 @@ No edge is test-only, and the check honors no suppression.
 
 <!-- End of the generated block. -->
 
-## Every internal dependency is declared by its consumer.
+## Every internal dependency is declared by its consumer. {#declared-dependencies}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## Each workspace package belongs to the declared dependency graph.
+## Each workspace package belongs to the declared dependency graph. {#workspace-membership}
 
 Derived from this contract’s Rules and Local adaptations.

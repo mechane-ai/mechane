@@ -1,10 +1,17 @@
 ---
-name: 136-single-agent-domain
-description: "Keep Claude Managed Agents as the sole public agent execution domain without coupling managed modules to retired mech tables or handlers."
-governs: ["packages/worker/runtime/src/managed/**", "packages/worker/server/src/managed/**", "packages/worker/managed-store/src/**", "packages/shared/protocol/**"]
+id: single-agent-domain
+kind: package
+owner: mechane
+governs:
+  - "packages/worker/runtime/src/managed/**"
+  - "packages/worker/server/src/managed/**"
+  - "packages/worker/managed-store/src/**"
+  - "packages/shared/protocol/**"
 ---
 
 # Single agent domain
+
+Keep Claude Managed Agents as the sole public agent execution domain without coupling managed modules to retired mech tables or handlers.
 
 ### Rules
 
@@ -31,6 +38,6 @@ new imports of retired mech/turn/archive modules and zero new `mechane.mechs` SQ
 
 <!-- End of the generated block. -->
 
-## Managed Agents resources share one application domain.
+## Managed Agents resources share one application domain. {#application-domain}
 
 Derived from this contract’s Rules and Local adaptations.

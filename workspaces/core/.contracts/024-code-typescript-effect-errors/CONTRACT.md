@@ -1,10 +1,14 @@
 ---
-name: 024-code-typescript-effect-errors
-description: "Carry each TypeScript failure that a caller can act on as a tagged error in an Effect's error type, and every other failure as a tagged defect."
-governs: ["**/*.ts"]
+id: code-typescript-effect-errors
+kind: package
+owner: mechane
+governs:
+  - "**/*.ts"
 ---
 
 # Code typescript effect errors
+
+Carry each TypeScript failure that a caller can act on as a tagged error in an Effect's error type, and every other failure as a tagged defect.
 
 ### Rules
 
@@ -123,6 +127,6 @@ a throwing call; requiring a forwarding helper would hide the actual boundary wi
 
 <!-- End of the generated block. -->
 
-## Expected failures remain explicit to callers that can act on them.
+## Expected failures remain explicit to callers that can act on them. {#explicit-failures}
 
 Derived from this contract’s Rules and Local adaptations.

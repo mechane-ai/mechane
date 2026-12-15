@@ -1,11 +1,17 @@
 ---
-name: 137-sandbox-vendor-boundary
-description: "Keep managed agent orchestration and HTTP handlers decoupled from concrete sandbox vendors behind the Managed Agents Worker Protocol."
-governs: ["packages/worker/runtime/src/managed/**", "packages/worker/agent-slot/**", "packages/worker/server/src/managed/**", "packages/shared/sandbox-provider/**"]
+id: sandbox-vendor-boundary
 kind: boundary
+owner: mechane
+governs:
+  - "packages/worker/runtime/src/managed/**"
+  - "packages/worker/agent-slot/**"
+  - "packages/worker/server/src/managed/**"
+  - "packages/shared/sandbox-provider/**"
 ---
 
 # Sandbox vendor boundary
+
+Keep managed agent orchestration and HTTP handlers decoupled from concrete sandbox vendors behind the Managed Agents Worker Protocol.
 
 ### Rules
 
@@ -37,6 +43,6 @@ endpoints.
 
 <!-- End of the generated block. -->
 
-## Sandbox vendor interactions stay behind the sandbox boundary.
+## Sandbox vendor interactions stay behind the sandbox boundary. {#vendor-isolation}
 
 Derived from this contract’s Rules and Local adaptations.

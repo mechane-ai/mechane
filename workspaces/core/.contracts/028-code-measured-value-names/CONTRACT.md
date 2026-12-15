@@ -1,10 +1,14 @@
 ---
-name: 028-code-measured-value-names
-description: "End the name of every numeric limit, duration, and bound with a declared unit, counted noun, or unitless measure that the repository's lint enforces."
-governs: ["**/*.ts"]
+id: code-measured-value-names
+kind: package
+owner: mechane
+governs:
+  - "**/*.ts"
 ---
 
 # Code measured value names
+
+End the name of every numeric limit, duration, and bound with a declared unit, counted noun, or unitless measure that the repository's lint enforces.
 
 ### Rules
 
@@ -54,6 +58,6 @@ Values: `measureWords` `timeout`, `deadline`, `delay`, `interval`, `limit`, `siz
 
 <!-- End of the generated block. -->
 
-## A measured value names its unit when its type does not carry it.
+## A measured value names its unit when its type does not carry it. {#measurement-units}
 
 Derived from this contract’s Rules and Local adaptations.

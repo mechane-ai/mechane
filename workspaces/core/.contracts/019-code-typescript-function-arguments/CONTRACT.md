@@ -1,10 +1,14 @@
 ---
-name: 019-code-typescript-function-arguments
-description: "Give each owned TypeScript function that takes input one destructured object argument whose type carries its name, default there, pass callbacks as inline arrows, and keep external signatures."
-governs: ["**/*.ts"]
+id: code-typescript-function-arguments
+kind: function
+owner: mechane
+governs:
+  - "**/*.ts"
 ---
 
 # Code typescript function arguments
+
+Give each owned TypeScript function that takes input one destructured object argument whose type carries its name, default there, pass callbacks as inline arrows, and keep external signatures.
 
 ### Rules
 
@@ -73,6 +77,6 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## An owned operation uses named object arguments where required by its lane.
+## An owned operation uses named object arguments where required by its lane. {#object-arguments}
 
 Derived from this contract’s Rules and Local adaptations.

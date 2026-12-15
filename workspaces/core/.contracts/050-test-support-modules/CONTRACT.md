@@ -1,10 +1,16 @@
 ---
-name: 050-test-support-modules
-description: "Declare each test helper and fixture once, in its own file of the package's test support folder, and never copy it into another test file."
-governs: ["packages/node/smoke/src/**", "packages/node/testing/src/**", "packages/node/distribution/testing/**"]
+id: test-support-modules
+kind: package
+owner: mechane
+governs:
+  - "packages/node/smoke/src/**"
+  - "packages/node/testing/src/**"
+  - "packages/node/distribution/testing/**"
 ---
 
 # Test support modules
+
+Declare each test helper and fixture once, in its own file of the package's test support folder, and never copy it into another test file.
 
 ### Rules
 
@@ -54,10 +60,10 @@ Shared work still has one owner, and jscpd scans the stack, testing, and smoke p
 
 <!-- End of the generated block. -->
 
-## A support helper used by several test files has one declaration in the owning support folder or package.
+## A support helper used by several test files has one declaration in the owning support folder or package. {#support-owner}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## Production modules have no dependency on test support.
+## Production modules have no dependency on test support. {#production-isolation}
 
 Derived from this contract’s Rules and Local adaptations.

@@ -1,10 +1,15 @@
 ---
-name: 023-code-typescript-file-names
-description: "Name TypeScript modules for their concept or behavior in kebab-case."
-governs: ["**/*.ts","**/*.tsx"]
+id: code-typescript-file-names
+kind: package
+owner: mechane
+governs:
+  - "**/*.ts"
+  - "**/*.tsx"
 ---
 
 # Code typescript file names
+
+Name TypeScript modules for their concept or behavior in kebab-case.
 
 ### Rules
 
@@ -29,6 +34,6 @@ Existing special-purpose files remain valid; changing a caller count does not re
 
 <!-- End of the generated block. -->
 
-## TypeScript source files and folders use lowercase kebab-case.
+## TypeScript source files and folders use lowercase kebab-case. {#kebab-case}
 
 Derived from this contract’s Rules and Local adaptations.

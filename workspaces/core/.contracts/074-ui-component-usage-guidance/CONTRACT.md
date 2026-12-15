@@ -1,10 +1,15 @@
 ---
-name: 074-ui-component-usage-guidance
-description: "Document each public component's purpose, use, alternatives, and status beside its source, and generate the catalog from it."
-governs: ["packages/browser/console/**","packages/browser/console-views/**"]
+id: ui-component-usage-guidance
+kind: package
+owner: mechane
+governs:
+  - "packages/browser/console/**"
+  - "packages/browser/console-views/**"
 ---
 
 # UI component usage guidance
+
+Document each public component's purpose, use, alternatives, and status beside its source, and generate the catalog from it.
 
 ### Rules
 
@@ -119,6 +124,6 @@ Keep component guidance beside its owner; the Console guide explains application
 
 <!-- End of the generated block. -->
 
-## Public component usage guidance lives beside the source it explains.
+## Public component usage guidance lives beside the source it explains. {#source-guidance}
 
 Derived from this contract’s Rules and Local adaptations.

@@ -2,7 +2,7 @@ import { Effect } from 'effect';
 import { checkInstalledAssets } from './assets/check-installed-assets.ts';
 import { GenerateCommand, GenerateStatus } from './constants.ts';
 import type { GenerateFailed } from './errors.ts';
-import { checkContractClauses } from './files/check-contract-clauses.ts';
+import { readContracts } from './files/read-contracts.ts';
 import { loadGenerateSettings } from './load-generate-settings.ts';
 import { pathRules } from './path-rules.ts';
 import { runGenerator } from './run-generator.ts';
@@ -22,7 +22,7 @@ export const runRules = Effect.fn('runRules')(function* (): Effect.fn.Return<Out
       return yield* generatorOutcome({ command: settings.command });
     case GenerateCommand.Contracts:
       yield* checkInstalledAssets();
-      yield* checkContractClauses();
+      yield* readContracts();
       return { status: GenerateStatus.Current, results: [] };
     case GenerateCommand.Explain:
       return yield* subjectRules({ subject: settings.subject });

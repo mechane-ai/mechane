@@ -1,10 +1,28 @@
 ---
-name: 110-rule-registry
-description: "Declare each value and rule a tool enforces once, in the rule registry, and generate every configuration from it."
-governs: ["packages/node/rules/**", "packages/node/rule-shapes/**", "packages/node/*-rules/**", "packages/node/rule-generator/**", "lint/**", "sgconfig.yml", "**/tsconfig.json", "tsconfig.*.json", ".oxlintrc.json", ".dependency-cruiser.cjs", "knip.jsonc", ".jscpd.json", ".oxfmtrc.json", ".gitattributes", ".contracts/*/assets/**"]
+id: rule-registry
+kind: package
+owner: mechane
+governs:
+  - "packages/node/rules/**"
+  - "packages/node/rule-shapes/**"
+  - "packages/node/*-rules/**"
+  - "packages/node/rule-generator/**"
+  - "lint/**"
+  - "sgconfig.yml"
+  - "**/tsconfig.json"
+  - "tsconfig.*.json"
+  - ".oxlintrc.json"
+  - ".dependency-cruiser.cjs"
+  - "knip.jsonc"
+  - ".jscpd.json"
+  - ".oxfmtrc.json"
+  - ".gitattributes"
+  - ".contracts/*/assets/**"
 ---
 
 # Rule registry
+
+Declare each value and rule a tool enforces once, in the rule registry, and generate every configuration from it.
 
 ### Rules
 
@@ -93,10 +111,10 @@ Values: `unexercised` `packages/worker/sandbox/src/providers/container-provider.
 
 <!-- End of the generated block. -->
 
-## Every enforced rule and value has one registry owner.
+## Every enforced rule and value has one registry owner. {#registry-owner}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## Generated configurations and enforcement blocks come from the rule registry.
+## Generated configurations and enforcement blocks come from the rule registry. {#generated-outputs}
 
 Derived from this contract’s Rules and Local adaptations.

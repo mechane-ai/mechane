@@ -1,10 +1,15 @@
 ---
-name: 027-code-boolean-names
-description: "Start every owned boolean's name with a declared predicate or option prefix and every boolean function's with a predicate prefix, and decode each external boolean name at the boundary."
-governs: ["**/*.ts","packages/browser/**/*.tsx"]
+id: code-boolean-names
+kind: package
+owner: mechane
+governs:
+  - "**/*.ts"
+  - "packages/browser/**/*.tsx"
 ---
 
 # Code boolean names
+
+Start every owned boolean's name with a declared predicate or option prefix and every boolean function's with a predicate prefix, and decode each external boolean name at the boundary.
 
 ### Rules
 
@@ -82,6 +87,6 @@ Values: `predicatePrefixes` `is`, `has`, `can`, `should`, `was`, `needs`; `optio
 
 <!-- End of the generated block. -->
 
-## A boolean name identifies a predicate or an option.
+## A boolean name identifies a predicate or an option. {#predicate-or-option}
 
 Derived from this contract’s Rules and Local adaptations.

@@ -1,10 +1,14 @@
 ---
-name: 017-code-typescript-type-assertions
-description: "Narrow values with checks the compiler follows, annotate declared types unless code reads inferred ones, and never write type or non-null assertions, type predicates, return-only type parameters, or `any`."
-governs: ["**/*.ts"]
+id: code-typescript-type-assertions
+kind: boundary
+owner: mechane
+governs:
+  - "**/*.ts"
 ---
 
 # Code typescript type assertions
+
+Narrow values with checks the compiler follows, annotate declared types unless code reads inferred ones, and never write type or non-null assertions, type predicates, return-only type parameters, or `any`.
 
 ### Rules
 
@@ -108,6 +112,6 @@ Review checks each changed satisfies expression for a consumer of its inferred t
 
 <!-- End of the generated block. -->
 
-## A boundary validates an unknown value before consumers rely on its type.
+## A boundary validates an unknown value before consumers rely on its type. {#boundary-validation}
 
 Derived from this contract’s Rules and Local adaptations.

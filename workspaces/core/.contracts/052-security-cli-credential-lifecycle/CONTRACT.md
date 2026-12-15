@@ -1,10 +1,16 @@
 ---
-name: 052-security-cli-credential-lifecycle
-description: "Store CLI credentials owner-only and atomically, bound to their origin, and never print them or accept them as arguments."
-governs: ["packages/node/cli/src/**", "packages/node/cli-login/src/**", "packages/shared/client/src/**"]
+id: security-cli-credential-lifecycle
+kind: boundary
+owner: mechane
+governs:
+  - "packages/node/cli/src/**"
+  - "packages/node/cli-login/src/**"
+  - "packages/shared/client/src/**"
 ---
 
 # Security CLI credential lifecycle
+
+Store CLI credentials owner-only and atomically, bound to their origin, and never print them or accept them as arguments.
 
 ### Rules
 
@@ -52,30 +58,30 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## The CLI credential store holds the service credential and its metadata.
+## The CLI credential store holds the service credential and its metadata. {#credential-store}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## Credential output is confined to its explicitly declared output channel.
+## Credential output is confined to its explicitly declared output channel. {#credential-output}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## A stored credential is sent only to its issuing origin.
+## A stored credential is sent only to its issuing origin. {#issuing-origin}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## Authenticated requests reject redirects.
+## Authenticated requests reject redirects. {#redirect-refusal}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## An authenticated request uses TLS except for a loopback development origin.
+## An authenticated request uses TLS except for a loopback development origin. {#transport-security}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## Credential files are replaced atomically with owner-only access.
+## Credential files are replaced atomically with owner-only access. {#atomic-replacement}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## Logout revokes the server credential before removing it locally.
+## Logout revokes the server credential before removing it locally. {#logout-revocation}
 
 Derived from this contract’s Rules and Local adaptations.

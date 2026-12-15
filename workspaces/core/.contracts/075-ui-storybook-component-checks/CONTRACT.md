@@ -1,10 +1,18 @@
 ---
-name: 075-ui-storybook-component-checks
-description: "Give every public component synthetic stories of its meaningful states and assert only consequential owned interactions."
-governs: ["packages/browser/catalog/**","packages/browser/console-views/**","packages/browser/console/src/stories/**","packages/browser/console/.storybook/**","packages/browser/console/vite.config.ts"]
+id: ui-storybook-component-checks
+kind: package
+owner: mechane
+governs:
+  - "packages/browser/catalog/**"
+  - "packages/browser/console-views/**"
+  - "packages/browser/console/src/stories/**"
+  - "packages/browser/console/.storybook/**"
+  - "packages/browser/console/vite.config.ts"
 ---
 
 # UI storybook component checks
+
+Give every public component synthetic stories of its meaningful states and assert only consequential owned interactions.
 
 ### Rules
 
@@ -83,14 +91,14 @@ Resolve failures in their owning component or application state before treating 
 
 <!-- End of the generated block. -->
 
-## The component catalog documents supported states through representative stories.
+## The component catalog documents supported states through representative stories. {#representative-stories}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## Production code has no dependency on the Console's catalog development package.
+## Production code has no dependency on the Console's catalog development package. {#catalog-isolation}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## A retained story assertion guards a consequential regression missed by existing coverage.
+## A retained story assertion guards a consequential regression missed by existing coverage. {#retained-assertions}
 
 Derived from this contract’s Rules and Local adaptations.

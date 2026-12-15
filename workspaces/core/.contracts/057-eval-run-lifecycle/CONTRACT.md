@@ -1,10 +1,15 @@
 ---
-name: 057-eval-run-lifecycle
-description: "Freeze inputs before paid work, checkpoint results atomically, and resume only the same experiment."
-governs: ["packages/node/eval/src/**", "packages/node/cli/src/failures/eval-failure-messages.ts"]
+id: eval-run-lifecycle
+kind: machine
+owner: mechane
+governs:
+  - "packages/node/eval/src/**"
+  - "packages/node/cli/src/failures/eval-failure-messages.ts"
 ---
 
 # Eval run lifecycle
+
+Freeze inputs before paid work, checkpoint results atomically, and resume only the same experiment.
 
 ### Rules
 
@@ -60,10 +65,10 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## An evaluation that spends money or needs credentials starts only on explicit request.
+## An evaluation that spends money or needs credentials starts only on explicit request. {#explicit-request}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## A canceled evaluation retains recorded results with its cancellation state.
+## A canceled evaluation retains recorded results with its cancellation state. {#cancellation-results}
 
 Derived from this contract’s Rules and Local adaptations.

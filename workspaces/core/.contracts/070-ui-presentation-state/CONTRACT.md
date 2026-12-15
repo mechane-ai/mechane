@@ -1,10 +1,16 @@
 ---
-name: 070-ui-presentation-state
-description: "Hold only ephemeral interaction state and unsaved drafts in presentation; receive application-owned state as inputs."
-governs: ["packages/browser/console-views/src/**","packages/browser/console/src/screens/**","packages/browser/console/src/workspace.tsx"]
+id: ui-presentation-state
+kind: machine
+owner: mechane
+governs:
+  - "packages/browser/console-views/src/**"
+  - "packages/browser/console/src/screens/**"
+  - "packages/browser/console/src/workspace.tsx"
 ---
 
 # UI presentation state
+
+Hold only ephemeral interaction state and unsaved drafts in presentation; receive application-owned state as inputs.
 
 ### Rules
 
@@ -62,10 +68,10 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## A presentation component holds only ephemeral interaction state.
+## A presentation component holds only ephemeral interaction state. {#ephemeral-state}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## An application owns retained shared data and committed route state.
+## An application owns retained shared data and committed route state. {#retained-state}
 
 Derived from this contract’s Rules and Local adaptations.

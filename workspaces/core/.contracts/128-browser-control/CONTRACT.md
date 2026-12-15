@@ -1,10 +1,24 @@
 ---
-name: 128-browser-control
-description: "Let the conversation's model operate an isolated browser through current observations and bounded, replay-aware actions."
-governs: ["packages/node/browser/**", "packages/node/guest/src/browser/**", "packages/node/guest/src/serve-guest.ts", "packages/shared/sandbox-wire/src/**", "packages/worker/runtime/src/tools/**", "packages/worker/sandbox/src/browser/**", "packages/worker/sandbox/src/machines/ready-interactive-machine.ts", "packages/worker/sandbox/src/sandbox-object.ts", "packages/worker/sandbox/src/service/**", "packages/worker/sandbox-store/src/browser/**", "packages/worker/sandbox-store/src/interactive-*.ts"]
+id: browser-control
+kind: boundary
+owner: mechane
+governs:
+  - "packages/node/browser/**"
+  - "packages/node/guest/src/browser/**"
+  - "packages/node/guest/src/serve-guest.ts"
+  - "packages/shared/sandbox-wire/src/**"
+  - "packages/worker/runtime/src/tools/**"
+  - "packages/worker/sandbox/src/browser/**"
+  - "packages/worker/sandbox/src/machines/ready-interactive-machine.ts"
+  - "packages/worker/sandbox/src/sandbox-object.ts"
+  - "packages/worker/sandbox/src/service/**"
+  - "packages/worker/sandbox-store/src/browser/**"
+  - "packages/worker/sandbox-store/src/interactive-*.ts"
 ---
 
 # Browser control
+
+Let the conversation's model operate an isolated browser through current observations and bounded, replay-aware actions.
 
 ### Rules
 
@@ -82,22 +96,22 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## Chromium runs in the calling mech's sandbox alongside its checkout and development servers.
+## Chromium runs in the calling mech's sandbox alongside its checkout and development servers. {#sandbox-locality}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## A browser action identity is recorded before dispatch and rejects changed inputs.
+## A browser action identity is recorded before dispatch and rejects changed inputs. {#action-identity}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## Receipt recovery does not replay an interrupted browser action.
+## Receipt recovery does not replay an interrupted browser action. {#receipt-recovery}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## A browser receipt comes from the machine assigned to the original action.
+## A browser receipt comes from the machine assigned to the original action. {#receipt-origin}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## Only opening a browser may allocate new compute.
+## Only opening a browser may allocate new compute. {#compute-allocation}
 
 Derived from this contract’s Rules and Local adaptations.

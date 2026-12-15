@@ -1,10 +1,14 @@
 ---
-name: 045-data-store-ownership
-description: "Give each owner of persisted data one store module that alone names, parses, reads, and writes it, behind functions named for records and changes."
-governs: ["**/*.ts"]
+id: data-store-ownership
+kind: boundary
+owner: mechane
+governs:
+  - "**/*.ts"
 ---
 
 # Data store ownership
+
+Give each owner of persisted data one store module that alone names, parses, reads, and writes it, behind functions named for records and changes.
 
 ### Rules
 
@@ -72,6 +76,6 @@ commits verified immutable bytes before staging cleanup, so cleanup failure cann
 
 <!-- End of the generated block. -->
 
-## Each durable fact has one read and write owner.
+## Each durable fact has one read and write owner. {#durable-owner}
 
 Derived from this contract’s Rules and Local adaptations.

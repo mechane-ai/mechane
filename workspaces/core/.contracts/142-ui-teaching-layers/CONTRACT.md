@@ -1,11 +1,15 @@
 ---
-name: 142-ui-teaching-layers
-description: "Teach from one lesson store, one clock and the plot kernel; authors describe states, never animations."
-governs: ["packages/browser/console-views/src/**","packages/browser/console/src/**"]
+id: ui-teaching-layers
 kind: machine
+owner: mechane
+governs:
+  - "packages/browser/console-views/src/**"
+  - "packages/browser/console/src/**"
 ---
 
 # UI teaching layers
+
+Teach from one lesson store, one clock and the plot kernel; authors describe states, never animations.
 
 ### Rules
 
@@ -77,6 +81,6 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## A learning lesson has one state store.
+## A learning lesson has one state store. {#lesson-store}
 
 Derived from this contract’s Rules and Local adaptations.

@@ -10,7 +10,7 @@ Optimize for canonical convergence ("one right way") and explicit, non-magical f
 same behavior should arrive at the same module layout, inputs, and error shape. Borrow the hermeticity discipline of
 the Bazel build system—declare every input, clock, and dependency explicitly with zero ambient globals—so parallel
 agents can edit independent modules without hidden coupling. Make behavior understandable with a small amount of local
-context. When running Tenet CLI commands alongside these steps, use Tenet 0.50.0 or later.
+context. When running Tenet CLI commands alongside these steps, use Tenet 1.1.0.
 
 ## During development
 
@@ -44,14 +44,14 @@ Read the changed code as a caller. Can its inputs, effects, result, and failure 
 several forwarding helpers? Delete dead code, unused flags or environment variables, stale comments, redundant wrappers,
 speculative options, compatibility shims, and superseded notes in the same commit; Git history is the archive, so never
 leave `archive/` folders or "History" disclaimers in `HEAD`. Hold one shared lint, format, and typecheck bar across
-workspaces—declaring any exception explicitly in `tenet.toml`—plus one async and lifecycle paradigm per runtime and one
+workspaces. Record approved exceptions in the governing contract. Keep one async and lifecycle paradigm per runtime and one
 canonical pattern per layer.
 Keep one execution path and consistent names, layout, error handling, and package commands across the affected area.
 Inspect nearby implementations before introducing a new pattern; reuse the convention or update its affected callers.
 
 Review large files for mixed responsibilities. Split a file along its responsibilities, never through the middle of
-one lifecycle, and follow the file and function length limits and the file roles that the project's contracts declare,
-such as the packs' `typescript-function-shape` and `typescript-module-structure`. Keep trivial glue inline. Choose visibility deliberately; a new helper need not become public.
+one lifecycle, and follow the file and function length limits and the file roles that the project's contracts declare.
+Keep trivial glue inline. Choose visibility deliberately. A new helper can stay private.
 
 Update contracts when this task authorizes changing conventions. Put concrete ownership and dependency rules at the
 narrowest useful scope, inherit shared rules, and update affected callers, READMEs, exports, and indexes together.

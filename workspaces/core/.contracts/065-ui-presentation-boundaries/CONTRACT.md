@@ -1,10 +1,15 @@
 ---
-name: 065-ui-presentation-boundaries
-description: "Render supplied data and report intent; leave requests, routing, identity, and domain decisions to applications."
-governs: ["packages/browser/console/**","packages/browser/console-views/**"]
+id: ui-presentation-boundaries
+kind: boundary
+owner: mechane
+governs:
+  - "packages/browser/console/**"
+  - "packages/browser/console-views/**"
 ---
 
 # UI presentation boundaries
+
+Render supplied data and report intent; leave requests, routing, identity, and domain decisions to applications.
 
 ### Rules
 
@@ -115,10 +120,10 @@ from synthetic inputs. Lazy loading renderer code and packaged assets is compone
 
 <!-- End of the generated block. -->
 
-## Presentation components render explicit inputs and report intent through callbacks.
+## Presentation components render explicit inputs and report intent through callbacks. {#presentation-inputs}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## Applications own queries, authorization, and prepared record data.
+## Applications own queries, authorization, and prepared record data. {#application-data}
 
 Derived from this contract’s Rules and Local adaptations.

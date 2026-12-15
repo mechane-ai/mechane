@@ -1,10 +1,14 @@
 ---
-name: 011-code-guard-clauses
-description: "Leave a block early with a guard instead of nesting its remaining work, and never write an `else` after a branch that leaves."
-governs: ["**/*.ts"]
+id: code-guard-clauses
+kind: function
+owner: mechane
+governs:
+  - "**/*.ts"
 ---
 
 # Code guard clauses
+
+Leave a block early with a guard instead of nesting its remaining work, and never write an `else` after a branch that leaves.
 
 ### Rules
 
@@ -48,6 +52,6 @@ Values: `trailingIfStatements` 2.
 
 <!-- End of the generated block. -->
 
-## An inapplicable path exits once the determining condition is known.
+## An inapplicable path exits once the determining condition is known. {#early-exit}
 
 Derived from this contract’s Rules and Local adaptations.

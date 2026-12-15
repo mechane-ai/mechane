@@ -1,10 +1,14 @@
 ---
-name: 072-ui-deterministic-display-values
-description: "Render identical display values from identical inputs everywhere, with explicit locale, time zone, zero, and missing values."
-governs: ["packages/browser/**/src/**"]
+id: ui-deterministic-display-values
+kind: function
+owner: mechane
+governs:
+  - "packages/browser/**/src/**"
 ---
 
 # UI deterministic display values
+
+Render identical display values from identical inputs everywhere, with explicit locale, time zone, zero, and missing values.
 
 ### Rules
 
@@ -65,6 +69,6 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## Rendered records use stable record identifiers.
+## Rendered records use stable record identifiers. {#record-identity}
 
 Derived from this contract’s Rules and Local adaptations.

@@ -1,10 +1,14 @@
 ---
-name: 048-data-and-apis
-description: "Keep authoritative facts and explicit outcomes behind small, usable APIs."
-governs: ["**/*.ts"]
+id: data-and-apis
+kind: package
+owner: mechane
+governs:
+  - "**/*.ts"
 ---
 
 # Data and apis
+
+Keep authoritative facts and explicit outcomes behind small, usable APIs.
 
 ### Rules
 
@@ -66,6 +70,6 @@ it is not a member-domain record.
 
 <!-- End of the generated block. -->
 
-## Stores persist authoritative facts and derive dependent values.
+## Stores persist authoritative facts and derive dependent values. {#authoritative-facts}
 
 Derived from this contract’s Rules and Local adaptations.

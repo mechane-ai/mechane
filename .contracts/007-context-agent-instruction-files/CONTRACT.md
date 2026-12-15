@@ -1,10 +1,15 @@
 ---
-name: 007-context-agent-instruction-files
-description: "Keep agent instruction files visible, accurate, and consistent, and change them with the code they describe."
-governs: ["AGENTS.md", "CLAUDE.md"]
+id: context-agent-instruction-files
+kind: package
+owner: mechane-factory
+governs:
+  - "AGENTS.md"
+  - "CLAUDE.md"
 ---
 
 # Context agent instruction files
+
+Keep agent instruction files visible, accurate, and consistent, and change them with the code they describe.
 
 ### Rules
 
@@ -46,14 +51,14 @@ Values: `documentWords` `AGENTS.md` 500.
 
 <!-- End of the generated block. -->
 
-## Commands and paths in agent instructions work from the working directory they name.
+## Commands and paths in agent instructions work from the working directory they name. {#working-directory}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## A nested instruction identifies the ancestor instruction it replaces.
+## A nested instruction identifies the ancestor instruction it replaces. {#inherited-instructions}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## Standing agent instructions and the procedures they require are version-controlled.
+## Standing agent instructions and the procedures they require are version-controlled. {#versioned-procedures}
 
 Derived from this contract’s Rules and Local adaptations.

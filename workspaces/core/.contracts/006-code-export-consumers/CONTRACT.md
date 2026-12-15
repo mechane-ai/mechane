@@ -1,10 +1,17 @@
 ---
-name: 006-code-export-consumers
-description: "Give every export, source file, and dependency a production consumer, and let the repository's dead-code check prove it."
-governs: ["**/*.ts", "**/*.tsx", "**/package.json", "knip.jsonc"]
+id: code-export-consumers
+kind: package
+owner: mechane
+governs:
+  - "**/*.ts"
+  - "**/*.tsx"
+  - "**/package.json"
+  - "knip.jsonc"
 ---
 
 # Code export consumers
+
+Give every export, source file, and dependency a production consumer, and let the repository's dead-code check prove it.
 
 ### Rules
 
@@ -57,6 +64,6 @@ The generated configurations carry `knip`, `knipNotes`.
 
 <!-- End of the generated block. -->
 
-## Each source export has a consumer or belongs to a declared supported public surface.
+## Each source export has a consumer or belongs to a declared supported public surface. {#export-consumers}
 
 Derived from this contract’s Rules and Local adaptations.

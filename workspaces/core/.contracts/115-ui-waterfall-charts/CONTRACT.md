@@ -1,10 +1,15 @@
 ---
-name: 115-ui-waterfall-charts
-description: "Render interval, point, and unavailable timing evidence without inventing endpoints or hiding its values."
-governs: ["packages/browser/console-views/src/{evidence,trace}.tsx","packages/browser/console/src/screens/{evidence,run-evidence,trace}.tsx"]
+id: ui-waterfall-charts
+kind: function
+owner: mechane
+governs:
+  - "packages/browser/console-views/src/{evidence,trace}.tsx"
+  - "packages/browser/console/src/screens/{evidence,run-evidence,trace}.tsx"
 ---
 
 # UI waterfall charts
+
+Render interval, point, and unavailable timing evidence without inventing endpoints or hiding its values.
 
 ### Rules
 
@@ -44,6 +49,6 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## Waterfall intervals render only when both endpoints are known.
+## Waterfall intervals render only when both endpoints are known. {#interval-endpoints}
 
 Derived from this contract’s Rules and Local adaptations.

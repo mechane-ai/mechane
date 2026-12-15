@@ -1,10 +1,16 @@
 ---
-name: 125-channel-delivery
-description: "Route authenticated events to their session and address external publications through explicit tools."
-governs: ["packages/worker/runtime/**", "packages/worker/server/**", "packages/worker/managed-store/src/store/managed/exo-wake*.ts"]
+id: channel-delivery
+kind: boundary
+owner: mechane
+governs:
+  - "packages/worker/runtime/**"
+  - "packages/worker/server/**"
+  - "packages/worker/managed-store/src/store/managed/exo-wake*.ts"
 ---
 
 # Channel delivery
+
+Route authenticated events to their session and address external publications through explicit tools.
 
 ### Rules
 
@@ -44,14 +50,14 @@ browser source through a new helper. Review the send callsites for implicit dest
 
 <!-- End of the generated block. -->
 
-## The platform integration owns event verification, formatting, attachment handling, and delivery receipts.
+## The platform integration owns event verification, formatting, attachment handling, and delivery receipts. {#integration-owner}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## Only the issuing owner can rotate the approved wake grant, and renewal preserves its session, occurrence, run and admission identity.
+## Only the issuing owner can rotate the approved wake grant, and renewal preserves its session, occurrence, run and admission identity. {#wake-renewal}
 
 Derived from the exo Work renewal scenarios in `packages/node/smoke/src/auth/verify-exo-wake.ts`.
 
-## Admission and replay check current authority and reject an unrelated grant, a changed command or a revoked credential.
+## Admission and replay check current authority and reject an unrelated grant, a changed command or a revoked credential. {#admission-and-replay}
 
 Derived from the exo Work wake store and the session admission boundary.

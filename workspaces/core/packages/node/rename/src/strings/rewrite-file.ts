@@ -40,7 +40,11 @@ function rewriteRange({ path, text }: RewriteRangeInput): RewriteRange {
     return { start: 0, end: text.length };
   }
 
-  const { adaptationsStart, clauseStart } = contractLayout({ text });
+  const layout = contractLayout({ text });
 
-  return { start: Option.getOrElse(adaptationsStart, () => 0), end: Option.getOrElse(clauseStart, () => text.length) };
+  if (Option.isNone(layout) || Option.isNone(layout.value.adaptationsStart)) {
+    return { start: 0, end: 0 };
+  }
+
+  return { start: layout.value.adaptationsStart.value, end: layout.value.clauseStart };
 }

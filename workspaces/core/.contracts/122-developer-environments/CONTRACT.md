@@ -1,10 +1,27 @@
 ---
-name: 122-developer-environments
-description: "Keep developer tools reproducible, files durable, and execution recovery independent of application-specific workflows."
-governs: ["packages/shared/sandbox-wire/src/{constants,certificate-environment,environment-state,installed-drain,managed-work,restore,schemas}.ts", "packages/node/guest/image/{Dockerfile,mechane,*.sh}", "packages/node/guest/src/{executions,archives,bootstrap,managed-work,workspace}/**", "packages/node/guest/src/{certificate-environment,load-guest-settings,schemas}.ts", "packages/node/stack/**", "packages/worker/server/src/sandboxes/{installed-drain,owners}.ts", "packages/worker/control-store/src/store/managed/installed-drain.ts", "packages/node/testing/src/fixtures/command-gate.ts", "packages/worker/sandbox/src/{checkpoints,executions,maintenance,providers,egress,workspace}/**", "packages/worker/sandbox/src/{constants,sandbox-object}.ts", "packages/worker/sandbox/src/service/managed*.ts", "packages/worker/sandbox-store/src/{maintenance,workspaces}/**", "infrastructure/modules/cloudflare/**", "docs/agent-environments.md"]
+id: developer-environments
+kind: boundary
+owner: mechane
+governs:
+  - "packages/shared/sandbox-wire/src/{constants,certificate-environment,environment-state,installed-drain,managed-work,restore,schemas}.ts"
+  - "packages/node/guest/image/{Dockerfile,mechane,*.sh}"
+  - "packages/node/guest/src/{executions,archives,bootstrap,managed-work,workspace}/**"
+  - "packages/node/guest/src/{certificate-environment,load-guest-settings,schemas}.ts"
+  - "packages/node/stack/**"
+  - "packages/worker/server/src/sandboxes/{installed-drain,owners}.ts"
+  - "packages/worker/control-store/src/store/managed/installed-drain.ts"
+  - "packages/node/testing/src/fixtures/command-gate.ts"
+  - "packages/worker/sandbox/src/{checkpoints,executions,maintenance,providers,egress,workspace}/**"
+  - "packages/worker/sandbox/src/{constants,sandbox-object}.ts"
+  - "packages/worker/sandbox/src/service/managed*.ts"
+  - "packages/worker/sandbox-store/src/{maintenance,workspaces}/**"
+  - "infrastructure/modules/cloudflare/**"
+  - "docs/agent-environments.md"
 ---
 
 # Developer environments
+
+Keep developer tools reproducible, files durable, and execution recovery independent of application-specific workflows.
 
 ### Rules
 
@@ -303,6 +320,6 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## The developer image pins downloaded tools and verifies their architecture-specific checksums.
+## The developer image pins downloaded tools and verifies their architecture-specific checksums. {#image-checksums}
 
 Derived from this contract’s Rules and Local adaptations.

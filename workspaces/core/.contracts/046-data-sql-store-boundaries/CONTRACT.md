@@ -1,10 +1,14 @@
 ---
-name: 046-data-sql-store-boundaries
-description: "Write SQL text and database client calls only in the database owner's store module, each statement once and whole, and never expose the client."
-governs: ["**/*.ts"]
+id: data-sql-store-boundaries
+kind: boundary
+owner: mechane
+governs:
+  - "**/*.ts"
 ---
 
 # Data SQL store boundaries
+
+Write SQL text and database client calls only in the database owner's store module, each statement once and whole, and never expose the client.
 
 ### Rules
 
@@ -88,6 +92,6 @@ well as Sandbox SQLite statements.
 
 <!-- End of the generated block. -->
 
-## SQL stays in the store that owns the persisted data.
+## SQL stays in the store that owns the persisted data. {#store-sql}
 
 Derived from this contract’s Rules and Local adaptations.

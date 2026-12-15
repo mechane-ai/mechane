@@ -1,10 +1,19 @@
 ---
-name: 101-package-layers
-description: "Keep each package to its layer and lane, declare it once in dependencies.json, and import another only through its entry point."
-governs: ["**/*.ts", "**/*.tsx", "**/package.json", "dependencies.json", ".dependency-cruiser.cjs", "tsconfig.*.json"]
+id: package-layers
+kind: boundary
+owner: mechane
+governs:
+  - "**/*.ts"
+  - "**/*.tsx"
+  - "**/package.json"
+  - "dependencies.json"
+  - ".dependency-cruiser.cjs"
+  - "tsconfig.*.json"
 ---
 
 # Package layers
+
+Keep each package to its layer and lane, declare it once in dependencies.json, and import another only through its entry point.
 
 ### Rules
 
@@ -66,6 +75,6 @@ The generated configurations carry `definitionExports`.
 
 <!-- End of the generated block. -->
 
-## The dependency graph keeps runtime packages independent of infrastructure implementation.
+## The dependency graph keeps runtime packages independent of infrastructure implementation. {#runtime-independence}
 
 Derived from this contract’s Rules and Local adaptations.

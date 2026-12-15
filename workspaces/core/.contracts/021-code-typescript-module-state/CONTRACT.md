@@ -1,10 +1,14 @@
 ---
-name: 021-code-typescript-module-state
-description: "Keep no TypeScript module state that changes after loading, hold each cache in its owner, end module-level literals with `as const`, and type module-level sets and maps read-only."
-governs: ["**/*.ts"]
+id: code-typescript-module-state
+kind: machine
+owner: mechane
+governs:
+  - "**/*.ts"
 ---
 
 # Code typescript module state
+
+Keep no TypeScript module state that changes after loading, hold each cache in its owner, end module-level literals with `as const`, and type module-level sets and maps read-only.
 
 ### Rules
 
@@ -66,6 +70,6 @@ The shipped assets stay unloaded until that syntax migration has its own registr
 
 <!-- End of the generated block. -->
 
-## Runtime state belongs to its explicit owner and lifetime.
+## Runtime state belongs to its explicit owner and lifetime. {#state-lifetime}
 
 Derived from this contract’s Rules and Local adaptations.

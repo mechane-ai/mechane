@@ -1,10 +1,16 @@
 ---
-name: 030-code-domain-vocabulary
-description: "Name each domain concept with its one glossary word in code, output, documentation, and interface text, and never with a word it replaced."
-governs: ["**/*.ts", "**/*.md", "**/*.json"]
+id: code-domain-vocabulary
+kind: package
+owner: mechane
+governs:
+  - "**/*.ts"
+  - "**/*.md"
+  - "**/*.json"
 ---
 
 # Code domain vocabulary
+
+Name each domain concept with its one glossary word in code, output, documentation, and interface text, and never with a word it replaced.
 
 ### Rules
 
@@ -72,6 +78,6 @@ Values: `historyWords` `old`, `new`, `legacy`, `deprecated`, `v2`, `temp`.
 
 <!-- End of the generated block. -->
 
-## One domain concept has one name across code and product language.
+## One domain concept has one name across code and product language. {#concept-names}
 
 Derived from this contract’s Rules and Local adaptations.

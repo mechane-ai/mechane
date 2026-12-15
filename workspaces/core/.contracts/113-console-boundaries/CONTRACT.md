@@ -1,10 +1,19 @@
 ---
-name: 113-console-boundaries
-description: "Keep the console an ordinary API client with admitted data, independently addressed agent sessions, and one release."
-governs: ["packages/browser/**", "packages/worker/server/**", "packages/worker/runtime/src/views/projections.ts", "packages/node/distribution/**", "packages/node/stack/**", "infrastructure/**"]
+id: console-boundaries
+kind: boundary
+owner: mechane
+governs:
+  - "packages/browser/**"
+  - "packages/worker/server/**"
+  - "packages/worker/runtime/src/views/projections.ts"
+  - "packages/node/distribution/**"
+  - "packages/node/stack/**"
+  - "infrastructure/**"
 ---
 
 # Console boundaries
+
+Keep the console an ordinary API client with admitted data, independently addressed agent sessions, and one release.
 
 ### Rules
 
@@ -274,6 +283,6 @@ and prevent late callbacks from restoring its content.
 
 <!-- End of the generated block. -->
 
-## The Console ships at the application Worker's Console route in the same release.
+## The Console ships at the application Worker's Console route in the same release. {#console-route}
 
 Derived from this contract’s Rules and Local adaptations.

@@ -1,10 +1,14 @@
 ---
-name: 059-eval-production-path
-description: "Evaluate the shipped system through its public interface at pinned revisions without external effects."
-governs: ["packages/node/eval/src/**"]
+id: eval-production-path
+kind: boundary
+owner: mechane
+governs:
+  - "packages/node/eval/src/**"
 ---
 
 # Eval production path
+
+Evaluate the shipped system through its public interface at pinned revisions without external effects.
 
 ### Rules
 
@@ -62,22 +66,22 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## An evaluation uses the same public interface and build as production.
+## An evaluation uses the same public interface and build as production. {#production-interface}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## An evaluation repeat has a fresh trial identity and fresh assessed-system state.
+## An evaluation repeat has a fresh trial identity and fresh assessed-system state. {#fresh-trials}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## A multi-round evaluation uses the same trial identity and only its own prior rounds.
+## A multi-round evaluation uses the same trial identity and only its own prior rounds. {#round-continuity}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## External effects are disabled except when exercised against a local fixture.
+## External effects are disabled except when exercised against a local fixture. {#external-effects}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## A completed evaluation reports the exact revisions and inputs submitted.
+## A completed evaluation reports the exact revisions and inputs submitted. {#submitted-inputs}
 
 Derived from this contract’s Rules and Local adaptations.

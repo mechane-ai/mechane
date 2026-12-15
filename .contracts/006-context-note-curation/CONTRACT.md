@@ -1,10 +1,14 @@
 ---
-name: 006-context-note-curation
-description: "Keep context notes useful beyond a task, with dated, sourced evidence and execution tracking in the task tracker."
-governs: [".context/**"]
+id: context-note-curation
+kind: package
+owner: mechane-factory
+governs:
+  - ".context/**"
 ---
 
 # Context note curation
+
+Keep context notes useful beyond a task, with dated, sourced evidence and execution tracking in the task tracker.
 
 ### Rules
 
@@ -58,10 +62,10 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## A context note lives with the nearest owner whose decisions it informs.
+## A context note lives with the nearest owner whose decisions it informs. {#note-ownership}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## GitHub issues and pull requests record active task progress.
+## GitHub issues and pull requests record active task progress. {#task-progress}
 
 Derived from this contract’s Rules and Local adaptations.

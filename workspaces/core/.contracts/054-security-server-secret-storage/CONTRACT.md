@@ -1,10 +1,19 @@
 ---
-name: 054-security-server-secret-storage
-description: "Encrypt held secrets bound to their record, keep keys outside the database, and never log secret values."
-governs: ["packages/worker/runtime/**", "packages/worker/server/**", "packages/worker/control-store/**", "packages/node/stack/**", "packages/worker/sandbox*/**", "infrastructure/**"]
+id: security-server-secret-storage
+kind: boundary
+owner: mechane
+governs:
+  - "packages/worker/runtime/**"
+  - "packages/worker/server/**"
+  - "packages/worker/control-store/**"
+  - "packages/node/stack/**"
+  - "packages/worker/sandbox*/**"
+  - "infrastructure/**"
 ---
 
 # Security server secret storage
+
+Encrypt held secrets bound to their record, keep keys outside the database, and never log secret values.
 
 ### Rules
 
@@ -68,10 +77,10 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## Stored upstream secrets use authenticated encryption.
+## Stored upstream secrets use authenticated encryption. {#authenticated-encryption}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## Persisted secret references remain independent of decrypted values.
+## Persisted secret references remain independent of decrypted values. {#secret-references}
 
 Derived from this contract’s Rules and Local adaptations.

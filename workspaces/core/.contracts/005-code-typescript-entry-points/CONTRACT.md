@@ -1,10 +1,15 @@
 ---
-name: 005-code-typescript-entry-points
-description: "Keep each TypeScript entry point a list of named re-exports from the files that declare them, re-export from no other file, and never add a file named after a sibling folder."
-governs: ["**/*.ts", "**/*.tsx"]
+id: code-typescript-entry-points
+kind: package
+owner: mechane
+governs:
+  - "**/*.ts"
+  - "**/*.tsx"
 ---
 
 # Code typescript entry points
+
+Keep each TypeScript entry point a list of named re-exports from the files that declare them, re-export from no other file, and never add a file named after a sibling folder.
 
 ### Rules
 
@@ -72,6 +77,6 @@ Values: `noticeImports` `../../../../licenses/apache-2.0.js`, `../../../../licen
 
 <!-- End of the generated block. -->
 
-## A TypeScript index exposes its supported names through explicit re-exports.
+## A TypeScript index exposes its supported names through explicit re-exports. {#explicit-reexports}
 
 Derived from this contract’s Rules and Local adaptations.

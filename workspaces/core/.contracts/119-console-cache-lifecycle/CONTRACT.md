@@ -1,11 +1,16 @@
 ---
-name: 119-console-cache-lifecycle
-description: "Admit protected browser copies through the server and keep required persistence within one owned cache lifecycle."
-governs: ["packages/browser/console-cache/**", "packages/browser/console-data/**", "packages/browser/console/src/**"]
+id: console-cache-lifecycle
 kind: machine
+owner: mechane
+governs:
+  - "packages/browser/console-cache/**"
+  - "packages/browser/console-data/**"
+  - "packages/browser/console/src/**"
 ---
 
 # Console cache lifecycle
+
+Admit protected browser copies through the server and keep required persistence within one owned cache lifecycle.
 
 ### Rules
 
@@ -154,10 +159,10 @@ production. An unavailable browser capability is an error; it does not activate 
 
 <!-- End of the generated block. -->
 
-## A conversation-specific cache key contains the installation, principal, session, and thread.
+## A conversation-specific cache key contains the installation, principal, session, and thread. {#cache-identity}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## Revoked access clears protected retained conversation data.
+## Revoked access clears protected retained conversation data. {#access-revocation}
 
 Derived from this contract’s Rules and Local adaptations.

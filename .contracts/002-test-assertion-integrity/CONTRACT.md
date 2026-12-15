@@ -1,10 +1,18 @@
 ---
-name: 002-test-assertion-integrity
-description: "Change code to satisfy its tests; never weaken a test to match new behavior or special-case test inputs in production code."
-governs: ["workspaces/core/**/*.ts", "workspaces/core/**/*.tsx", "workspaces/core/packages/browser/**", "workspaces/core/**/package.json", "workspaces/core/pnpm-lock.yaml"]
+id: test-assertion-integrity
+kind: package
+owner: mechane-factory
+governs:
+  - "workspaces/core/**/*.ts"
+  - "workspaces/core/**/*.tsx"
+  - "workspaces/core/packages/browser/**"
+  - "workspaces/core/**/package.json"
+  - "workspaces/core/pnpm-lock.yaml"
 ---
 
 # Test assertion integrity
+
+Change code to satisfy its tests; never weaken a test to match new behavior or special-case test inputs in production code.
 
 ### Rules
 
@@ -61,18 +69,18 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## An assertion retains the guarantee that justified the check.
+## An assertion retains the guarantee that justified the check. {#assertion-guarantee}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## A changed expected result is backed by a recorded change to the checked requirement.
+## A changed expected result is backed by a recorded change to the checked requirement. {#expected-results}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## A test case's own logic cannot bypass its assertions.
+## A test case's own logic cannot bypass its assertions. {#assertion-bypass}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## Production behavior is independent of the test runner's presence.
+## Production behavior is independent of the test runner's presence. {#runner-independence}
 
 Derived from this contract’s Rules and Local adaptations.

@@ -1,10 +1,15 @@
 ---
-name: 071-ui-async-read-states
-description: "Present pending, empty, failed, and refreshing reads truthfully, without false empties, flashing loaders, or displaced content."
-governs: ["packages/browser/console/src/**","packages/browser/console-views/src/**"]
+id: ui-async-read-states
+kind: machine
+owner: mechane
+governs:
+  - "packages/browser/console/src/**"
+  - "packages/browser/console-views/src/**"
 ---
 
 # UI async read states
+
+Present pending, empty, failed, and refreshing reads truthfully, without false empties, flashing loaders, or displaced content.
 
 ### Rules
 
@@ -141,14 +146,14 @@ usable, then confirm cached populated and empty views still enter without a plac
 
 <!-- End of the generated block. -->
 
-## A resource read has exactly one pending, failed, or ready state.
+## A resource read has exactly one pending, failed, or ready state. {#read-outcomes}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## A refresh keeps existing ready data mounted for the same authorized viewer and resource.
+## A refresh keeps existing ready data mounted for the same authorized viewer and resource. {#refresh-continuity}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## A failed native live query stays actionable until it recovers.
+## A failed native live query stays actionable until it recovers. {#live-query-recovery}
 
 Derived from this contract’s Rules and Local adaptations.

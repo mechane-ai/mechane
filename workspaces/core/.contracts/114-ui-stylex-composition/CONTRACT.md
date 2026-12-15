@@ -1,10 +1,17 @@
 ---
-name: 114-ui-stylex-composition
-description: "Use the published stylesheet and preserve control composition in the Console and Storybook."
-governs: ["packages/browser/console/vite.config.ts","packages/browser/console/.storybook/**","packages/browser/console/src/**","packages/browser/console-views/src/**"]
+id: ui-stylex-composition
+kind: package
+owner: mechane
+governs:
+  - "packages/browser/console/vite.config.ts"
+  - "packages/browser/console/.storybook/**"
+  - "packages/browser/console/src/**"
+  - "packages/browser/console-views/src/**"
 ---
 
 # UI stylex composition
+
+Use the published stylesheet and preserve control composition in the Console and Storybook.
 
 ### Rules
 
@@ -32,6 +39,6 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## The Console and Storybook each load one published elements stylesheet and share one runtime within each document.
+## The Console and Storybook each load one published elements stylesheet and share one runtime within each document. {#stylesheet-runtime}
 
 Derived from this contract’s Rules and Local adaptations.

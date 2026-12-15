@@ -1,10 +1,15 @@
 ---
-name: 141-ui-domain-kits
-description: "Compose a domain kit from the mechane elements families; a kit adds arrangement and words, never a mark."
-governs: ["packages/browser/console-views/src/**","packages/browser/console/src/**"]
+id: ui-domain-kits
+kind: package
+owner: mechane
+governs:
+  - "packages/browser/console-views/src/**"
+  - "packages/browser/console/src/**"
 ---
 
 # UI domain kits
+
+Compose a domain kit from the mechane elements families; a kit adds arrangement and words, never a mark.
 
 ### Rules
 
@@ -52,6 +57,6 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## A domain kit composes mechane elements families.
+## A domain kit composes mechane elements families. {#family-composition}
 
 Derived from this contract’s Rules and Local adaptations.

@@ -1,10 +1,15 @@
 ---
-name: 010-code-function-size
-description: "Keep decisions, state changes, effects, and recovery understandable together."
-governs: ["**/*.ts", ".oxlintrc.json"]
+id: code-function-size
+kind: function
+owner: mechane
+governs:
+  - "**/*.ts"
+  - ".oxlintrc.json"
 ---
 
 # Code function size
+
+Keep decisions, state changes, effects, and recovery understandable together.
 
 ### Rules
 
@@ -30,6 +35,6 @@ Existing special-purpose files remain valid; changing a caller count does not re
 
 <!-- End of the generated block. -->
 
-## An operation presents its decisions, effects, and failure paths in readable sequence.
+## An operation presents its decisions, effects, and failure paths in readable sequence. {#operation-sequence}
 
 Derived from this contract’s Rules and Local adaptations.

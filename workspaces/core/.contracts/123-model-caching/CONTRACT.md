@@ -1,10 +1,17 @@
 ---
-name: 123-model-caching
-description: "Use native provider caching and conservative reservations for every model request."
-governs: ["packages/worker/runtime/src/{models,managed,actor,views}/**", "packages/worker/authority-store/src/store/provider-attempts.ts", "packages/worker/managed-store/src/store/managed/**", "packages/node/smoke/src/**"]
+id: model-caching
+kind: boundary
+owner: mechane
+governs:
+  - "packages/worker/runtime/src/{models,managed,actor,views}/**"
+  - "packages/worker/authority-store/src/store/provider-attempts.ts"
+  - "packages/worker/managed-store/src/store/managed/**"
+  - "packages/node/smoke/src/**"
 ---
 
 # Model caching
+
+Use native provider caching and conservative reservations for every model request.
 
 ### Rules
 
@@ -79,6 +86,6 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## The supported Pi provider owns the configured model protocol and cache behavior.
+## The supported Pi provider owns the configured model protocol and cache behavior. {#provider-cache}
 
 Derived from this contract’s Rules and Local adaptations.

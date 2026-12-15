@@ -1,10 +1,14 @@
 ---
-name: 009-code-folder-size
-description: "Group source by ownership and behavior without file-count or depth quotas."
-governs: ["**/*.ts"]
+id: code-folder-size
+kind: package
+owner: mechane
+governs:
+  - "**/*.ts"
 ---
 
 # Code folder size
+
+Group source by ownership and behavior without file-count or depth quotas.
 
 ### Rules
 
@@ -28,6 +32,6 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## Source folders group modules by their behavior or resource.
+## Source folders group modules by their behavior or resource. {#folder-cohesion}
 
 Derived from this contract’s Rules and Local adaptations.

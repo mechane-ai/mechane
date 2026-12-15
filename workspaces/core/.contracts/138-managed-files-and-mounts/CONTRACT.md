@@ -1,11 +1,17 @@
 ---
-name: 138-managed-files-and-mounts
-description: "Store Managed Agents files in R2-backed workspace storage, serve downloads safely, and confine mounted inputs and exported outputs to the canonical session workspace."
-governs: ["packages/worker/server/src/managed/{files,upload,session-resources}.ts", "packages/worker/managed-store/src/store/managed/{files,file-schema,vault-resources}.ts", "packages/shared/managed-protocol/src/worker-access.ts", "packages/node/guest/src/managed-work/{file-mount,mount-stage,file-export,session-tools}.ts"]
+id: managed-files-and-mounts
 kind: boundary
+owner: mechane
+governs:
+  - "packages/worker/server/src/managed/{files,upload,session-resources}.ts"
+  - "packages/worker/managed-store/src/store/managed/{files,file-schema,vault-resources}.ts"
+  - "packages/shared/managed-protocol/src/worker-access.ts"
+  - "packages/node/guest/src/managed-work/{file-mount,mount-stage,file-export,session-tools}.ts"
 ---
 
 # Managed files and mounts
+
+Store Managed Agents files in R2-backed workspace storage, serve downloads safely, and confine mounted inputs and exported outputs to the canonical session workspace.
 
 ### Rules
 
@@ -31,22 +37,22 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## Managed file objects use workspace-scoped keys.
+## Managed file objects use workspace-scoped keys. {#workspace-keys}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## A failed metadata insert cleans up the uploaded object.
+## A failed metadata insert cleans up the uploaded object. {#upload-cleanup}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## Download responses serve uploaded file contents as attachments with sniffing disabled.
+## Download responses serve uploaded file contents as attachments with sniffing disabled. {#attachment-download}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## A worker credential can read only mounted files of its active leased session.
+## A worker credential can read only mounted files of its active leased session. {#lease-scoped-reads}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## Mount staging confines writes to the canonical workspace.
+## Mount staging confines writes to the canonical workspace. {#mount-containment}
 
 Derived from this contract’s Rules and Local adaptations.

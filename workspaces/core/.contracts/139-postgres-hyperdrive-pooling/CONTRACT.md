@@ -1,11 +1,17 @@
 ---
-name: 139-postgres-hyperdrive-pooling
-description: "Connect Cloudflare Worker isolates to transactional PostgreSQL through uncached TLS-required Hyperdrive pools with bounded per-isolate connection ceilings."
-governs: ["packages/worker/authority-store/src/store/postgres.ts", "packages/worker/server/src/settings/worker.ts", "packages/node/wrangler/src/**", "infrastructure/**"]
+id: postgres-hyperdrive-pooling
 kind: boundary
+owner: mechane
+governs:
+  - "packages/worker/authority-store/src/store/postgres.ts"
+  - "packages/worker/server/src/settings/worker.ts"
+  - "packages/node/wrangler/src/**"
+  - "infrastructure/**"
 ---
 
 # Postgres hyperdrive pooling
+
+Connect Cloudflare Worker isolates to transactional PostgreSQL through uncached TLS-required Hyperdrive pools with bounded per-isolate connection ceilings.
 
 ### Rules
 
@@ -29,14 +35,14 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## Configured transactional Hyperdrive bindings disable query caching.
+## Configured transactional Hyperdrive bindings disable query caching. {#query-cache}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## Hyperdrive and direct migration tooling use encrypted transport to PostgreSQL.
+## Hyperdrive and direct migration tooling use encrypted transport to PostgreSQL. {#encrypted-transport}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## Worker pool limits and isolate limits share the upstream connection budget.
+## Worker pool limits and isolate limits share the upstream connection budget. {#connection-budget}
 
 Derived from this contract’s Rules and Local adaptations.

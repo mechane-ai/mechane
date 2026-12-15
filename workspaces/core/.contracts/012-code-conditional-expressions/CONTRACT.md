@@ -1,10 +1,14 @@
 ---
-name: 012-code-conditional-expressions
-description: "Choose values with statements, lookups, pattern matching, or named functions, and markup with extracted components, not conditional operators, complementary pairs, or immediately invoked functions, within a declared logical-operator maximum."
-governs: ["**/*.ts"]
+id: code-conditional-expressions
+kind: function
+owner: mechane
+governs:
+  - "**/*.ts"
 ---
 
 # Code conditional expressions
+
+Choose values with statements, lookups, pattern matching, or named functions, and markup with extracted components, not conditional operators, complementary pairs, or immediately invoked functions, within a declared logical-operator maximum.
 
 ### Rules
 
@@ -90,6 +94,6 @@ Values: `logicalOperators` 2.
 
 <!-- End of the generated block. -->
 
-## A multi-branch decision is expressed through explicit branches.
+## A multi-branch decision is expressed through explicit branches. {#explicit-branches}
 
 Derived from this contract’s Rules and Local adaptations.

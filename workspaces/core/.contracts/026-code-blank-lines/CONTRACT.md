@@ -1,10 +1,14 @@
 ---
-name: 026-code-blank-lines
-description: "Separate a block's logical phases, control flow, returns, throws, calls, and multi-line declarations and expressions from neighboring code with one blank line."
-governs: ["**/*.ts"]
+id: code-blank-lines
+kind: package
+owner: mechane
+governs:
+  - "**/*.ts"
 ---
 
 # Code blank lines
+
+Separate a block's logical phases, control flow, returns, throws, calls, and multi-line declarations and expressions from neighboring code with one blank line.
 
 ### Rules
 
@@ -67,6 +71,6 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## Blank lines mark the logical phases of a block within the declared formatting rules.
+## Blank lines mark the logical phases of a block within the declared formatting rules. {#logical-phases}
 
 Derived from this contract’s Rules and Local adaptations.

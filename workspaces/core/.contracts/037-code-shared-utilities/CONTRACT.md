@@ -1,10 +1,15 @@
 ---
-name: 037-code-shared-utilities
-description: "Keep domain-free helpers in the application's one shared utilities module, one per file, and use the declared utility library first."
-governs: ["**/*.ts", "**/*.tsx"]
+id: code-shared-utilities
+kind: package
+owner: mechane
+governs:
+  - "**/*.ts"
+  - "**/*.tsx"
 ---
 
 # Code shared utilities
+
+Keep domain-free helpers in the application's one shared utilities module, one per file, and use the declared utility library first.
 
 ### Rules
 
@@ -49,6 +54,6 @@ entry point declares the public helpers. Keep domain-free helpers there rather t
 
 <!-- End of the generated block. -->
 
-## A shared utility has a domain-independent contract and one owner.
+## A shared utility has a domain-independent contract and one owner. {#utility-owner}
 
 Derived from this contract’s Rules and Local adaptations.

@@ -1,10 +1,15 @@
 ---
-name: 076-ui-data-tables
-description: "Render application-prepared rows as given, and report sorting and paging through controlled values and callbacks."
-governs: ["packages/browser/console/src/**/*.tsx", "packages/browser/console-views/src/**/*.tsx"]
+id: ui-data-tables
+kind: package
+owner: mechane
+governs:
+  - "packages/browser/console/src/**/*.tsx"
+  - "packages/browser/console-views/src/**/*.tsx"
 ---
 
 # UI data tables
+
+Render application-prepared rows as given, and report sorting and paging through controlled values and callbacks.
 
 ### Rules
 
@@ -196,6 +201,6 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## Collection search and filter controls use the shared collection layout.
+## Collection search and filter controls use the shared collection layout. {#collection-layout}
 
 Derived from this contract’s Rules and Local adaptations.

@@ -1,10 +1,14 @@
 ---
-name: 060-eval-score-accounting
-description: "Report every score with its denominator, and never turn failures, unknowns, or missing cost into values."
-governs: ["packages/node/eval/src/**"]
+id: eval-score-accounting
+kind: package
+owner: mechane
+governs:
+  - "packages/node/eval/src/**"
 ---
 
 # Eval score accounting
+
+Report every score with its denominator, and never turn failures, unknowns, or missing cost into values.
 
 ### Rules
 
@@ -68,10 +72,10 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## Saved evaluation results distinguish system failures, grader failures, cancellations, and low grades.
+## Saved evaluation results distinguish system failures, grader failures, cancellations, and low grades. {#distinct-verdicts}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## The report shows the denominator used by each aggregate.
+## The report shows the denominator used by each aggregate. {#aggregate-denominators}
 
 Derived from this contract’s Rules and Local adaptations.

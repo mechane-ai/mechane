@@ -1,10 +1,17 @@
 ---
-name: 055-security-resource-access-control
-description: "Authorize every request on the server from current grants; logins, plain links, and caller-supplied facts grant nothing."
-governs: ["packages/worker/runtime/**", "packages/worker/server/**", "packages/worker/control-store/**", "packages/worker/sandbox*/**"]
+id: security-resource-access-control
+kind: boundary
+owner: mechane
+governs:
+  - "packages/worker/runtime/**"
+  - "packages/worker/server/**"
+  - "packages/worker/control-store/**"
+  - "packages/worker/sandbox*/**"
 ---
 
 # Security resource access control
+
+Authorize every request on the server from current grants; logins, plain links, and caller-supplied facts grant nothing.
 
 ### Rules
 
@@ -84,10 +91,10 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## The server authorizes each request against the principal's current authority.
+## The server authorizes each request against the principal's current authority. {#current-authority}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## A resource query is scoped by its authorized workspace or owning resource.
+## A resource query is scoped by its authorized workspace or owning resource. {#query-scope}
 
 Derived from this contract’s Rules and Local adaptations.

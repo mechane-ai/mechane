@@ -1,10 +1,14 @@
 ---
-name: 020-code-typescript-class-declarations
-description: "Declare a TypeScript class only where a runtime or library requires one, write every other unit that holds dependencies or state as a factory function, and give each class field a readonly private name."
-governs: ["**/*.ts"]
+id: code-typescript-class-declarations
+kind: boundary
+owner: mechane
+governs:
+  - "**/*.ts"
 ---
 
 # Code typescript class declarations
+
+Declare a TypeScript class only where a runtime or library requires one, write every other unit that holds dependencies or state as a factory function, and give each class field a readonly private name.
 
 ### Rules
 
@@ -49,6 +53,6 @@ Effect service containers remain outside this product's dialect; dependencies tr
 
 <!-- End of the generated block. -->
 
-## A class declaration exists where a runtime, library, error, or schema boundary requires it.
+## A class declaration exists where a runtime, library, error, or schema boundary requires it. {#class-boundaries}
 
 Derived from this contract’s Rules and Local adaptations.

@@ -1,10 +1,17 @@
 ---
-name: 001-code-ownership-and-boundaries
-description: "Give decisions and state one owner, with explicit dependency direction."
-governs: ["**/*.ts", "**/*.tsx", "**/package.json", "dependencies.json"]
+id: code-ownership-and-boundaries
+kind: package
+owner: mechane
+governs:
+  - "**/*.ts"
+  - "**/*.tsx"
+  - "**/package.json"
+  - "dependencies.json"
 ---
 
 # Code ownership and boundaries
+
+Give decisions and state one owner, with explicit dependency direction.
 
 ### Rules
 
@@ -60,6 +67,6 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## Each operation and durable fact has one owner.
+## Each operation and durable fact has one owner. {#single-owner}
 
 Derived from this contract’s Rules and Local adaptations.

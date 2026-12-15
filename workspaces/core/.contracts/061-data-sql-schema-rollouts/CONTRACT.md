@@ -1,10 +1,17 @@
 ---
-name: 061-data-sql-schema-rollouts
-description: "Preserve existing rows through convergent migrations with one declared writer and an explicit rollout mode."
-governs: ["packages/worker/control-store/**", "packages/worker/server/src/**", "packages/worker/runtime/src/**", "packages/worker/sandbox-store/src/**"]
+id: data-sql-schema-rollouts
+kind: boundary
+owner: mechane
+governs:
+  - "packages/worker/control-store/**"
+  - "packages/worker/server/src/**"
+  - "packages/worker/runtime/src/**"
+  - "packages/worker/sandbox-store/src/**"
 ---
 
 # Data SQL schema rollouts
+
+Preserve existing rows through convergent migrations with one declared writer and an explicit rollout mode.
 
 ### Rules
 
@@ -71,10 +78,10 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## A schema rollout declares whether application versions overlap.
+## A schema rollout declares whether application versions overlap. {#version-overlap}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## Applied migrations retain their original checksums.
+## Applied migrations retain their original checksums. {#migration-checksums}
 
 Derived from this contract’s Rules and Local adaptations.

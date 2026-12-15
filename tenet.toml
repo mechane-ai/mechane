@@ -1,5 +1,7 @@
-[budget]
-usd = 0
+version = 1
 
 [pack]
-use = []
+use = ["universal@1", "typescript@1"]
+
+[policy]
+profile = "strict"

@@ -1,11 +1,17 @@
 ---
-name: 124-durable-agent-runtime
-description: "Give each mech one Pi execution owner with durable recovery, guarded tools, and metered provider attempts."
-governs: ["packages/shared/bash/**", "packages/worker/runtime/**", "packages/worker/server/**", "packages/worker/control-store/**"]
+id: durable-agent-runtime
 kind: machine
+owner: mechane
+governs:
+  - "packages/shared/bash/**"
+  - "packages/worker/runtime/**"
+  - "packages/worker/server/**"
+  - "packages/worker/control-store/**"
 ---
 
 # Durable agent runtime
+
+Give each mech one Pi execution owner with durable recovery, guarded tools, and metered provider attempts.
 
 ### Rules
 
@@ -243,30 +249,30 @@ identity adapter against the pinned upstream public APIs. Generated dependency r
 
 <!-- End of the generated block. -->
 
-## One named agent owns one durable execution slot across definition versions.
+## One named agent owns one durable execution slot across definition versions. {#execution-slot}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## An actor owns a serialized session operation until it settles even if the caller disconnects.
+## An actor owns a serialized session operation until it settles even if the caller disconnects. {#operation-lifetime}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## Waiting for a permission, client tool, or delegated result releases the execution slot.
+## Waiting for a permission, client tool, or delegated result releases the execution slot. {#slot-release}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## Stale execution owners are fenced before dispatch.
+## Stale execution owners are fenced before dispatch. {#dispatch-fence}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## A transactional outbox confirms delivery through immutable recipient acknowledgment.
+## A transactional outbox confirms delivery through immutable recipient acknowledgment. {#delivery-acknowledgment}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## Cancellation intent fences new effects before remote cleanup completes.
+## Cancellation intent fences new effects before remote cleanup completes. {#cancellation-fence}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## A cold actor restores current policy and reconciles abandoned provider reservations before resuming work.
+## A cold actor restores current policy and reconciles abandoned provider reservations before resuming work. {#cold-restore}
 
 Derived from this contract’s Rules and Local adaptations.

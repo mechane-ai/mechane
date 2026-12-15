@@ -1,5 +1,5 @@
 import type { ContractEnforcement, Rule } from '@mechane/rule-shapes';
-import { ADAPTATIONS_HEADING, ContractBlock, contractLayout } from '@mechane/rule-shapes';
+import { ADAPTATIONS_HEADING, ContractBlock } from '@mechane/rule-shapes';
 import { Array, Option, Record, Schema } from 'effect';
 import { CONTRACTS } from '../contracts.ts';
 import type { ContractText, ExitStatus, GeneratedFile } from '../types.ts';
@@ -47,7 +47,7 @@ export function contractFile({ contract, exitStatuses }: ContractFileInput): Rea
   const blockFile: (enforcement: ContractEnforcement) => GeneratedFile = (enforcement) => {
     const lines = blockLines({ enforcement, facts });
     const block = [ContractBlock.Start, '', ...lines, '', ContractBlock.End].join('\n');
-    const { adaptationsStart, blockMarkers, clauseStart } = contractLayout({ text });
+    const { adaptationsStart, blockMarkers, clauseStart } = contract.layout;
 
     if (blockMarkers.length > 0) {
       const [start, end, ...extra] = blockMarkers;
@@ -61,22 +61,16 @@ export function contractFile({ contract, exitStatuses }: ContractFileInput): Rea
       return { path, text: `${text.slice(0, start.offset)}${block}${suffix}` };
     }
 
-    const intro = text.slice(0, Option.getOrUndefined(clauseStart));
+    const intro = text.slice(0, clauseStart);
     const sections = [intro.trimEnd()];
 
     if (Option.isNone(adaptationsStart)) {
       sections.push(ADAPTATIONS_HEADING);
     }
 
-    sections.push(block);
+    sections.push(block, text.slice(clauseStart));
 
-    if (Option.isSome(clauseStart)) {
-      sections.push(text.slice(clauseStart.value));
-
-      return { path, text: sections.join('\n\n') };
-    }
-
-    return { path, text: `${sections.join('\n\n')}\n` };
+    return { path, text: sections.join('\n\n') };
   };
 
   return Option.toArray(Option.fromNullishOr(entries.get(name))).map(blockFile);

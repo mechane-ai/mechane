@@ -1,10 +1,14 @@
 ---
-name: 111-code-style
-description: "Keep operations cohesive, control flow explicit, and paths, units, and HTTP vocabulary consistent."
-governs: ["**/*.ts"]
+id: code-style
+kind: package
+owner: mechane
+governs:
+  - "**/*.ts"
 ---
 
 # Code style
+
+Keep operations cohesive, control flow explicit, and paths, units, and HTTP vocabulary consistent.
 
 ### Rules
 
@@ -143,6 +147,6 @@ global state, unchecked `any`, unsafe type assertions, swallowed failures, and d
 
 <!-- End of the generated block. -->
 
-## A TypeScript module follows the style contract of its runtime lane.
+## A TypeScript module follows the style contract of its runtime lane. {#lane-style}
 
 Derived from this contract’s Rules and Local adaptations.

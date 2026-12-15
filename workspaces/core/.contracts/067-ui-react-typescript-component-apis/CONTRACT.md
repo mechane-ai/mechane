@@ -1,10 +1,15 @@
 ---
-name: 067-ui-react-typescript-component-apis
-description: "Encode supported component use in public prop types so unsupported combinations fail to compile."
-governs: ["packages/browser/console/src/**","packages/browser/console-views/src/**"]
+id: ui-react-typescript-component-apis
+kind: package
+owner: mechane
+governs:
+  - "packages/browser/console/src/**"
+  - "packages/browser/console-views/src/**"
 ---
 
 # UI react typescript component apis
+
+Encode supported component use in public prop types so unsupported combinations fail to compile.
 
 ### Rules
 
@@ -65,14 +70,14 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## A public component's prop type rejects unsupported combinations.
+## A public component's prop type rejects unsupported combinations. {#supported-props}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## mechane-owned interactive controls accept either controlled or default inputs.
+## mechane-owned interactive controls accept either controlled or default inputs. {#input-modes}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## A controlled input requires a change callback except in a supported read-only mode.
+## A controlled input requires a change callback except in a supported read-only mode. {#change-callback}
 
 Derived from this contract’s Rules and Local adaptations.

@@ -10,7 +10,7 @@ Design for low-entropy canonical convergence ("one right way") across four verif
 `machine`, `boundary`, and `package`. Choose the minimal structure that makes ownership, effects, and failure behavior
 explicit so parallel agents can work in independent folders without hidden coupling. Apply this workflow to the
 affected system; an ordinary implementation task does not require a repository-wide redesign. When running Tenet CLI
-commands alongside these steps, use Tenet 0.50.0 or later.
+commands alongside these steps, use Tenet 1.1.0.
 
 ## Choose the target before the migration
 
@@ -61,14 +61,13 @@ temporary path an owner and removal condition.
 Update affected callers, configuration, commands, exports, documentation, and checks together. Delete superseded paths,
 unused flags or environment variables, representations, dependencies, fixtures, and notes in the same commit; Git
 history is the archive, so never leave `archive/` folders or "History" banners in `HEAD`. Explain any retained
-alternative's current need. Hold one shared lint, format, and typecheck bar across workspaces—declaring any exception
-explicitly in `tenet.toml`—plus one async and lifecycle paradigm per runtime and one canonical pattern per layer. Reuse established patterns, or
-replace an inadequate convention across its affected callers. Keep useful language and runtime differences rather than
+alternative's current need. Hold one shared lint, format, and typecheck bar across workspaces. Document approved exceptions
+in the governing contract. Keep one async and lifecycle paradigm per runtime and one canonical pattern per layer.
+Reuse established patterns, or replace an inadequate convention across its affected callers. Keep useful language and runtime differences rather than
 forcing identical implementations across languages.
 
 When convention changes are authorized, record concrete ownership and dependency requirements in the nearest contracts.
-The packs' `typescript-boundaries`, `python-boundaries` and `rust-boundaries` contracts already hold the shared rules
-for declared dependencies and settings modules.
+Check the selected packs and governing contracts for dependency and settings rules.
 Inherit shared rules instead of copying them. Keep design rationale in the repository's context notes; neither research
 nor a skill silently establishes new repository requirements.
 

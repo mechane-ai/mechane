@@ -1,10 +1,24 @@
 ---
-name: 134-managed-agents-compatibility
-description: "Support migration from hosted Claude Managed Agents, publish feature differences, and verify stock application and worker clients."
-governs: ["docs/migrate-managed-agents.md", "docs/managed-agents-compatibility.md", "packages/shared/managed-protocol/**", "packages/worker/managed-store/**", "packages/shared/protocol/**", "packages/shared/client/**", "packages/worker/server/**", "packages/worker/runtime/**", "packages/worker/control-store/**", "packages/worker/sandbox/**", "packages/node/smoke/**"]
+id: managed-agents-compatibility
+kind: boundary
+owner: mechane
+governs:
+  - "docs/migrate-managed-agents.md"
+  - "docs/managed-agents-compatibility.md"
+  - "packages/shared/managed-protocol/**"
+  - "packages/worker/managed-store/**"
+  - "packages/shared/protocol/**"
+  - "packages/shared/client/**"
+  - "packages/worker/server/**"
+  - "packages/worker/runtime/**"
+  - "packages/worker/control-store/**"
+  - "packages/worker/sandbox/**"
+  - "packages/node/smoke/**"
 ---
 
 # Managed agents compatibility
+
+Support migration from hosted Claude Managed Agents, publish feature differences, and verify stock application and worker clients.
 
 ### Rules
 
@@ -62,6 +76,6 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## Supported Managed Agents operations follow the hosted Claude migration reference.
+## Supported Managed Agents operations follow the hosted Claude migration reference. {#hosted-compatibility}
 
 Derived from this contract’s Rules and Local adaptations.

@@ -1,10 +1,17 @@
 ---
-name: 008-docs-prose-style
-description: "Write documentation in short, direct sentences that lead with what the reader does or needs."
-governs: ["README.md", "AGENTS.md", ".config/README.md", ".config/runbook.md"]
+id: docs-prose-style
+kind: package
+owner: mechane-factory
+governs:
+  - "README.md"
+  - "AGENTS.md"
+  - ".config/README.md"
+  - ".config/runbook.md"
 ---
 
 # Docs prose style
+
+Write documentation in short, direct sentences that lead with what the reader does or needs.
 
 ### Rules
 
@@ -39,14 +46,14 @@ Values: `sentenceWords` 30; `paragraphSentences` 5; `unbudgetedDocuments` `.conf
 
 <!-- End of the generated block. -->
 
-## User-facing prose follows the declared sentence and paragraph budgets.
+## User-facing prose follows the declared sentence and paragraph budgets. {#prose-budgets}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## A step begins with an active imperative.
+## A step begins with an active imperative. {#imperative-steps}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## Commands and identifiers a reader may copy are formatted as code.
+## Commands and identifiers a reader may copy are formatted as code. {#copyable-code}
 
 Derived from this contract’s Rules and Local adaptations.

@@ -1,10 +1,15 @@
 ---
-name: 118-ui-analytical-graphics
-description: "Render supplied analytical evidence with explicit units, domains, missing values, and inspectable records."
-governs: ["packages/browser/console-views/src/**","packages/browser/console/src/**"]
+id: ui-analytical-graphics
+kind: function
+owner: mechane
+governs:
+  - "packages/browser/console-views/src/**"
+  - "packages/browser/console/src/**"
 ---
 
 # UI analytical graphics
+
+Render supplied analytical evidence with explicit units, domains, missing values, and inspectable records.
 
 ### Rules
 
@@ -109,6 +114,6 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## Analytical renderers consume prepared measurements and relationships.
+## Analytical renderers consume prepared measurements and relationships. {#prepared-measurements}
 
 Derived from this contract’s Rules and Local adaptations.

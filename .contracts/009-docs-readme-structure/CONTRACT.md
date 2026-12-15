@@ -1,10 +1,15 @@
 ---
-name: 009-docs-readme-structure
-description: "Open each README with what the project is and how to start, link out for depth, and keep status and history out."
-governs: ["README.md", ".config/README.md"]
+id: docs-readme-structure
+kind: package
+owner: mechane-factory
+governs:
+  - "README.md"
+  - ".config/README.md"
 ---
 
 # Docs readme structure
+
+Open each README with what the project is and how to start, link out for depth, and keep status and history out.
 
 ### Rules
 
@@ -41,14 +46,14 @@ Values: `documentWords` `README.md` 650, `.config/README.md` 450.
 
 <!-- End of the generated block. -->
 
-## Each maintained README opens with the project's purpose.
+## Each maintained README opens with the project's purpose. {#project-purpose}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## A copyable onboarding command or example precedes internal design and contribution guidance.
+## A copyable onboarding command or example precedes internal design and contribution guidance. {#onboarding}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## Release and deployment status lives in a linked source outside README prose.
+## Release and deployment status lives in a linked source outside README prose. {#release-status}
 
 Derived from this contract’s Rules and Local adaptations.

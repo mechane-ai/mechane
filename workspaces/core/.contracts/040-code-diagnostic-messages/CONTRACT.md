@@ -1,10 +1,14 @@
 ---
-name: 040-code-diagnostic-messages
-description: "Write each diagnostic as one clause that starts with a lowercase word, names the failed operation and its input, quotes every value it interpolates, and ends without a period."
-governs: ["**/*.ts"]
+id: code-diagnostic-messages
+kind: package
+owner: mechane
+governs:
+  - "**/*.ts"
 ---
 
 # Code diagnostic messages
+
+Write each diagnostic as one clause that starts with a lowercase word, names the failed operation and its input, quotes every value it interpolates, and ends without a period.
 
 ### Rules
 
@@ -69,6 +73,6 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## A diagnostic identifies the operation and the relevant failure or refusal.
+## A diagnostic identifies the operation and the relevant failure or refusal. {#failure-context}
 
 Derived from this contract’s Rules and Local adaptations.

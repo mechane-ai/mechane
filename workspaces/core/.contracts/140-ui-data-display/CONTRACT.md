@@ -1,10 +1,15 @@
 ---
-name: 140-ui-data-display
-description: "Build every figure from one kernel, one set of shared props and one meaning per visual channel."
-governs: ["packages/browser/console-views/src/**","packages/browser/console/src/**"]
+id: ui-data-display
+kind: package
+owner: mechane
+governs:
+  - "packages/browser/console-views/src/**"
+  - "packages/browser/console/src/**"
 ---
 
 # UI data display
+
+Build every figure from one kernel, one set of shared props and one meaning per visual channel.
 
 ### Rules
 
@@ -88,6 +93,6 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## The plot kernel owns the geometry and surface used to build charts.
+## The plot kernel owns the geometry and surface used to build charts. {#plot-kernel}
 
 Derived from this contract’s Rules and Local adaptations.

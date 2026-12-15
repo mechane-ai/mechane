@@ -1,10 +1,14 @@
 ---
-name: 041-code-execution-lifecycle
-description: "Bound work and preserve authoritative results through failure and interruption."
-governs: ["**/*.ts"]
+id: code-execution-lifecycle
+kind: machine
+owner: mechane
+governs:
+  - "**/*.ts"
 ---
 
 # Code execution lifecycle
+
+Bound work and preserve authoritative results through failure and interruption.
 
 ### Rules
 
@@ -107,6 +111,6 @@ through idempotent redelivery. This exception does not admit another worker sche
 
 <!-- End of the generated block. -->
 
-## Each concurrent operation has explicit cancellation, deadline, and cleanup ownership.
+## Each concurrent operation has explicit cancellation, deadline, and cleanup ownership. {#operation-lifecycle}
 
 Derived from this contract’s Rules and Local adaptations.

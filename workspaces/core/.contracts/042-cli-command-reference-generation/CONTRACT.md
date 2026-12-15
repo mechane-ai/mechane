@@ -1,10 +1,15 @@
 ---
-name: 042-cli-command-reference-generation
-description: "Declare each command once in a model that drives both the CLI parser and its published reference."
-governs: ["mise.toml", "packages/node/cli/**"]
+id: cli-command-reference-generation
+kind: boundary
+owner: mechane
+governs:
+  - "mise.toml"
+  - "packages/node/cli/**"
 ---
 
 # CLI command reference generation
+
+Declare each command once in a model that drives both the CLI parser and its published reference.
 
 ### Rules
 
@@ -62,6 +67,6 @@ The model declares `ErrorCode`, the code of each failure the CLI reports under i
 
 <!-- End of the generated block. -->
 
-## One command model supplies the CLI parser and generated reference.
+## One command model supplies the CLI parser and generated reference. {#command-model}
 
 Derived from this contract’s Rules and Local adaptations.

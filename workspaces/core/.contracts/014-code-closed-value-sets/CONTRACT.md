@@ -1,10 +1,14 @@
 ---
-name: 014-code-closed-value-sets
-description: "Declare each closed set of values once, HTTP methods and status codes included, name its members instead of their literal values, and test membership with a module-level set."
-governs: ["**/*.ts"]
+id: code-closed-value-sets
+kind: package
+owner: mechane
+governs:
+  - "**/*.ts"
 ---
 
 # Code closed value sets
+
+Declare each closed set of values once, HTTP methods and status codes included, name its members instead of their literal values, and test membership with a module-level set.
 
 ### Rules
 
@@ -96,6 +100,6 @@ Do not wrap them in a second enum or rename an external field. Owned domain clos
 
 <!-- End of the generated block. -->
 
-## A closed set shares one declaration with its comparisons and consumers.
+## A closed set shares one declaration with its comparisons and consumers. {#shared-declaration}
 
 Derived from this contract’s Rules and Local adaptations.

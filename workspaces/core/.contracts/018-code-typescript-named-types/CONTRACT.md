@@ -1,10 +1,14 @@
 ---
-name: 018-code-typescript-named-types
-description: "Name every TypeScript object type with a `type` alias instead of writing it inline, and write `interface` only to augment a dependency's declaration."
-governs: ["**/*.ts"]
+id: code-typescript-named-types
+kind: package
+owner: mechane
+governs:
+  - "**/*.ts"
 ---
 
 # Code typescript named types
+
+Name every TypeScript object type with a `type` alias instead of writing it inline, and write `interface` only to augment a dependency's declaration.
 
 ### Rules
 
@@ -75,6 +79,6 @@ remain derived from their one definition; exported domain models must not duplic
 
 <!-- End of the generated block. -->
 
-## A reusable object shape has a named type.
+## A reusable object shape has a named type. {#named-shapes}
 
 Derived from this contract’s Rules and Local adaptations.

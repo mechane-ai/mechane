@@ -1,11 +1,15 @@
 ---
-name: 132-eval-adapter-boundaries
-description: "Keep application evaluation meaning in suites and reusable mechanics in the shared runner."
-governs: ["packages/node/eval/**", "packages/node/smoke/src/evals/**"]
+id: eval-adapter-boundaries
 kind: boundary
+owner: mechane
+governs:
+  - "packages/node/eval/**"
+  - "packages/node/smoke/src/evals/**"
 ---
 
 # Eval adapter boundaries
+
+Keep application evaluation meaning in suites and reusable mechanics in the shared runner.
 
 ### Rules
 
@@ -47,26 +51,26 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## The application adapter owns fixture behavior, evidence selection, grade validation, and label agreement.
+## The application adapter owns fixture behavior, evidence selection, grade validation, and label agreement. {#adapter-owner}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## A local runtime target uses a loopback origin.
+## A local runtime target uses a loopback origin. {#loopback-target}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## A hosted runtime target uses an HTTPS origin.
+## A hosted runtime target uses an HTTPS origin. {#hosted-target}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## A runtime target origin contains no credentials, path, query, or fragment.
+## A runtime target origin contains no credentials, path, query, or fragment. {#origin-shape}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## The source fingerprint uses relative names and contents of explicitly selected files.
+## The source fingerprint uses relative names and contents of explicitly selected files. {#source-fingerprint}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## Calibration inspection uses saved labels and exact evidence digests.
+## Calibration inspection uses saved labels and exact evidence digests. {#calibration-evidence}
 
 Derived from this contract’s Rules and Local adaptations.

@@ -1,10 +1,17 @@
 ---
-name: 047-data-stored-and-shipped-formats
-description: "Preserve actual stored data and immutable evidence while updating supported consumers through an explicit cutover."
-governs: ["**/*.ts", "packages/worker/sandbox/src/service/**", "lint/wire.json", "lint/migrations.json"]
+id: data-stored-and-shipped-formats
+kind: boundary
+owner: mechane
+governs:
+  - "**/*.ts"
+  - "packages/worker/sandbox/src/service/**"
+  - "lint/wire.json"
+  - "lint/migrations.json"
 ---
 
 # Data stored and shipped formats
+
+Preserve actual stored data and immutable evidence while updating supported consumers through an explicit cutover.
 
 ### Rules
 
@@ -79,10 +86,10 @@ JSON-envelope, command-reference, and eval-plan versions remain the responsibili
 
 <!-- End of the generated block. -->
 
-## Format changes preserve actual durable data and immutable historical receipts.
+## Format changes preserve actual durable data and immutable historical receipts. {#data-preservation}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## A rollout identifies callers and the supported compatibility window.
+## A rollout identifies callers and the supported compatibility window. {#compatibility-window}
 
 Derived from this contract’s Rules and Local adaptations.

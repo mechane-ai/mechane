@@ -1,10 +1,29 @@
 ---
-name: 129-browser-evidence
-description: "Preserve browser captures as private, authenticated artifacts with truthful provenance and explicit persistence outcomes."
-governs: ["packages/shared/records/src/evidence*.ts", "packages/shared/protocol/src/operations/evidence/**", "packages/shared/protocol/src/pages/*evidence*.ts", "packages/worker/sandbox-store/src/evidence/**", "packages/worker/sandbox/src/evidence/**", "packages/worker/sandbox/src/service/**", "packages/worker/runtime/src/tools/**", "packages/worker/runtime/src/operations/evidence.ts", "packages/worker/server/src/**", "packages/node/browser/src/browser-{artifacts,recording,provenance}.ts", "packages/node/browser/src/store/**", "packages/browser/console-data/src/**", "packages/browser/console-views/src/{evidence,trace}.tsx", "packages/browser/console/src/{console-route,navigation,router}.tsx", "packages/browser/console/src/screens/{evidence,run-evidence,trace}.tsx", "packages/browser/console/src/routes/*evidence*.tsx"]
+id: browser-evidence
+kind: boundary
+owner: mechane
+governs:
+  - "packages/shared/records/src/evidence*.ts"
+  - "packages/shared/protocol/src/operations/evidence/**"
+  - "packages/shared/protocol/src/pages/*evidence*.ts"
+  - "packages/worker/sandbox-store/src/evidence/**"
+  - "packages/worker/sandbox/src/evidence/**"
+  - "packages/worker/sandbox/src/service/**"
+  - "packages/worker/runtime/src/tools/**"
+  - "packages/worker/runtime/src/operations/evidence.ts"
+  - "packages/worker/server/src/**"
+  - "packages/node/browser/src/browser-{artifacts,recording,provenance}.ts"
+  - "packages/node/browser/src/store/**"
+  - "packages/browser/console-data/src/**"
+  - "packages/browser/console-views/src/{evidence,trace}.tsx"
+  - "packages/browser/console/src/{console-route,navigation,router}.tsx"
+  - "packages/browser/console/src/screens/{evidence,run-evidence,trace}.tsx"
+  - "packages/browser/console/src/routes/*evidence*.tsx"
 ---
 
 # Browser evidence
+
+Preserve browser captures as private, authenticated artifacts with truthful provenance and explicit persistence outcomes.
 
 ### Rules
 
@@ -71,6 +90,6 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## Trusted runtime code binds each capture to its workspace, mech, session, run, and tool call.
+## Trusted runtime code binds each capture to its workspace, mech, session, run, and tool call. {#capture-identity}
 
 Derived from this contract’s Rules and Local adaptations.

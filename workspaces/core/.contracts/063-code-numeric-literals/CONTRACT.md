@@ -1,10 +1,14 @@
 ---
-name: 063-code-numeric-literals
-description: "Give every number except -1, 0, and 1 a named constant that holds one literal, and build each derived constant from other constants' names."
-governs: ["**/*.ts"]
+id: code-numeric-literals
+kind: package
+owner: mechane
+governs:
+  - "**/*.ts"
 ---
 
 # Code numeric literals
+
+Give every number except -1, 0, and 1 a named constant that holds one literal, and build each derived constant from other constants' names.
 
 ### Rules
 
@@ -73,6 +77,6 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## A numeric limit has one named declaration where the code standard requires it.
+## A numeric limit has one named declaration where the code standard requires it. {#named-limits}
 
 Derived from this contract’s Rules and Local adaptations.

@@ -1,10 +1,14 @@
 ---
-name: 038-code-environment-settings
-description: "Read a program's environment only in its settings module, decode it once there, and pass decoded settings to the code that needs them."
-governs: ["**/*.ts"]
+id: code-environment-settings
+kind: boundary
+owner: mechane
+governs:
+  - "**/*.ts"
 ---
 
 # Code environment settings
+
+Read a program's environment only in its settings module, decode it once there, and pass decoded settings to the code that needs them.
 
 ### Rules
 
@@ -62,6 +66,6 @@ that the current execution grant authorizes.
 
 <!-- End of the generated block. -->
 
-## An environment setting has a declaration at its owning runtime boundary.
+## An environment setting has a declaration at its owning runtime boundary. {#settings-boundary}
 
 Derived from this contract’s Rules and Local adaptations.

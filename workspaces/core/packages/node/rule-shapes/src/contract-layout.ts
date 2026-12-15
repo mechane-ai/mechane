@@ -9,29 +9,32 @@ export const ContractBlock = {
   End: '<!-- End of the generated block. -->',
 } as const;
 
-const FRONTMATTER = /^---[ \t]*\r?\n(?:[^\n]*\n)*?---[ \t]*(?:\r?\n|$)/u;
-const CLAUSE_HEADING = /^##[ \t]+\S/u;
+const FRONTMATTER = /^---[ \t]*\r?\n(?<header>(?:[^\n]*\n)*?)---[ \t]*(?:\r?\n|$)/u;
+const SECTION = /^ {0,3}##(?:\s|$)/u;
+const CLAUSE_HEADING = /^ {0,3}##\s+\S.*\s+\{#[a-z0-9][a-z0-9-]*\}\s*$/u;
 const FENCE_OPEN = /^ {0,3}(?<marker>`{3,}|~{3,})/u;
 
 type ContractLayoutInput = { readonly text: string };
 
 type BlockMarker = { readonly marker: (typeof ContractBlock)[keyof typeof ContractBlock]; readonly offset: number };
 
-type ContractLayout = {
+export type ContractLayout = {
+  readonly header: string;
   readonly adaptationsStart: Option.Option<number>;
   readonly blockMarkers: ReadonlyArray<BlockMarker>;
-  readonly clauseStart: Option.Option<number>;
+  readonly clauseStart: number;
 };
 
 /** Locates boundaries in the prose before the first native Tenet clause, outside frontmatter and fenced examples. */
-export function contractLayout({ text }: ContractLayoutInput): ContractLayout {
-  const frontmatter = FRONTMATTER.exec(text)?.[0];
+export function contractLayout({ text }: ContractLayoutInput): Option.Option<ContractLayout> {
+  const frontmatter = FRONTMATTER.exec(text);
+  const header = frontmatter?.groups?.['header'];
 
-  if (frontmatter === undefined) {
-    return { adaptationsStart: Option.none(), blockMarkers: [], clauseStart: Option.none() };
+  if (!frontmatter || !header) {
+    return Option.none();
   }
 
-  const body = text.slice(frontmatter.length);
+  const body = text.slice(frontmatter[0].length);
   const blockMarkers: Array<BlockMarker> = [];
   let adaptationsStart = Option.none<number>();
   let fence = '';
@@ -47,10 +50,14 @@ export function contractLayout({ text }: ContractLayoutInput): ContractLayout {
       continue;
     }
 
-    const offset = frontmatter.length + index;
+    const offset = frontmatter[0].length + index;
 
-    if (CLAUSE_HEADING.test(line)) {
-      return { adaptationsStart, blockMarkers, clauseStart: Option.some(offset) };
+    if (SECTION.test(line)) {
+      if (!CLAUSE_HEADING.test(line)) {
+        return Option.none();
+      }
+
+      return Option.some({ header, adaptationsStart, blockMarkers, clauseStart: offset });
     }
 
     const heading = line.trimEnd();
@@ -66,5 +73,5 @@ export function contractLayout({ text }: ContractLayoutInput): ContractLayout {
     fence = FENCE_OPEN.exec(line)?.groups?.['marker'] ?? '';
   }
 
-  return { adaptationsStart, blockMarkers, clauseStart: Option.none() };
+  return Option.none();
 }

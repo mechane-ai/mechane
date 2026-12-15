@@ -1,10 +1,14 @@
 ---
-name: 016-code-typescript-input-immutability
-description: "Never change a TypeScript function's input, sort in place, or use `delete`, and type arrays and tuples `readonly` except a local or private field its owner fills."
-governs: ["**/*.ts"]
+id: code-typescript-input-immutability
+kind: function
+owner: mechane
+governs:
+  - "**/*.ts"
 ---
 
 # Code typescript input immutability
+
+Never change a TypeScript function's input, sort in place, or use `delete`, and type arrays and tuples `readonly` except a local or private field its owner fills.
 
 ### Rules
 
@@ -89,6 +93,6 @@ The shipped assets stay unloaded because they combine those additions with the c
 
 <!-- End of the generated block. -->
 
-## A function preserves its caller's inputs unless it is an authorized mutation owner.
+## A function preserves its caller's inputs unless it is an authorized mutation owner. {#input-preservation}
 
 Derived from this contract’s Rules and Local adaptations.

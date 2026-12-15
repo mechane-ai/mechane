@@ -1,10 +1,16 @@
 ---
-name: 135-durable-object-isolation
-description: "Separate per-agent execution slot arbitration from per-session Pi Harness Durable Objects without SQLite table prefixing."
-governs: ["packages/worker/runtime/**", "packages/worker/agent-slot/**", "packages/worker/server/**"]
+id: durable-object-isolation
+kind: machine
+owner: mechane
+governs:
+  - "packages/worker/runtime/**"
+  - "packages/worker/agent-slot/**"
+  - "packages/worker/server/**"
 ---
 
 # Durable object isolation
+
+Separate per-agent execution slot arbitration from per-session Pi Harness Durable Objects without SQLite table prefixing.
 
 ### Rules
 
@@ -35,6 +41,6 @@ the smoke catalog.
 
 <!-- End of the generated block. -->
 
-## Each named agent has one lightweight execution-slot Durable Object.
+## Each named agent has one lightweight execution-slot Durable Object. {#agent-slot}
 
 Derived from this contract’s Rules and Local adaptations.

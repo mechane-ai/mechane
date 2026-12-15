@@ -1,4 +1,4 @@
-import type { AstGrepRule, MemberEntry, OxlintRule, RuleAsset } from '@mechane/rule-shapes';
+import type { AstGrepRule, ContractLayout, MemberEntry, OxlintRule, RuleAsset } from '@mechane/rule-shapes';
 
 /** A file the registry generates: its path relative to the workspace, and its text. */
 export type GeneratedFile = { readonly path: string; readonly text: string };
@@ -10,8 +10,13 @@ export type WordLists = {
   readonly acronyms: ReadonlyArray<string>;
 };
 
-/** A contract as its file holds it: its name, its folder's without the number, its path and its text. */
-export type ContractText = { readonly name: string; readonly path: string; readonly text: string };
+/** The Tenet id matches the registry name. Block edits use offsets from the same source text. */
+export type ContractText = {
+  readonly name: string;
+  readonly path: string;
+  readonly text: string;
+  readonly layout: ContractLayout;
+};
 
 /** A rule that loads an installed file in place, and that file, which only an oxlint or ast-grep rule names. */
 export type LoadedAsset = { readonly rule: OxlintRule | AstGrepRule; readonly asset: RuleAsset };

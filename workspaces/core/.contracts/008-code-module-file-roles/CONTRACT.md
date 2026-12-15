@@ -1,10 +1,14 @@
 ---
-name: 008-code-module-file-roles
-description: "Keep each module cohesive and expose only the operations its callers need."
-governs: ["**/*.ts"]
+id: code-module-file-roles
+kind: package
+owner: mechane
+governs:
+  - "**/*.ts"
 ---
 
 # Code module file roles
+
+Keep each module cohesive and expose only the operations its callers need.
 
 ### Rules
 
@@ -33,6 +37,6 @@ Existing special-purpose files remain valid; changing a caller count does not re
 
 <!-- End of the generated block. -->
 
-## A module keeps the operations and helpers of one coherent concept together.
+## A module keeps the operations and helpers of one coherent concept together. {#concept-cohesion}
 
 Derived from this contract’s Rules and Local adaptations.

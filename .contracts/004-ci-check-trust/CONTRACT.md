@@ -1,10 +1,14 @@
 ---
-name: 004-ci-check-trust
-description: "Run complete required checks with explicit trust and no inherited cache or credential authority."
-governs: [".github/**"]
+id: ci-check-trust
+kind: package
+owner: mechane-factory
+governs:
+  - ".github/**"
 ---
 
 # CI check trust
+
+Run complete required checks with explicit trust and no inherited cache or credential authority.
 
 ### Rules
 
@@ -136,14 +140,14 @@ Values: `manualWorkflows` `.github/workflows/copy-runtime-guest.yml`.
 
 <!-- End of the generated block. -->
 
-## Every workflow job declares its runner.
+## Every workflow job declares its runner. {#job-runner}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## Automatic source checks run with read-only permissions.
+## Automatic source checks run with read-only permissions. {#read-only-checks}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## Runtime candidate construction runs only through an explicit workflow dispatch.
+## Runtime candidate construction runs only through an explicit workflow dispatch. {#candidate-dispatch}
 
 Derived from this contract’s Rules and Local adaptations.

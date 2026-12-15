@@ -1,10 +1,14 @@
 ---
-name: 025-code-typescript-effect-schemas
-description: "Decode every value that crosses a TypeScript boundary with an Effect Schema, reject unknown fields on owned shapes, and give each schema and its type one PascalCase name."
-governs: ["**/*.ts"]
+id: code-typescript-effect-schemas
+kind: boundary
+owner: mechane
+governs:
+  - "**/*.ts"
 ---
 
 # Code typescript effect schemas
+
+Decode every value that crosses a TypeScript boundary with an Effect Schema, reject unknown fields on owned shapes, and give each schema and its type one PascalCase name.
 
 ### Rules
 
@@ -87,6 +91,6 @@ Values: `jsonBodies` `shared` [`Body`], `worker` [`Response`, `Request<CfHostMet
 
 <!-- End of the generated block. -->
 
-## A domain boundary decodes its input with the declared schema before reading it.
+## A domain boundary decodes its input with the declared schema before reading it. {#schema-decoding}
 
 Derived from this contract’s Rules and Local adaptations.

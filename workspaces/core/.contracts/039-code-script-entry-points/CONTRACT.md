@@ -1,10 +1,14 @@
 ---
-name: 039-code-script-entry-points
-description: "Keep the top level of every file the repository executes directly to declarations and one statement that runs its main program."
-governs: ["**/*.ts"]
+id: code-script-entry-points
+kind: boundary
+owner: mechane
+governs:
+  - "**/*.ts"
 ---
 
 # Code script entry points
+
+Keep the top level of every file the repository executes directly to declarations and one statement that runs its main program.
 
 ### Rules
 
@@ -43,6 +47,6 @@ ast-grep `script-top-level`, `script-top-level-constants` and `script-exports` c
 
 <!-- End of the generated block. -->
 
-## A directly executed file is the entry point for a declared command.
+## A directly executed file is the entry point for a declared command. {#command-entry}
 
 Derived from this contract’s Rules and Local adaptations.

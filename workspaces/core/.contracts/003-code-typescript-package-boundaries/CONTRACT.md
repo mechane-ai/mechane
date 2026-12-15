@@ -1,10 +1,16 @@
 ---
-name: 003-code-typescript-package-boundaries
-description: "Consume TypeScript packages only through declared dependencies and explicitly exported entry points."
-governs: ["**/package.json", "**/*.ts", "**/*.tsx"]
+id: code-typescript-package-boundaries
+kind: boundary
+owner: mechane
+governs:
+  - "**/package.json"
+  - "**/*.ts"
+  - "**/*.tsx"
 ---
 
 # Code typescript package boundaries
+
+Consume TypeScript packages only through declared dependencies and explicitly exported entry points.
 
 ### Rules
 
@@ -40,14 +46,14 @@ Workspace members depend on each other through `workspace:*`, and on every other
 
 <!-- End of the generated block. -->
 
-## Every TypeScript package declares its supported entry points in its manifest.
+## Every TypeScript package declares its supported entry points in its manifest. {#manifest-exports}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## A package imports only dependencies declared in its own manifest.
+## A package imports only dependencies declared in its own manifest. {#direct-dependencies}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## Cross-package imports use the owning package’s public entry points.
+## Cross-package imports use the owning package’s public entry points. {#public-imports}
 
 Derived from this contract’s Rules and Local adaptations.

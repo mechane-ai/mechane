@@ -1,10 +1,15 @@
 ---
-name: 029-code-spelled-out-names
-description: "Spell out every word of every declared name, case acronyms as words, map `get`, `fetch`, and `load` to `read`, and ban one-character names in every language's lint."
-governs: ["**/*.ts","packages/browser/**/*.tsx"]
+id: code-spelled-out-names
+kind: package
+owner: mechane
+governs:
+  - "**/*.ts"
+  - "packages/browser/**/*.tsx"
 ---
 
 # Code spelled out names
+
+Spell out every word of every declared name, case acronyms as words, map `get`, `fetch`, and `load` to `read`, and ban one-character names in every language's lint.
 
 ### Rules
 
@@ -86,6 +91,6 @@ Values: `identifierLength` `min` 2, `exceptions` [`_`], `checkGeneric` false; `b
 
 <!-- End of the generated block. -->
 
-## A name uses the declared domain vocabulary and spelling.
+## A name uses the declared domain vocabulary and spelling. {#declared-spelling}
 
 Derived from this contract’s Rules and Local adaptations.

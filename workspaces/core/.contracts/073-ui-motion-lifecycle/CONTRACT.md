@@ -1,10 +1,15 @@
 ---
-name: 073-ui-motion-lifecycle
-description: "Keep animation interruptible, reduced-motion aware, pausable, paused when unseen, and released on removal."
-governs: ["packages/browser/console/src/**","packages/browser/console-views/src/**"]
+id: ui-motion-lifecycle
+kind: machine
+owner: mechane
+governs:
+  - "packages/browser/console/src/**"
+  - "packages/browser/console-views/src/**"
 ---
 
 # UI motion lifecycle
+
+Keep animation interruptible, reduced-motion aware, pausable, paused when unseen, and released on removal.
 
 ### Rules
 
@@ -67,6 +72,6 @@ requirements apply with that implementation. No separate animation framework or 
 
 <!-- End of the generated block. -->
 
-## Motion communicates origin or visibility without delaying use.
+## Motion communicates origin or visibility without delaying use. {#motion-purpose}
 
 Derived from this contract’s Rules and Local adaptations.

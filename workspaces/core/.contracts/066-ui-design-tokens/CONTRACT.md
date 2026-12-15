@@ -1,10 +1,16 @@
 ---
-name: 066-ui-design-tokens
-description: "Name shared visual decisions as semantic tokens and expose named variants, not unrestricted style overrides."
-governs: ["packages/browser/**/src/**/*.ts","packages/browser/**/src/**/*.tsx","packages/browser/**/src/**/*.css"]
+id: ui-design-tokens
+kind: package
+owner: mechane
+governs:
+  - "packages/browser/**/src/**/*.ts"
+  - "packages/browser/**/src/**/*.tsx"
+  - "packages/browser/**/src/**/*.css"
 ---
 
 # UI design tokens
+
+Name shared visual decisions as semantic tokens and expose named variants, not unrestricted style overrides.
 
 ### Rules
 
@@ -182,6 +188,6 @@ Values: `textContrast` 4.5; `largeTextContrast` 3.
 
 <!-- End of the generated block. -->
 
-## Shared design decisions have one semantic token source.
+## Shared design decisions have one semantic token source. {#token-source}
 
 Derived from this contract’s Rules and Local adaptations.

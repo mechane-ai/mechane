@@ -1,10 +1,14 @@
 ---
-name: 062-api-typescript-request-paths
-description: "Build each request path and URL with one typed path function per operation, declared once in the module that owns its routes, and encode each part inside it."
-governs: ["**/*.ts"]
+id: api-typescript-request-paths
+kind: boundary
+owner: mechane
+governs:
+  - "**/*.ts"
 ---
 
 # API typescript request paths
+
+Build each request path and URL with one typed path function per operation, declared once in the module that owns its routes, and encode each part inside it.
 
 ### Rules
 
@@ -79,6 +83,6 @@ This replaces "Where the repository's lint can load the configuration in this co
 
 <!-- End of the generated block. -->
 
-## The declared route owner supplies the request path used by its producers and consumers.
+## The declared route owner supplies the request path used by its producers and consumers. {#route-owner}
 
 Derived from this contract’s Rules and Local adaptations.

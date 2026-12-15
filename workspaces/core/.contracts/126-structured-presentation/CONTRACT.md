@@ -1,10 +1,17 @@
 ---
-name: 126-structured-presentation
-description: "Publish bounded json-render presentations only through explicit communication tools without granting model-authored authority."
-governs: ["packages/shared/presentation/**", "packages/shared/client/**", "packages/browser/console-views/**", "packages/browser/console/src/**"]
+id: structured-presentation
+kind: package
+owner: mechane
+governs:
+  - "packages/shared/presentation/**"
+  - "packages/shared/client/**"
+  - "packages/browser/console-views/**"
+  - "packages/browser/console/src/**"
 ---
 
 # Structured presentation
+
+Publish bounded json-render presentations only through explicit communication tools without granting model-authored authority.
 
 ### Rules
 
@@ -52,6 +59,6 @@ continue to govern the Console.
 
 <!-- End of the generated block. -->
 
-## The presentation package owns the supported json-render catalog and complete spec validator.
+## The presentation package owns the supported json-render catalog and complete spec validator. {#catalog-validation}
 
 Derived from this contract’s Rules and Local adaptations.

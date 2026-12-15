@@ -1,10 +1,12 @@
+import { contractLayout } from '@mechane/rule-shapes';
 import type { ContractText } from '@mechane/rules';
-import { Array, Effect } from 'effect';
+import { Effect, Option, Schema } from 'effect';
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { GenerateStep, WORKSPACE_FOLDER } from '../constants.ts';
 import { GenerateFailed } from '../errors.ts';
 import { readInput } from './read-input.ts';
+import { decodeYaml } from './read-yaml.ts';
 
 /** The contract folders, relative to the workspace, whose names the generated contract names list in this order. */
 const CONTRACT_FOLDERS = ['.contracts', '../../.contracts'] as const;
@@ -29,10 +31,32 @@ export const readContracts = Effect.fn('readContracts')(function* (): Effect.fn.
   GenerateFailed
 > {
   const listings = yield* Effect.forEach(CONTRACT_FOLDERS, (folder) => contractPlaces({ folder }), { concurrency: 1 });
-  const places = listings.flat();
-  const texts = yield* Effect.forEach(places, ({ path }) => readInput({ path }), { concurrency: 1 });
 
-  return Array.zip(places, texts).map(([{ name, path }, text]) => ({ name, path, text }));
+  return yield* Effect.forEach(listings.flat(), readContract, { concurrency: 1 });
+});
+
+/** Tenet status also accepts legacy documents. Every registry entry needs a native clause and a matching id. */
+const readContract = Effect.fn('readContract')(function* ({
+  name,
+  path,
+}: ContractPlace): Effect.fn.Return<ContractText, GenerateFailed> {
+  const text = yield* readInput({ path });
+  const layout = contractLayout({ text });
+
+  if (Option.isNone(layout)) {
+    return yield* new GenerateFailed({
+      step: GenerateStep.Read,
+      path,
+      reason:
+        'Add YAML frontmatter and an anchored Tenet clause outside fenced code, such as `## Requests expire. {#expiry}`',
+    });
+  }
+
+  const schema = Schema.Struct({ id: Schema.Literal(name) });
+
+  yield* decodeYaml({ path, text: layout.value.header, schema });
+
+  return { name, path, text, layout: layout.value };
 });
 
 /** The contracts of one folder, sorted: each one's name, its folder's without the number, and its file's path. */

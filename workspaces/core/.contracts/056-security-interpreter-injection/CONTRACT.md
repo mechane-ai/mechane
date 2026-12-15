@@ -1,10 +1,16 @@
 ---
-name: 056-security-interpreter-injection
-description: "Pass untrusted input to interpreters only as bound data, never as code, commands, query text, templates, or type-constructing serialized objects."
-governs: ["packages/worker/*/src/**", "packages/shared/client/src/**", "packages/node/**"]
+id: security-interpreter-injection
+kind: boundary
+owner: mechane
+governs:
+  - "packages/worker/*/src/**"
+  - "packages/shared/client/src/**"
+  - "packages/node/**"
 ---
 
 # Security interpreter injection
+
+Pass untrusted input to interpreters only as bound data, never as code, commands, query text, templates, or type-constructing serialized objects.
 
 ### Rules
 
@@ -61,6 +67,6 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## Untrusted input remains data at interpreter boundaries.
+## Untrusted input remains data at interpreter boundaries. {#data-boundaries}
 
 Derived from this contract’s Rules and Local adaptations.

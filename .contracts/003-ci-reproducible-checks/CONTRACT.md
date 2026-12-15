@@ -1,10 +1,21 @@
 ---
-name: 003-ci-reproducible-checks
-description: "Run the same declared checks locally and in CI with pinned tools and complete inputs."
-governs: ["mise.toml", "workspaces/core/mise.toml", ".config/**", ".github/workflows/**", "workspaces/core/**/package.json", "workspaces/core/pnpm-workspace.yaml", "workspaces/core/packages/node/checks/src/selection/**", "workspaces/core/packages/node/distribution/src/candidate/**", "!**/pnpm-lock.yaml"]
+id: ci-reproducible-checks
+kind: package
+owner: mechane-factory
+governs:
+  - "mise.toml"
+  - "workspaces/core/mise.toml"
+  - ".config/**"
+  - ".github/workflows/**"
+  - "workspaces/core/**/package.json"
+  - "workspaces/core/pnpm-workspace.yaml"
+  - "workspaces/core/packages/node/checks/src/selection/**"
+  - "workspaces/core/packages/node/distribution/src/candidate/**"
 ---
 
 # CI reproducible checks
+
+Run the same declared checks locally and in CI with pinned tools and complete inputs.
 
 ### Rules
 
@@ -96,14 +107,14 @@ build inputs with the selected build record.
 
 <!-- End of the generated block. -->
 
-## Tracked configuration pins every tool and runtime that checks use.
+## Tracked configuration pins every tool and runtime that checks use. {#tool-pins}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## A reused result covers the exact target inputs previously checked.
+## A reused result covers the exact target inputs previously checked. {#reuse-inputs}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## Release promotion uses the qualified artifact bytes.
+## Release promotion uses the qualified artifact bytes. {#release-bytes}
 
 Derived from this contract’s Rules and Local adaptations.

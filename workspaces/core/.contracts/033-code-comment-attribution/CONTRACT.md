@@ -1,10 +1,14 @@
 ---
-name: 033-code-comment-attribution
-description: "Explain source behavior without attributing it to repository contracts or review tools."
-governs: ["**/*.ts"]
+id: code-comment-attribution
+kind: package
+owner: mechane
+governs:
+  - "**/*.ts"
 ---
 
 # Code comment attribution
+
+Explain source behavior without attributing it to repository contracts or review tools.
 
 ### Rules
 
@@ -40,6 +44,6 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## A retained attribution identifies its source.
+## A retained attribution identifies its source. {#source-attribution}
 
 Derived from this contract’s Rules and Local adaptations.

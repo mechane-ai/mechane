@@ -1,10 +1,29 @@
 ---
-name: 120-execution-access
-description: "Give tools only current environment authority and keep credentials out of durable execution records."
-governs: ["packages/worker/runtime/**", "packages/worker/server/src/mcp-connections/**", "packages/worker/managed-store/src/store/managed/mcp-*.ts", "packages/shared/protocol/src/operations/mcp-connections/**", "packages/browser/console/src/screens/personal-connections.tsx", "packages/worker/control-store/**", "packages/worker/server/src/sandboxes/**", "packages/worker/server/src/managed/installed-*.ts", "packages/shared/protocol/src/operations/connections/**", "packages/shared/protocol/src/operations/credentials/**", "packages/shared/protocol/src/operations/execution-access/**", "packages/shared/protocol/src/operations/sandboxes/**", "packages/shared/sandbox-wire/src/**", "packages/worker/sandbox*/src/**", "packages/node/guest/src/executions/**", "packages/node/guest/src/managed-work/**"]
+id: execution-access
+kind: boundary
+owner: mechane
+governs:
+  - "packages/worker/runtime/**"
+  - "packages/worker/server/src/mcp-connections/**"
+  - "packages/worker/managed-store/src/store/managed/mcp-*.ts"
+  - "packages/shared/protocol/src/operations/mcp-connections/**"
+  - "packages/browser/console/src/screens/personal-connections.tsx"
+  - "packages/worker/control-store/**"
+  - "packages/worker/server/src/sandboxes/**"
+  - "packages/worker/server/src/managed/installed-*.ts"
+  - "packages/shared/protocol/src/operations/connections/**"
+  - "packages/shared/protocol/src/operations/credentials/**"
+  - "packages/shared/protocol/src/operations/execution-access/**"
+  - "packages/shared/protocol/src/operations/sandboxes/**"
+  - "packages/shared/sandbox-wire/src/**"
+  - "packages/worker/sandbox*/src/**"
+  - "packages/node/guest/src/executions/**"
+  - "packages/node/guest/src/managed-work/**"
 ---
 
 # Execution access
+
+Give tools only current environment authority and keep credentials out of durable execution records.
 
 ### Rules
 
@@ -95,19 +114,19 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## An installed command grant is scoped to its workspace, agent, and authorized session creator.
+## An installed command grant is scoped to its workspace, agent, and authorized session creator. {#command-grants}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## An exo command grant binds a fresh wake grant to one immutable installed command digest.
+## An exo command grant binds a fresh wake grant to one immutable installed command digest. {#wake-digest}
 
 Derived from the installed command controls in [self-hosting](../../docs/self-hosting.md#run-exo-work-without-a-model-turn).
 
-## Only the installed worker lease exposed to the pending wake tool can claim its run reference once, without a model submission.
+## Only the installed worker lease exposed to the pending wake tool can claim its run reference once, without a model submission. {#lease-claim}
 
 Derived from the direct admission and replay scenarios in [managed admission](../../packages/worker/runtime/testing/managed-admission.ts).
 
-## A personal MCP read requires its owner's current consent and leaves no durable content.
+## A personal MCP read requires its owner's current consent and leaves no durable content. {#personal-consent}
 
 Derived from the [personal connection flow](../../docs/console.md#read-from-a-personal-connection) and
 [transient read checks](../../packages/worker/runtime/testing/personal-mcp.ts).

@@ -1,10 +1,20 @@
 ---
-name: 130-evidence-export
-description: "Copy only this mech's verified durable evidence into its current home without recapture or provider authority."
-governs: ["packages/shared/sandbox-wire/src/evidence-export.ts", "packages/node/guest/src/evidence/**", "packages/worker/runtime/src/operations/evidence.ts", "packages/worker/sandbox/src/evidence/export-evidence.ts", "packages/worker/sandbox/src/sandbox-object.ts", "packages/worker/sandbox/src/service/evidence-route.ts", "packages/worker/sandbox/src/service/serve-evidence-content.ts"]
+id: evidence-export
+kind: boundary
+owner: mechane
+governs:
+  - "packages/shared/sandbox-wire/src/evidence-export.ts"
+  - "packages/node/guest/src/evidence/**"
+  - "packages/worker/runtime/src/operations/evidence.ts"
+  - "packages/worker/sandbox/src/evidence/export-evidence.ts"
+  - "packages/worker/sandbox/src/sandbox-object.ts"
+  - "packages/worker/sandbox/src/service/evidence-route.ts"
+  - "packages/worker/sandbox/src/service/serve-evidence-content.ts"
 ---
 
 # Evidence export
+
+Copy only this mech's verified durable evidence into its current home without recapture or provider authority.
 
 ### Rules
 
@@ -43,6 +53,6 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## Evidence inspection authorizes the requested capture against the operator's workspace and mech.
+## Evidence inspection authorizes the requested capture against the operator's workspace and mech. {#capture-authorization}
 
 Derived from this contract’s Rules and Local adaptations.

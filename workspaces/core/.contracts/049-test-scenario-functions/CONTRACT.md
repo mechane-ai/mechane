@@ -1,10 +1,15 @@
 ---
-name: 049-test-scenario-functions
-description: "Give each scenario of an end-to-end check its own function named for the one guarantee it protects, and name every reported check without a sequence marker."
-governs: ["packages/node/smoke/src/**", "packages/node/testing/src/**"]
+id: test-scenario-functions
+kind: package
+owner: mechane
+governs:
+  - "packages/node/smoke/src/**"
+  - "packages/node/testing/src/**"
 ---
 
 # Test scenario functions
+
+Give each scenario of an end-to-end check its own function named for the one guarantee it protects, and name every reported check without a sequence marker.
 
 ### Rules
 
@@ -53,14 +58,14 @@ single organizing surface. Keep each catalog entry focused on one critical exter
 
 <!-- End of the generated block. -->
 
-## Each scenario has one function named for the guarantee it exercises.
+## Each scenario has one function named for the guarantee it exercises. {#scenario-guarantee}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## Concurrent scenarios are independent of each other's shared-state writes.
+## Concurrent scenarios are independent of each other's shared-state writes. {#concurrent-isolation}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## Runtime requests and assertions belong to scenario functions.
+## Runtime requests and assertions belong to scenario functions. {#scenario-requests}
 
 Derived from this contract’s Rules and Local adaptations.

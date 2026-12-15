@@ -1,10 +1,18 @@
 ---
-name: 117-ui-conversation-state
-description: "Preserve the reader's position and the author's draft while presenting supplied messages and activity."
-governs: ["packages/browser/console/src/drafts.tsx","packages/browser/console/src/screens/managed-session.tsx","packages/browser/console/src/managed-reads.ts","packages/browser/console-views/src/managed/**","packages/browser/console-views/src/events.tsx"]
+id: ui-conversation-state
+kind: machine
+owner: mechane
+governs:
+  - "packages/browser/console/src/drafts.tsx"
+  - "packages/browser/console/src/screens/managed-session.tsx"
+  - "packages/browser/console/src/managed-reads.ts"
+  - "packages/browser/console-views/src/managed/**"
+  - "packages/browser/console-views/src/events.tsx"
 ---
 
 # UI conversation state
+
+Preserve the reader's position and the author's draft while presenting supplied messages and activity.
 
 ### Rules
 
@@ -90,6 +98,6 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## The application supplies message identities, activity, and operation state to conversation presentation.
+## The application supplies message identities, activity, and operation state to conversation presentation. {#conversation-inputs}
 
 Derived from this contract’s Rules and Local adaptations.

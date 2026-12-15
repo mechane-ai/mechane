@@ -1,10 +1,20 @@
 ---
-name: 034-code-lint-suppressions
-description: "Suppress a lint or check finding only at the one site it reports, with the rule's name and a reason, and fail checks on every suppression that suppresses nothing."
-governs: ["**/*.ts", "**/*.tsx", ".oxlintrc.json", "knip.jsonc", ".jscpd.json", "sgconfig.yml", "lint/**"]
+id: code-lint-suppressions
+kind: package
+owner: mechane
+governs:
+  - "**/*.ts"
+  - "**/*.tsx"
+  - ".oxlintrc.json"
+  - "knip.jsonc"
+  - ".jscpd.json"
+  - "sgconfig.yml"
+  - "lint/**"
 ---
 
 # Code lint suppressions
+
+Suppress a lint or check finding only at the one site it reports, with the rule's name and a reason, and fail checks on every suppression that suppresses nothing.
 
 ### Rules
 
@@ -102,6 +112,6 @@ The generated configurations carry `oxlint`.
 
 <!-- End of the generated block. -->
 
-## Each suppression identifies the rule it permits and remains within the declared budget.
+## Each suppression identifies the rule it permits and remains within the declared budget. {#suppression-budget}
 
 Derived from this contract’s Rules and Local adaptations.

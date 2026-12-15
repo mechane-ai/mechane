@@ -1,10 +1,14 @@
 ---
-name: 032-code-comment-form
-description: "Write comments as capitalized sentences without task markers, commented-out code, step labels, license notices, or empty doc comments, and declaration comments and file summaries as lint-enforced prose doc comments."
-governs: ["**/*.ts"]
+id: code-comment-form
+kind: package
+owner: mechane
+governs:
+  - "**/*.ts"
 ---
 
 # Code comment form
+
+Write comments as capitalized sentences without task markers, commented-out code, step labels, license notices, or empty doc comments, and declaration comments and file summaries as lint-enforced prose doc comments.
 
 ### Rules
 
@@ -81,6 +85,6 @@ The generated configurations carry `formatter`.
 
 <!-- End of the generated block. -->
 
-## A maintained comment follows the declared repository comment form.
+## A maintained comment follows the declared repository comment form. {#comment-form}
 
 Derived from this contract’s Rules and Local adaptations.

@@ -1,10 +1,21 @@
 ---
-name: 010-verification-budget
-description: "Keep inner-loop checks under five seconds, admit only bug or boundary rules, default UI gates to AST and JSDOM, and keep contracts cohesive."
-governs: [".contracts/**", "workspaces/core/.contracts/**", "workspaces/core/packages/node/rules/**", "workspaces/core/packages/node/checks/**", "workspaces/core/mise.toml", "mise.toml", ".config/check-source.sh", ".github/workflows/check.yml"]
+id: verification-budget
+kind: package
+owner: mechane-factory
+governs:
+  - ".contracts/**"
+  - "workspaces/core/.contracts/**"
+  - "workspaces/core/packages/node/rules/**"
+  - "workspaces/core/packages/node/checks/**"
+  - "workspaces/core/mise.toml"
+  - "mise.toml"
+  - ".config/check-source.sh"
+  - ".github/workflows/check.yml"
 ---
 
 # Verification budget
+
+Keep inner-loop checks under five seconds, admit only bug or boundary rules, default UI gates to AST and JSDOM, and keep contracts cohesive.
 
 ### Rules
 
@@ -49,14 +60,14 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## The local UI and quick verification tasks stay within the declared latency budget.
+## The local UI and quick verification tasks stay within the declared latency budget. {#latency-budget}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## Static AST checks and synchronous JSDOM verification form the default automated UI gates.
+## Static AST checks and synchronous JSDOM verification form the default automated UI gates. {#ui-gates}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## A custom lint names a bug class or boundary that the default type and lint checks miss.
+## A custom lint names a bug class or boundary that the default type and lint checks miss. {#lint-admission}
 
 Derived from this contract’s Rules and Local adaptations.

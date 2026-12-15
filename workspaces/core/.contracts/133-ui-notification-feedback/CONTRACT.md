@@ -1,10 +1,15 @@
 ---
-name: 133-ui-notification-feedback
-description: "Present concise application-owned outcomes through the shared notification API and keep failures with their affected task."
-governs: ["packages/browser/console/**","packages/browser/console-views/**"]
+id: ui-notification-feedback
+kind: package
+owner: mechane
+governs:
+  - "packages/browser/console/**"
+  - "packages/browser/console-views/**"
 ---
 
 # UI notification feedback
+
+Present concise application-owned outcomes through the shared notification API and keep failures with their affected task.
 
 ### Rules
 
@@ -37,6 +42,6 @@ Review the consuming application's trigger: does this outcome need interruption,
 
 <!-- End of the generated block. -->
 
-## The mechane elements feedback family owns toast integration.
+## The mechane elements feedback family owns toast integration. {#toast-owner}
 
 Derived from this contract’s Rules and Local adaptations.

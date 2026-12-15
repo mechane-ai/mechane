@@ -1,10 +1,17 @@
 ---
-name: 035-code-duplicated-blocks
-description: "Fail checks on every copied block that the repository's copy detector reports, and remove the copy by calling one declaration."
-governs: ["**/*.ts", "**/*.yml", "**/*.json", ".jscpd.json"]
+id: code-duplicated-blocks
+kind: package
+owner: mechane
+governs:
+  - "**/*.ts"
+  - "**/*.yml"
+  - "**/*.json"
+  - ".jscpd.json"
 ---
 
 # Code duplicated blocks
+
+Fail checks on every copied block that the repository's copy detector reports, and remove the copy by calling one declaration.
 
 ### Rules
 
@@ -50,6 +57,6 @@ Values: `cloneTokens` 50; `cloneLines` 6; `jscpdSuppressions` 0; `jscpd` `path` 
 
 <!-- End of the generated block. -->
 
-## Clone detector scope and limits are declared beside the owning check.
+## Clone detector scope and limits are declared beside the owning check. {#clone-detection}
 
 Derived from this contract’s Rules and Local adaptations.

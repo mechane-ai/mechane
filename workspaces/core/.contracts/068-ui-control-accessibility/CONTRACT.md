@@ -1,10 +1,14 @@
 ---
-name: 068-ui-control-accessibility
-description: "Use semantic, named, keyboard-operable controls and managed overlays that contain, dismiss, and return focus."
-governs: ["packages/browser/**/*.tsx"]
+id: ui-control-accessibility
+kind: package
+owner: mechane
+governs:
+  - "packages/browser/**/*.tsx"
 ---
 
 # UI control accessibility
+
+Use semantic, named, keyboard-operable controls and managed overlays that contain, dismiss, and return focus.
 
 ### Rules
 
@@ -94,6 +98,6 @@ Check a nested disclosure: opening its parent must not change the child's indica
 
 <!-- End of the generated block. -->
 
-## Controls retain native behavior and accessible names.
+## Controls retain native behavior and accessible names. {#native-controls}
 
 Derived from this contract’s Rules and Local adaptations.

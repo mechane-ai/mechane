@@ -1,10 +1,15 @@
 ---
-name: 004-code-typescript-module-boundaries
-description: "Share code across source folders only through each folder's explicit named-export entry point, and keep imports between files acyclic, type-only and dynamic imports included."
-governs: ["**/*.ts", "**/*.tsx"]
+id: code-typescript-module-boundaries
+kind: boundary
+owner: mechane
+governs:
+  - "**/*.ts"
+  - "**/*.tsx"
 ---
 
 # Code typescript module boundaries
+
+Share code across source folders only through each folder's explicit named-export entry point, and keep imports between files acyclic, type-only and dynamic imports included.
 
 ### Rules
 
@@ -88,10 +93,10 @@ The generated configurations carry `cruiserOptions`, `cruiserNotes`.
 
 <!-- End of the generated block. -->
 
-## Cross-folder imports use the folder's declared entry point.
+## Cross-folder imports use the folder's declared entry point. {#folder-entry}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## TypeScript module dependencies are acyclic.
+## TypeScript module dependencies are acyclic. {#module-dag}
 
 Derived from this contract’s Rules and Local adaptations.

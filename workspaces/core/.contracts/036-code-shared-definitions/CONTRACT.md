@@ -1,10 +1,14 @@
 ---
-name: 036-code-shared-definitions
-description: "Declare each pattern, bound, and derivation that several modules must agree on once, and import it everywhere else."
-governs: ["**/*.ts"]
+id: code-shared-definitions
+kind: package
+owner: mechane
+governs:
+  - "**/*.ts"
 ---
 
 # Code shared definitions
+
+Declare each pattern, bound, and derivation that several modules must agree on once, and import it everywhere else.
 
 ### Rules
 
@@ -41,6 +45,6 @@ Values: `patternChars` 12; `testRoots` `packages/node/smoke/src`, `packages/node
 
 <!-- End of the generated block. -->
 
-## Modules that must agree on a definition consume it from one owner.
+## Modules that must agree on a definition consume it from one owner. {#definition-owner}
 
 Derived from this contract’s Rules and Local adaptations.

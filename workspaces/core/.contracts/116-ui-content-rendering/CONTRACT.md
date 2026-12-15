@@ -1,10 +1,15 @@
 ---
-name: 116-ui-content-rendering
-description: "Display supplied text and files safely, preserving their identity, readable fallback, and bounded inspection."
-governs: ["packages/browser/console/src/**","packages/browser/console-views/src/**"]
+id: ui-content-rendering
+kind: boundary
+owner: mechane
+governs:
+  - "packages/browser/console/src/**"
+  - "packages/browser/console-views/src/**"
 ---
 
 # UI content rendering
+
+Display supplied text and files safely, preserving their identity, readable fallback, and bounded inspection.
 
 ### Rules
 
@@ -64,6 +69,6 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## Markdown, source, patches, structured values, and recorded output render as data.
+## Markdown, source, patches, structured values, and recorded output render as data. {#data-rendering}
 
 Derived from this contract’s Rules and Local adaptations.

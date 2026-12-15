@@ -1,10 +1,15 @@
 ---
-name: 058-eval-grading-isolation
-description: "Keep expected outcomes from the assessed system, and condition, identity, and prior grades from the grader."
-governs: ["packages/node/eval/src/**", "packages/node/smoke/src/evals/**"]
+id: eval-grading-isolation
+kind: boundary
+owner: mechane
+governs:
+  - "packages/node/eval/src/**"
+  - "packages/node/smoke/src/evals/**"
 ---
 
 # Eval grading isolation
+
+Keep expected outcomes from the assessed system, and condition, identity, and prior grades from the grader.
 
 ### Rules
 
@@ -56,10 +61,10 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## The assessed system has no access to grader settings, rubrics, or expected outcomes.
+## The assessed system has no access to grader settings, rubrics, or expected outcomes. {#grader-isolation}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## The grader receives only the evidence selected for its case.
+## The grader receives only the evidence selected for its case. {#selected-evidence}
 
 Derived from this contract’s Rules and Local adaptations.

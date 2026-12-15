@@ -1,10 +1,15 @@
 ---
-name: 031-code-comment-content
-description: "Write comments that state what the code cannot show, never what it already says, what it used to do, or a shape that a declaration could carry."
-governs: ["**/*.ts", "**/*.tsx"]
+id: code-comment-content
+kind: package
+owner: mechane
+governs:
+  - "**/*.ts"
+  - "**/*.tsx"
 ---
 
 # Code comment content
+
+Write comments that state what the code cannot show, never what it already says, what it used to do, or a shape that a declaration could carry.
 
 ### Rules
 
@@ -64,6 +69,6 @@ Values: `docSentences` 3; `docSentenceWords` 30; `publicEntrypoints` `packages/n
 
 <!-- End of the generated block. -->
 
-## A retained comment explains a decision, constraint, or convention a reader needs.
+## A retained comment explains a decision, constraint, or convention a reader needs. {#comment-purpose}
 
 Derived from this contract’s Rules and Local adaptations.

@@ -1,10 +1,21 @@
 ---
-name: 001-test-curation
-description: "Treat development tests as disposable, and commit only checks that guard consequential regressions and declared example tests."
-governs: ["workspaces/core/packages/node/smoke/src/**", "workspaces/core/packages/node/testing/src/**", "workspaces/core/packages/node/distribution/testing/**", "workspaces/core/packages/worker/sandbox/testing/**", "workspaces/core/infrastructure/check.sh", "workspaces/core/packages/browser/**", "workspaces/core/**/package.json", "workspaces/core/pnpm-lock.yaml"]
+id: test-curation
+kind: package
+owner: mechane-factory
+governs:
+  - "workspaces/core/packages/node/smoke/src/**"
+  - "workspaces/core/packages/node/testing/src/**"
+  - "workspaces/core/packages/node/distribution/testing/**"
+  - "workspaces/core/packages/worker/sandbox/testing/**"
+  - "workspaces/core/infrastructure/check.sh"
+  - "workspaces/core/packages/browser/**"
+  - "workspaces/core/**/package.json"
+  - "workspaces/core/pnpm-lock.yaml"
 ---
 
 # Test curation
+
+Treat development tests as disposable, and commit only checks that guard consequential regressions and declared example tests.
 
 ### Rules
 
@@ -120,14 +131,14 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## A retained automated check guards a concrete consequential regression that existing checks miss.
+## A retained automated check guards a concrete consequential regression that existing checks miss. {#consequential-regressions}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## Each guarantee is checked at the boundary that owns it.
+## Each guarantee is checked at the boundary that owns it. {#owning-boundary}
 
 Derived from this contract’s Rules and Local adaptations.
 
-## Removing coverage identifies the remaining protection or the accepted development-only verification.
+## Removing coverage identifies the remaining protection or the accepted development-only verification. {#coverage-removal}
 
 Derived from this contract’s Rules and Local adaptations.

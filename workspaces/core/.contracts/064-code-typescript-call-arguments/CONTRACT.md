@@ -1,10 +1,14 @@
 ---
-name: 064-code-typescript-call-arguments
-description: "Bind to a name each nested call, `new`, `await`, and function written in an argument object or array, and each awaited or `yield*` value before reading a member."
-governs: ["**/*.ts"]
+id: code-typescript-call-arguments
+kind: function
+owner: mechane
+governs:
+  - "**/*.ts"
 ---
 
 # Code typescript call arguments
+
+Bind to a name each nested call, `new`, `await`, and function written in an argument object or array, and each awaited or `yield*` value before reading a member.
 
 ### Rules
 
@@ -74,6 +78,6 @@ contract 111. A temporary binding should clarify ownership or an operation, not 
 
 <!-- End of the generated block. -->
 
-## Callers bind nested expressions where the applicable argument rules require it.
+## Callers bind nested expressions where the applicable argument rules require it. {#nested-expressions}
 
 Derived from this contract’s Rules and Local adaptations.

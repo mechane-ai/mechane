@@ -1,10 +1,14 @@
 ---
-name: 007-code-module-structure-and-control-flow
-description: "Keep modules focused and named for their behavior, start every lowercase function name with a declared verb, and keep inputs, results, and control flow explicit."
-governs: ["**/*.ts"]
+id: code-module-structure-and-control-flow
+kind: package
+owner: mechane
+governs:
+  - "**/*.ts"
 ---
 
 # Code module structure and control flow
+
+Keep modules focused and named for their behavior, start every lowercase function name with a declared verb, and keep inputs, results, and control flow explicit.
 
 ### Rules
 
@@ -95,6 +99,6 @@ Values: `deniedIdentifiers` `common`, `data`, `endpoint`, `handler`, `helpers`, 
 
 <!-- End of the generated block. -->
 
-## Each module owns one understandable responsibility.
+## Each module owns one understandable responsibility. {#module-responsibility}
 
 Derived from this contract’s Rules and Local adaptations.

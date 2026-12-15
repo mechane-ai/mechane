@@ -1,10 +1,25 @@
 ---
-name: 112-installation-ownership
-description: "Deploy immutable artifacts with one owner for each service, secret, and persistent resource."
-governs: ["infrastructure/**", "packages/shared/deployment/**", "packages/node/distribution/**", "packages/node/guest/image/**", "packages/worker/server/**", "packages/worker/runtime/**", "packages/worker/control-store/**", "packages/node/stack/**", "packages/worker/sandbox/src/service/**", "packages/worker/sandbox/src/capacity/runtime-transport.ts", "docs/self-hosting.md", "docs/operations.md"]
+id: installation-ownership
+kind: boundary
+owner: mechane
+governs:
+  - "infrastructure/**"
+  - "packages/shared/deployment/**"
+  - "packages/node/distribution/**"
+  - "packages/node/guest/image/**"
+  - "packages/worker/server/**"
+  - "packages/worker/runtime/**"
+  - "packages/worker/control-store/**"
+  - "packages/node/stack/**"
+  - "packages/worker/sandbox/src/service/**"
+  - "packages/worker/sandbox/src/capacity/runtime-transport.ts"
+  - "docs/self-hosting.md"
+  - "docs/operations.md"
 ---
 
 # Installation ownership
+
+Deploy immutable artifacts with one owner for each service, secret, and persistent resource.
 
 ### Rules
 
@@ -154,6 +169,6 @@ No rule of the registry decides this contract; review does.
 
 <!-- End of the generated block. -->
 
-## The Worker, Console, CLI, and controlled database commands in a release share one declared source revision.
+## The Worker, Console, CLI, and controlled database commands in a release share one declared source revision. {#release-revision}
 
 Derived from this contract’s Rules and Local adaptations.
