@@ -7,13 +7,13 @@ import {
   installedComputerAccess,
   installedComputerQuery,
   installedComputerServicePath,
-  MANAGED_EXECUTION_REQUEST_MAX_BYTES,
 } from '@mechane/sandbox-wire';
 import { Option, Redacted, Result, Schema } from 'effect';
 import { readJsonBody, readTextBody } from '../http/body.ts';
 import { ManagedHttpError } from './http-error.ts';
 import { linkInstalledCapture } from './installed-capture-link.ts';
 import { startInstalledProcess } from './installed-process-start.ts';
+import { submitInstalledToolCheckpoint } from './installed-tool-checkpoint.ts';
 import { requireWorkerWorkspace, workerBearer } from './work-auth.ts';
 
 const ComputerPath = /^\/internal\/managed\/sessions\/(sesn_[A-Za-z0-9_-]{1,128})\/computer\/(.+)$/u;
@@ -33,8 +33,6 @@ const READ_HEADERS: ReadonlyArray<HttpHeader> = [
 ];
 
 type Endpoint = { readonly sessionId: string; readonly resource: string };
-
-type Computer = { readonly workspaceId: string; readonly environmentId: string; readonly sessionId: string };
 
 type RequestScope = {
   readonly store: ControlStore;
@@ -144,7 +142,7 @@ export async function handleInstalledComputer(input: RequestScope & Endpoint): P
   });
 }
 
-type BoundComputer = { readonly computer: Computer; readonly headers: Headers };
+type BoundComputer = Awaited<ReturnType<typeof resolveComputer>>;
 
 export async function proxyInstalledComputer(
   input: Omit<RequestScope, 'authenticate'> & Endpoint,
@@ -223,10 +221,10 @@ export async function proxyInstalledComputer(
       return await submit(Schema.encodeSync(Schema.fromJsonString(InstalledCheckpointRepair))(submitted.success));
     }
 
-    if (resource === INSTALLED_TOOL_CHECKPOINT) {
-      const body = await readTextBody(request, MANAGED_EXECUTION_REQUEST_MAX_BYTES);
+    if (resource === INSTALLED_TOOL_CHECKPOINT && 'workId' in computer) {
+      const { worker } = input.store.managed;
 
-      return await submit(body);
+      return await submitInstalledToolCheckpoint({ request, submit, worker, grant: computer });
     }
 
     return await submit(await readTextBody(request));

@@ -29,12 +29,14 @@ type RequestInput = Connection & { readonly method: HttpMethod; readonly command
 
 export class ManagedSandboxResponseError extends Error {
   readonly status: number;
+  readonly action: 'start' | 'touch' | 'release' | 'delete' | 'inspect';
 
-  constructor(status: number) {
+  constructor(status: number, action: ManagedSandboxResponseError['action']) {
     super(`Managed sandbox request returned HTTP ${status}`);
 
     this.name = 'ManagedSandboxResponseError';
     this.status = status;
+    this.action = action;
   }
 }
 
@@ -83,14 +85,6 @@ async function requestManagedWorkspace({ sandbox, method, command }: RequestInpu
   return response.status;
 }
 
-async function deliverManagedAction(input: RequestInput, expected: HttpStatusCode): Promise<void> {
-  const status = await requestManagedWorkspace(input);
-
-  if (status !== expected) {
-    throw new ManagedSandboxResponseError(status);
-  }
-}
-
 type StartManagedWorkerInput = Connection & Allocation & ManagedWorkerClaim & { readonly runtime?: ManagedRuntimeSpec };
 
 export async function startManagedSandboxWorker({
@@ -108,7 +102,7 @@ export async function startManagedSandboxWorker({
   }
 
   if (status !== HttpStatusCode.Accepted) {
-    throw new ManagedSandboxResponseError(status);
+    throw new ManagedSandboxResponseError(status, command.action);
   }
 
   return false;
@@ -127,14 +121,18 @@ export async function touchManagedSandboxWorker({ sandbox, ...allocation }: Conn
     case HttpStatusCode.Unavailable:
       return false;
     default:
-      throw new ManagedSandboxResponseError(status);
+      throw new ManagedSandboxResponseError(status, command.action);
   }
 }
 
 export async function releaseManagedSandboxWorker({ sandbox, ...allocation }: Connection & Allocation): Promise<void> {
   const command = { ...allocation, action: ManagedSandboxWorkAction.Release };
 
-  await deliverManagedAction({ sandbox, command, method: HttpMethod.Post }, HttpStatusCode.NoContent);
+  const status = await requestManagedWorkspace({ sandbox, command, method: HttpMethod.Post });
+
+  if (status !== HttpStatusCode.NoContent) {
+    throw new ManagedSandboxResponseError(status, command.action);
+  }
 }
 
 const DELETE_SLICE = Duration.seconds(10);
@@ -148,7 +146,7 @@ async function eraseWorkspaceSlice(input: RequestInput): Promise<boolean> {
   }
 
   if (status !== HttpStatusCode.NoContent) {
-    throw new ManagedSandboxResponseError(status);
+    throw new ManagedSandboxResponseError(status, 'delete');
   }
 
   return true;

@@ -103,11 +103,10 @@ export function installedSessionTools({
           Result.getOrThrow(mounted);
         }
 
+        durability.requirePublication();
         signal.throwIfAborted();
-
-        const invocationSignal = Option.fromNullishOr(toolContext).pipe(
-          Option.flatMap((invocation) => Option.fromNullishOr(invocation.signal)),
-        );
+        const invocation = Option.fromNullishOr(toolContext);
+        const invocationSignal = invocation.pipe(Option.flatMap((call) => Option.fromNullishOr(call.signal)));
 
         if (Option.isSome(invocationSignal)) {
           invocationSignal.value.throwIfAborted();
@@ -122,7 +121,6 @@ export function installedSessionTools({
 
         await exporter.flush();
 
-        const invocation = Option.fromNullishOr(toolContext);
         const isMountReady = !hasMountedResources || durability.isMountSaved();
 
         const isRead = isMountReady && READ_ONLY_TOOLS.has(tool.name);

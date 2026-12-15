@@ -24,20 +24,15 @@ export async function runManagedWorker({ signal, runCommand }: ProcessEntry): Pr
   const sessionSignal = AbortSignal.any([signal, lifetime.signal]);
   const { apiOrigin, environmentId, sessionId, workId, workSecret } = claim;
   const transport = leaseTransport({ origin: apiOrigin, environmentId, workId, sessionId, signal: sessionSignal });
-  const durability = installedToolDurability({ isToolDurabilityEnforced });
-
-  let fetchResult = transport;
-
-  if (isToolDurabilityEnforced) {
-    fetchResult = toolResultTransport({
-      origin: apiOrigin,
-      sessionId,
-      token,
-      signal: sessionSignal,
-      transport,
-      durability,
-    });
-  }
+  const durability = installedToolDurability({ isToolDurabilityEnforced, lifetime });
+  const fetchResult = toolResultTransport({
+    origin: apiOrigin,
+    sessionId,
+    token,
+    signal: sessionSignal,
+    transport,
+    durability,
+  });
 
   const client = new Anthropic({ authToken: token, baseURL: apiOrigin, logLevel: 'off', fetch: fetchResult });
   const workdir = process.cwd();

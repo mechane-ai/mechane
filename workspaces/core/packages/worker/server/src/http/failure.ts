@@ -16,6 +16,12 @@ type FailureResponseInput = { readonly failure: unknown; readonly request: Reque
 const UNAVAILABLE_MESSAGE = 'The service could not complete this request';
 const ReasonFailure = Schema.Union([RequestInvalid, RequestConflict]);
 
+const SandboxErrorMetadata = Schema.Struct({
+  name: Schema.Literal('ManagedSandboxResponseError'),
+  action: Schema.Literals(['start', 'touch', 'release', 'delete', 'inspect']),
+  status: Schema.Int.check(Schema.isBetween({ minimum: 100, maximum: 599 })),
+});
+
 const PostgresErrorMetadata = Schema.Struct({
   code: Schema.String.check(Schema.isPattern(/^[0-9A-Z]{5}$/u)),
   severity: Schema.Literals(['ERROR', 'FATAL', 'PANIC']),
@@ -55,13 +61,7 @@ function publicFailure({ failure, request }: FailureResponseInput): ServerFailur
     return failure;
   }
 
-  console.error({
-    event: 'request.failed',
-    method: request.method,
-    path: new URL(request.url).pathname,
-    errorType: failureType(failure),
-    ...postgresFailureMetadata(failure),
-  });
+  recordFailure(failure, { event: 'request.failed', method: request.method, path: new URL(request.url).pathname });
 
   return new ServiceUnavailable({ reason: UNAVAILABLE_MESSAGE });
 }
@@ -87,16 +87,8 @@ export function respondFailure({ failure, request }: FailureResponseInput): Resp
   });
 }
 
-function failureType(failure: unknown): string {
-  if (failure instanceof Error) {
-    return failure.name;
-  }
-
-  return 'UnknownFailure';
-}
-
 type SessionDeliveryFailure = {
-  readonly operation: 'open' | 'dispatch';
+  readonly operation: 'open' | 'dispatch' | 'reconcile';
   readonly failure: unknown;
   readonly workspaceId: string;
   readonly sessionId: string;
@@ -108,22 +100,35 @@ export function reportSessionDeliveryFailure({
   workspaceId,
   sessionId,
 }: SessionDeliveryFailure): void {
-  console.error({
-    event: 'managed.session.delivery_failed',
-    operation,
-    workspaceId,
-    sessionId,
-    errorType: failureType(failure),
-  });
+  recordFailure(failure, { event: 'managed.session.delivery_failed', operation, workspaceId, sessionId });
 }
 
 export function reportRecoveryFailure(step: string, failure: unknown): void {
-  console.error({
-    event: 'managed.recovery.failed',
-    step,
-    errorType: failureType(failure),
-    ...postgresFailureMetadata(failure),
-  });
+  recordFailure(failure, { event: 'managed.recovery.failed', step });
+}
+
+function recordFailure(failure: unknown, fields: Readonly<Record<string, string>>): void {
+  try {
+    console.error({ ...fields, ...failureMetadata(failure) });
+  } catch {
+    // Reporting must not replace the original failure or interrupt sibling recovery.
+  }
+}
+
+function failureMetadata(failure: unknown) {
+  if (Schema.is(SandboxErrorMetadata)(failure)) {
+    return { errorType: failure.name, sandboxStatus: failure.status, sandboxAction: failure.action };
+  }
+
+  if (Schema.is(ServerFailure)(failure)) {
+    return { errorType: failure._tag };
+  }
+
+  if (failure instanceof TypeError) {
+    return { errorType: 'TypeError' };
+  }
+
+  return { errorType: failure instanceof Error ? 'Error' : 'UnknownFailure', ...postgresFailureMetadata(failure) };
 }
 
 function postgresFailureMetadata(failure: unknown) {

@@ -4,6 +4,7 @@ import { releaseManagedSandboxWorker, startManagedSandboxWorker, touchManagedSan
 import type { PluggableSandboxProvider } from '@mechane/sandbox-provider';
 import { deriveRuntimeImage } from '@mechane/sandbox-wire';
 import { Duration, Option } from 'effect';
+import { reportSessionDeliveryFailure } from '../http/failure.ts';
 import { awaitInstalledProgress } from './await-installed-progress.ts';
 import { resolveSandboxBackend } from './provider-dispatch.ts';
 
@@ -261,7 +262,15 @@ export async function reconcileInstalledAllocations({
   const due = await store.managed.worker.allocations.due({ maxRows });
 
   const results = await Promise.allSettled(
-    due.map((allocation) => reconcileAllocation({ store, configuration }, allocation)),
+    due.map(async (allocation) => {
+      try {
+        return await reconcileAllocation({ store, configuration }, allocation);
+      } catch (failure) {
+        const { workspaceId, sessionId } = allocation;
+        reportSessionDeliveryFailure({ operation: 'reconcile', workspaceId, sessionId, failure });
+        throw failure;
+      }
+    }),
   );
 
   if (results.some((result) => result.status === 'fulfilled' && result.value)) {

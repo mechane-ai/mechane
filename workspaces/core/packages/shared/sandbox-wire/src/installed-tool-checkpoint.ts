@@ -14,27 +14,19 @@ const ContentBlocks = Schema.Array(ContentBlock);
 const SuccessFlag = Schema.Literal(false);
 const ToolResultFields = { content: ContentBlocks, is_error: Schema.optionalKey(SuccessFlag) } as const;
 
-const StandardResult = Schema.Struct({
-  type: Schema.Literal(ToolResultType.Standard),
-  tool_use_id: ModelToolCallId,
-  ...ToolResultFields,
-});
-
-const CustomResult = Schema.Struct({
-  type: Schema.Literal(ToolResultType.Custom),
-  custom_tool_use_id: ModelToolCallId,
-  ...ToolResultFields,
-});
+const standard = { type: Schema.Literal(ToolResultType.Standard), tool_use_id: ModelToolCallId } as const;
+const custom = { type: Schema.Literal(ToolResultType.Custom), custom_tool_use_id: ModelToolCallId } as const;
+const errorFlag = Schema.optionalKey(Schema.Boolean);
 
 export const InstalledToolResult = Schema.Union([
-  Schema.StructWithRest(StandardResult, [ContentBlock]),
-  Schema.StructWithRest(CustomResult, [ContentBlock]),
+  Schema.StructWithRest(Schema.Struct({ ...standard, ...ToolResultFields }), [ContentBlock]),
+  Schema.StructWithRest(Schema.Struct({ ...custom, ...ToolResultFields }), [ContentBlock]),
 ]);
 
-export const InstalledToolResultKind = Schema.Struct({
-  type: Schema.Enum(ToolResultType),
-  is_error: Schema.optionalKey(Schema.Unknown),
-});
+export const InstalledToolResultKind = Schema.Union([
+  Schema.StructWithRest(Schema.Struct({ ...standard, is_error: errorFlag }), [ContentBlock]),
+  Schema.StructWithRest(Schema.Struct({ ...custom, is_error: errorFlag }), [ContentBlock]),
+]);
 
 export type InstalledToolResult = typeof InstalledToolResult.Type;
 
@@ -53,7 +45,7 @@ export const InstalledToolReceipt = Schema.Struct({
   event: InstalledToolResult,
 });
 
-type ToolResultInput = { readonly event: InstalledToolResult };
+type ToolResultInput = { readonly event: typeof InstalledToolResultKind.Type };
 
 export function installedToolResultId({ event }: ToolResultInput): ModelToolCallId {
   if (event.type === ToolResultType.Standard) {

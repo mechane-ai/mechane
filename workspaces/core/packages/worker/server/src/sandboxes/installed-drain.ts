@@ -27,7 +27,7 @@ async function inspectPendingSave({ sandbox }: RuntimeConfiguration, allocation:
   if (!reply.ok) {
     await reply.body?.cancel();
 
-    throw new ManagedSandboxResponseError(reply.status);
+    throw new ManagedSandboxResponseError(reply.status, 'inspect');
   }
 
   const report = await Schema.decodeUnknownPromise(SandboxReport)(await reply.json());
