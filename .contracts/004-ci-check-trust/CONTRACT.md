@@ -107,7 +107,9 @@ version declaration or an explicit dispatch with the selected full source commit
 setup. Checked source publication and promotion run by default in the private repository's main-only publishing
 environment. Only the checked private publisher updates public runtime main. It compares the exported build inputs with
 the exact public parent and assigns the next patch version for changed inputs. Preserve the parent's version for
-identical inputs unless the checked source declares a higher version. Attest the final tree, including the generated
+identical inputs unless the checked source declares a higher version. Only proven independent source-check commands
+may differ in the exported root tool file without a new candidate. Changing setup, static verification, tool pins or
+any other runtime input still requires qualification. Exercise this against staged Git trees in the publication tests. Attest the final tree, including the generated
 version, and use the same public-parent lease for assignment and push. Retrying an unchanged export retains the
 version and tree. Separate candidate construction from canonical complete acceptance with
 an explicit job dependency. Retain verified unqualified bytes before acceptance so a failed qualification job can retry
