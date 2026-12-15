@@ -49,7 +49,7 @@ export async function writeAcceptanceEvidence({
   }
 
   const lock = await readFile(join(SOURCE_FOLDER, 'mise.lock'));
-  const packages = await readFile(join(SOURCE_FOLDER, 'workspaces/core/pnpm-lock.yaml'));
+  const packages = await readFile(join(SOURCE_FOLDER, 'workspaces/core/bun.lock'));
 
   inputs.toolchain.push(
     await put('qualification-toolchain.json', {

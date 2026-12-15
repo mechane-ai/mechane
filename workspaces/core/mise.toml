@@ -8,7 +8,7 @@ WRANGLER_LOG_PATH = "{{config_root}}/packages/worker/server/.wrangler/logs"
 
 [tasks.setup]
 description = "Install the locked packages"
-run = "pnpm install --frozen-lockfile"
+run = "bun install --frozen-lockfile"
 
 [tasks.check]
 description = "Run every product check: types, lint, dead code, owned checks with the boundaries, builds and the smoke; once all pass, record the fingerprint as the last green one"
@@ -380,7 +380,7 @@ run = "./infrastructure/check.sh"
 
 [tasks."browser:install"]
 description = "Install Chromium and its native dependencies for the retained Console browser flows"
-run = "pnpm --filter @mechane/testing exec playwright install --with-deps chromium"
+run = "bun run --cwd packages/node/testing playwright install --with-deps chromium"
 
 [tasks.smoke]
 description = "Drive the source CLI and Worker against celld, Postgres, and deterministic external fixtures"

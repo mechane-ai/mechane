@@ -28,7 +28,8 @@ const CONFIGURATION_NAMES: ReadonlySet<string> = new Set([
   'tsconfig.base.json',
   'tsconfig.json',
   'package.json',
-  'pnpm-lock.yaml',
+  'bun.lock',
+  'bunfig.toml',
   'mise.lock',
 ]);
 

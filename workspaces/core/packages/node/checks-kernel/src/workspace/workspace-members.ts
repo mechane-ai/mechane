@@ -1,3 +1,4 @@
+import { WorkspaceManifest } from '@mechane/rule-shapes';
 import { CONTRACTS } from '@mechane/rules';
 import { Effect, Option, Predicate, Record, Schema } from 'effect';
 import { globSync } from 'node:fs';
@@ -9,13 +10,10 @@ import { decodeFile } from '../decode-file.ts';
 import { InputUnreadable } from '../errors.ts';
 import type { Member } from '../types.ts';
 
-/** The file that lists the workspace's member folders as globs. */
-const WORKSPACE_FILE = 'pnpm-workspace.yaml';
-
 const MEMBER_SOURCE_FOLDERS: Readonly<Record<string, ReadonlyArray<string>>> =
   CONTRACTS['package-layers'].values.memberSourceFolders;
 
-/** The version range pnpm gives a dependency on another member of the workspace. */
+/** Workspace links distinguish internal dependencies from registry versions. */
 const WORKSPACE_RANGE = 'workspace:';
 
 /** Each member's compiler configuration, beside its manifest. */
@@ -23,9 +21,6 @@ const COMPILER_CONFIGURATION = 'tsconfig.json';
 
 /** Each member's package manifest, which names it and its dependencies. */
 const PACKAGE_MANIFEST = 'package.json';
-
-/** The part of pnpm-workspace.yaml that names the member folders. */
-const WorkspaceFile = Schema.Struct({ packages: Schema.Array(Schema.String) });
 
 /** The parts of a package manifest that name it and its dependencies. */
 const Manifest = Schema.Struct({
@@ -46,17 +41,17 @@ type MemberInput = { readonly folder: string };
 /** One dependency of a manifest, by its package name, and the version range it asks. */
 type Dependency = readonly [name: string, range: string];
 
-/** The workspace root and every folder a glob of pnpm-workspace.yaml matches that holds a manifest. */
+/** Include the root and every matched folder that contains a package manifest. */
 export const workspaceMembers = Effect.fn('workspaceMembers')(function* (): Effect.fn.Return<
   ReadonlyArray<Member>,
   InputUnreadable
 > {
-  const { packages } = yield* decodeFile({ path: WORKSPACE_FILE, schema: WorkspaceFile });
-  const patterns = packages.map((pattern) => posix.join(pattern, PACKAGE_MANIFEST));
+  const { workspaces } = yield* decodeFile({ path: PACKAGE_MANIFEST, schema: WorkspaceManifest });
+  const patterns = workspaces.map((pattern) => posix.join(pattern, PACKAGE_MANIFEST));
 
   const manifests = yield* Effect.try({
     try: () => globSync(patterns, { cwd: WORKSPACE_FOLDER }),
-    catch: (cause) => new InputUnreadable({ path: WORKSPACE_FILE, reason: String(cause) }),
+    catch: (cause) => new InputUnreadable({ path: PACKAGE_MANIFEST, reason: String(cause) }),
   });
 
   const folders = manifests.map((manifest) => dirname(manifest)).toSorted();

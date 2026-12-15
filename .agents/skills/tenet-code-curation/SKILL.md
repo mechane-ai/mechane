@@ -10,7 +10,7 @@ Optimize for canonical convergence ("one right way") and explicit, non-magical f
 same behavior should arrive at the same module layout, inputs, and error shape. Borrow the hermeticity discipline of
 the Bazel build system—declare every input, clock, and dependency explicitly with zero ambient globals—so parallel
 agents can edit independent modules without hidden coupling. Make behavior understandable with a small amount of local
-context. When running Tenet CLI commands alongside these steps, use Tenet 1.2.0.
+context. Use the Tenet version pinned in `mise.toml`.
 
 ## During development
 

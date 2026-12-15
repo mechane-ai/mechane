@@ -361,10 +361,10 @@ maps Markdown elements to the article's typography and every teaching part to it
 The application brings its own MDX compiler, such as `@mdx-js/rollup`, and a typesetter passed as `math`. Add no
 dependency to mechane elements for either.
 
-Start from the starter:
+From `workspaces/core`, create an essay in the Console package with the installed catalog.
 
 ```sh
-pnpm exec mechane-elements-catalog --new-essay my-essay
+bun run --cwd packages/browser/console mechane-elements-catalog --new-essay my-essay
 ```
 
 It copies `templates/essay` into a new or empty directory, names the package after the directory and pins `^` the

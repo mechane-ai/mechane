@@ -1,19 +1,15 @@
-import { MemberManifest } from '@mechane/rule-shapes';
+import { MemberManifest, WorkspaceManifest } from '@mechane/rule-shapes';
 import { CONTRACTS } from '@mechane/rules';
 import type { WorkspaceMember } from '@mechane/rules';
 import { Array, Effect, Option, Record, Schema } from 'effect';
 import { existsSync, globSync } from 'node:fs';
 import { dirname, join, posix } from 'node:path';
-import { parse as parseYaml } from 'yaml';
 import { GenerateStep, WORKSPACE_FOLDER } from '../constants.ts';
 import { GenerateFailed } from '../errors.ts';
 import { readInput } from './read-input.ts';
 
 /** The member manifest, relative to the workspace, whose lanes, layers and confines the configurations follow. */
 const MEMBER_MANIFEST = 'dependencies.json';
-
-/** The file that lists the workspace's member folders as globs, relative to the workspace. */
-const WORKSPACE_FILE = 'pnpm-workspace.yaml';
 
 /** A member's package manifest in its folder, whose name is the member's. */
 const PACKAGE_MANIFEST = 'package.json';
@@ -23,9 +19,6 @@ const DEFINITION_EXPORTS: Readonly<Record<string, Readonly<Record<string, string
 
 const MEMBER_SOURCE_FOLDERS: Readonly<Record<string, ReadonlyArray<string>>> =
   CONTRACTS['package-layers'].values.memberSourceFolders;
-
-/** The part of pnpm-workspace.yaml the generator reads: the globs of the member folders. */
-const WorkspaceFolders = Schema.Struct({ packages: Schema.Array(Schema.String) });
 
 /** The package's exports stay explicit so the generated boundaries allow only declared public files. */
 const PackageManifest = Schema.fromJsonString(
@@ -38,11 +31,7 @@ const PackageManifest = Schema.fromJsonString(
 /** A package folder of the workspace, relative to it, and the manifest whose entry its package may have. */
 type PackageMemberInput = { readonly folder: string; readonly manifest: MemberManifest };
 
-/**
- * Every member `dependencies.json` declares that holds a package in the workspace: the root, and each folder a glob of
- * pnpm-workspace.yaml matches whose `package.json` names the member. A member without a package is the boundaries
- * check's finding, and a manifest key the schema does not name fails the read.
- */
+/** Generate configurations for declared workspace packages. The boundaries check reports missing members. */
 export const readMembers = Effect.fn('readMembers')(function* (): Effect.fn.Return<
   ReadonlyArray<WorkspaceMember>,
   GenerateFailed
@@ -55,21 +44,16 @@ export const readMembers = Effect.fn('readMembers')(function* (): Effect.fn.Retu
     ),
   );
 
-  const workspace = yield* readInput({ path: WORKSPACE_FILE });
-
-  const globs = yield* Effect.try({
-    try: (): unknown => parseYaml(workspace),
-    catch: (cause) => new GenerateFailed({ step: GenerateStep.Read, path: WORKSPACE_FILE, reason: String(cause) }),
-  });
-
-  const { packages } = yield* Schema.decodeUnknownEffect(WorkspaceFolders)(globs).pipe(
+  const { workspaces } = yield* Schema.decodeUnknownEffect(Schema.fromJsonString(WorkspaceManifest))(
+    yield* readInput({ path: PACKAGE_MANIFEST }),
+  ).pipe(
     Effect.mapError(
-      (error) => new GenerateFailed({ step: GenerateStep.Read, path: WORKSPACE_FILE, reason: error.message }),
+      (error) => new GenerateFailed({ step: GenerateStep.Read, path: PACKAGE_MANIFEST, reason: error.message }),
     ),
   );
 
   const manifests = globSync(
-    packages.map((pattern) => posix.join(pattern, PACKAGE_MANIFEST)),
+    workspaces.map((pattern) => posix.join(pattern, PACKAGE_MANIFEST)),
     { cwd: WORKSPACE_FOLDER },
   );
 

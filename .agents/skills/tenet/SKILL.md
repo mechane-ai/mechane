@@ -6,8 +6,8 @@ license: MIT
 
 # Tenet
 
-Read the applicable `.contracts/<folder>/CONTRACT.md` files before editing. Use the repository's pinned Tenet 1.2.0
-from the repository root. Keep the repository's own checks and review requirements in force.
+Read the applicable `.contracts/<folder>/CONTRACT.md` files before editing. Run `mise exec -- tenet` from the
+repository root to use the pinned version. Keep the repository's own checks and review requirements in force.
 
 ## Inspect scope
 
@@ -25,6 +25,17 @@ by hand with the tenet-contract-curation skill.
 Run `tenet check --mechanical --json` for changes or `tenet check --all --mechanical --json` for the whole repository.
 Use `--mechanical` for offline checks. Semantic review requires separate authorization. Run only trusted repository
 commands.
+
+Use `--clause universal@1#file-ceiling` to focus a check. Repeat the flag or separate clause IDs with commas.
+For virtual edits, pass `--overlay @edits.json` with a JSON array of `{path, text}` objects. Set `text` to `null` to
+delete a file. Status tracks `last_overlay_run` separately from the on-disk run.
+
+Git ignores the Console route tree, so Tenet omits it from the disk snapshot. Run
+`mise -C workspaces/core run routes:generate` and supply `workspaces/core/packages/browser/console/src/routeTree.gen.ts`
+unchanged in the overlay. The compiler reads generated files and `oxfmt` skips them.
+
+Read `native` for planned, launched, reused and failed targets. Use `tenet status <path> --json` to check
+`guide.generated`.
 
 - Exit 0 means Tenet completed the requested checks without violations or gaps.
 - Exit 1 means a confirmed violation. The report may also contain gaps.

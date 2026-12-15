@@ -26,6 +26,10 @@ export const MemberManifest = Schema.Record(Schema.String, MemberEntry);
 
 export type MemberManifest = typeof MemberManifest.Type;
 
+export const WorkspaceManifest = Schema.Struct({ workspaces: Schema.Array(Schema.String) });
+
+export type WorkspaceManifest = typeof WorkspaceManifest.Type;
+
 /**
  * The part of `.tenet.lock` the registry reads: each installed contract by its file's path from the factory's root,
  * with the asset files it ships.

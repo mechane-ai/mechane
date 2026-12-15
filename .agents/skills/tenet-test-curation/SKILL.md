@@ -7,8 +7,7 @@ license: MIT
 # Test curation
 
 Investigate broadly during development. Commit the smallest durable suite that protects consequential behavior at the
-lowest owning layer, plus any declared example tests. When running Tenet CLI commands alongside these steps, use Tenet
-1.2.0.
+lowest owning layer, plus any declared example tests. Use the Tenet version pinned in `mise.toml`.
 
 ## Move checks onto the mechanical verification ladder
 

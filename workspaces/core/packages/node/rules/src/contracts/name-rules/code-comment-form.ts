@@ -39,7 +39,7 @@ const VALUES = {
     'packages/worker/server/.output/**',
     '**/.swc/**',
     '.contracts/**',
-    'pnpm-lock.yaml',
+    'bun.lock',
     'packages/node/cli/reference.json',
     'lint/wire.json',
     'lint/migrations.json',

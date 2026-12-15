@@ -30,7 +30,7 @@ The guest image retains the Node image's `/usr/local/LICENSE`, Debian copyright 
 ## Bun runtime
 
 `bun-licenses.txt` is the upstream
-[Bun 1.4.4 license document](https://github.com/oven-sh/bun/blob/bun-v1.4.4/LICENSE.md). It identifies linked libraries
+[Bun 1.4.5 license document](https://github.com/oven-sh/bun/blob/bun-v1.4.5/LICENSE.md). It identifies linked libraries
 and embedded polyfills, links their license sources, and describes rebuilding its statically linked JavaScriptCore. It
 is an upstream inventory with links, not every native dependency's full copyright and license text.
 
@@ -38,10 +38,10 @@ is an upstream inventory with links, not every native dependency's full copyrigh
 [JavaScriptCore license](https://github.com/oven-sh/WebKit/blob/d6375c72affe0f70222cdcb45012b10f0bf3a9d5/Source/JavaScriptCore/COPYING.LIB)
 from Bun's pinned WebKit commit. `lgpl-2.1.txt` copies the
 [TinyCC license](https://github.com/oven-sh/tinycc/blob/05f0fafaa3be31e31d7b4b5c17dc60f62c991171/COPYING). Their build
-instructions are in Bun's [WebKit](https://github.com/oven-sh/bun/blob/bun-v1.4.4/scripts/build/deps/webkit.ts) and
-[TinyCC](https://github.com/oven-sh/bun/blob/bun-v1.4.4/scripts/build/deps/tinycc.ts) definitions.
+instructions are in Bun's [WebKit](https://github.com/oven-sh/bun/blob/bun-v1.4.5/scripts/build/deps/webkit.ts) and
+[TinyCC](https://github.com/oven-sh/bun/blob/bun-v1.4.5/scripts/build/deps/tinycc.ts) definitions.
 
-To rebuild with modified runtime libraries, check out Bun at `bun-v1.4.4` and follow its build instructions. Then, from
+To rebuild with modified runtime libraries, check out Bun at `bun-v1.4.5` and follow its build instructions. Then, from
 `packages/node/cli`, run
 `PATH_TO_MODIFIED_BUN build src/main.ts --compile --asset=../../../licenses --outfile dist/mechane`. Official release
 stamping and cross-target compilation belong to the release task. Keep the matching mechane source tag, lockfile,

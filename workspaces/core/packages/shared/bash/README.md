@@ -20,8 +20,8 @@ omissions and spill paths when the transport provides them. Pi owns arguments, t
 diagnostics, and structured results. The executor owns durable joins, replay safety, cancellation, and process
 deadlines.
 
-Build with `mise -C workspaces/core exec -- pnpm --filter @mechane-ai/bash build` from the factory root. The immutable
-package archive contains ESM and declarations, without workspace dependencies.
+Build with `mise -C workspaces/core exec -- bun run --cwd packages/shared/bash build` from the factory root. The
+immutable package archive contains ESM and declarations, without workspace dependencies.
 
 Executors must return an observed exit code for completed commands. Missing outcome evidence is a typed error, never
 exit zero. Reject unsupported timeouts before dispatch instead of silently shortening them. Output capture belongs to

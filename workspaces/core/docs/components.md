@@ -2,10 +2,10 @@
 
 Use the component catalog in [`mechane-ai/elements`](https://github.com/mechane-ai/elements) (developed in
 `mechane-ai/mechane-elements-factory` and consumed here from npm as `@mechane-ai/elements`) to choose a maintained
-component and copy its recommended composition, or query it locally with
-`pnpm --filter @mechane/console exec mechane-elements-catalog`. From `workspaces/core`,
-`pnpm --filter @mechane/console storybook` serves Console application screen examples. Both use fixed synthetic data
-without live application services.
+component and copy its recommended composition, or query it from `workspaces/core` with
+`bun run --cwd packages/browser/console mechane-elements-catalog`. From the same directory,
+`bun run --cwd packages/browser/console storybook` serves Console application screen examples. Both use fixed synthetic
+data without live application services.
 
 **Supported** means a component belongs to the published `@mechane-ai/elements` API and has maintained behavior, types,
 guidance, and synthetic catalog examples. Console adoption provides additional integration evidence; a generic library
@@ -202,11 +202,11 @@ viewport control reviews the same examples at narrow widths. Open disclosures an
 trigger does not show the panel's layout. Source disclosures use the same Collapsible as activity views. Cartesian Chart
 data actions open the shared Dialog with keyboard focus return.
 
-`pnpm --filter @mechane/console build-storybook` uses the application’s React and elements resolution settings (mechane
-elements’ own Storybook catalog builds in `mechane-ai/mechane-elements-factory`). Stories are developer documentation:
-the preview removes the inherited test tag, and no play assertion runs by default. Add a retained interaction check only
-for a consequential gap under the repository’s test-curation rules. Browser acceptance against the packaged Console
-remains necessary for application wiring and real requests.
+`bun run --cwd packages/browser/console build-storybook` uses the application’s React and elements resolution settings
+(mechane elements’ own Storybook catalog builds in `mechane-ai/mechane-elements-factory`). Stories are developer
+documentation: the preview removes the inherited test tag, and no play assertion runs by default. Add a retained
+interaction check only for a consequential gap under the repository’s test-curation rules. Browser acceptance against
+the packaged Console remains necessary for application wiring and real requests.
 
 The Collection interactions catalog composes the shared search/filter mechanics with a page title, navigation and a
 table. Review its pending, failed and ready states at the same width. The application retains the query and read state;

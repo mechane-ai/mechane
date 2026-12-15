@@ -40,7 +40,7 @@ jobs:
       - name: Install locked source check tools
         if: github.event_name == 'pull_request' && steps.plan.outputs.scope == 'browser'
         working-directory: workspaces/core
-        run: mise exec -- pnpm --filter @mechane/core --fail-if-no-match install --frozen-lockfile --ignore-scripts
+        run: mise exec -- bun install --filter @mechane/core --frozen-lockfile --ignore-scripts
       - name: Check browser pull request syntax and formatting
         if: github.event_name == 'pull_request' && steps.plan.outputs.scope == 'browser'
         env:

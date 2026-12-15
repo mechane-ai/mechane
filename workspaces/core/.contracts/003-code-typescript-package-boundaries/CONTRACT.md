@@ -34,7 +34,7 @@ Confirm each new entry point has a consumer outside the package that `code-expor
 Each library's exports map normally lists `./src/index.ts`. Console loads the declared
 `@mechane-ai/elements/styles.css` export at each document entry point under contract 114.
 `@mechane/cli` has a `bin` and no exports, and `@mechane/server` has neither, because Wrangler loads its `main`.
-Workspace members depend on each other through `workspace:*`, and on every other package through the exact version that `pnpm-lock.yaml` locks.
+Workspace members depend on each other through `workspace:*`, and on every other package through the exact version that `bun.lock` locks.
 `@mechane/guest` has no exports: `build:guest` bundles its `main.ts` into the image folder's gitignored `guest.mjs`, which the image copies and the host launcher runs.
 
 `@mechane-ai/elements` lives in its standalone repository (`mechane-ai/mechane-elements-factory`, public mirror

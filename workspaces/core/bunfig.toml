@@ -1,0 +1,33 @@
+[install]
+linker = "isolated"
+
+# Wait one day before resolving new versions, except for these reviewed releases.
+minimumReleaseAge = 86400
+minimumReleaseAgeExcludes = [
+  "@ai-sdk/gateway@4.0.137",
+  "@ai-sdk/mcp@2.0.92",
+  "@ai-sdk/react@4.0.168",
+  "@ai-sdk/workflow@2.0.96",
+  "@cloudflare/workers-types@5.20261028.1",
+  "@earendil-works/chord@1.5.1",
+  "@earendil-works/pi-ai@1.5.1",
+  "@earendil-works/pi-codemode@1.5.1",
+  "@earendil-works/pi-durable@1.5.1",
+  "@earendil-works/pi-schema@1.5.1",
+  "@earendil-works/pi-telemetry@1.5.1",
+  "@mechane-ai/elements@0.145.1",
+  "@pierre/diffs@1.6.4",
+  "@tanstack/browser-db-sqlite-persistence@1.0.0-rc.1.4",
+  "@tanstack/db-sqlite-persistence-core@1.0.0-rc.1.4",
+  "@tanstack/db@1.0.0-rc.1.4",
+  "@tanstack/query-core@5.105.2",
+  "@tanstack/react-db@1.0.0-rc.1.4",
+  "@ui-sdk/core@0.1.0-beta.13",
+  "@ui-sdk/react@0.1.0-beta.13",
+  "@vitejs/plugin-react@6.2.1",
+  "ai@7.0.164",
+  "effect@4.0.7",
+  "hono@4.13.17",
+  "miniflare@5.20261023.2-beta",
+  "wrangler@4.155.0",
+]

@@ -24,7 +24,7 @@ export type { ContractLayout } from './contract-layout.ts';
 export { ADAPTATIONS_HEADING, ContractBlock, contractLayout } from './contract-layout.ts';
 export type { ContractName } from './contract-names.ts';
 export { Lane, ManifestFamily, PackageKind, SUBJECT_SEPARATOR } from './manifest.constants.ts';
-export { ContractLock, MemberManifest } from './schemas.ts';
+export { ContractLock, MemberManifest, WorkspaceManifest } from './schemas.ts';
 export type { MemberEntry } from './schemas.ts';
 export type {
   AstGrepRule,

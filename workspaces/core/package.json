@@ -1,6 +1,12 @@
 {
   "name": "@mechane/core",
   "private": true,
+  "workspaces": [
+    "packages/node/*",
+    "packages/worker/*",
+    "packages/shared/*",
+    "packages/browser/*"
+  ],
   "type": "module",
   "devDependencies": {
     "@ast-grep/cli": "0.51.0",
@@ -15,5 +21,11 @@
     "oxlint-tsgolint": "7.0.2005",
     "typescript": "7.0.2"
   },
-  "packageManager": "pnpm@12.16.1"
+  "packageManager": "bun@1.4.5",
+  "trustedDependencies": [
+    "@ast-grep/cli",
+    "cbor-extract",
+    "esbuild",
+    "workerd"
+  ]
 }

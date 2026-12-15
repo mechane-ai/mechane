@@ -149,10 +149,10 @@ providers require their runtime settings. Environment and guest source changes u
 remains automatic. The [local guide](../packages/node/stack/README.md) owns qualified celld selection, setup, and
 service lifetime.
 
-From `workspaces/core`, `pnpm --filter @mechane/console storybook` provides component development and
-`pnpm --filter @mechane/console build-storybook` checks its isolated build. Stories compose the same components and
-frame as the application. The [component guide](components.md) owns catalog usage. Runtime acceptance uses the compiled
-Worker, real authentication boundaries, and deterministic providers.
+From `workspaces/core`, `bun run --cwd packages/browser/console storybook` provides component development and
+`bun run --cwd packages/browser/console build-storybook` checks its isolated build. Stories compose the same components
+and frame as the application. The [component guide](components.md) owns catalog usage. Runtime acceptance uses the
+compiled Worker, real authentication boundaries, and deterministic providers.
 
 ## Release
 

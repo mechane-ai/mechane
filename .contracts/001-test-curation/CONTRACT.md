@@ -10,7 +10,7 @@ governs:
   - "workspaces/core/infrastructure/check.sh"
   - "workspaces/core/packages/browser/**"
   - "workspaces/core/**/package.json"
-  - "workspaces/core/pnpm-lock.yaml"
+  - "workspaces/core/bun.lock"
 ---
 
 # Test curation

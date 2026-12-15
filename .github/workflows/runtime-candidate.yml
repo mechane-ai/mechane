@@ -54,7 +54,7 @@ jobs:
           test "$EXPECTED_COMMIT" = "$GITHUB_SHA"
       - uses: ./.github/actions/setup
         with:
-          tools: node pnpm github:macromackie/tenet github:macromackie/ev-grep aqua:koalaman/shellcheck aqua:rhysd/actionlint
+          tools: node bun github:macromackie/tenet github:macromackie/ev-grep aqua:koalaman/shellcheck aqua:rhysd/actionlint
       - name: Check source and public repository guidance
         id: source
         run: |
@@ -144,7 +144,7 @@ jobs:
           fi
       - uses: ./.github/actions/setup
         with:
-          tools: node pnpm bun go
+          tools: node bun go
       - name: Select a qualified guest with identical build inputs
         id: guest
         env:
@@ -340,7 +340,7 @@ jobs:
           test ! -e "$CANDIDATE_DIRECTORY/qualification.json"
       - uses: ./.github/actions/setup
         with:
-          tools: node pnpm go opentofu aqua:koalaman/shellcheck
+          tools: node bun go opentofu aqua:koalaman/shellcheck
           install-packages: qualification
       - name: Qualify infrastructure and shipped-format checks
         env:
@@ -452,7 +452,7 @@ jobs:
           test ! -e "$CANDIDATE_DIRECTORY/qualification.json"
       - uses: ./.github/actions/setup
         with:
-          tools: node pnpm github:mechane-ai/celld
+          tools: node bun github:mechane-ai/celld
           install-packages: qualification
       - if: matrix.needs_container
         uses: ./.github/actions/candidate-docker
@@ -581,7 +581,7 @@ jobs:
           printf '%s  %s\n' "$SOURCE_LOG_SHA256" "$RUNNER_TEMP/mechane-shards/qualification-static.log" | sha256sum -c
       - uses: ./.github/actions/setup
         with:
-          tools: node pnpm
+          tools: node bun
           install-packages: qualification
       - name: Seal canonical qualification from static and shard receipts
         env:

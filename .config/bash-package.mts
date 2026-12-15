@@ -23,7 +23,7 @@ export function buildBashPackage(source: string, destination: string) {
   assert.match(manifest.version, /^\d+\.\d+\.\d+$/);
   mkdirSync(dirname(output), { recursive: true });
   mkdirSync(output);
-  execFileSync('pnpm', ['--filter', '@mechane-ai/bash', 'build'], { cwd: core, stdio: 'inherit' });
+  execFileSync('bun', ['run', 'build'], { cwd: sourcePackage, stdio: 'inherit' });
   const staged = join(output, 'package');
   cpSync(join(sourcePackage, 'dist'), join(staged, 'dist'), { recursive: true });
   copyFileSync(join(sourcePackage, 'README.md'), join(staged, 'README.md'));
@@ -39,7 +39,7 @@ export function buildBashPackage(source: string, destination: string) {
   writeFileSync(join(staged, 'package.json'), JSON.stringify({ ...published, exports }, null, 2) + '\n');
   const name = `mechane-bash-${manifest.version}.tgz`;
   const archive = join(output, name);
-  execFileSync('pnpm', ['pack', '--out', archive], { cwd: staged, stdio: 'inherit' });
+  execFileSync('bun', ['pm', 'pack', '--filename', archive], { cwd: staged, stdio: 'inherit' });
   const bytes = readFileSync(archive);
   const release = {
     commit,

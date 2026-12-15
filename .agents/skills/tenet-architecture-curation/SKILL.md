@@ -9,8 +9,8 @@ license: MIT
 Design for low-entropy canonical convergence ("one right way") across four verifiable piece kinds: `function`,
 `machine`, `boundary`, and `package`. Choose the minimal structure that makes ownership, effects, and failure behavior
 explicit so parallel agents can work in independent folders without hidden coupling. Apply this workflow to the
-affected system; an ordinary implementation task does not require a repository-wide redesign. When running Tenet CLI
-commands alongside these steps, use Tenet 1.2.0.
+affected system; an ordinary implementation task does not require a repository-wide redesign. Use the Tenet version
+pinned in `mise.toml`.
 
 ## Choose the target before the migration
 

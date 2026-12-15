@@ -14,8 +14,8 @@ const INPUT_NAMES: ReadonlySet<string> = new Set([
   'wrangler.jsonc',
   'package.json',
   'mise.toml',
-  'pnpm-lock.yaml',
-  'pnpm-workspace.yaml',
+  'bun.lock',
+  'bunfig.toml',
 ]);
 
 /** The folder of the sandbox image's build files, every one of which the fingerprint reads. */

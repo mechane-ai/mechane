@@ -221,11 +221,11 @@ tools=()
 packages=false
 case "$scope" in
   full)
-    tools=(node pnpm github:macromackie/tenet github:macromackie/ev-grep aqua:koalaman/shellcheck aqua:rhysd/actionlint)
+    tools=(node bun github:macromackie/tenet github:macromackie/ev-grep aqua:koalaman/shellcheck aqua:rhysd/actionlint)
     packages=true
     ;;
   product|browser)
-    tools=(node pnpm)
+    tools=(node bun)
     if [[ $scope == product || ${GITHUB_EVENT_NAME:-} != pull_request ]]; then packages=true; fi
     ;;
   guidance) tools=(node) ;;

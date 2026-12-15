@@ -13,7 +13,7 @@ const IMAGE_FILE = 'packages/node/guest/image/Dockerfile';
 const CELLD_SOURCE_FILE = 'packages/node/stack/src/celld/start-celld-worker.ts';
 const CELLD_VERSION_PATTERN = /^const CELLD_VERSION = 'celld ([^']+)';/m;
 
-/** The workspace manifest, whose package manager repeats mise.toml's pnpm release, relative to the product. */
+/** The workspace manifest, whose package manager repeats mise.toml's Bun release, relative to the product. */
 const MANIFEST_FILE = 'package.json';
 
 /** The Node release of the image's base, such as `24.22.1` in `FROM node:24.22.1-bookworm-slim@sha256:...`. */
@@ -28,13 +28,13 @@ const MisePins = wireStruct({
     minVersion: Schema.String,
     tools: Schema.Struct({
       'node': Schema.String,
-      'pnpm': Schema.String,
+      'bun': Schema.String,
       'github:mechane-ai/celld': Schema.Struct({ version: Schema.String }),
     }),
   },
 });
 
-/** The pnpm release the workspace manifest names, as `pnpm@<version>`. */
+/** The Bun release the workspace manifest names, as `bun@<version>`. */
 const PackageManager = Schema.Struct({ packageManager: Schema.String });
 
 type MisePins = typeof MisePins.Type;
@@ -71,7 +71,7 @@ function pinPairs({ mise, bootstrap, packageManager, image, celldSource }: PinPa
       copy: Option.flatMapNullishOr(bootstrapMise, (match) => match[1]),
       location: PIN_FILES.bootstrap,
     },
-    { tool: 'pnpm', pinned: `pnpm@${mise.tools.pnpm}`, copy: Option.some(packageManager), location: MANIFEST_FILE },
+    { tool: 'bun', pinned: `bun@${mise.tools.bun}`, copy: Option.some(packageManager), location: MANIFEST_FILE },
     {
       tool: 'node',
       pinned: mise.tools.node,

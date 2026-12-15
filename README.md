@@ -59,7 +59,7 @@ source. Infrastructure configuration and runtime workspace records have separate
 [mechane elements](https://github.com/mechane-ai/elements) is the reusable React design system behind the Console.
 
 ```sh
-pnpm add @mechane-ai/elements react react-dom
+bun add @mechane-ai/elements react react-dom
 ```
 
 Load `@mechane-ai/elements/styles.css` once and import the families you use, such as `/forms`, `/content/code`, or

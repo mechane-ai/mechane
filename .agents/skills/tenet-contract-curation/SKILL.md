@@ -7,7 +7,7 @@ license: MIT
 # Contract curation
 
 Read the nearest contracts and their indexes first. Edit a requirement only when the task authorizes that change.
-Use the repository's pinned Tenet 1.2.0.
+Use the Tenet version pinned in `mise.toml`.
 
 ## Choose the scope
 

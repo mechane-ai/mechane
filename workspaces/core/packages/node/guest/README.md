@@ -52,7 +52,7 @@ fails the archive. Host fixtures explicitly select Process scope and do not clai
 files stay outside the home being saved. Raw and compressed byte limits are enforced while streaming, and restoration
 validates part sizes and the whole archive checksum before replacing home contents.
 
-Commands receive `MECHANE_CACHE_HOME` and tool-specific npm, pnpm, uv, pip, mise, and Go cache paths in machine scratch.
+Commands receive `MECHANE_CACHE_HOME` and tool-specific npm, Bun, uv, pip, mise, and Go cache paths in machine scratch.
 Mise installs pinned tools there again after replacement. Home files remain durable, including unknown generated files;
 the archive applies no ignore rules. Size failures identify the tar or gzip representation, observed bytes, and bound.
 

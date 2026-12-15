@@ -79,7 +79,7 @@ The existing comment-form checks remain enforced without weakening their marker,
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 
-Values: `lineChars` 120; `formatterIgnores` `packages/worker/server/.output/**`, `**/.swc/**`, `.contracts/**`, `pnpm-lock.yaml`, `packages/node/cli/reference.json`, `lint/wire.json`, `lint/migrations.json`, `lint/baseline/**`; `factoryFormatterIgnores` `.context/**`, `.contracts/**`, `.tenet.lock`, `.agents/skills/tenet/**`, `.agents/skills/tenet-*/**`.
+Values: `lineChars` 120; `formatterIgnores` `packages/worker/server/.output/**`, `**/.swc/**`, `.contracts/**`, `bun.lock`, `packages/node/cli/reference.json`, `lint/wire.json`, `lint/migrations.json`, `lint/baseline/**`; `factoryFormatterIgnores` `.context/**`, `.contracts/**`, `.tenet.lock`, `.agents/skills/tenet/**`, `.agents/skills/tenet-*/**`.
 The generated configurations carry `formatter`.
 - oxlint `jsdoc/no-blank-blocks` (CD-02): enforced, `"error"`
 

@@ -1,7 +1,7 @@
 # Development setup
 
 Run `.config/bootstrap.sh` to install the pinned mise release, tools, and locked dependencies. The root `mise.toml` and
-`mise.lock` pin tools. `workspaces/core/pnpm-lock.yaml` pins packages.
+`mise.lock` pin tools. `workspaces/core/bun.lock` pins packages.
 
 ```sh
 .config/bootstrap.sh

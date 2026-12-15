@@ -96,12 +96,12 @@ A background save failure does not change a terminal command result. Historical 
 original status and any known exit code or timeout. Older receipts that omitted the outcome remain unknown; output text
 is not evidence of an exit code.
 
-The guest declares `MECHANE_CACHE_HOME` outside the home and supplies tool-specific npm, pnpm, uv, pip, mise, and Go
+The guest declares `MECHANE_CACHE_HOME` outside the home and supplies tool-specific npm, Bun, uv, pip, mise, and Go
 cache paths there. Pinned mise installs are reconstructed after machine replacement; source, lockfiles, configuration,
 and Git metadata remain in the home. Repository build output needs its own declared scratch setting. Every other home
 file is archived, including `.gitignore` entries and existing caches. Move only identified reproducible files during
 explicit recovery; the runtime does not delete or exclude them. See the tools' directory settings for
-[mise](https://mise.jdx.dev/directories.html), [pnpm](https://pnpm.io/pnpm-cli), and
+[mise](https://mise.jdx.dev/directories.html), [Bun](https://bun.com/docs/pm/global-cache), and
 [uv](https://docs.astral.sh/uv/concepts/cache/#cache-directory).
 
 The portable home is bounded to a 2 GiB uncompressed tar stream and a 2 GiB gzip archive. Tar metadata and padding count

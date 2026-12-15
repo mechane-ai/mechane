@@ -73,8 +73,8 @@ case "${MECHANE_SETUP_PACKAGES:-true}" in
   false) ;;
   qualification)
     # The sealed runtime is already built. Install the two Node entry points and their full runtime closure.
-    mise -C workspaces/core exec -- pnpm --filter @mechane/distribution... --filter @mechane/smoke... \
-      --fail-if-no-match install --prod --frozen-lockfile
+    mise -C workspaces/core exec -- bun install --production --frozen-lockfile \
+      --filter @mechane/distribution --filter @mechane/smoke
     ;;
   *) echo 'Unknown package installation scope.' >&2; exit 1 ;;
 esac

@@ -7,7 +7,7 @@ governs:
   - "workspaces/core/**/*.tsx"
   - "workspaces/core/packages/browser/**"
   - "workspaces/core/**/package.json"
-  - "workspaces/core/pnpm-lock.yaml"
+  - "workspaces/core/bun.lock"
 ---
 
 # Test assertion integrity
