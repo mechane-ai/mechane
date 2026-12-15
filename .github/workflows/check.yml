@@ -21,16 +21,23 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
-          fetch-depth: 0
+          # Covers the sixteen first-parent candidates and recent size seeds.
+          fetch-depth: 64
       - name: Select source checks
         id: plan
         env:
           EVENT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           GH_TOKEN: ${{ github.token }}
         run: bash .config/check-source.sh
-      # Full checks already run this through contracts:check.
+      - name: Recover missing baseline or size history
+        if: steps.plan.outputs.deepen == 'true'
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      # Full checks run this through contracts:check. The exact PR tree already passed it.
       - name: Check product spelling
-        if: steps.plan.outputs.scope != 'full'
+        if: steps.plan.outputs.scope != 'full' && steps.plan.outputs.scope != 'verified'
         run: node .config/check-brand.mjs
       - uses: ./.github/actions/setup
         if: steps.plan.outputs.tools != ''
@@ -39,20 +46,17 @@ jobs:
         with:
           tools: ${{ steps.plan.outputs.tools }}
           install-packages: ${{ steps.plan.outputs.packages }}
-      - name: Check production file and function sizes
-        if: github.event_name == 'pull_request'
+      - name: Check production sizes alongside the locked install or browser checks
+        if: steps.plan.outputs.ceilings == 'true'
         env:
           TENET_BASE: ${{ steps.plan.outputs.base || github.event.pull_request.base.sha }}
-        run: mise run contracts:ceilings
-      - name: Install locked source check tools
-        if: github.event_name == 'pull_request' && steps.plan.outputs.scope == 'browser'
-        working-directory: workspaces/core
-        run: mise exec -- bun install --filter @mechane/core --frozen-lockfile --ignore-scripts
-      - name: Check browser pull request syntax and formatting
-        if: github.event_name == 'pull_request' && steps.plan.outputs.scope == 'browser'
-        env:
-          CHECK_BASE: ${{ steps.plan.outputs.base }}
-        run: mise exec -- bash .config/check-browser-pr.sh "$CHECK_BASE"
+          SCOPE: ${{ steps.plan.outputs.scope }}
+        run: |
+          if [[ "$SCOPE" == browser ]]; then
+            mise run contracts:ceilings ::: check:browser-pr "$TENET_BASE"
+          else
+            mise run contracts:ceilings ::: setup
+          fi
       - name: Check strategy and conventions guidance
         if: steps.plan.outputs.scope == 'guidance'
         run: mise run check:guidance
@@ -81,19 +85,25 @@ jobs:
         if: steps.plan.outputs.tofu == 'true'
         run: mise -C workspaces/core run infrastructure:format
 
-      - name: Report the selected work and PR latency budget
-        if: success() && github.event_name == 'pull_request'
+      - name: Report source checks and latency budget
+        if: always() && steps.plan.outcome == 'success'
         env:
           SCOPE: ${{ steps.plan.outputs.scope }}
           PROVIDER: ${{ steps.plan.outputs.provider }}
           TOFU: ${{ steps.plan.outputs.tofu }}
+          CEILINGS: ${{ steps.plan.outputs.ceilings }}
+          DEEPEN: ${{ steps.plan.outputs.deepen }}
         run: |
           elapsed=$(( $(date +%s) - CHECK_START ))
-          printf 'Check took %ss for %s (provider %s, OpenTofu %s).\n' "$elapsed" "$SCOPE" "$PROVIDER" "$TOFU" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Check took %ss (~%s runner min) for %s. Sizes %s, full history %s, provider %s, OpenTofu %s.\n' \
+            "$elapsed" "$(( (elapsed + 59) / 60 ))" "$SCOPE" "$CEILINGS" "$DEEPEN" "$PROVIDER" "$TOFU" >> "$GITHUB_STEP_SUMMARY"
           # Provider builds include a clean Go compilation. Report those separately.
           if [[ "$PROVIDER" == true ]]; then exit 0; fi
-          budget=90
-          if [[ "$SCOPE" == browser ]]; then budget=45; fi
+          case "$SCOPE" in
+            diff|guidance|shell|verified) budget=25 ;;
+            browser) budget=40 ;;
+            *) budget=60 ;;
+          esac
           if (( elapsed > budget )); then
             echo "::warning::Check took ${elapsed}s, over the ${budget}s budget for $SCOPE. Review setup and selected inputs."
           fi

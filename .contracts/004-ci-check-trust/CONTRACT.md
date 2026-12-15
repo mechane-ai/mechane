@@ -52,15 +52,20 @@ the push predecessor or pull request's target parent. It considers up to sixteen
 main push Check from the same repository. This includes all intervening changes when the target parent's check is
 still running.
 
-Pull requests fetch enough history for this selection. Product checks and full fallbacks fetch complete history.
-Manual runs and unavailable receipts run the complete static graph and both infrastructure source checks. With a checked base, unknown or removed paths run the complete static graph
-and select infrastructure checks from that exact diff. The selected commit caps the ratchet baselines when available.
+Start Check with 64 commits of history. Recover the full checkout when the comparison or its size seed is missing.
+Manual runs and unavailable receipts run the complete static graph and both infrastructure checks. With a checked
+base, unknown or removed paths run the complete static graph and select infrastructure checks from that exact diff.
+The selected commit caps the ratchet baselines when available.
 
-Every pull request installs pinned Tenet, including changes that otherwise need only a diff check. After setup,
-run `mise run contracts:ceilings` once with the selected comparison commit as `TENET_BASE`. If selection yields no
-commit, use the pull request event's base SHA. Require complete file and function coverage and reject violations
-or verification errors. Keep full checkout history for the seed and comparison. A standalone publication preview
-has independent temporary history, so this gate stays separate from `check:static`.
+Full, product and browser pull requests run `mise run contracts:ceilings` once against the selected commit, with the
+event's base SHA as fallback. Check both production size clauses against the seed and comparison. Fail closed on
+missing coverage, violations or verification errors. Run this independent check alongside the locked package install
+or the focused browser checks and require both to succeed. Standalone publication previews have independent temporary
+history, so the ratchet stays separate from `check:static`.
+
+Only a verified diff confined to recognized prose, the deployment shell, Go provider or Terraform inputs can omit
+the production size checks. These paths fall outside the pinned size policy. Changes to its policy, seed, tools,
+scope or checks require full validation. Keep the applicable guidance, spelling, shell and infrastructure checks.
 
 Recognized prose changes get Git diff validation. In the private factory, Markdown-only edits in the strategy and
 conventions workspaces and their context index also validate local guidance links with the pinned Node runtime.
@@ -75,13 +80,12 @@ and affected AST lint before source export. The browser path accepts any change 
 (including deleted browser files) and `workspaces/core/tsconfig.browser.json`, while falling back to full static checks
 for browser package manifests (`workspaces/core/packages/browser/*/package.json`). Full static checks run single-pass Knip, skip `rules:check`
 when no rule, lint, contract, or boundary files changed, and keep `jscpd` as an optional manual task (`duplicates`).
-PR CI targets the latency budgets in [verification budget](../010-verification-budget/CONTRACT.md): at most 45 seconds
-for browser checks and at most 90 seconds for full static checks.
+Report the selected work and elapsed time against the [verification budget](../010-verification-budget/CONTRACT.md).
 Complete provider qualification runs with its release path, while `@mechane-ai/elements` builds and publishes to npm
 from its standalone repository (`mechane-ai/mechane-elements-factory` / `mechane-ai/elements`). The Check workflow
 starts no runtime services and uploads no release assets.
 It grants read-only contents, Actions, and pull-request access, pins third-party actions, and restores no cache.
-On `main` pushes whose non-browser check scope matches a merged same-repository pull request with the exact same Git
+On `main` pushes from a verified predecessor whose non-browser checks match a merged same-repository pull request with the exact Git
 tree (`HEAD^{tree}`), zero commits behind the push predecessor, and a completed passing `Check` run, the selector emits
 `scope=verified` and skips repeating identical checks while preserving the normal fallback whenever any check fails.
 Concurrency cancels only superseded pull-request runs. Manual and push runs use distinct groups.

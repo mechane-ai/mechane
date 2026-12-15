@@ -63,6 +63,10 @@ run = ["tenet status --json > /dev/null", "node workspaces/core/packages/node/ru
 description = "Check product spelling in repository copy"
 run = "node .config/check-brand.mjs"
 
+[tasks."check:browser-pr"]
+description = "Install only the locked tools and check changed browser syntax against the supplied base"
+run = "bash .config/check-browser-pr.sh"
+
 [tasks."contracts:ceilings"]
 description = "Check production file and function sizes against TENET_BASE"
 run = "bash .config/check-ceilings.sh"

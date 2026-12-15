@@ -25,6 +25,7 @@ if [[ ${#format_files[@]} == 0 ]]; then
 fi
 
 cd "$root/workspaces/core"
+bun install --filter @mechane/core --frozen-lockfile --ignore-scripts
 status=0
 node_modules/.bin/oxfmt --check --disable-nested-config -c .oxfmtrc.json "${format_files[@]}" || status=1
 if [[ ${#syntax_files[@]} != 0 ]]; then

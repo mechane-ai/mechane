@@ -19,10 +19,10 @@ Keep inner-loop checks under five seconds, admit only bug or boundary rules, def
 
 ### Rules
 
-Hold every verification tier to a hard wall-clock latency budget:
+Measure each verification tier against its wall-clock budget:
 
 - Local inner loop (`mise run check:ui`, `mise run check:quick`): at most 5 seconds. `mise run check:ui` runs `oxfmt`, incremental browser `tsc`, AST `oxlint`, and `mechane-elements-check` (installed from the npm `@mechane-ai/elements` package) on `packages/browser/console` and `packages/browser/console-views`. It runs zero Playwright or Chromium processes, zero Docker or celld services, and zero full-repo type-aware linting.
-- Pull request CI: at most 45 seconds for browser-scoped changes and at most 90 seconds for full static checks (`MECHANE_BASE_BRANCH=origin/main mise run check:static` runs in ~12 seconds locally).
+- Check targets 25 seconds for diff, guidance, shell or exact-tree reuse, 40 seconds for browser changes and 60 seconds for product or full static checks. Measure clean provider compilations separately.
 - Heavy runtime and browser-engine qualification (celld, Postgres, containers, Playwright Chromium) belongs only to explicit release or candidate acceptance, never to the inner development loop.
 
 Apply a strict rule admission gate before adding or retaining any automated lint rule:
@@ -52,12 +52,14 @@ For any proposed Playwright or Chromium check, verify that the change explains w
 
 ### Local adaptations
 
-Use one runner for source checks. Report elapsed time from checkout through validation in the pull request summary.
+Use one runner for source checks. Summarize selected checks, history recovery, elapsed seconds and estimated runner minutes.
 Warn on overruns. Record clean provider compilations separately so that they cannot hide a slower static path.
 The selector tests in `.config/check-guidance.test.mts` exercise real Git changes in the factory. A matching
 Tenet-only pin and lock update keeps static checks without compiling the provider. Go and OpenTofu inputs each
 select their own check. Unknown tool configuration, missing evidence or bootstrap changes require both.
-Run `mise run factory:check` after changing the selector or the input boundary.
+A verified runtime pin needs only the spelling check and OpenTofu. A changed production file alongside that pin
+restores the size ratchet. Deleted product files, policy changes and missing verification evidence select full
+checks. Run `mise run factory:check` after changing the selector or the input boundary.
 
 The production size ratchet in [core contract 008](../../workspaces/core/.contracts/008-code-module-file-roles/CONTRACT.md)
 is an explicit exception to lint admission. It limits new or growing excess while preserving cohesive code and

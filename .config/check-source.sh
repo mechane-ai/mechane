@@ -3,6 +3,7 @@ set -euo pipefail
 
 base=''
 scope=full
+deepen=true
 check_provider=true
 check_tofu=true
 head=$(git rev-parse HEAD)
@@ -112,6 +113,7 @@ if [[ -n "$base" && "$base" != "$head" ]] && verified=$(checked_base "$base"); t
   changed=$(mktemp)
   trap 'rm -f "$changed"' EXIT
   if git diff --no-renames --name-only -z "$base" "$head" -- >"$changed" && [[ -s "$changed" ]]; then
+    deepen=false
     check_provider=false
     check_tofu=false
     compare_tools=false
@@ -243,35 +245,53 @@ pr_checked_tree() {
 }
 
 if [[ "${GITHUB_EVENT_NAME:-}" == push && "${GITHUB_REF:-}" == refs/heads/main && "$scope" != browser ]] &&
-  [[ ${EVENT_BASE:-} =~ ^[0-9a-f]{40}$ ]] && pr_checked_tree; then
+  [[ "$deepen" == false && "$base" == "$EVENT_BASE" ]] && pr_checked_tree; then
   scope=verified
   check_provider=false
   check_tofu=false
 fi
 
+# Diff, shell and guidance accept only a closed set of paths outside the production
+# size policy. Unknown files, policy, checker or tool changes all select full.
+ceilings=false
+packages=false
+if [[ "$scope" =~ ^(browser|product|full)$ ]]; then
+  if [[ ${GITHUB_EVENT_NAME:-} == pull_request ]]; then
+    # Pull requests join package setup with the ratchet after the tool bootstrap.
+    ceilings=true
+  else
+    packages=true
+  fi
+fi
+if [[ "$ceilings" == true ]]; then
+  # Tenet needs the seed in the comparison history. A missing or ambiguous
+  # declaration still goes to Tenet after the complete checkout.
+  seed=$(git show "$head:.contracts/decisions.yaml" 2>/dev/null | sed -nE 's/^  seed: ([0-9a-f]{40})$/\1/p' || true)
+  if [[ ! "$seed" =~ ^[0-9a-f]{40}$ ]] || ! git merge-base --is-ancestor "$seed" "$base" 2>/dev/null; then
+    deepen=true
+  fi
+fi
+
 # Plan one pinned bootstrap for the whole job, including mixed source and infrastructure edits.
 tools=()
-packages=false
 case "$scope" in
   full)
     tools=(node bun github:macromackie/ev-grep aqua:koalaman/shellcheck aqua:rhysd/actionlint)
-    packages=true
     ;;
-  product|browser)
-    tools=(node bun)
-    if [[ $scope == product || ${GITHUB_EVENT_NAME:-} != pull_request ]]; then packages=true; fi
-    ;;
+  product|browser) tools=(node bun) ;;
   guidance) tools=(node) ;;
   shell) tools=(aqua:koalaman/shellcheck) ;;
   diff|verified) ;;
   *) echo "Invalid source check scope" >&2; exit 1 ;;
 esac
-if [[ "$scope" == full || ${GITHUB_EVENT_NAME:-} == pull_request ]]; then
+if [[ "$scope" == full || "$ceilings" == true ]]; then
   tools+=(github:macromackie/tenet)
 fi
 if [[ $check_provider == true ]]; then tools+=(go); fi
 if [[ $check_tofu == true ]]; then tools+=(opentofu); fi
 
-printf 'Source check scope: %s (provider: %s, OpenTofu: %s)\n' "$scope" "$check_provider" "$check_tofu"
+printf 'Source check scope: %s (provider: %s, OpenTofu: %s, sizes: %s, deepen: %s)\n' \
+  "$scope" "$check_provider" "$check_tofu" "$ceilings" "$deepen"
+printf 'ceilings=%s\ndeepen=%s\n' "$ceilings" "$deepen" >>"$GITHUB_OUTPUT"
 printf 'scope=%s\nbase=%s\nprovider=%s\ntofu=%s\ntools=%s\npackages=%s\n' \
   "$scope" "$base" "$check_provider" "$check_tofu" "${tools[*]}" "$packages" >>"$GITHUB_OUTPUT"
