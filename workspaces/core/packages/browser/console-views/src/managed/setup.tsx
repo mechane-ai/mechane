@@ -1,5 +1,5 @@
-import { FormField, formSurface } from '@mechane-ai/elements/forms';
-import type { FormSurfaceProps } from '@mechane-ai/elements/forms';
+import { FormDialog, FormField, formSurface } from '@mechane-ai/elements/forms';
+import type { FormDialogProps, FormSurfaceProps } from '@mechane-ai/elements/forms';
 import type { ReactNode } from 'react';
 import { SessionPagination } from './lists.tsx';
 
@@ -10,24 +10,26 @@ type CreateProps<Values extends Record<string, unknown>> = Pick<
 type AgentInput = { name: string; model: string; system: string };
 type SessionInput = { environmentId: string; title: string; firstMessage: string };
 
-export function agentFormSurface(props: CreateProps<AgentInput>) {
-  return formSurface<AgentInput>({
-    ...props,
-    submitLabel: 'Create agent',
-    pendingLabel: 'Creating…',
-    initialValue: { name: '', model: '', system: '' },
-    validate: ({ name, model }) => ({
-      ...(!name.trim() && { name: 'Enter an agent name.' }),
-      ...(!model.trim() && { model: 'Enter a model ID.' }),
-    }),
-    children: (
-      <>
-        <FormField.Text name="name" label="Agent name" required />
-        <FormField.Text name="model" label="Model ID" required hint="Use a model available on this installation." />
-        <FormField.Textarea name="system" label="Instructions (optional)" isSensitive />
-      </>
-    ),
-  });
+export function NewAgentDialog(
+  props: Pick<FormDialogProps<AgentInput>, 'recordKey' | 'isOpen' | 'onOpenChange' | 'onSubmit'>,
+): ReactNode {
+  return (
+    <FormDialog<AgentInput>
+      {...props}
+      title="New agent"
+      submitLabel="Create agent"
+      pendingLabel="Creating…"
+      initialValue={{ name: '', model: '', system: '' }}
+      validate={({ name, model }) => ({
+        ...(!name.trim() && { name: 'Enter an agent name.' }),
+        ...(!model.trim() && { model: 'Enter a model ID.' }),
+      })}
+    >
+      <FormField.Text name="name" label="Agent name" required />
+      <FormField.Text name="model" label="Model ID" required hint="Use a model available on this installation." />
+      <FormField.Textarea name="system" label="Instructions (optional)" isSensitive />
+    </FormDialog>
+  );
 }
 
 export function environmentFormSurface(props: CreateProps<{ name: string }>) {

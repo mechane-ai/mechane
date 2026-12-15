@@ -3,8 +3,9 @@ import type { SidebarGroup, SidebarLink } from '@mechane-ai/elements/layout';
 import { canRetainResult } from '@mechane/console-data';
 import type { ConsoleData, ViewerSession } from '@mechane/console-data';
 import { ConsoleShell } from '@mechane/console-views';
+import { MembershipRole } from '@mechane/protocol';
 import { useRouter, useRouterState } from '@tanstack/react-router';
-import { CalendarClock, FileText, Grid2X2, Settings } from 'lucide-react';
+import { CalendarClock, FileText, Grid2X2, Plug, Settings } from 'lucide-react';
 import { useCallback, useLayoutEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
 import { managedDestination } from './managed-navigation.ts';
@@ -114,18 +115,27 @@ export function WorkspaceNavigation({
     groups.push({ label: 'Recent', links: recentLinks });
   }
 
-  groups.push({
-    label: 'Account',
-    links: [
-      {
-        id: 'settings',
-        label: `Settings for ${session.principal.name}`,
-        href: router.buildLocation({ to: '/', search: { workspace, view: 'definition' } }).publicHref,
-        isSelected: agent === undefined && (view === 'definition' || view === 'connections'),
-        icon: <Settings size={16} aria-hidden />,
-      },
-    ],
+  const account: Array<SidebarLink> = [];
+  const isOwner = data?.workspace.role === MembershipRole.Owner;
+
+  if (isOwner) {
+    account.push({
+      id: 'connections',
+      label: 'Personal connections',
+      href: router.buildLocation({ to: '/', search: { workspace, view: 'connections' } }).publicHref,
+      isSelected: view === 'connections',
+      icon: <Plug size={16} aria-hidden />,
+    });
+  }
+
+  account.push({
+    id: 'settings',
+    label: 'Settings',
+    href: router.buildLocation({ to: '/', search: { workspace, view: 'definition' } }).publicHref,
+    isSelected: view === 'definition' || (!isOwner && view === 'connections'),
+    icon: <Settings size={16} aria-hidden />,
   });
+  groups.push({ label: 'Account', links: account });
 
   return (
     <ConsoleShell

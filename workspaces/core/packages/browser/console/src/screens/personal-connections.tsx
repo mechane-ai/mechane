@@ -171,8 +171,7 @@ function Provider({ data, connection, providers, selectProvider, read, isCurrent
           children: ({ isSubmitting }) => (
             <Stack isCompact>
               <Muted>
-                Only you can use these connections in {data.workspace.name}. Live reads stay out of agent conversations
-                and workspace history.
+                Private to you in {data.workspace.name}. Live reads stay out of chats and workspace history.
               </Muted>
               {providers.length > 1 && (
                 <SelectControl
@@ -259,8 +258,7 @@ function LiveRead({ data, connection }: ConnectionProps): ReactNode {
     <SettingsSection title="Live read">
       <Stack isCompact>
         <Muted>
-          The provider receives your arguments. mechane doesn’t save your arguments or the result. Hiding this tab
-          clears both.
+          The provider receives your input. mechane saves neither input nor result. Hiding this tab clears both.
         </Muted>
         <SelectControl
           label="Approved tool"

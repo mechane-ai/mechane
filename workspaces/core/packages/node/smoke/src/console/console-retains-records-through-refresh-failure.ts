@@ -20,7 +20,7 @@ export async function consoleRetainsRecordsThroughRefreshFailure({ stack }: Scen
 
       const listUrl = page.url();
 
-      await page.getByRole('link', { name: `Settings for ${account.login}`, exact: true }).click();
+      await page.getByRole('link', { name: 'Settings', exact: true }).click();
       await page.getByRole('button', { name: 'Data status', exact: true }).click();
       await page.getByText('wa-sqlite / OPFS available', { exact: true }).waitFor(ready);
 

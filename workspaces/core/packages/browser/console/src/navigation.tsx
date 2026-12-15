@@ -1,9 +1,6 @@
-import { TextLink } from '@mechane-ai/elements';
-import { createLink, useElementScrollRestoration } from '@tanstack/react-router';
+import { useElementScrollRestoration } from '@tanstack/react-router';
 import { useMemo } from 'react';
 import type { ReaderPosition } from './types.ts';
-
-export const RouteLink = createLink(TextLink);
 
 /** Reads the router's history position with an identity that cannot carry another owner's offset. */
 export function useReaderPosition(scope: string, resource: string) {

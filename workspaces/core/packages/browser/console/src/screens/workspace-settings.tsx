@@ -1,5 +1,5 @@
 import { Stack, Status } from '@mechane-ai/elements';
-import { detailItems, Details, detailsSurface } from '@mechane-ai/elements/collections';
+import { detailItems, Details } from '@mechane-ai/elements/collections';
 import { formSurface } from '@mechane-ai/elements/forms';
 import type { FormSubmitResult } from '@mechane-ai/elements/forms';
 import { WorkspacePage } from '@mechane-ai/elements/layout';
@@ -11,8 +11,6 @@ import type { Workspace } from '@mechane/protocol';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { useNavigationPreferences } from '../navigation-preferences.tsx';
-import { RouteLink } from '../navigation.tsx';
-import { useMcpConnections } from '../reads.ts';
 import { DataStatus } from './data-status.tsx';
 import { useSharingTab } from './sharing-grants.tsx';
 
@@ -68,12 +66,19 @@ export function WorkspaceSettings({
               items={[
                 detailItems.text('Workspace', workspace.name),
                 detailItems.text('Signed in as', session.principal.name),
+                detailItems.link(
+                  'Documentation',
+                  'mechane on GitHub',
+                  'https://github.com/mechane-ai/mechane',
+                  undefined,
+                  { isExternal: true },
+                ),
+                detailItems.link('Licenses', 'Open-source notices', '/console/THIRD_PARTY_LICENSES.txt'),
               ]}
             />
             {hasPersistenceError && (
               <Status tone="negative">This browser could not save your pins and recent agents.</Status>
             )}
-            {isOwner && <ConnectionsLink data={data} />}
             <DataStatus data={data} />
           </Stack>
         ),
@@ -81,47 +86,14 @@ export function WorkspaceSettings({
     },
   };
 
-  const about: WorkspaceTab<void> = {
-    id: 'about',
-    label: 'About',
-    body: {
-      kind: 'single',
-      surface: detailsSurface({
-        fields: [
-          detailItems.text('Product', 'mechane'),
-          detailItems.link('Documentation', 'mechane on GitHub', 'https://github.com/mechane-ai/mechane', undefined, {
-            isExternal: true,
-          }),
-          detailItems.link('Licenses', 'Open-source notices', '/console/THIRD_PARTY_LICENSES.txt'),
-        ],
-      }),
-    },
-  };
-
   return (
     <WorkspacePage
       title="Settings"
-      body={{
-        kind: 'tabs',
-        label: 'Settings sections',
-        selectedId: !isOwner && selectedId === 'sharing' ? 'general' : selectedId,
-        onSelect,
-        tabs: isOwner ? [general, sharing, about] : [general, about],
-      }}
+      body={
+        isOwner
+          ? { kind: 'tabs', label: 'Settings sections', selectedId, onSelect, tabs: [general, sharing] }
+          : general.body
+      }
     />
-  );
-}
-
-function ConnectionsLink({ data }: { readonly data: ConsoleData }): ReactNode {
-  const connections = useMcpConnections(data);
-
-  if (connections.kind === 'pending' || (connections.kind === 'ready' && connections.value.connections.length === 0)) {
-    return null;
-  }
-
-  return (
-    <RouteLink to="/" search={{ view: 'connections', workspace: data.workspace.id }}>
-      Personal connections
-    </RouteLink>
   );
 }

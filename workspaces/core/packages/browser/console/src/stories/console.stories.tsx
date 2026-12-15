@@ -24,7 +24,7 @@ import type { DeploymentItem } from '@mechane/console-views';
 import { ConsoleSessionEvidenceArtifact, Routine, WorkspaceList } from '@mechane/protocol';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Schema } from 'effect';
-import { Bot, Settings } from 'lucide-react';
+import { Bot, CalendarClock, FileText, Plug, Settings } from 'lucide-react';
 import { useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
 import { useManagedWrite } from '../managed-command.ts';
@@ -103,6 +103,13 @@ function StoryShell({
           label: 'Overview',
           links: [
             { id: 'agents', label: 'Agents', href: '#agents', icon: <Bot size={16} aria-hidden />, isSelected: true },
+            {
+              id: 'deployments',
+              label: 'Deployments',
+              href: '#deployments',
+              icon: <CalendarClock size={16} aria-hidden />,
+            },
+            { id: 'files', label: 'Files', href: '#files', icon: <FileText size={16} aria-hidden /> },
           ],
         },
         {
@@ -124,11 +131,12 @@ function StoryShell({
           label: 'Account',
           links: [
             {
-              id: 'settings',
-              label: 'Settings for Jordan Lee',
-              href: '#settings',
-              icon: <Settings size={16} aria-hidden />,
+              id: 'connections',
+              label: 'Personal connections',
+              href: '#connections',
+              icon: <Plug size={16} aria-hidden />,
             },
+            { id: 'settings', label: 'Settings', href: '#settings', icon: <Settings size={16} aria-hidden /> },
           ],
         },
       ]}

@@ -54,8 +54,8 @@ shared root `Toaster` and `toast` API from `@mechane-ai/elements/feedback` rathe
 
 ## Read from a personal connection
 
-If your operator has [installed a provider](self-hosting.md#personal-mcp-connections), open **Settings → Personal
-connections** in a workspace you own. Select the provider, check its resource address and requested scopes, and choose
+If your operator has [installed a provider](self-hosting.md#personal-mcp-connections), choose **Personal connections**
+in the sidebar of a workspace you own. Select the provider, check its resource address and requested scopes, and choose
 the tools you want to use. Check the account on the provider's consent screen. A successful return confirms the grant.
 It doesn't verify an external account name.
 
@@ -79,9 +79,9 @@ The grant covers schedule metadata and the latest 50 run receipts for each selec
 occurrences in an existing session. Deployment runs start fresh sessions and can be manual or scheduled. Prompts,
 session content and files stay private. Scheduling, running and pausing remain mechane operations.
 
-Workspace owners can open **Settings → Shared automations** to inspect the destination, selected IDs and expiry.
-**Revoke access** disconnects that grant immediately. To change the selection or expiration of an existing grant,
-disconnect it in exo and authorize a new connection.
+Workspace owners can open **Settings → Sharing** to inspect the destination, selected IDs and expiry. **Revoke access**
+disconnects that grant immediately. To change the selection or expiration of an existing grant, disconnect it in exo and
+authorize a new connection.
 
 ## Archived diagnostics and evidence
 

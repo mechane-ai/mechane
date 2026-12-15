@@ -1,10 +1,10 @@
 import { CollectionPage } from '@mechane-ai/elements/collections';
 import { FieldPlaceholder, mapReadState } from '@mechane-ai/elements/feedback';
 import { FormField } from '@mechane-ai/elements/forms';
-import { readingSurface, WorkspacePage, WorkspacePagePlaceholder } from '@mechane-ai/elements/layout';
+import { readingSurface, WorkspacePagePlaceholder } from '@mechane-ai/elements/layout';
 import type { ConsoleData, ManagedAgent } from '@mechane/console-data';
 import {
-  agentFormSurface,
+  NewAgentDialog,
   environmentFormSurface,
   managedAgentSurface,
   managedSessionSurface,
@@ -58,54 +58,47 @@ function AgentDirectory({ data, location, navigate }: ManagedProps): ReactNode {
     navigate({ workspace, agent });
   }
 
-  if (isCreating) {
-    return (
-      <WorkspacePage
-        title="New agent"
-        body={{
-          kind: 'single',
-          surface: agentFormSurface({
-            recordKey: workspace,
-            onCancel: () => setCreating(false),
-            onSubmit: ({ name, model, system }) =>
-              submitManaged(async () => {
-                const agent = await data.managed.createAgent({ name: name.trim(), model: model.trim(), system });
-
-                if (isCurrent()) {
-                  open(agent.id);
-                }
-              }),
-          }),
-        }}
-      />
-    );
-  }
-
   const read = pageRead(agents, request.id);
 
   return (
-    <CollectionPage
-      title="Agents"
-      actions={[
-        {
-          kind: 'local',
-          label: 'New agent',
-          icon: <Plus size={16} aria-hidden />,
-          emphasis: 'primary',
-          onAction: () => setCreating(true),
-        },
-      ]}
-      body={{
-        kind: 'single',
-        surface: managedAgentSurface({
-          read: mapReadState(read, (page: NonNullable<typeof read.data>) => page.items),
-          query,
-          ...collectionPagination(paging.previous, paging.next(read.data?.next ?? null)),
-          href: (id) => router.buildLocation(managedDestination({ workspace, agent: id })).publicHref,
-          onOpen: open,
-        }),
-      }}
-    />
+    <>
+      <CollectionPage
+        title="Agents"
+        actions={[
+          {
+            kind: 'local',
+            label: 'New agent',
+            icon: <Plus size={16} aria-hidden />,
+            emphasis: 'primary',
+            onAction: () => setCreating(true),
+          },
+        ]}
+        body={{
+          kind: 'single',
+          surface: managedAgentSurface({
+            read: mapReadState(read, (page: NonNullable<typeof read.data>) => page.items),
+            query,
+            ...collectionPagination(paging.previous, paging.next(read.data?.next ?? null)),
+            href: (id) => router.buildLocation(managedDestination({ workspace, agent: id })).publicHref,
+            onOpen: open,
+          }),
+        }}
+      />
+      <NewAgentDialog
+        recordKey={workspace}
+        isOpen={isCreating}
+        onOpenChange={setCreating}
+        onSubmit={({ name, model, system }) =>
+          submitManaged(async () => {
+            const agent = await data.managed.createAgent({ name: name.trim(), model: model.trim(), system });
+
+            if (isCurrent()) {
+              open(agent.id);
+            }
+          })
+        }
+      />
+    </>
   );
 }
 

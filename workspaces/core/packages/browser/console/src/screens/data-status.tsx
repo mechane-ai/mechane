@@ -19,16 +19,12 @@ export function DataStatus({ data }: { readonly data: ConsoleData }): ReactNode 
           <Details
             items={[
               detailItems.text('Storage', storage),
-              detailItems.text('Scope', 'Current admitted account and workspace'),
-              detailItems.text('Active reads', counts.active),
+              detailItems.text('Active reads in this tab', counts.active),
               detailItems.text('Refreshing', counts.refreshing),
               detailItems.text('Failed reads', counts.failed),
             ]}
           />
-          <Muted>HTTP read activity belongs to this tab.</Muted>
-          <Muted>
-            Retry failed reads from the affected view. Storage recovery rechecks access and keeps your drafts.
-          </Muted>
+          {counts.failed > 0 && <Muted>Retry failed reads on the affected page.</Muted>}
         </Stack>
       </Collapsible.Panel>
     </Collapsible.Root>

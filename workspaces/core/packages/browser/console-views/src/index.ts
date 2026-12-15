@@ -4,7 +4,7 @@ export { SessionComposer, SessionThreadPicker } from './managed/forms.tsx';
 export { managedAgentSurface, managedSessionSurface, SessionPagination } from './managed/lists.tsx';
 export { sessionStatus } from './managed/session-status.tsx';
 export { SessionTranscript } from './managed/transcript.tsx';
-export { agentFormSurface, environmentFormSurface, sessionFormSurface } from './managed/setup.tsx';
+export { NewAgentDialog, environmentFormSurface, sessionFormSurface } from './managed/setup.tsx';
 export { managedEvidenceSurface, ManagedEvidenceRecord } from './managed/evidence.tsx';
 export { managedFileSurface, uploadFileSurface, FileDetails } from './managed/files.tsx';
 export { routineFormSurface } from './managed/routine-form.tsx';
