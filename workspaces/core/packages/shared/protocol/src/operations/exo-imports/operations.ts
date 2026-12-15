@@ -1,0 +1,62 @@
+import { HttpMethod, RecordId, SHA256_DIGEST_PATTERN, wireStruct } from '@mechane/records';
+import { Schema } from 'effect';
+import { KeyUnrecognized, RequestConflict, RequestInvalid, ServiceUnavailable } from '../../errors/errors.ts';
+import { Access } from '../../operation/constants.ts';
+import { NoFields } from '../../operation/schemas.ts';
+import type { Operation } from '../../operation/types.ts';
+import { WireTime } from '../../schemas.ts';
+import { EXO_WAKE_LONG_GRANT_DAYS } from '../routines/exo-wake-operations.ts';
+import { WorkspacePath } from '../workspaces/schemas.ts';
+
+export const EXO_IMPORT_PROGRAM_URL = 'https://exo.systems/cli/google/gmail-sync.mjs';
+export const EXO_IMPORT_RETURN_URL = 'https://exo.systems/connections?provider=gmail';
+export const ExoImportTicket = Schema.String.check(Schema.isPattern(/^[a-z0-9][a-z0-9-]{0,62}_[A-Za-z0-9_-]{43}$/));
+
+export const ExoSourceId = RecordId.pipe(Schema.brand('ExoSourceId'));
+export type ExoSourceId = typeof ExoSourceId.Type;
+export const ExoAgentId = RecordId.pipe(Schema.brand('ExoAgentId'));
+export type ExoAgentId = typeof ExoAgentId.Type;
+const digest = Schema.String.check(Schema.isPattern(SHA256_DIGEST_PATTERN));
+
+const item = wireStruct({
+  fields: {
+    sourceId: ExoSourceId,
+    agentId: ExoAgentId,
+    name: Schema.NonEmptyString,
+    programDigest: digest,
+    historyMonths: Schema.Int,
+    isInstalled: Schema.Boolean,
+    isRenewal: Schema.Boolean,
+  },
+});
+
+const ownerOperation = {
+  access: Access.Owner,
+  method: HttpMethod.Post,
+  params: WorkspacePath,
+  query: NoFields,
+  errors: [KeyUnrecognized, RequestInvalid, RequestConflict, ServiceUnavailable],
+} as const;
+
+export const EXO_IMPORT_OPERATIONS = {
+  reviewExoImports: {
+    ...ownerOperation,
+    path: '/api/v1/workspaces/:workspace_id/exo-imports/review',
+    body: wireStruct({ fields: { ticket: ExoImportTicket } }),
+    output: wireStruct({
+      fields: {
+        workspace: Schema.NonEmptyString,
+        digest,
+        grantDays: Schema.Literal(EXO_WAKE_LONG_GRANT_DAYS),
+        items: Schema.Array(item),
+        expiresAt: WireTime,
+      },
+    }),
+  },
+  installExoImport: {
+    ...ownerOperation,
+    path: '/api/v1/workspaces/:workspace_id/exo-imports/install',
+    body: wireStruct({ fields: { ticket: ExoImportTicket, sourceId: ExoSourceId, digest } }),
+    output: wireStruct({ fields: { sourceId: ExoSourceId, isInstalled: Schema.Boolean } }),
+  },
+} as const satisfies Readonly<Record<string, Operation>>;

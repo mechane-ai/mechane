@@ -2,7 +2,6 @@ import { toast } from '@mechane-ai/elements/feedback';
 import { readingSurface, WorkspacePage } from '@mechane-ai/elements/layout';
 import { createConsoleData, isStorageFailure, problemMessage } from '@mechane/console-data';
 import type { ConsoleData, ConsoleDataOwner, ViewerSession } from '@mechane/console-data';
-import { MembershipRole } from '@mechane/protocol';
 import type { Workspace } from '@mechane/protocol';
 import {
   Activity,
@@ -18,19 +17,15 @@ import type { ReactNode } from 'react';
 import { flushSync } from 'react-dom';
 import { WorkspaceDraftProvider } from './drafts.tsx';
 import { initialReads } from './initial-reads.ts';
+import { workspaceDestination } from './managed-navigation.ts';
 import { MechAppearanceProvider } from './mech-appearance.tsx';
 import { NavigationPreferenceProvider } from './navigation-preferences.tsx';
 import { readReaderPositions, restoreReaderPositions } from './navigation.tsx';
 import { pageRead } from './resource.tsx';
-import { WorkspaceDeployments } from './screens/managed-deployments.tsx';
-import { ManagedScreen } from './screens/managed.tsx';
-import { PersonalConnections } from './screens/personal-connections.tsx';
-import { SharingConsent } from './screens/sharing-consent.tsx';
-import { WorkspaceFiles } from './screens/workspace-files.tsx';
-import { WorkspaceSettings } from './screens/workspace-settings.tsx';
 import type { ConsoleNavigation, ReaderPosition } from './types.ts';
 import { useScreenLifetime } from './use-screen-lifetime.ts';
 import { WorkspaceNavigation } from './workspace-navigation.tsx';
+import { WorkspaceView } from './workspace-view.tsx';
 
 type WorkspaceScreenProps = ConsoleNavigation & {
   readonly owner: ConsoleDataOwner;
@@ -314,12 +309,7 @@ function WorkspaceRuntime({
       session={session}
       location={selected}
       restoration={restoration}
-      onWorkspace={(id) =>
-        navigate({
-          ...(location.shareRequest === undefined ? {} : { shareRequest: location.shareRequest }),
-          workspace: id,
-        })
-      }
+      onWorkspace={(id) => navigate(workspaceDestination(location, id))}
     >
       {runtime.data !== undefined && (
         <Activity mode={runtime.kind === 'ready' ? 'visible' : 'hidden'}>
@@ -500,33 +490,5 @@ function WorkspaceContent({
     [],
   );
 
-  if (location.shareRequest !== undefined) {
-    return (
-      <SharingConsent
-        key={location.shareRequest}
-        data={data}
-        requestId={location.shareRequest}
-        onCancel={() => navigate({ workspace: data.workspace.id })}
-      />
-    );
-  }
-
-  if (location.view === 'connections' && data.workspace.role === MembershipRole.Owner) {
-    return <PersonalConnections data={data} location={location} />;
-  }
-
-  return location.view === 'definition' || location.view === 'connections' ? (
-    <WorkspaceSettings data={data} session={session} workspace={data.workspace} />
-  ) : location.view === 'files' ? (
-    <WorkspaceFiles data={data} location={location} />
-  ) : location.agent === undefined && location.view === 'deployments' ? (
-    <WorkspaceDeployments data={data} location={location} />
-  ) : (
-    <ManagedScreen
-      key={JSON.stringify([location.agent, location.session, location.thread])}
-      data={data}
-      location={location}
-      navigate={navigate}
-    />
-  );
+  return <WorkspaceView data={data} session={session} location={location} navigate={navigate} />;
 }

@@ -25,6 +25,7 @@ const READ_KIND = {
   SessionArtifact: 'sessionArtifact',
   Routines: 'routines',
   SharingPreview: 'sharingPreview',
+  ExoImports: 'exoImports',
   McpConnections: 'mcpConnections',
   SharingGrants: 'sharingGrants',
   ExoWakeRequest: 'exoWakeRequest',
@@ -44,6 +45,7 @@ const ReadTarget = Schema.Union([
     sessionId: ManagedSessionId,
   }),
   Schema.Struct({ kind: Schema.Literal(READ_KIND.SharingPreview), requestId: Schema.NonEmptyString }),
+  Schema.Struct({ kind: Schema.Literal(READ_KIND.ExoImports), requestId: Schema.NonEmptyString }),
   Schema.Struct({ kind: Schema.Literal(READ_KIND.McpConnections) }),
   Schema.Struct({ kind: Schema.Literal(READ_KIND.SharingGrants) }),
   Schema.Struct({ kind: Schema.Literal(READ_KIND.Agents), ...listQueryFields('agents'), page: PageCursor }),
@@ -117,6 +119,7 @@ const TabRead = Schema.Struct({
   kind: Schema.Literals([
     READ_KIND.Attention,
     READ_KIND.SessionComputer,
+    READ_KIND.ExoImports,
     READ_KIND.SessionEvents,
     READ_KIND.SharingPreview,
     READ_KIND.McpConnections,
@@ -132,6 +135,7 @@ export function readInterval(target: ReadRequest): number | false {
   switch (target.kind) {
     case 'agents':
     case 'managedEnvironments':
+    case 'exoImports':
     case 'sessionComputer':
       return false;
     case 'exoWakeRequest':
@@ -195,6 +199,7 @@ type ExoWakeRequestTarget = Pick<ReadRequest<'exoWakeRequest'>, 'agentId' | 'ses
 export const readRequests = {
   exoWakeRequest: (target: ExoWakeRequestTarget) => request({ kind: READ_KIND.ExoWakeRequest, ...target }),
   sharingPreview: (requestId: string) => request({ kind: READ_KIND.SharingPreview, requestId }),
+  exoImports: (requestId: string) => request({ kind: READ_KIND.ExoImports, requestId }),
   mcpConnections: () => request({ kind: READ_KIND.McpConnections }),
   sharingGrants: () => request({ kind: READ_KIND.SharingGrants }),
   attention: (agentId: string) => request({ kind: READ_KIND.Attention, agentId }),

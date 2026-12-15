@@ -9,6 +9,7 @@ export type ConsoleLocation = ListQuery & {
   readonly provider?: string;
   /** An expiring sharing request, resolved and authorized by this installation. */
   readonly shareRequest?: string;
+  readonly exoInstall?: string;
   /** Managed resource selections resolve under the selected installation and workspace. */
   readonly agent?: string;
   readonly session?: string;

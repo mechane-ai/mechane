@@ -8,8 +8,8 @@ import {
   openConsoleStorage,
 } from '@mechane/console-cache';
 import type { ConsoleStorageHealth } from '@mechane/console-cache';
-import { ConsoleSessionComputer, consoleSessionComputerPath, MembershipRole } from '@mechane/protocol';
-import type { Workspace } from '@mechane/protocol';
+import { MembershipRole } from '@mechane/protocol';
+import type { ConsoleSessionComputer, ExoSourceId, Workspace } from '@mechane/protocol';
 import { PrincipalId, WorkspaceId } from '@mechane/records';
 import { DbClient } from '@tanstack/db';
 import { QueryClient, QueryObserver } from '@tanstack/query-core';
@@ -25,11 +25,12 @@ import {
   upsertRows,
 } from './collections.ts';
 import type { CanonicalWriter } from './collections.ts';
+import { exoImportTicket, removeExoImport } from './exo-imports.ts';
 import { containsRemovedResource, purgeManagedResource } from './managed-access.ts';
 import { createManagedCommands } from './managed-commands.ts';
 import { ManagedResourceMismatch, ManagedSessionUnavailable } from './managed-errors.ts';
 import type { ManagedAttention, ManagedHistoryPage } from './managed-reads.ts';
-import { loadManagedAttention, loadManagedHistory, loadManagedRead } from './managed-reads.ts';
+import { loadManagedRead } from './managed-reads.ts';
 import { createReadDiagnostics } from './read-diagnostics.ts';
 import { preloadReadTables, waitForRead } from './read-ready.ts';
 import {
@@ -54,6 +55,7 @@ import {
 import type { InvalidationTarget } from './scope-invalidation.ts';
 import type { ViewerSession } from './session.ts';
 import { createSharingCommands } from './sharing-commands.ts';
+import { createTabReader } from './tab-reader.ts';
 
 const CACHE_MS = Duration.toMillis('1 minute');
 // One preceding read can include its HTTP budget and two prepare/accept cache phases.
@@ -116,6 +118,7 @@ function readQueryKey(scope: string, request: ReadRequest): QueryKey {
 }
 
 type TabValues = {
+  readonly exoImports: Output<'reviewExoImports'>;
   readonly sessionComputer: ConsoleSessionComputer;
   readonly mcpConnections: Output<'listMcpConnections'>;
   readonly sharingPreview: Output<'previewSharingRequest'>;
@@ -474,40 +477,7 @@ async function createData(options: CreateConsoleData, workspaceOwner: WorkspaceO
     onSessionEnded: endSession,
   });
 
-  async function readTabPage(request: ReadRequest<TabReadKind>, requestSignal: AbortSignal) {
-    switch (request.kind) {
-      case 'exoWakeRequest': {
-        const wake = await api(
-          'getExoWakeRequest',
-          { workspaceId, sessionId: request.sessionId, requestId: request.requestId },
-          requestSignal,
-        );
-
-        if (wake.agentId !== request.agentId || wake.requestId !== request.requestId) {
-          throw new ManagedResourceMismatch({});
-        }
-
-        return wake;
-      }
-      case 'sharingPreview':
-        return await api('previewSharingRequest', { requestId: request.requestId }, requestSignal);
-      case 'mcpConnections':
-        return await api('listMcpConnections', { workspaceId }, requestSignal);
-      case 'sharingGrants':
-        return await api('listSharingGrants', { workspaceId }, requestSignal);
-      case 'attention':
-        return await loadManagedAttention(managedClient, request, requestSignal);
-      case 'sessionComputer': {
-        const path = consoleSessionComputerPath({ workspaceId, ...request });
-        const url = new URL(path, managedClient.baseURL);
-        const wire = await managedClient.get<unknown>(url.href, { signal: requestSignal });
-
-        return await Schema.decodeUnknownPromise(ConsoleSessionComputer, { onExcessProperty: 'error' })(wire);
-      }
-      case 'sessionEvents':
-        return await loadManagedHistory(managedClient, request, requestSignal);
-    }
-  }
+  const readTabPage = createTabReader({ api, managedClient, workspaceId });
 
   async function loadReceipt(context: QueryFunctionContext) {
     const id = context.queryKey[4];
@@ -1250,6 +1220,21 @@ async function createData(options: CreateConsoleData, workspaceOwner: WorkspaceO
       },
       read: (id: string, tool: string, input: Readonly<Record<string, unknown>>, requestSignal: AbortSignal) =>
         api('readMcpConnection', { workspaceId, id, tool, input }, requestSignal),
+    },
+    exoImports: {
+      review: tabValue<'exoImports'>,
+      async install(requestId: string, digest: string, sourceId: ExoSourceId) {
+        const ticket = exoImportTicket(requestId);
+        const installed = await api('installExoImport', { workspaceId, ticket, digest, sourceId });
+
+        if (!installed.isInstalled || installed.sourceId !== sourceId) {
+          throw new ManagedResourceMismatch({});
+        }
+      },
+      close(requestId: string) {
+        removeExoImport(requestId);
+        forgetTabReads((request) => request.kind === 'exoImports' && request.requestId === requestId);
+      },
     },
     sharing: {
       ...createSharingCommands({ api, workspaceId, refreshKind }),

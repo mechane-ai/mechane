@@ -92,3 +92,14 @@ export function sessionSearch(search: Readonly<Record<string, unknown>>) {
     ...(Result.isSuccess(wakeReviewPair) && { wakeReviewPair: wakeReviewPair.success }),
   };
 }
+
+export function workspaceDestination(
+  { exoInstall, shareRequest }: ConsoleLocation,
+  workspace: string,
+): ConsoleLocation {
+  if (exoInstall !== undefined) {
+    return { workspace, exoInstall };
+  }
+
+  return shareRequest === undefined ? { workspace } : { workspace, shareRequest };
+}

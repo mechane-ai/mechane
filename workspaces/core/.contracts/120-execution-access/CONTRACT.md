@@ -6,7 +6,12 @@ governs:
   - "packages/worker/runtime/**"
   - "packages/worker/server/src/mcp-connections/**"
   - "packages/worker/managed-store/src/store/managed/mcp-*.ts"
-  - "packages/worker/managed-store/src/store/managed/installed-command-access.ts"
+  - "packages/worker/managed-store/src/store/managed/exo-import*.ts"
+  - "packages/worker/server/src/exo-imports/**"
+  - "packages/shared/protocol/src/operations/exo-imports/**"
+  - "packages/browser/console-data/src/exo-imports.ts"
+  - "packages/browser/console-views/src/exo-imports.tsx"
+  - "packages/browser/console/src/screens/exo-import-consent.tsx"
   - "packages/node/cli/src/runs/sessions/*wake*.ts"
   - "packages/node/cli/src/settings/wake-approval-draft.ts"
   - "packages/node/commands/src/declarations/access/session-wake-commands.ts"
@@ -95,6 +100,14 @@ target only after verifying the live binding. Resume interrupted setup with the 
 substitute a message target when verification fails. Direct setup may replace an existing command only when
 the owner identifies its current direct wake grant. Check that identity in the transaction that changes access.
 
+An owner may approve several exo imports together. Match the owner's GitHub subject across services and check current
+ownership of the target workspace. Authenticate the exchange with exo and recheck the reviewed selection before
+installing each source. Keep enrollment keys and wake credentials out of the browser handoff.
+
+Give each source its own agent, session, credential reference and wake grant. Verify the launcher and reviewed
+program bytes. Commit the grant and restricted command together. Retry the same assignment after an interrupted
+installation. Renewal preserves the grant ID, session and command digest and cannot revive a revoked grant.
+
 Release the run UUID only once per admitted tool call. If the worker dies before claiming the command, a
 replacement lease can claim the same pending call. An interrupt prevents a new dispatch. After the claim,
 report a missing result as uncertain. Never start another command for that admission.
@@ -109,6 +122,10 @@ Interrupt direct setup after approval and after installation. Check that the ori
 binding and a changed script cannot resume it. Try a stale replacement ID and verify the current grant survives.
 Simulate worker loss before and after the claim. Replay each wake. Verify one event ID per occurrence, at most
 one release of the UUID per event, no model submission and no command output in history.
+
+Review two imports, change one program and check that the stale approval fails. Interrupt setup after the first
+installation. Retry and verify distinct sessions with one grant each. Revoke one grant and check that the other
+still works. Try the same request as another workspace owner with a different GitHub identity.
 
 Exercise the packaged API and command path with current and revoked grants, a foreign workspace, a reused execution ID,
 and a lost response. Inspect emitted output and persisted records for fixture secrets. A new-notification refusal must
@@ -140,6 +157,10 @@ Derived from this contract’s Rules and Local adaptations.
 ## An exo command grant binds a fresh wake grant to one immutable installed command digest. {#wake-digest}
 
 Derived from the installed command controls in [self-hosting](../../docs/self-hosting.md#run-exo-work-without-a-model-turn).
+
+## A grouped approval installs only the reviewed sources and keeps each grant independently revocable. {#import-review}
+
+Derived from the [Gmail import review](../../docs/notifications.md#approve-gmail-imports-together).
 
 ## Only the installed worker lease exposed to the pending wake tool can claim its run reference once, without a model submission. {#lease-claim}
 

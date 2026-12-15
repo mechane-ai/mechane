@@ -44,7 +44,7 @@ export function initialReads(location: ConsoleLocation): ReadonlyArray<ReadReque
     ];
   }
 
-  if (location.view === 'definition' || location.view === 'connections') {
+  if (location.view === 'definition' || location.view === 'connections' || location.exoInstall !== undefined) {
     return [];
   }
 

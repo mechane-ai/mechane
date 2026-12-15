@@ -13,6 +13,7 @@ import {
   SessionTranscript,
   deploymentFormSurface,
   deploymentSurface,
+  exoImportSurface,
   managedAgentSurface,
   managedSessionSurface,
   pendingConversationSurface,
@@ -21,9 +22,16 @@ import {
   sessionStatus,
 } from '@mechane/console-views';
 import type { DeploymentItem } from '@mechane/console-views';
-import { ConsoleSessionEvidenceArtifact, Routine, WorkspaceList } from '@mechane/protocol';
+import {
+  ConsoleSessionEvidenceArtifact,
+  EXO_WAKE_LONG_GRANT_DAYS,
+  ExoSourceId,
+  ExoAgentId,
+  Routine,
+  WorkspaceList,
+} from '@mechane/protocol';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { Schema } from 'effect';
+import { DateTime, Schema } from 'effect';
 import { Bot, CalendarClock, FileText, Plug, Settings } from 'lucide-react';
 import { useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
@@ -82,12 +90,14 @@ const agents = [
 function StoryShell({
   children,
   shouldFocus = false,
+  initialWorkspaceId,
 }: {
   readonly children: ReactNode;
   readonly shouldFocus?: boolean;
+  readonly initialWorkspaceId?: string;
 }): ReactNode {
   const [workspaceId, setWorkspaceId] = useState<string>(
-    workspaceList.workspaces[1]?.id ?? workspaceList.workspaces[0].id,
+    initialWorkspaceId ?? workspaceList.workspaces[1]?.id ?? workspaceList.workspaces[0].id,
   );
 
   return (
@@ -145,6 +155,51 @@ function StoryShell({
     </ConsoleShell>
   );
 }
+
+function GmailReviewStory(): ReactNode {
+  const workspace = workspaceList.workspaces[0];
+  const [installed, setInstalled] = useState<ReadonlySet<string>>(() => new Set());
+  const items = ['Receipts', 'Orders', 'Personal'].map((name, index) => ({
+    name,
+    sourceId: ExoSourceId.make(`c23e2864-026b-476a-a7cf-dfc0618ee6d${index}`),
+    agentId: ExoAgentId.make(`d2385d47-f31f-4306-b1c1-f2d9126aab9${index}`),
+    programDigest: `sha256:${'b'.repeat(64)}`,
+    historyMonths: 24,
+    isInstalled: index === 0,
+    isRenewal: index === 1,
+  }));
+
+  return (
+    <StoryShell initialWorkspaceId={workspace.id}>
+      <WorkspacePage
+        title="Gmail imports"
+        body={{
+          kind: 'single',
+          surface: exoImportSurface({
+            review: {
+              items,
+              workspace: 'Personal',
+              digest: `sha256:${'a'.repeat(64)}`,
+              expiresAt: DateTime.makeUnsafe('2026-12-17T10:00:00Z'),
+              grantDays: EXO_WAKE_LONG_GRANT_DAYS,
+            },
+            workspace,
+            installed,
+            isDisabled: false,
+            onReturn: () => undefined,
+            onApprove: async () => {
+              setInstalled(installed.size > 0 ? new Set() : new Set(items.map((item) => item.sourceId)));
+
+              return { status: 'ok' };
+            },
+          }),
+        }}
+      />
+    </StoryShell>
+  );
+}
+
+export const ResumeGmailImports: Story = { render: () => <GmailReviewStory /> };
 
 function DirectoryStory({
   isEmpty = false,

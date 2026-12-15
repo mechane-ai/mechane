@@ -3,13 +3,17 @@ import { Schema } from 'effect';
 
 const REQUEST_BODY_BYTES = 2_097_152;
 
-export async function readTextBody(request: Pick<Request, 'body'>, maximumBytes = REQUEST_BODY_BYTES): Promise<string> {
+export async function readTextBody(
+  request: Pick<Request, 'body'>,
+  maximumBytes = REQUEST_BODY_BYTES,
+  decoding: 'replace' | 'strict' = 'replace',
+): Promise<string> {
   if (request.body === null) {
     throw new RequestInvalid({ reason: 'the request body is missing' });
   }
 
   const fragments: Array<string> = [];
-  const decoder = new TextDecoder('utf-8', { fatal: false, ignoreBOM: true });
+  const decoder = new TextDecoder('utf-8', { fatal: decoding === 'strict', ignoreBOM: true });
   const size = { bytes: 0 };
   const stream: ReadableStream<unknown> = request.body;
 

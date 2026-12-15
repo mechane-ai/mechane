@@ -25,6 +25,8 @@ type ConsoleOperation =
   | 'showPrincipal'
   | 'listWorkspaces'
   | 'putCredential'
+  | 'reviewExoImports'
+  | 'installExoImport'
   | 'previewSharingRequest'
   | 'approveSharingRequest'
   | 'listMcpConnections'

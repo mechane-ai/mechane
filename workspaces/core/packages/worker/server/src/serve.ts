@@ -11,6 +11,7 @@ import { createAuthHandler } from './auth/handler.ts';
 import { limitPublicRequest } from './auth/limit-public-request.ts';
 import { deliverExoWake } from './control/exo-wake-delivery.ts';
 import { deliverRoutine } from './control/routine-delivery.ts';
+import { createExoImportOperations } from './exo-imports/operations.ts';
 import { createProtocolHandler } from './http/protocol.ts';
 import { createManagedGitHandler } from './managed/git.ts';
 import { createManagedHandler } from './managed/handler.ts';
@@ -34,6 +35,19 @@ type ServerInput = {
   readonly settings: ServerSettings;
   readonly runtimeRevision: string;
 };
+
+type ReadinessInput = Pick<ServerInput, 'store' | 'runtimeRevision' | 'configuration'>;
+
+async function readReadiness({ store, runtimeRevision, configuration }: ReadinessInput) {
+  const storageRevision = await store.schemaRevision();
+  const guestImageDigest = configuration.sandbox.guestImageDigest;
+
+  if (guestImageDigest !== null) {
+    return Schema.encodeSync(Readiness)({ release: RELEASE, runtimeRevision, storageRevision, guestImageDigest });
+  }
+
+  return Schema.encodeSync(Readiness)({ release: RELEASE, runtimeRevision, storageRevision });
+}
 
 export function createServer({
   store,
@@ -65,6 +79,7 @@ export function createServer({
     authorizeMembership: async (input) => await requireWorkspaceMember({ store, ...input }),
   });
   const executeOperation = createOperationExecutor({
+    exoImports: createExoImportOperations({ store, configuration, workspaceFiles, keys: settings.exoImportKeys }),
     mcpConnections: createMcpOperations(registry),
     deliverExoWake: (target) => deliverExoWake({ store, sessions, configuration, wakeInstalledSession }, target),
     deliverRoutine: (workspaceId, routineId, occurrenceId) =>
@@ -76,16 +91,7 @@ export function createServer({
     configuration,
     authentication,
     health: () => ({ service: SERVICE, release: RELEASE }),
-    readiness: async () => {
-      const storageRevision = await store.schemaRevision();
-      const guestImageDigest = configuration.sandbox.guestImageDigest;
-
-      if (guestImageDigest !== null) {
-        return Schema.encodeSync(Readiness)({ release: RELEASE, runtimeRevision, storageRevision, guestImageDigest });
-      }
-
-      return Schema.encodeSync(Readiness)({ release: RELEASE, runtimeRevision, storageRevision });
-    },
+    readiness: async () => await readReadiness({ store, runtimeRevision, configuration }),
   });
 
   const git = createManagedGitHandler({ store, configuration });

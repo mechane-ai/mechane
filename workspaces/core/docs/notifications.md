@@ -49,10 +49,33 @@ and timezone, then list deployment runs to find the session created for each occ
 
 ## Authorize exo work
 
-For a **new hosted import**, use a dedicated session and the
-[direct command setup](self-hosting.md#run-exo-work-without-a-model-turn). The assigned agent's program collects and
-interprets provider data without a model turn. Schedule the import only in exo Work. Leave mechane routines and
-deployments unset for this job.
+Schedule hosted imports only in exo Work. Each dedicated session runs its approved command without a model turn. Leave
+mechane routines and deployments unset for these jobs.
+
+### Approve Gmail imports together
+
+This flow uses the [registered exo client](self-hosting.md#register-exo-for-read-only-automation-sharing) at
+`https://exo.systems`. You can approve imports without sharing any automations. Each agent receives a key for its exo
+source. exo handles Google credentials and reads mail.
+
+1. [Connect Gmail in exo](https://exo.systems/connections?provider=gmail). Authorize each Google account, choose the
+   mailboxes and history to import, then open the review in mechane.
+2. Sign in to the Console with the same GitHub account you use for exo. Choose a workspace you own with sandbox
+   capacity. Use your personal workspace for private imports.
+3. In **Gmail imports**, check both workspaces, each mailbox, its history window, the importer and the 1,095-day term.
+   Approve the listed imports together. Each mailbox gets a dedicated agent, session and wake grant.
+4. Check each trial in exo Work. **Installed** means the command is ready. exo starts the hourly schedule only after the
+   matching trial receipt commits.
+
+If setup stops partway through, retry the remaining imports in the same tab. If the request expires, return to exo for a
+new review. A completed installation stays in place.
+
+Renew from exo to rotate credentials for the same session and pinned command. Revoke one session's wake grant in **exo
+Work access** to stop new deliveries to it. Pause its schedule in exo Work.
+
+### Set up a session manually
+
+For other hosted imports, follow the [direct command setup](self-hosting.md#run-exo-work-without-a-model-turn).
 
 Existing calendar and sleep imports can keep their message grants until the owner moves them to direct execution.
 
@@ -62,9 +85,9 @@ For a **conversational wake**, sign in as a workspace owner and choose a new tar
 mechane --workspace "$MECHANE_WORKSPACE" session wake-authorize "$SESSION_ID" --target-file "$TARGET_FILE"
 ```
 
-Both modes default to 90 days. Pass `--grant-days 1095` for a three-year grant. Review the request in your paired chat
-or open the link printed in the terminal. Check the session, request ID and duration before approving. The request stays
-open for 24 hours.
+Both CLI modes default to 90 days. Pass `--grant-days 1095` for a three-year grant. Review the request in your paired
+chat or open the link printed in the terminal. Check the session, request ID and duration before approving. The request
+stays open for 24 hours.
 
 If the CLI stops before saving the approved target, rerun the same command with the same files. A private `.pending`
 receipt beside the target lets the CLI resume the exact request. The CLI clears the receipt once it saves the target.

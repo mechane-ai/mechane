@@ -37,7 +37,7 @@ still governs retry, and a rendered button or remembered destination cannot gran
 For new and migrated hosted exo imports, accept a run reference for the
 [approved installed command](../120-execution-access/CONTRACT.md).
 Do not create a routine, deployment or model turn for the import. exo Work owns the schedule, run, claims and
-retries. The assigned agent's program collects and interprets provider data. Keep provider logic and source
+retries. The assigned agent's program drives collection through the source integration. Keep provider logic and source
 payloads out of the wake protocol. Only the source receipt in exo proves completion. Preserve existing calendar and
 sleep message assignments until their owners migrate them. Conversational work can still use message delivery.
 

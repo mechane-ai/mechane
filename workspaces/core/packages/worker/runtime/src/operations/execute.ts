@@ -12,6 +12,7 @@ import type { NamedOperationContext, OperationHandlers } from './types.ts';
 import { validatedOperation } from './validated-operation.ts';
 
 export type OperationExecutorOptions = Pick<ConfigurationOperationsInput, 'deliverExoWake'> & {
+  readonly exoImports: Pick<OperationHandlers, 'reviewExoImports' | 'installExoImport'>;
   readonly mcpConnections: Pick<
     OperationHandlers,
     'listMcpConnections' | 'authorizeMcpConnection' | 'disconnectMcpConnection' | 'readMcpConnection'
@@ -28,6 +29,7 @@ export function createOperationExecutor(options: OperationExecutorOptions) {
   const { store, configuration, authentication } = options;
 
   const handlers: OperationHandlers = {
+    ...options.exoImports,
     ...options.mcpConnections,
     ...createSharingOperations({ store, authentication }),
     ...createReviewClientOperations({ store, authentication }),

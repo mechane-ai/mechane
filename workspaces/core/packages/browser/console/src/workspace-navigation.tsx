@@ -62,7 +62,7 @@ export function WorkspaceNavigation({
           id: 'agents',
           label: 'Agents',
           href: homeHref,
-          isSelected: agent === undefined && view === undefined,
+          isSelected: agent === undefined && view === undefined && location.exoInstall === undefined,
           icon: <Grid2X2 size={16} aria-hidden />,
         },
         {

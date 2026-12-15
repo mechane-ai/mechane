@@ -2,7 +2,8 @@ import { ServiceOrigin } from '@mechane/deployment';
 import { RecordId } from '@mechane/records';
 import { DEFAULT_AUTH_RATE_LIMITS, hashAuthToken, KEY_LIFETIME_MAX_SECONDS } from '@mechane/runtime';
 import type { AuthenticationConfiguration, RuntimeConfiguration } from '@mechane/runtime';
-import { Schema } from 'effect';
+import { Redacted, Schema } from 'effect';
+import { createHmac } from 'node:crypto';
 import { loadManagedServiceCredentials } from '../managed/service-credentials.ts';
 import type { ManagedServiceCredentials } from '../managed/service-credentials.ts';
 import { installedOAuthProviders } from '../mcp-connections/oauth.ts';
@@ -28,7 +29,10 @@ const RateLimitsSchema = Schema.Struct({
   codeAttempt: RateLimitSchema,
 });
 
+export type ExoImportKeys = { readonly authorization: Redacted.Redacted; readonly wake: Redacted.Redacted };
+
 export type ServerSettings = {
+  readonly exoImportKeys: ExoImportKeys | null;
   readonly isTrustedProxy: boolean;
   readonly authentication: AuthenticationConfiguration;
   readonly managedIdentity: ManagedServiceCredentials;
@@ -37,7 +41,7 @@ export type ServerSettings = {
 
 type ServerSettingsInput = { readonly runtime: RuntimeConfiguration; readonly environment: SettingsEnvironment };
 
-function loadSharingClient(environment: SettingsEnvironment): AuthenticationConfiguration['sharingClient'] {
+function loadExoRegistration(environment: SettingsEnvironment) {
   const secret = environment['MECHANE_EXO_CLIENT_SECRET'];
 
   if (secret === undefined) {
@@ -49,7 +53,16 @@ function loadSharingClient(environment: SettingsEnvironment): AuthenticationConf
   const redirect = new URL('/v1/oauth/mechane/callback', registeredOrigin);
   const key = Schema.decodeUnknownSync(Schema.NonEmptyString)(secret);
 
-  return { redirectUri: redirect.href, secretHash: hashAuthToken(key) };
+  const sharingClient = { redirectUri: redirect.href, secretHash: hashAuthToken(key) };
+
+  if (redirect.origin !== 'https://exo.systems') {
+    return { sharingClient, importKeys: null };
+  }
+
+  const authorization = createHmac('sha256', key).update('exo-imports-v1').digest('base64url');
+  const wake = createHmac('sha256', key).update('exo-import-wake-v1').digest('base64url');
+
+  return { sharingClient, importKeys: { authorization: Redacted.make(authorization), wake: Redacted.make(wake) } };
 }
 
 function loadGithubOAuth(environment: SettingsEnvironment): AuthenticationConfiguration['githubOAuth'] {
@@ -69,7 +82,7 @@ function loadGithubOAuth(environment: SettingsEnvironment): AuthenticationConfig
   return { clientId, clientSecret };
 }
 
-export function loadServerSettings({ runtime, environment }: ServerSettingsInput): ServerSettings {
+function loadGithubOrigin(environment: SettingsEnvironment) {
   const githubWebOriginSetting = optionalSetting({
     environment,
     name: 'MECHANE_GITHUB_WEB_ORIGIN',
@@ -82,6 +95,11 @@ export function loadServerSettings({ runtime, environment }: ServerSettingsInput
     throw new Error('Invalid server origin MECHANE_GITHUB_WEB_ORIGIN');
   }
 
+  return githubWebOrigin.success.origin;
+}
+
+export function loadServerSettings({ runtime, environment }: ServerSettingsInput): ServerSettings {
+  const exo = loadExoRegistration(environment);
   const allowedIdentities = jsonSetting({ environment, name: 'MECHANE_ALLOWED_IDENTITIES', fallback: 'null' });
   const administrators = jsonSetting({ environment, name: 'MECHANE_ADMINISTRATOR_IDENTITIES', fallback: '[]' });
   const mcpProviders = jsonSetting({ environment, name: 'MECHANE_MCP_OAUTH_PROVIDERS', fallback: '[]' });
@@ -107,6 +125,7 @@ export function loadServerSettings({ runtime, environment }: ServerSettingsInput
   });
 
   return {
+    exoImportKeys: exo?.importKeys ?? null,
     managedIdentity: loadManagedServiceCredentials(environment),
     mcpProviders: installedOAuthProviders(mcpProviders),
     isTrustedProxy:
@@ -115,9 +134,9 @@ export function loadServerSettings({ runtime, environment }: ServerSettingsInput
       ) === 'true',
     authentication: {
       origin: runtime.publicOrigin,
-      sharingClient: loadSharingClient(environment),
+      sharingClient: exo?.sharingClient ?? null,
       githubOAuth: loadGithubOAuth(environment),
-      githubWebOrigin: githubWebOrigin.success.origin,
+      githubWebOrigin: loadGithubOrigin(environment),
       githubApiOrigin: runtime.githubApiOrigin,
       allowedIdentities: Schema.decodeUnknownSync(AllowedIdentitiesSchema)(allowedIdentities),
       administrators: Schema.decodeUnknownSync(IdentitiesSchema)(administrators),

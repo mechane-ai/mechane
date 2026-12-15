@@ -22,3 +22,8 @@ DROP TABLE IF EXISTS mechane.slack_inbound_events CASCADE;
 DROP TABLE IF EXISTS mechane.tool_dispatches CASCADE;
 DROP TABLE IF EXISTS mechane.work_items CASCADE;
 `;
+
+export const retireFinalMechTablesMigrationSql = `
+DROP TABLE IF EXISTS mechane.sandbox_capacity CASCADE;
+DROP TABLE IF EXISTS mechane.mechs CASCADE;
+`;

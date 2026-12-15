@@ -3,6 +3,7 @@ export type { ConsoleData, ConsoleDataOwner } from './console-data.ts';
 export { listFilters } from './list-query.ts';
 export type { ListKind, ListQuery } from './list-query.ts';
 export { readRequests } from './requests.ts';
+export { captureExoImport } from './exo-imports.ts';
 export type { ReadReceipt, ReadRequest } from './requests.ts';
 export type { CanonicalCollectionOptions } from './collections.ts';
 export { decodeSessionEvidenceArtifact } from './records.ts';

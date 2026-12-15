@@ -41,16 +41,20 @@ export async function lockWakeOwnerSession(context: StoreContext, input: WakeOwn
 
 type GrantRenewal = Grant & { readonly revision: string | null; readonly requestId: string };
 
-export async function lockRenewalRevision(
-  context: StoreContext,
-  input: WakeOwnerTarget & { readonly grantId: string },
-) {
-  const result = await context.client.query<{ readonly revision: string }>(
-    `SELECT coalesce(credential_revision,id) AS revision FROM mechane.exo_wake_grants
+type GrantIdentity = WakeOwnerTarget & { readonly grantId: string };
+
+export async function lockIssuedGrant(context: StoreContext, input: GrantIdentity) {
+  const result = await context.client.query<{ readonly revision: string; readonly token_hash: string }>(
+    `SELECT coalesce(credential_revision,id) AS revision,token_hash FROM mechane.exo_wake_grants
      WHERE workspace_id=$1 AND session_id=$2 AND issuer_id=$3 AND id=$4 AND revoked_at IS NULL FOR UPDATE`,
     [input.workspaceId, input.sessionId, input.principalId, input.grantId],
   );
-  const grant = result.rows[0];
+
+  return result.rows[0];
+}
+
+export async function lockRenewalRevision(context: StoreContext, input: GrantIdentity) {
+  const grant = await lockIssuedGrant(context, input);
 
   if (grant === undefined) {
     throw new RequestConflict({ reason: 'Choose your own unrevoked wake grant for this session' });

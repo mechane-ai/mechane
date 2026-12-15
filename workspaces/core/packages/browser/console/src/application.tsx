@@ -6,6 +6,7 @@ import { useRouter } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ConsoleEntrance, ConsolePending, Welcome } from './entrance.tsx';
+import { workspaceDestination } from './managed-navigation.ts';
 import type { ConsoleNavigation } from './types.ts';
 import { WorkspaceScreen } from './workspace.tsx';
 
@@ -49,9 +50,7 @@ export function ConsoleApplication({ location, navigate }: ConsoleNavigation): R
   }
 
   if (state.kind === 'signed-out') {
-    return (
-      <Welcome returnTo={`${globalThis.location.pathname}${globalThis.location.search}${globalThis.location.hash}`} />
-    );
+    return <Welcome returnTo={`${globalThis.location.pathname}${globalThis.location.search}`} />;
   }
 
   if (state.kind === 'failed') {
@@ -110,11 +109,12 @@ function WorkspaceSelection({
   const shared = session.workspaces.filter((candidate) => candidate.kind === 'shared');
   const personal = session.workspaces.filter((candidate) => candidate.kind === 'personal');
   const defaultWorkspace = shared.length === 1 ? shared[0] : shared.length === 0 ? personal[0] : undefined;
-  const selectedId = location.workspace ?? remembered?.id ?? defaultWorkspace?.id;
+  const isInstalling = location.exoInstall !== undefined;
+  const selectedId = location.workspace ?? (isInstalling ? personal[0]?.id : (remembered?.id ?? defaultWorkspace?.id));
   const workspace = session.workspaces.find((candidate) => candidate.id === selectedId);
 
   useEffect(() => {
-    if (workspace === undefined) {
+    if (workspace === undefined || isInstalling) {
       return;
     }
 
@@ -123,14 +123,11 @@ function WorkspaceSelection({
     } catch {
       // A blocked preference store must not prevent opening an admitted workspace.
     }
-  }, [preferenceKey, workspace]);
+  }, [preferenceKey, workspace, isInstalling]);
 
   if (workspace === undefined) {
     const fields = [...shared, ...personal].map((candidate, index) => {
-      const search = {
-        ...(location.shareRequest === undefined ? {} : { shareRequest: location.shareRequest }),
-        workspace: candidate.id,
-      };
+      const search = workspaceDestination(location, candidate.id);
 
       return detailItems.link(
         candidate.kind === 'personal' ? 'Personal' : `Team ${index + 1}`,

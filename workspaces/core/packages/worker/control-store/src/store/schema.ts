@@ -3,6 +3,7 @@ import {
   approvalWindowMigrationSql,
   commandGrantPrincipalsMigrationSql,
   deploymentMigrationSql,
+  exoImportSessionMigrationSql,
   exoWakeGrantDaysMigrationSql,
   exoWakeMigrationSql,
   exoWakeRenewalMigrationSql,
@@ -23,11 +24,9 @@ import {
   vaultMigrationSql,
   workerMigrationSql,
 } from '@mechane/managed-store';
-import { agentMigrationSql } from './migrations/agent-schema.ts';
-import { decoupleManagedAgentsMigrationSql } from './migrations/decouple-managed-agents-schema.ts';
+import { agentMigrationSql, decoupleManagedAgentsMigrationSql } from './migrations/agent-schema.ts';
 import { managedFilesAndCleanupMigrationSql } from './migrations/managed-files-and-cleanup.ts';
-import { retireFinalMechTablesMigrationSql } from './migrations/retire-final-mech-tables.ts';
-import { retireMechTablesMigrationSql } from './migrations/retire-mech-tables.ts';
+import { retireMechTablesMigrationSql, retireFinalMechTablesMigrationSql } from './migrations/retire-mech-tables.ts';
 import { sessionMigrationSql } from './migrations/session-schema.ts';
 
 export const DOMAIN_MIGRATIONS = [
@@ -543,4 +542,5 @@ $policy$;
   { version: 32, rollout: 'rolling', sql: commandGrantPrincipalsMigrationSql },
   { version: 33, rollout: 'rolling', sql: exoWakeRenewalMigrationSql },
   { version: 34, rollout: 'rolling', sql: mcpConnectionMigrationSql },
+  { version: 35, rollout: 'rolling', sql: exoImportSessionMigrationSql },
 ] as const;

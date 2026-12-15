@@ -3,6 +3,7 @@ import { AGENT_POLICY_OPERATIONS } from './operations/agents/agent-policy.ts';
 import { AUTH_OPERATIONS } from './operations/auth/auth-operations.ts';
 import { CREDENTIAL_OPERATIONS } from './operations/credentials/credential-operations.ts';
 import { EXECUTION_ACCESS_OPERATIONS } from './operations/execution-access/execution-access-operations.ts';
+import { EXO_IMPORT_OPERATIONS } from './operations/exo-imports/operations.ts';
 import { MCP_CONNECTION_OPERATIONS } from './operations/mcp-connections/operations.ts';
 import { EXO_WAKE_OPERATIONS } from './operations/routines/exo-wake-operations.ts';
 import { REVIEW_CLIENT_OPERATIONS } from './operations/routines/review-client-operations.ts';
@@ -19,6 +20,7 @@ export const catalog = {
   ...AGENT_POLICY_OPERATIONS,
   ...AUTH_OPERATIONS,
   ...ROUTINE_OPERATIONS,
+  ...EXO_IMPORT_OPERATIONS,
   ...EXO_WAKE_OPERATIONS,
   ...REVIEW_CLIENT_OPERATIONS,
   ...CREDENTIAL_OPERATIONS,

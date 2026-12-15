@@ -4,7 +4,8 @@ import { Schema } from 'effect';
 import { ManagedHttpError } from './http-error.ts';
 import { managedPageQuery } from './page-query.ts';
 import type { ManagedRequest } from './types.ts';
-import { readBoundedMultipartForm, sha256Hex } from './upload.ts';
+import { readBoundedMultipartForm, removeBucketObject, storeManagedFile } from './upload.ts';
+import type { ParsedUpload } from './upload.ts';
 import { workerBearer } from './work-auth.ts';
 
 const FILE_UPLOAD_MAX_MEBIBYTES = 32;
@@ -53,13 +54,6 @@ const MIME_EXTENSIONS: ReadonlyMap<string, string> = new Map([
   [MediaType.Markdown, '.md'],
   [MediaType.Xml, '.xml'],
 ]);
-
-type ParsedUpload = {
-  readonly filename: string;
-  readonly mimeType: string;
-  readonly bytes: Uint8Array;
-  readonly expiresAt: string | null;
-};
 
 type DownloadSource = {
   readonly filename: string;
@@ -212,16 +206,6 @@ function safeDispositionFilename(filename: string): string {
   return stripControlChars(filename).replaceAll(/["\\]/gu, '_');
 }
 
-async function removeBucketObject(bucket: R2Bucket | undefined, r2Key: string | null): Promise<void> {
-  if (bucket === undefined || r2Key === null) {
-    return;
-  }
-
-  const objects = bucket;
-
-  await objects.delete(r2Key).catch(() => undefined);
-}
-
 async function downloadResponse({
   filename,
   mimeType,
@@ -288,120 +272,62 @@ function buildListOptions(query: ManagedRequest['query'], scope: ManagedRequest[
   return options;
 }
 
-type UploadRecordInput = {
-  readonly scope: ManagedRequest['scope'];
-  readonly id: string;
-  readonly filename: string;
-  readonly mimeType: string;
-  readonly sizeBytes: number;
-  readonly sha256: string;
-  readonly r2Key: string | null;
-  readonly content: Uint8Array | null;
-  readonly expiresAt: string | null;
-};
-
-type StoreUploadInput = {
-  readonly request: Request;
-  readonly scope: ManagedRequest['scope'];
-  readonly workspaceFiles: ManagedRequest['workspaceFiles'];
-  readonly persist: (record: UploadRecordInput) => Promise<unknown>;
-};
-
-async function storeUploadedFile({ request, scope, workspaceFiles, persist }: StoreUploadInput): Promise<unknown> {
-  const uploaded = await parseFileUpload(request);
-  const sha256 = await sha256Hex(uploaded.bytes);
-  const fileId = `file_${crypto.randomUUID().replaceAll('-', '')}`;
-
-  if (workspaceFiles !== undefined) {
-    const r2Key = `managed-files/${scope.workspaceId}/${fileId}`;
-
-    await workspaceFiles.put(r2Key, uploaded.bytes, { httpMetadata: { contentType: uploaded.mimeType } });
-
-    try {
-      return await persist({
-        scope,
-        id: fileId,
-        filename: uploaded.filename,
-        mimeType: uploaded.mimeType,
-        sizeBytes: uploaded.bytes.byteLength,
-        sha256,
-        r2Key,
-        content: null,
-        expiresAt: uploaded.expiresAt,
-      });
-    } catch (error) {
-      await removeBucketObject(workspaceFiles, r2Key);
-
-      throw error;
-    }
-  }
-
-  return await persist({
-    scope,
-    id: fileId,
-    filename: uploaded.filename,
-    mimeType: uploaded.mimeType,
-    sizeBytes: uploaded.bytes.byteLength,
-    sha256,
-    r2Key: null,
-    content: uploaded.bytes,
-    expiresAt: uploaded.expiresAt,
-  });
-}
-
-export async function handleFiles({
-  operation,
-  params,
-  query,
-  request,
-  scope,
-  store,
-  workspaceFiles,
-  workerSession,
-}: ManagedRequest): Promise<unknown> {
+async function handleWorkerFile(
+  { operation, params, request, scope, store, workspaceFiles }: ManagedRequest,
+  workerSession: NonNullable<ManagedRequest['workerSession']>,
+): Promise<unknown> {
   const files = store.managed.files;
 
-  if (workerSession !== undefined) {
-    if (operation === 'beta_upload_file_v1_files_post') {
-      const token = workerBearer(request);
+  if (operation === 'beta_upload_file_v1_files_post') {
+    const token = workerBearer(request);
 
-      return await storeUploadedFile({
-        request,
-        scope,
-        workspaceFiles,
-        persist: async (record) =>
-          await files.createSessionOutput({ ...record, sessionId: workerSession.sessionId, token }),
-      });
-    }
-
-    const includeContent = operation === 'beta_download_file_v1_files__file_id__content_get';
-
-    if (!includeContent && operation !== 'beta_get_file_metadata_v1_files__file_id__get') {
-      throw new ManagedStoreError(HttpStatusCode.Forbidden, 'Worker access is limited to mounted session files');
-    }
-
-    const fileId = pathParam(params, 'file_id');
-    const { record, r2Key, content } = await files.sessionFile({ ...workerSession, fileId, includeContent });
-
-    if (includeContent) {
-      return await downloadResponse({
-        filename: record.filename,
-        mimeType: record.mime_type,
-        sizeBytes: record.size_bytes,
-        r2Key,
-        content,
-        workspaceFiles,
-      });
-    }
-
-    return record;
+    return await storeManagedFile({
+      files,
+      uploaded: await parseFileUpload(request),
+      scope,
+      workspaceFiles,
+      persist: async (record) =>
+        await files.createSessionOutput({ ...record, sessionId: workerSession.sessionId, token }),
+    });
   }
+
+  const includeContent = operation === 'beta_download_file_v1_files__file_id__content_get';
+
+  if (!includeContent && operation !== 'beta_get_file_metadata_v1_files__file_id__get') {
+    throw new ManagedStoreError(HttpStatusCode.Forbidden, 'Worker access is limited to mounted session files');
+  }
+
+  const fileId = pathParam(params, 'file_id');
+  const { record, r2Key, content } = await files.sessionFile({ ...workerSession, fileId, includeContent });
+
+  if (includeContent) {
+    return await downloadResponse({
+      filename: record.filename,
+      mimeType: record.mime_type,
+      sizeBytes: record.size_bytes,
+      r2Key,
+      content,
+      workspaceFiles,
+    });
+  }
+
+  return record;
+}
+
+export async function handleFiles(input: ManagedRequest): Promise<unknown> {
+  if (input.workerSession !== undefined) {
+    return await handleWorkerFile(input, input.workerSession);
+  }
+
+  const { operation, params, query, request, scope, store, workspaceFiles } = input;
+  const files = store.managed.files;
 
   switch (operation) {
     case 'beta_upload_file_v1_files_post':
     case 'upload_file_v1_files_post':
-      return await storeUploadedFile({
-        request,
+      return await storeManagedFile({
+        files,
+        uploaded: await parseFileUpload(request),
         scope,
         workspaceFiles,
         persist: async (record) => await files.create(record),

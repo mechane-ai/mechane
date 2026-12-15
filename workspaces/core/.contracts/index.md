@@ -129,7 +129,7 @@ from 101 are mechane's own.
 - [Code style](111-code-style/CONTRACT.md): cohesive modules, readable callbacks, and consistent paths, units and HTTP vocabulary.
 - [Installation ownership](112-installation-ownership/CONTRACT.md): immutable releases, one infrastructure owner, and runtime data preserved across applies.
 
-- [Execution access](120-execution-access/CONTRACT.md) covers current grants, credential references, direct command recovery and execution receipts.
+- [Execution access](120-execution-access/CONTRACT.md) covers current grants, grouped import approvals, credential references, direct command recovery and execution receipts.
 - [Developer environments](122-developer-environments/CONTRACT.md): reproducible tools, independent command receipts and file checkpoints, and honest recovery.
 - [Model caching](123-model-caching/CONTRACT.md): provider cache hints, per-session thread context, and conservative spend reservations.
 
