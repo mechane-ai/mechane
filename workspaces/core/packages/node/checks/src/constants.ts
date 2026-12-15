@@ -11,6 +11,8 @@ export const NO_OPT_OUTS: Readonly<OptOuts> = { pending: [], decided: {} };
  */
 export const ChecksCommand = {
   Check: 'check',
+  CheckStatic: 'check-static',
+  CheckSource: 'check-source',
   CheckBrowser: 'check-browser',
   Lint: 'lint',
   Tighten: 'tighten',

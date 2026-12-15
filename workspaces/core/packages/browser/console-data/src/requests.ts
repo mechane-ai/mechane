@@ -1,9 +1,12 @@
 import { EvidenceArtifactId, ManagedAgentId, ManagedSessionId, RoutineId } from '@mechane/records';
-import { Result, Schema } from 'effect';
+import { Duration, Result, Schema } from 'effect';
 import { listQuery, listQueryFields } from './list-query.ts';
 import type { ListQuery } from './list-query.ts';
 import { ManagedId } from './managed-records.ts';
 import { restoreRecord } from './records.ts';
+
+export const REFRESH_MS = Duration.toMillis('15 seconds');
+const ACTIVITY_REFRESH_MS = Duration.toMillis('5 seconds');
 
 const READ_KIND = {
   Agents: 'agents',
@@ -15,6 +18,7 @@ const READ_KIND = {
   ManagedFiles: 'managedFiles',
   Sessions: 'sessions',
   Session: 'session',
+  SessionComputer: 'sessionComputer',
   Threads: 'threads',
   SessionEvents: 'sessionEvents',
   SessionEvidence: 'sessionEvidence',
@@ -66,6 +70,7 @@ const ReadTarget = Schema.Union([
     page: PageCursor,
   }),
   Schema.Struct({ kind: Schema.Literal(READ_KIND.Session), agentId: ManagedId, sessionId: ManagedId }),
+  Schema.Struct({ kind: Schema.Literal(READ_KIND.SessionComputer), agentId: ManagedId, sessionId: ManagedId }),
   Schema.Struct({
     kind: Schema.Literal(READ_KIND.Threads),
     agentId: ManagedId,
@@ -108,26 +113,48 @@ export type ReadRequest<Kind extends ReadKind = ReadKind> = Extract<ReadTarget, 
   readonly id: ReadId;
 };
 
-export type TabReadKind =
-  | 'sessionEvents'
-  | 'attention'
-  | 'sharingPreview'
-  | 'sharingGrants'
-  | 'mcpConnections'
-  | 'exoWakeRequest';
+const TabRead = Schema.Struct({
+  kind: Schema.Literals([
+    READ_KIND.Attention,
+    READ_KIND.SessionComputer,
+    READ_KIND.SessionEvents,
+    READ_KIND.SharingPreview,
+    READ_KIND.McpConnections,
+    READ_KIND.SharingGrants,
+    READ_KIND.ExoWakeRequest,
+  ]),
+});
 
-export const isTabRead = Schema.is(
-  Schema.Struct({
-    kind: Schema.Literals([
-      READ_KIND.Attention,
-      READ_KIND.SessionEvents,
-      READ_KIND.SharingPreview,
-      READ_KIND.McpConnections,
-      READ_KIND.SharingGrants,
-      READ_KIND.ExoWakeRequest,
-    ]),
-  }),
-);
+export type TabReadKind = typeof TabRead.Type.kind;
+export const isTabRead = Schema.is(TabRead);
+
+export function readInterval(target: ReadRequest): number | false {
+  switch (target.kind) {
+    case 'agents':
+    case 'managedEnvironments':
+    case 'sessionComputer':
+      return false;
+    case 'exoWakeRequest':
+    case 'sharingPreview':
+    case 'mcpConnections':
+    case 'sharingGrants':
+    case 'agent':
+    case 'deployments':
+    case 'deploymentRuns':
+    case 'routines':
+    case 'managedFiles':
+    case 'sessions':
+    case 'session':
+    case 'threads':
+    case 'sessionEvidence':
+    case 'sessionArtifact':
+      return REFRESH_MS;
+    case 'attention':
+      return ACTIVITY_REFRESH_MS;
+    case 'sessionEvents':
+      return target.page === null && target.through === null ? ACTIVITY_REFRESH_MS : false;
+  }
+}
 
 export const isManagedDetail = Schema.is(
   Schema.Struct({ kind: Schema.Literals([READ_KIND.Agent, READ_KIND.Session]) }),
@@ -194,6 +221,8 @@ export const readRequests = {
   sessions: (agentId: string, page: string | null = null, query?: ListQuery) =>
     request({ kind: READ_KIND.Sessions, agentId, page, ...listQuery('sessions', query) }),
   session: (agentId: string, sessionId: string) => request({ kind: READ_KIND.Session, agentId, sessionId }),
+  sessionComputer: (agentId: string, sessionId: string) =>
+    request({ kind: READ_KIND.SessionComputer, agentId, sessionId }),
   threads: (agentId: string, sessionId: string, page: string | null = null) =>
     request({ kind: READ_KIND.Threads, agentId, sessionId, page }),
   sessionEvents: (

@@ -56,7 +56,9 @@ Use one runner for source checks. Summarize selected checks, history recovery, e
 Warn on overruns. Record clean provider compilations separately so that they cannot hide a slower static path.
 The selector tests in `.config/check-guidance.test.mts` exercise real Git changes in the factory. A matching
 Tenet-only pin and lock update keeps static checks without compiling the provider. Go and OpenTofu inputs each
-select their own check. Unknown tool configuration, missing evidence or bootstrap changes require both.
+select their own check. Plain core check, lint or smoke task edits keep full static verification and can skip
+both infrastructure checks when their inputs are identical. Unknown tool configuration, missing evidence or
+bootstrap changes require both.
 A verified runtime pin needs only the spelling check and OpenTofu. A changed production file alongside that pin
 restores the size ratchet. Deleted product files, policy changes and missing verification evidence select full
 checks. Run `mise run factory:check` after changing the selector or the input boundary.

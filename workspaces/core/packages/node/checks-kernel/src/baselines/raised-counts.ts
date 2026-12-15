@@ -7,6 +7,7 @@ import { mergeBase } from '../workspace/merge-base.ts';
 import { baseBaselines } from './base-baselines.ts';
 import { carriedCounts } from './carried-counts.ts';
 import { declarationPools } from './moves/declaration-pools.ts';
+import { readMoveMap } from './moves/read-move-map.ts';
 import { renamedFiles } from './moves/renamed-files.ts';
 import { pooledCeiling } from './pooled-ceiling.ts';
 
@@ -39,6 +40,14 @@ export const raisedCounts = Effect.fn('raisedCounts')(function* ({
   inherited,
 }: RaisedCountsInput): Effect.fn.Return<ReadonlyArray<Finding>, ChecksFailure> {
   const base = yield* mergeBase({ baseBranch, inherited });
+
+  // Validate the move ledger even when no baseline needs its temporary Git index or rename history.
+  if (ratchets.length === 0) {
+    yield* readMoveMap();
+
+    return [];
+  }
+
   const renames = yield* renamedFiles({ base, inherited });
   const pools = yield* declarationPools();
   const based = yield* baseBaselines({ base, ratchets, inherited });

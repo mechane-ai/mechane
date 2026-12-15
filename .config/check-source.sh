@@ -45,8 +45,11 @@ checked_base() {
 # root tool declarations and locked downloads together against the checked base.
 infrastructure_tool_changes() {
   [[ -f mise.toml && ! -L mise.toml && -f mise.lock && ! -L mise.lock ]] || return 1
+  if [[ "$compare_core" == true ]]; then
+    [[ -f workspaces/core/mise.toml && ! -L workspaces/core/mise.toml ]] || return 1
+  fi
   # Optional Ubuntu stdlib parser. Missing support or unreadable inputs select both checks.
-  python3 -I -S - "$base" "$head" 2>/dev/null <<'PYTHON'
+  python3 -I -S - "$base" "$head" "$compare_core" 2>/dev/null <<'PYTHON'
 import json
 import re
 import subprocess
@@ -87,6 +90,23 @@ def inputs(commit):
         sys.exit(1)
     return json.dumps([config, lock], sort_keys=True), infrastructure
 
+# Only plain static task bodies can change independently of the two
+# infrastructure entry points. Keep setup, task aliases, environment,
+# template evaluation and the infrastructure commands in the comparison.
+def core_inputs(commit):
+    core = read(commit, "workspaces/core/mise.toml")
+    tasks = core["tasks"]
+    for name, task in list(tasks.items()):
+        if not re.fullmatch(r"(?:checks?|lint|smoke)(?::[a-z0-9-]+)*", name):
+            continue
+        if task.keys() - {"description", "depends", "wait_for", "run"}:
+            continue
+        if not any(marker in json.dumps(task) for marker in ("{{", "{%", "{#")):
+            del tasks[name]
+    return json.dumps(core, sort_keys=True)
+
+if sys.argv[3] == "true" and core_inputs(sys.argv[1]) != core_inputs(sys.argv[2]):
+    sys.exit(1)
 old_shared, old = inputs(sys.argv[1])
 new_shared, new = inputs(sys.argv[2])
 if old_shared != new_shared:
@@ -117,6 +137,7 @@ if [[ -n "$base" && "$base" != "$head" ]] && verified=$(checked_base "$base"); t
     check_provider=false
     check_tofu=false
     compare_tools=false
+    compare_core=false
     selected='diff'
     guidance=false
     other=false
@@ -128,12 +149,13 @@ if [[ -n "$base" && "$base" != "$head" ]] && verified=$(checked_base "$base"); t
         workspaces/core/infrastructure/modules/*|workspaces/core/infrastructure/examples/*|.config/installations/*/*.tf)
           check_tofu=true
           ;;
-        mise.toml|mise.lock)
+        mise.toml|mise.lock|workspaces/core/mise.toml)
           compare_tools=true
+          if [[ "$path" == workspaces/core/mise.toml ]]; then compare_core=true; fi
           ;;
         # The Node action executes its .mts directly. This config is only for tsc.
         .github/actions/bootstrap-mise/tsconfig.json) ;;
-        workspaces/core/infrastructure/*|workspaces/core/mise.toml|.config/bootstrap.sh|.config/mise-release.sh|\
+        workspaces/core/infrastructure/*|.config/bootstrap.sh|.config/mise-release.sh|\
           .github/actions/setup/*|.github/actions/bootstrap-mise/*)
           check_provider=true
           check_tofu=true

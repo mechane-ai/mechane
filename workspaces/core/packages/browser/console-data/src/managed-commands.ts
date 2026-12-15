@@ -1,6 +1,7 @@
 import { HttpStatusCode } from '@mechane/records';
 import { Duration } from 'effect';
 import { canRetainResult } from './api.ts';
+import { createEnvironmentCommand } from './managed-environment.ts';
 import { managedStatus } from './managed-errors.ts';
 import { admitSession } from './managed-reads.ts';
 import type { ManagedAttention, ManagedClient, ManagedHistoryPage } from './managed-reads.ts';
@@ -118,13 +119,7 @@ export function createManagedCommands({
 
       return projectAgent(agent);
     },
-    async createEnvironment({ name }: { readonly name: string }) {
-      const environment = await client.beta.environments.create({ name, config: { type: 'self_hosted' } }, { signal });
-
-      void Promise.allSettled([refreshKind('managedEnvironments')]);
-
-      return { id: environment.id, name: environment.name, updatedAt: environment.updated_at };
-    },
+    createEnvironment: createEnvironmentCommand({ client, signal, refresh: () => refreshKind('managedEnvironments') }),
     async createDeployment({
       name,
       description,

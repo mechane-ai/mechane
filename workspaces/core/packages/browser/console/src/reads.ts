@@ -262,6 +262,13 @@ export function useSharingGrants(data: ConsoleData, isActive: boolean) {
   return useReadState({ data, request, observation, value, records: [] });
 }
 
+export function useSessionComputer(data: ConsoleData, agentId: string, sessionId: string) {
+  const request = useMemo(() => data.reads.sessionComputer(agentId, sessionId), [data, agentId, sessionId]);
+  const observation = useReadReceipt(data, request);
+
+  return useReadState({ data, request, observation, value: data.sessionComputer(request), records: [] });
+}
+
 export function useExoWakeRequest(data: ConsoleData, request: ReadRequest<'exoWakeRequest'>) {
   const observation = useReadReceipt(data, request);
 

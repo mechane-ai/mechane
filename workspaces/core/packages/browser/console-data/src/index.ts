@@ -12,7 +12,7 @@ export type { RoutineRow } from './records.ts';
 export { loadViewerSession } from './session.ts';
 export { completeBrowserAuthentication, browserAuthenticationMessage } from './browser-authentication.ts';
 export type { ViewerSession } from './session.ts';
-export { canRetainResult, isSignedOut, isStorageFailure, problemMessage } from './api.ts';
+export { canRetainResult, credentialProblemMessage, isSignedOut, isStorageFailure, problemMessage } from './api.ts';
 
 export type {
   ManagedAgent,

@@ -1,55 +1,29 @@
 import type { ControlStore, ManagedScope } from '@mechane/control-store';
 import { ConsoleSessionEvidencePage } from '@mechane/protocol';
-import { EvidenceArtifactId, HttpHeader, HttpMethod, HttpStatusCode, WorkspaceId } from '@mechane/records';
+import type { ConsoleSessionRoute } from '@mechane/protocol';
+import { HttpHeader, HttpMethod, HttpStatusCode } from '@mechane/records';
 import type { RuntimeConfiguration } from '@mechane/runtime';
 import { SandboxEvidenceMetadata } from '@mechane/sandbox-provider';
 import { Schema } from 'effect';
+import { readConsoleComputer } from './console-computer.ts';
 import { ManagedHttpError } from './http-error.ts';
 import { privateComputerHeaders, proxyInstalledComputer, sessionComputer } from './installed-computer.ts';
 
-const EVIDENCE_PATH =
-  /^\/console-api\/workspaces\/([^/]+)\/agents\/(agent_[A-Za-z0-9_-]{1,128})\/sessions\/(sesn_[A-Za-z0-9_-]{1,128})\/evidence(?:\/([^/]+)(\/content)?)?$/u;
-
 const DIRECT_EVIDENCE_LIST_MAX_ROWS = 100;
 
-const PRIVATE_EVIDENCE_HEADERS = {
+const PRIVATE_HEADERS = {
   [HttpHeader.CacheControl]: 'private, no-store',
   [HttpHeader.XContentTypeOptions]: 'nosniff',
 } as const;
 
-type Route = {
-  readonly workspaceId: string;
-  readonly agentId: string;
-  readonly sessionId: string;
-  readonly artifactId: string | undefined;
-  readonly resource: string;
-  readonly hasContent: boolean;
-};
-
 type Read = {
-  readonly route: Route;
+  readonly route: ConsoleSessionRoute;
   readonly request: Request;
   readonly configuration: RuntimeConfiguration;
   readonly store: ControlStore;
   readonly workspaceFiles: R2Bucket | undefined;
   readonly authenticate: (request: Request) => Promise<ManagedScope>;
 };
-
-export function matchConsoleEvidence(path: string): Route | null {
-  const [, workspaceId, agentId, sessionId, artifactId, content] = EVIDENCE_PATH.exec(path) ?? [];
-
-  if (!Schema.is(WorkspaceId)(workspaceId) || agentId === undefined || sessionId === undefined) {
-    return null;
-  }
-
-  if (artifactId !== undefined && !Schema.is(EvidenceArtifactId)(artifactId)) {
-    return null;
-  }
-
-  const resource = ['evidence', artifactId, content?.slice(1)].filter(Boolean).join('/');
-
-  return { workspaceId, agentId, sessionId, artifactId, resource, hasContent: content !== undefined };
-}
 
 async function tryReadDirectEvidence({
   route,
@@ -71,7 +45,7 @@ async function tryReadDirectEvidence({
     if (!route.hasContent) {
       const payload = Schema.encodeSync(SandboxEvidenceMetadata)(stored);
 
-      return Response.json(payload, { headers: PRIVATE_EVIDENCE_HEADERS });
+      return Response.json(payload, { headers: PRIVATE_HEADERS });
     }
 
     if (workspaceFiles === undefined) {
@@ -85,7 +59,7 @@ async function tryReadDirectEvidence({
     }
 
     const headers = new Headers({
-      ...PRIVATE_EVIDENCE_HEADERS,
+      ...PRIVATE_HEADERS,
       [HttpHeader.ContentType]: stored.mediaType,
       [HttpHeader.ContentLength]: String(stored.sizeBytes),
     });
@@ -97,6 +71,10 @@ async function tryReadDirectEvidence({
     return new Response(object.body, { status: HttpStatusCode.Ok, headers });
   }
 
+  return await listDirectEvidence({ store, route });
+}
+
+async function listDirectEvidence({ store, route }: Pick<Read, 'store' | 'route'>): Promise<Response | null> {
   const rows = await store.managed.evidence.list({
     workspaceId: route.workspaceId,
     sessionId: route.sessionId,
@@ -109,21 +87,14 @@ async function tryReadDirectEvidence({
 
   const artifacts = rows.map((row) => Schema.encodeSync(SandboxEvidenceMetadata)(row));
 
-  return Response.json({ artifacts, hasMore: false }, { headers: PRIVATE_EVIDENCE_HEADERS });
+  return Response.json({ artifacts, hasMore: false }, { headers: PRIVATE_HEADERS });
 }
 
-export async function readConsoleEvidence({
-  route,
-  request,
-  configuration,
-  store,
-  workspaceFiles,
-  authenticate,
-}: Read): Promise<Response> {
+async function authorizeConsoleSession({ route, request, store, authenticate }: Read) {
   const isHead = request.method === HttpMethod.Head;
 
   if (request.method !== HttpMethod.Get && !(isHead && route.hasContent)) {
-    throw new ManagedHttpError(HttpStatusCode.NotFound, 'Evidence operation not found');
+    throw new ManagedHttpError(HttpStatusCode.NotFound, 'Session operation not found');
   }
 
   if (request.headers.has(HttpHeader.Authorization) || request.headers.has(HttpHeader.ApiKey)) {
@@ -148,26 +119,52 @@ export async function readConsoleEvidence({
     throw new ManagedHttpError(HttpStatusCode.NotFound, 'Session not found');
   }
 
+  return { read, computer };
+}
+
+export async function readConsoleSession(input: Read): Promise<Response> {
+  const { route, configuration, store, workspaceFiles } = input;
+  const { read, computer } = await authorizeConsoleSession(input);
+  const hasCloudflareProxy = computer.isInstalled && configuration.sandbox.provider === 'cloudflare';
+
+  async function readResource(resource: string) {
+    const headers = privateComputerHeaders(configuration);
+    const target = { configuration, store, request: read, resource, sessionId: route.sessionId };
+
+    return await proxyInstalledComputer(target, { computer, headers });
+  }
+
+  if (route.resource === 'computer') {
+    const summary = await readConsoleComputer({
+      isInstalled: computer.isInstalled,
+      readAllocation: () => store.managed.worker.allocations.status(computer),
+      readWorkspace: async () => {
+        if (!hasCloudflareProxy) {
+          return null;
+        }
+
+        return await readResource('workspace');
+      },
+    });
+
+    return Response.json(summary, { headers: PRIVATE_HEADERS });
+  }
+
   const direct = await tryReadDirectEvidence({ route, request: read, store, workspaceFiles });
 
   if (direct !== null) {
     return direct;
   }
 
-  const hasCloudflareProxy = computer.isInstalled && configuration.sandbox.provider === 'cloudflare';
-
   if (!hasCloudflareProxy) {
-    if (route.resource === 'evidence') {
-      const page = Schema.encodeSync(ConsoleSessionEvidencePage)({ artifacts: [], hasMore: false });
-
-      return Response.json(page, { headers: { [HttpHeader.CacheControl]: 'private, no-store' } });
+    if (route.resource !== 'evidence') {
+      throw new ManagedHttpError(HttpStatusCode.NotFound, 'This session has no installed evidence');
     }
 
-    throw new ManagedHttpError(HttpStatusCode.NotFound, 'This session has no installed evidence');
+    const page = Schema.encodeSync(ConsoleSessionEvidencePage)({ artifacts: [], hasMore: false });
+
+    return Response.json(page, { headers: PRIVATE_HEADERS });
   }
 
-  const headers = privateComputerHeaders(configuration);
-  const input = { configuration, store, request: read, resource: route.resource, sessionId: route.sessionId };
-
-  return await proxyInstalledComputer(input, { computer, headers });
+  return await readResource(route.resource);
 }

@@ -59,8 +59,9 @@ The selected commit caps the ratchet baselines when available.
 
 Full, product and browser pull requests run `mise run contracts:ceilings` once against the selected commit, with the
 event's base SHA as fallback. Check both production size clauses against the seed and comparison. Fail closed on
-missing coverage, violations or verification errors. Run this independent check alongside the locked package install
-or the focused browser checks and require both to succeed. Standalone publication previews have independent temporary
+missing coverage, violations or verification errors. Run this independent check alongside installation and
+start static checks as soon as the locked install succeeds. Require both verdicts on the same runner.
+Keep the Node compile cache local to the job. Standalone publication previews have independent temporary
 history, so the ratchet stays separate from `check:static`.
 
 Only a verified diff confined to recognized prose, the deployment shell, Go provider or Terraform inputs can omit

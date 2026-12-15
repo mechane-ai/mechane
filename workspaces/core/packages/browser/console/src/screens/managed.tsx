@@ -1,11 +1,11 @@
 import { CollectionPage } from '@mechane-ai/elements/collections';
-import { FieldPlaceholder, mapReadState, readAfter } from '@mechane-ai/elements/feedback';
+import { FieldPlaceholder, mapReadState, readAfter, toast } from '@mechane-ai/elements/feedback';
 import { FormField } from '@mechane-ai/elements/forms';
 import { readingSurface } from '@mechane-ai/elements/layout';
 import type { ConsoleData, ManagedAgent } from '@mechane/console-data';
 import {
   NewAgentDialog,
-  environmentFormSurface,
+  NewEnvironmentDialog,
   managedAgentSurface,
   managedSessionSurface,
   sessionFormSurface,
@@ -45,20 +45,41 @@ export function ManagedScreen(props: ManagedProps): ReactNode {
   return <AgentScreen {...props} agentId={props.location.agent} />;
 }
 
+function useEnvironmentCreation(data: ConsoleData, onSuccess?: () => void) {
+  const [isOpen, setOpen] = useState(false);
+  const isCurrent = useScreenLifetime();
+  const action = { kind: 'local', label: 'Create environment', onAction: () => setOpen(true) } as const;
+  const dialog = (
+    <NewEnvironmentDialog
+      recordKey={data.workspace.id}
+      isOpen={isOpen}
+      onOpenChange={setOpen}
+      onSubmit={({ name, isInstalled }) =>
+        submitManaged(async () => {
+          const created = await data.managed.createEnvironment({ name: name.trim(), isInstalled });
+
+          if (isCurrent()) {
+            toast.success({ title: 'Environment created', description: created.id });
+          }
+        })
+      }
+      onSuccess={onSuccess}
+    />
+  );
+
+  return { action, dialog };
+}
+
 function AgentDirectory({ data, location, navigate }: ManagedProps): ReactNode {
   const router = useRouter();
   const [isCreating, setCreating] = useState(false);
+  const environment = useEnvironmentCreation(data);
   const request = useMemo(() => data.reads.agents(location.page ?? null, location), [data, location]);
   const agents = useManagedAgents(data, request);
   const workspace = data.workspace.id;
   const paging = useManagedPaging(location, workspace);
   const query = useListQuery('agents', location);
   const isCurrent = useScreenLifetime();
-
-  function open(agent: string): void {
-    navigate({ workspace, agent });
-  }
-
   const read = pageRead(agents, request.id);
 
   return (
@@ -66,6 +87,7 @@ function AgentDirectory({ data, location, navigate }: ManagedProps): ReactNode {
       <CollectionPage
         title="Agents"
         actions={[
+          environment.action,
           {
             kind: 'local',
             label: 'New agent',
@@ -81,10 +103,11 @@ function AgentDirectory({ data, location, navigate }: ManagedProps): ReactNode {
             query,
             ...collectionPagination(paging.previous, paging.next(read.data?.next ?? null)),
             href: (id) => router.buildLocation(managedDestination({ workspace, agent: id })).publicHref,
-            onOpen: open,
+            onOpen: (agent) => navigate({ workspace, agent }),
           }),
         }}
       />
+      {environment.dialog}
       <NewAgentDialog
         recordKey={workspace}
         isOpen={isCreating}
@@ -94,7 +117,7 @@ function AgentDirectory({ data, location, navigate }: ManagedProps): ReactNode {
             const agent = await data.managed.createAgent({ name: name.trim(), model: model.trim(), system });
 
             if (isCurrent()) {
-              open(agent.id);
+              navigate({ workspace, agent: agent.id });
             }
           })
         }
@@ -241,107 +264,84 @@ function SessionCreation({
   navigate,
   onCancel,
 }: AgentProps & { readonly onCancel: () => void }): ReactNode {
-  const [isCreatingEnvironment, setCreatingEnvironment] = useState(false);
   const [pages, setPages] = useState<ReadonlyArray<string>>([]);
+  const environment = useEnvironmentCreation(data, () => setPages([]));
   const cursor = pages.at(-1) ?? null;
   const request = useMemo(() => data.reads.managedEnvironments(cursor), [data, cursor]);
   const environments = useManagedEnvironments(data, request);
   const read = pageRead(environments, request.id);
   const isCurrent = useScreenLifetime();
   const next = read.data?.next ?? null;
-  const props = { data, navigate, agentId, agentRead, section: 'sessions' } as const;
-
-  if (isCreatingEnvironment) {
-    return (
-      <AgentPage
-        {...props}
-        body={{
-          kind: 'single',
-          surface: environmentFormSurface({
-            recordKey: agentId,
-            onCancel: () => setCreatingEnvironment(false),
-            onSubmit: ({ name }) => submitManaged(() => data.managed.createEnvironment({ name: name.trim() })),
-            onSuccess: () => {
-              setPages([]);
-              setCreatingEnvironment(false);
-            },
-          }),
-        }}
-      />
-    );
-  }
-
-  if (read.data?.items.length === 0 && pages.length === 0 && next === null) {
-    return (
-      <AgentPage
-        {...props}
-        agentRead={{ ...readAfter<unknown, ManagedAgent>(read, () => agentRead), resourceKey: agentRead.resourceKey }}
-        body={{
-          kind: 'single',
-          tools: [
-            { kind: 'local', label: 'Back to sessions', onAction: onCancel },
-            {
-              kind: 'local',
-              label: 'Create environment',
-              emphasis: 'primary',
-              onAction: () => setCreatingEnvironment(true),
-            },
-          ],
-          surface: readingSurface({
-            sections: [{ heading: 'No environments available', body: 'Create an environment to start a session.' }],
-          }),
-        }}
-      />
-    );
-  }
+  const isEmpty = read.data?.items.length === 0 && pages.length === 0 && next === null;
 
   return (
-    <AgentPage
-      {...props}
-      body={{
-        kind: 'single',
-        surface: sessionFormSurface({
-          recordKey: agentId,
-          environments: read.data?.items ?? [],
-          environmentPicker: (
-            <ResourceView
-              state={environments}
-              label="Loading environments"
-              placeholder={<FieldPlaceholder label="Environment" />}
-            >
-              {(page, notice) => (
-                <>
-                  {notice}
-                  <FormField.Select
-                    name="environmentId"
-                    label="Environment"
-                    required
-                    placeholder="Choose an environment"
-                    items={page.items.map((item) => ({ value: item.id, label: item.name || item.id }))}
-                  />
-                </>
-              )}
-            </ResourceView>
-          ),
-          isDisabled: read.data === undefined,
-          previous: pages.length > 0 ? () => setPages(pages.slice(0, -1)) : undefined,
-          next: next === null ? undefined : () => setPages([...pages, next]),
-          onCancel,
-          onSubmit: ({ environmentId, title, firstMessage }) =>
-            submitManaged(async () => {
-              const session = await data.managed.createSession({
-                agentId: agentId,
-                environmentId,
-                ...(title.trim().length > 0 ? { title: title.trim() } : {}),
-                ...(firstMessage.trim().length > 0 ? { firstMessage } : {}),
-              });
+    <>
+      <AgentPage
+        data={data}
+        navigate={navigate}
+        agentId={agentId}
+        section="sessions"
+        agentRead={
+          isEmpty
+            ? { ...readAfter<unknown, ManagedAgent>(read, () => agentRead), resourceKey: agentRead.resourceKey }
+            : agentRead
+        }
+        body={{
+          kind: 'single',
+          tools: isEmpty
+            ? [
+                { kind: 'local', label: 'Back to sessions', onAction: onCancel },
+                { ...environment.action, emphasis: 'primary' },
+              ]
+            : [environment.action],
+          surface: isEmpty
+            ? readingSurface({
+                sections: [{ heading: 'No environments available', body: 'Create an environment to start a session.' }],
+              })
+            : sessionFormSurface({
+                recordKey: agentId,
+                environments: read.data?.items ?? [],
+                environmentPicker: (
+                  <ResourceView
+                    state={environments}
+                    label="Loading environments"
+                    placeholder={<FieldPlaceholder label="Environment" />}
+                  >
+                    {(page, notice) => (
+                      <>
+                        {notice}
+                        <FormField.Select
+                          name="environmentId"
+                          label="Environment"
+                          required
+                          placeholder="Choose an environment"
+                          items={page.items.map((item) => ({ value: item.id, label: item.name || item.id }))}
+                        />
+                      </>
+                    )}
+                  </ResourceView>
+                ),
+                isDisabled: read.data === undefined,
+                previous: pages.length > 0 ? () => setPages(pages.slice(0, -1)) : undefined,
+                next: next === null ? undefined : () => setPages([...pages, next]),
+                onCancel,
+                onSubmit: ({ environmentId, title, firstMessage }) =>
+                  submitManaged(async () => {
+                    const session = await data.managed.createSession({
+                      agentId: agentId,
+                      environmentId,
+                      ...(title.trim().length > 0 ? { title: title.trim() } : {}),
+                      ...(firstMessage.trim().length > 0 ? { firstMessage } : {}),
+                    });
 
-              if (isCurrent()) {
-                navigate({ workspace: data.workspace.id, agent: agentId, session: session.id });
-              }
-            }),
-        }),
-      }}
-    />
+                    if (isCurrent()) {
+                      navigate({ workspace: data.workspace.id, agent: agentId, session: session.id });
+                    }
+                  }),
+              }),
+        }}
+      />
+      {environment.dialog}
+    </>
   );
 }

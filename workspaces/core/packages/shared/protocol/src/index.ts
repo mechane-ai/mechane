@@ -168,14 +168,18 @@ export { canonicalExecutionAccess } from './operations/execution-access/canonica
 export { ExecutionAccess, ExecutionAccessState, RestrictedCommand } from './operations/execution-access/schemas.ts';
 
 export { EvidenceQuery, EvidenceStatus } from '@mechane/sandbox-wire';
+export { ConsoleSessionComputer } from './operations/evidence/console-session-computer.ts';
 export {
   ConsoleSessionEvidenceArtifact,
   ConsoleSessionEvidencePage,
 } from './operations/evidence/console-session-evidence.ts';
 export {
+  consoleSessionComputerPath,
   consoleSessionEvidencePath,
   consoleSessionEvidenceViewerPath,
-} from './operations/evidence/console-session-evidence-paths.ts';
+  matchConsoleSession,
+} from './operations/evidence/console-session-paths.ts';
+export type { ConsoleSessionRoute } from './operations/evidence/console-session-paths.ts';
 export {
   EvidenceArtifact,
   EvidenceDescriptor,

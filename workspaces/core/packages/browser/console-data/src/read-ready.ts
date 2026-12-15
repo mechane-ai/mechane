@@ -34,6 +34,7 @@ const readDefinitions = {
   managedFiles: { tables: ['managedFiles'], cardinality: 'many' },
   sessions: { tables: ['managedSessions'], cardinality: 'many' },
   session: { tables: ['managedSessions'], cardinality: 'one' },
+  sessionComputer: { tables: [], cardinality: 'one' },
   threads: { tables: ['managedThreads'], cardinality: 'many' },
   sessionEvidence: { tables: ['sessionEvidence'], cardinality: 'many' },
   sessionArtifact: { tables: ['sessionEvidence'], cardinality: 'one' },

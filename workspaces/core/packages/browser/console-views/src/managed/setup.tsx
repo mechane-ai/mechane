@@ -8,6 +8,7 @@ type CreateProps<Values extends Record<string, unknown>> = Pick<
   'recordKey' | 'onSubmit' | 'onCancel' | 'onSuccess'
 >;
 type AgentInput = { name: string; model: string; system: string };
+type EnvironmentInput = { name: string; isInstalled: boolean };
 type SessionInput = { environmentId: string; title: string; firstMessage: string };
 
 export function NewAgentDialog(
@@ -32,15 +33,27 @@ export function NewAgentDialog(
   );
 }
 
-export function environmentFormSurface(props: CreateProps<{ name: string }>) {
-  return formSurface({
-    ...props,
-    submitLabel: 'Create environment',
-    pendingLabel: 'Creating…',
-    initialValue: { name: '' },
-    validate: ({ name }) => (name.trim() ? undefined : { name: 'Enter an environment name.' }),
-    children: <FormField.Text name="name" label="Environment name" required />,
-  });
+export function NewEnvironmentDialog(
+  props: Pick<FormDialogProps<EnvironmentInput>, 'recordKey' | 'isOpen' | 'onOpenChange' | 'onSubmit' | 'onSuccess'>,
+): ReactNode {
+  return (
+    <FormDialog<EnvironmentInput>
+      {...props}
+      title="New environment"
+      description="Only installation administrators can create environments."
+      submitLabel="Create environment"
+      pendingLabel="Creating…"
+      initialValue={{ name: '', isInstalled: false }}
+      validate={({ name }) => (name.trim() ? undefined : { name: 'Enter an environment name.' })}
+    >
+      <FormField.Text name="name" label="Environment name" required />
+      <FormField.Checkbox
+        name="isInstalled"
+        label="Use the installed worker with package-only web access"
+        hint="No additional tools or hosts. Leave unchecked for an external worker."
+      />
+    </FormDialog>
+  );
 }
 
 export function sessionFormSurface({

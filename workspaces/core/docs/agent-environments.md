@@ -10,6 +10,12 @@ does not prescribe coding, review, merge, or deployment stages.
 
 ## Access
 
+An installation administrator can choose **Create environment** on the Console's **Agents** page, even before creating
+the first agent. The same action is available under **New session**. The default uses an external worker. Select **Use
+the installed worker with package-only web access** for a fixed runtime with no additional tools or hosts. If the
+installation publishes an image digest, the environment pins that image. Create a new environment to change the runtime.
+The confirmation shows the new environment ID.
+
 An external worker polls an environment with its environment key. Each accepted work item grants a short-lived
 credential for one session. The installed dispatcher delivers that credential to the session’s isolated guest. Public
 session events, tool results, attached skills and memory use the same work protocol in both environments.

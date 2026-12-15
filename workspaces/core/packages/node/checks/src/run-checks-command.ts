@@ -33,14 +33,53 @@ const printed = Effect.fn('printed')(function* ({
   return [];
 });
 
+const lintAffected = Effect.fn('lintAffected')(function* ({
+  baseBranch,
+  inherited,
+  paths,
+}: ChecksSettings): Effect.fn.Return<ReadonlyArray<Finding>, ChecksFailure> {
+  const files = yield* changedFiles({ baseBranch, inherited, checkedMetadata: paths });
+  const lintPaths = files.map((path) => resolve(path));
+
+  if (paths.length > 0 && lintPaths.length === 0) {
+    return [];
+  }
+
+  return yield* runLint({ paths: lintPaths, inherited });
+});
+
+/** Affected lint follows the current cruise. Keep both in one process so the registry and tools load once. */
+const checkSource = Effect.fn('checkSource')(function* (
+  settings: ChecksSettings,
+): Effect.fn.Return<ReadonlyArray<Finding>, ChecksFailure> {
+  const { baseBranch, inherited, command } = settings;
+  const owned = yield* runChecks({ baseBranch, inherited, includeExamples: command !== ChecksCommand.CheckBrowser });
+
+  if (owned.length > 0) {
+    return owned;
+  }
+
+  return yield* lintAffected(settings);
+});
+
 /**
  * What each command runs with the settings its command line and environment give. A command that prints its result, the
  * fingerprint or the changed set, finds nothing.
  */
 const COMMAND_RUNS: Readonly<Record<ChecksCommand, CommandRun>> = {
   [ChecksCommand.Check]: ({ baseBranch, inherited }) => runChecks({ baseBranch, inherited, includeExamples: true }),
-  [ChecksCommand.CheckBrowser]: ({ baseBranch, inherited }) =>
-    runChecks({ baseBranch, inherited, includeExamples: false }),
+  [ChecksCommand.CheckStatic]: Effect.fn('checkStatic')(function* ({
+    baseBranch,
+    inherited,
+  }: ChecksSettings): Effect.fn.Return<ReadonlyArray<Finding>, ChecksFailure> {
+    const owned = runChecks({ baseBranch, inherited, includeExamples: true });
+    const lint = runLint({ inherited, paths: [] });
+    const groups = yield* Effect.all([owned, lint], { concurrency: 2 });
+
+    return groups.flat();
+  }),
+  [ChecksCommand.CheckBrowser]: checkSource,
+  [ChecksCommand.CheckSource]: checkSource,
   [ChecksCommand.Lint]: ({ paths, inherited }) => runLint({ paths, inherited }),
   [ChecksCommand.Tighten]: ({ baseBranch, inherited }) => tightenBaselines({ baseBranch, inherited }),
   [ChecksCommand.Merge]: ({ paths }) => mergeBaselines({ paths }),
@@ -56,20 +95,7 @@ const COMMAND_RUNS: Readonly<Record<ChecksCommand, CommandRun>> = {
 
     return printed({ lines });
   },
-  [ChecksCommand.LintAffected]: Effect.fn('lintAffected')(function* ({
-    baseBranch,
-    inherited,
-    paths,
-  }: ChecksSettings): Effect.fn.Return<ReadonlyArray<Finding>, ChecksFailure> {
-    const files = yield* changedFiles({ baseBranch, inherited, checkedMetadata: paths });
-    const lintPaths = files.map((path) => resolve(path));
-
-    if (paths.length > 0 && lintPaths.length === 0) {
-      return [];
-    }
-
-    return yield* runLint({ paths: lintPaths, inherited });
-  }),
+  [ChecksCommand.LintAffected]: lintAffected,
   [ChecksCommand.Affected]: ({ inherited }) => {
     const lines = affectedChecks({ inherited });
 

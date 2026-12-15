@@ -8,9 +8,10 @@ import {
 } from '@mechane/client';
 import { ConsoleStorageFailed } from '@mechane/console-cache';
 import { ErrorFamily } from '@mechane/protocol';
-import type { catalog, OperationInput, OperationOutput } from '@mechane/protocol';
+import type { catalog, CredentialValue, OperationInput, OperationOutput } from '@mechane/protocol';
 import { HttpStatusCode } from '@mechane/records';
-import { Duration, Effect, Option, Result, Schema } from 'effect';
+import type { WorkspaceId } from '@mechane/records';
+import { Duration, Effect, Option, Redacted, Result, Schema } from 'effect';
 import {
   isManagedResourceDenied,
   ManagedResourceMismatch,
@@ -23,6 +24,7 @@ import { isTransientReadFailure, ReadResponseFailed, ReadTimedOut, recoverRead }
 type ConsoleOperation =
   | 'showPrincipal'
   | 'listWorkspaces'
+  | 'putCredential'
   | 'previewSharingRequest'
   | 'approveSharingRequest'
   | 'listMcpConnections'
@@ -110,6 +112,30 @@ export function createApi(origin: URL, lifetime: AbortSignal, onSessionEnded: (f
 
     return await exchange(combined, CONSOLE_REQUEST_TIMEOUT);
   };
+}
+
+export function createCredentialCommand(api: ConsoleApi, workspaceId: WorkspaceId, lifetime: AbortSignal) {
+  return async (secretReference: string, value: CredentialValue): Promise<void> => {
+    try {
+      lifetime.throwIfAborted();
+      await api('putCredential', { workspaceId, secretReference, value, isCreateOnly: true });
+    } finally {
+      Redacted.wipeUnsafe(value);
+    }
+  };
+}
+
+export function credentialProblemMessage(error: unknown): string {
+  if (error instanceof OperationFailed) {
+    switch (error.failure._tag) {
+      case 'CredentialAlreadyExists':
+        return 'This reference already exists. Its value is unchanged.';
+      case 'WorkspaceOwnerRequired':
+        return 'Only workspace owners can create credentials.';
+    }
+  }
+
+  return 'Creation could not be confirmed. Check the reference before trying again.';
 }
 
 /** Only a local persistence failure can trigger automatic workspace reopening. */

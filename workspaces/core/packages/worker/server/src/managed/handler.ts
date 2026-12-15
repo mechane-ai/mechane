@@ -1,4 +1,5 @@
 import { allowedManagedMethods, managedWorkspaceId, matchManagedRoute } from '@mechane/managed-protocol';
+import { matchConsoleSession } from '@mechane/protocol';
 import { HttpHeader, HttpMethod, HttpStatusCode } from '@mechane/records';
 import type { AuthenticationConfiguration } from '@mechane/runtime';
 import { matchInstalledCommandEnvironment } from '@mechane/sandbox-wire';
@@ -6,7 +7,7 @@ import { Option } from 'effect';
 import { handleAgents } from './agents.ts';
 import { agentAttention } from './attention.ts';
 import { managedAuthentication } from './auth.ts';
-import { matchConsoleEvidence, readConsoleEvidence } from './console-evidence.ts';
+import { readConsoleSession } from './console-session.ts';
 import { handleDeployments } from './deployments.ts';
 import { handleEnvironmentOperation, handleManagedEnvironmentKeys } from './environment-routes.ts';
 import { handleEvents } from './events.ts';
@@ -116,12 +117,12 @@ export function createManagedHandler(dependencies: Dependencies) {
 
     const computer = matchInstalledComputer(path);
     const directEvidence = matchDirectEvidenceUpload(path);
-    const evidence = matchConsoleEvidence(path);
+    const consoleSession = Option.getOrNull(matchConsoleSession({ pathname: path }));
     const commandSession = matchInstalledCommandEnvironment({ pathname: path });
     const privateKeys = path.startsWith('/internal/managed/environments/');
     const [, agentId] = /^\/console-api\/agents\/(agent_[a-zA-Z0-9_-]+)\/attention$/u.exec(path) ?? [];
 
-    const isPrivateManagement = privateKeys || agentId !== undefined || evidence !== null;
+    const isPrivateManagement = privateKeys || agentId !== undefined || consoleSession !== null;
     const isInstalledSession = computer !== null || directEvidence !== null || Option.isSome(commandSession);
 
     if (!path.startsWith('/v1/') && !isPrivateManagement && !isInstalledSession) {
@@ -139,9 +140,9 @@ export function createManagedHandler(dependencies: Dependencies) {
         return response;
       }
 
-      if (evidence !== null) {
-        const response = await readConsoleEvidence({
-          route: evidence,
+      if (consoleSession !== null) {
+        const response = await readConsoleSession({
+          route: consoleSession,
           request,
           configuration,
           store,

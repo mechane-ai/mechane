@@ -8,14 +8,14 @@ import {
   openConsoleStorage,
 } from '@mechane/console-cache';
 import type { ConsoleStorageHealth } from '@mechane/console-cache';
-import { MembershipRole } from '@mechane/protocol';
+import { ConsoleSessionComputer, consoleSessionComputerPath, MembershipRole } from '@mechane/protocol';
 import type { Workspace } from '@mechane/protocol';
 import { PrincipalId, WorkspaceId } from '@mechane/records';
 import { DbClient } from '@tanstack/db';
 import { QueryClient, QueryObserver } from '@tanstack/query-core';
 import type { QueryFunctionContext, QueryKey } from '@tanstack/query-core';
 import { Duration, MutableRef, Result, Schema } from 'effect';
-import { createApi, readFailureScope } from './api.ts';
+import { createApi, createCredentialCommand, readFailureScope } from './api.ts';
 import type { Output } from './api.ts';
 import {
   createCanonicalCollections,
@@ -38,7 +38,9 @@ import {
   isManagedDetail,
   isSessionEvidenceRead,
   isTabRead,
+  readInterval,
   readRequests,
+  REFRESH_MS,
 } from './requests.ts';
 import type { ReadKind, ReadReceipt, ReadRequest, TabReadKind } from './requests.ts';
 import { createRoutineCommands } from './routine-commands.ts';
@@ -53,9 +55,7 @@ import type { InvalidationTarget } from './scope-invalidation.ts';
 import type { ViewerSession } from './session.ts';
 import { createSharingCommands } from './sharing-commands.ts';
 
-const REFRESH_MS = Duration.toMillis('15 seconds');
 const CACHE_MS = Duration.toMillis('1 minute');
-const ACTIVITY_REFRESH_MS = Duration.toMillis('5 seconds');
 // One preceding read can include its HTTP budget and two prepare/accept cache phases.
 const READ_ADMISSION_PHASES = 5;
 const READ_ADMISSION_TIMEOUT_MS = CONSOLE_STORAGE_OPERATION_TIMEOUT_MS * READ_ADMISSION_PHASES;
@@ -115,32 +115,15 @@ function readQueryKey(scope: string, request: ReadRequest): QueryKey {
   return [scope, 'read', request.kind, owner, request.id];
 }
 
-function readInterval(request: ReadRequest): number | false {
-  switch (request.kind) {
-    case 'agents':
-    case 'managedEnvironments':
-      return false;
-    case 'exoWakeRequest':
-    case 'sharingPreview':
-    case 'mcpConnections':
-    case 'sharingGrants':
-    case 'agent':
-    case 'deployments':
-    case 'deploymentRuns':
-    case 'routines':
-    case 'managedFiles':
-    case 'sessions':
-    case 'session':
-    case 'threads':
-    case 'sessionEvidence':
-    case 'sessionArtifact':
-      return REFRESH_MS;
-    case 'attention':
-      return ACTIVITY_REFRESH_MS;
-    case 'sessionEvents':
-      return request.page === null && request.through === null ? ACTIVITY_REFRESH_MS : false;
-  }
-}
+type TabValues = {
+  readonly sessionComputer: ConsoleSessionComputer;
+  readonly mcpConnections: Output<'listMcpConnections'>;
+  readonly sharingPreview: Output<'previewSharingRequest'>;
+  readonly sharingGrants: Output<'listSharingGrants'>;
+  readonly exoWakeRequest: Output<'getExoWakeRequest'>;
+  readonly attention: ManagedAttention;
+  readonly sessionEvents: ManagedHistoryPage;
+};
 
 type WorkspaceOwner = {
   readonly channel: BroadcastChannel;
@@ -274,6 +257,13 @@ async function createData(options: CreateConsoleData, workspaceOwner: WorkspaceO
 
   const queryClient = new QueryClient({
     defaultOptions: { queries: { retry: false, staleTime: REFRESH_MS, gcTime: CACHE_MS } },
+  });
+
+  queryClient.setQueryDefaults([scope, 'read', 'sessionComputer'], {
+    refetchOnWindowFocus: false,
+    refetchOnReconnect: false,
+    staleTime: 0,
+    gcTime: 0,
   });
 
   const listeners = new Set<() => void>();
@@ -507,6 +497,13 @@ async function createData(options: CreateConsoleData, workspaceOwner: WorkspaceO
         return await api('listSharingGrants', { workspaceId }, requestSignal);
       case 'attention':
         return await loadManagedAttention(managedClient, request, requestSignal);
+      case 'sessionComputer': {
+        const path = consoleSessionComputerPath({ workspaceId, ...request });
+        const url = new URL(path, managedClient.baseURL);
+        const wire = await managedClient.get<unknown>(url.href, { signal: requestSignal });
+
+        return await Schema.decodeUnknownPromise(ConsoleSessionComputer, { onExcessProperty: 'error' })(wire);
+      }
       case 'sessionEvents':
         return await loadManagedHistory(managedClient, request, requestSignal);
     }
@@ -977,7 +974,6 @@ async function createData(options: CreateConsoleData, workspaceOwner: WorkspaceO
       queryKey: readQueryKey(scope, request),
       queryFn: loadReceipt,
       enabled: () => !signalForRead(request).aborted,
-      refetchOnWindowFocus: true,
       refetchInterval: readInterval(request),
     });
 
@@ -1225,18 +1221,23 @@ async function createData(options: CreateConsoleData, workspaceOwner: WorkspaceO
     return revokedReads.current.get(request.id);
   }
 
+  function tabValue<Kind extends TabReadKind>(request: ReadRequest<Kind>): TabValues[Kind] | undefined {
+    return !signal.aborted && readRevocation(request) === undefined
+      ? queryClient.getQueryData<TabValues[Kind]>(readQueryKey(scope, request))
+      : undefined;
+  }
+
   return {
     scope,
     db: runtime.db,
     collections: runtime.collections,
     workspace: runtime.workspace,
     diagnostics: createReadDiagnostics(queryClient),
+    createCredential: createCredentialCommand(api, workspaceId, signal),
     reads: readRequests,
+    sessionComputer: tabValue<'sessionComputer'>,
     mcp: {
-      list: (request: ReadRequest<'mcpConnections'>) =>
-        !signal.aborted && readRevocation(request) === undefined
-          ? queryClient.getQueryData<Output<'listMcpConnections'>>(readQueryKey(scope, request))
-          : undefined,
+      list: tabValue<'mcpConnections'>,
       authorize: (id: string, allowedTools: readonly [string, ...ReadonlyArray<string>]) =>
         api('authorizeMcpConnection', { workspaceId, id, allowedTools }),
       async disconnect(id: string) {
@@ -1252,40 +1253,22 @@ async function createData(options: CreateConsoleData, workspaceOwner: WorkspaceO
     },
     sharing: {
       ...createSharingCommands({ api, workspaceId, refreshKind }),
-      preview: (request: ReadRequest<'sharingPreview'>) =>
-        !signal.aborted && readRevocation(request) === undefined
-          ? queryClient.getQueryData<Output<'previewSharingRequest'>>(readQueryKey(scope, request))
-          : undefined,
-      grants: (request: ReadRequest<'sharingGrants'>) =>
-        !signal.aborted && readRevocation(request) === undefined
-          ? queryClient.getQueryData<Output<'listSharingGrants'>>(readQueryKey(scope, request))
-          : undefined,
+      preview: tabValue<'sharingPreview'>,
+      grants: tabValue<'sharingGrants'>,
     },
-    routines: {
-      ...createRoutineCommands({ api, workspaceId, refreshKind }),
-      wakeRequest: (request: ReadRequest<'exoWakeRequest'>) =>
-        !signal.aborted && readRevocation(request) === undefined
-          ? queryClient.getQueryData<Output<'getExoWakeRequest'>>(readQueryKey(scope, request))
-          : undefined,
-    },
+    routines: { ...createRoutineCommands({ api, workspaceId, refreshKind }), wakeRequest: tabValue<'exoWakeRequest'> },
     managed: createManagedCommands({
       client: managedClient,
       signal,
-      attention: (request) =>
-        !signal.aborted && readRevocation(request) === undefined
-          ? queryClient.getQueryData<ManagedAttention>(readQueryKey(scope, request))
-          : undefined,
-      history: (request) =>
-        !signal.aborted && readRevocation(request) === undefined
-          ? queryClient.getQueryData<ManagedHistoryPage>(readQueryKey(scope, request))
-          : undefined,
+      attention: tabValue<'attention'>,
+      history: tabValue<'sessionEvents'>,
       signalForRead,
       refreshKind,
       refresh: refreshActive,
       onFailure: (request, error, failureSignal) => handleFailure({ request, error, signal: failureSignal }),
     }),
     readStatus(request: ReadRequest) {
-      return queryClient.getQueryState<number | ManagedHistoryPage | ManagedAttention>(readQueryKey(scope, request));
+      return queryClient.getQueryState<number | TabValues[TabReadKind]>(readQueryKey(scope, request));
     },
     readRevocation,
     isReadRevoked: (request: ReadRequest) => readRevocation(request) !== undefined,

@@ -11,6 +11,7 @@ import type { Workspace } from '@mechane/protocol';
 import { useState } from 'react';
 import type { ReactNode } from 'react';
 import { useNavigationPreferences } from '../navigation-preferences.tsx';
+import { useCredentialTab } from './credential-settings.tsx';
 import { DataStatus } from './data-status.tsx';
 import { useSharingTab } from './sharing-grants.tsx';
 
@@ -27,6 +28,7 @@ export function WorkspaceSettings({
   const [selectedId, onSelect] = useState('general');
   const isOwner = workspace.role === MembershipRole.Owner;
   const sharing = useSharingTab(data, isOwner && selectedId === 'sharing');
+  const credentials = useCredentialTab(data);
 
   async function signOut(): Promise<FormSubmitResult<Record<string, never>>> {
     const lifetime = new AbortController();
@@ -86,14 +88,12 @@ export function WorkspaceSettings({
     },
   };
 
+  const tabs = [general, sharing, credentials] as const;
+
   return (
     <WorkspacePage
       title="Settings"
-      body={
-        isOwner
-          ? { kind: 'tabs', label: 'Settings sections', selectedId, onSelect, tabs: [general, sharing] }
-          : general.body
-      }
+      body={isOwner ? { kind: 'tabs', label: 'Settings sections', selectedId, onSelect, tabs } : general.body}
     />
   );
 }

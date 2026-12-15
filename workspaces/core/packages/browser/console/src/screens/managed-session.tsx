@@ -31,6 +31,7 @@ import { useArchiveAction } from './archive-managed-resource.tsx';
 import { ExoWakeApproval } from './exo-wake-approval.tsx';
 import { ExoWakeCredentials } from './exo-wake-credentials.tsx';
 import { ManagedSessionEvidence } from './managed-evidence.tsx';
+import { SessionComputerDialog } from './session-computer.tsx';
 import { WakeReviewPair } from './wake-review-pair.tsx';
 
 const interruptibleStatuses: ReadonlySet<ManagedSession['status']> = new Set(['running', 'rescheduling']);
@@ -57,15 +58,7 @@ export function ManagedSessionScreen(props: SessionScreenProps): ReactNode {
   const sessionRead = pageRead(read, request.id);
 
   if (props.location.isSessionEvidence === true) {
-    return (
-      <ManagedSessionEvidence
-        data={data}
-        sessionRead={sessionRead}
-        agentId={agentId}
-        sessionId={sessionId}
-        location={props.location}
-      />
-    );
+    return <ManagedSessionEvidence {...props} sessionRead={sessionRead} />;
   }
 
   return <SessionConversation {...props} sessionRead={sessionRead} />;
@@ -137,13 +130,13 @@ function SessionReader(
   },
 ): ReactNode {
   const { data, agentId, sessionId, session, location, navigate } = props;
+  const [isComputerOpen, setComputerOpen] = useState(false);
   const router = useRouter();
   const workspace = data.workspace.id;
   const conversation = conversationLocation(props);
   const wakeRequest = location.wakeRequest;
   const wakeReviewPair = location.wakeReviewPair;
   const isOwner = data.workspace.role === MembershipRole.Owner;
-  const canReviewWake = wakeRequest !== undefined && isOwner;
   const { attention, authority } = props.reads;
   const activeSessionId = attention?.sessionId;
   const queueIndex = attention?.queuedSessionIds.indexOf(sessionId) ?? -1;
@@ -156,15 +149,10 @@ function SessionReader(
     data.managed.archiveSession({ agentId, sessionId }),
   );
   const destination = managedDestination({ workspace, agent: agentId, session: sessionId, isSessionEvidence: true });
-  const access = isCurrentSession && isOwner && (
-    <ExoWakeCredentials
-      key={sessionId}
-      data={data}
-      sessionId={sessionId}
-      isLive={!isArchived && session.status !== 'terminated'}
-    />
-  );
+  const canManageAccess = isCurrentSession && isOwner;
+  const isLive = !isArchived && session.status !== 'terminated';
   const actions: PageActions = [
+    { kind: 'local', label: 'Computer', onAction: () => setComputerOpen(true) },
     {
       kind: 'navigation',
       label: 'Evidence',
@@ -195,7 +183,7 @@ function SessionReader(
 
   const review = (wakeRequest !== undefined || wakeReviewPair !== undefined) && (
     <>
-      {canReviewWake && (
+      {wakeRequest !== undefined && isOwner && (
         <ExoWakeApproval
           key={wakeRequest}
           data={data}
@@ -205,7 +193,7 @@ function SessionReader(
           close={() => navigate({ workspace, agent: agentId, session: sessionId })}
         />
       )}
-      {wakeRequest !== undefined && !canReviewWake && (
+      {wakeRequest !== undefined && !isOwner && (
         <ReadingColumn>
           <FormStatus status="error" message="A workspace owner must approve requests to wake this session." />
         </ReadingColumn>
@@ -241,9 +229,9 @@ function SessionReader(
             Agent working in another session
           </TextButton>
         )}
-        {(canArchive || access) && (
+        {(canArchive || canManageAccess) && (
           <Row>
-            {access}
+            {canManageAccess && <ExoWakeCredentials data={data} sessionId={sessionId} isLive={isLive} />}
             {canArchive && <MutationButton {...archive} variant="outline" tone="negative" density="compact" />}
           </Row>
         )}
@@ -254,19 +242,24 @@ function SessionReader(
   const read = sessionPageRead(props.sessionRead, activity.read);
 
   return (
-    <WorkbenchPage
-      read={read}
-      retryLabel={read.data === undefined ? 'Try again' : 'Retry refresh'}
-      title={read.data === undefined ? 'Session' : (session.title ?? session.agentName)}
-      back={props.back}
-      status={status}
-      actions={actions}
-      body={{
-        kind: 'single',
-        surface:
-          read.data === undefined ? pendingConversationSurface() : workbenchSurface({ surface: activity.surface }),
-      }}
-    />
+    <>
+      <WorkbenchPage
+        read={read}
+        retryLabel={read.data === undefined ? 'Try again' : 'Retry refresh'}
+        title={read.data === undefined ? 'Session' : (session.title ?? session.agentName)}
+        back={props.back}
+        status={status}
+        actions={actions}
+        body={{
+          kind: 'single',
+          surface:
+            read.data === undefined ? pendingConversationSurface() : workbenchSurface({ surface: activity.surface }),
+        }}
+      />
+      {isComputerOpen && (
+        <SessionComputerDialog data={data} agentId={agentId} sessionId={sessionId} onOpenChange={setComputerOpen} />
+      )}
+    </>
   );
 }
 

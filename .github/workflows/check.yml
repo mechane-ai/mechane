@@ -46,38 +46,38 @@ jobs:
         with:
           tools: ${{ steps.plan.outputs.tools }}
           install-packages: ${{ steps.plan.outputs.packages }}
-      - name: Check production sizes alongside the locked install or browser checks
-        if: steps.plan.outputs.ceilings == 'true'
+      - name: Check source alongside production sizes
+        if: contains(fromJSON('["browser","product","full"]'), steps.plan.outputs.scope)
         env:
-          TENET_BASE: ${{ steps.plan.outputs.base || github.event.pull_request.base.sha }}
           SCOPE: ${{ steps.plan.outputs.scope }}
+          CEILINGS: ${{ steps.plan.outputs.ceilings }}
+          TENET_BASE: ${{ steps.plan.outputs.base || github.event.pull_request.base.sha }}
+          MECHANE_BASE_BRANCH: ${{ steps.plan.outputs.base || format('origin/{0}', github.base_ref || 'main') }}
+          NODE_COMPILE_CACHE: ${{ runner.temp }}/node-compile
         run: |
-          if [[ "$SCOPE" == browser ]]; then
-            mise run contracts:ceilings ::: check:browser-pr "$TENET_BASE"
-          else
-            mise run contracts:ceilings ::: setup
+          if [[ "$SCOPE" == browser && "$CEILINGS" == true ]]; then
+            exec mise run contracts:ceilings ::: check:browser-pr "$TENET_BASE"
           fi
+
+          # A source check only depends on installation. Both verdicts are required.
+          if [[ "$CEILINGS" == true ]]; then
+            mise run contracts:ceilings &
+            sizes=$!
+            mise run setup
+          fi
+          case "$SCOPE" in
+            product) mise -C workspaces/core run check:source ;;
+            browser) mise -C workspaces/core run check:browser ;;
+            full) mise run check:static ;;
+            *) exit 1 ;;
+          esac
+          if [[ "$CEILINGS" == true ]]; then wait "$sizes"; fi
       - name: Check strategy and conventions guidance
         if: steps.plan.outputs.scope == 'guidance'
         run: mise run check:guidance
       - name: Check hosted deployment script
         if: steps.plan.outputs.scope == 'shell'
         run: mise exec -- shellcheck .config/deploy-hosted.sh
-      - name: Check affected product source
-        if: steps.plan.outputs.scope == 'product'
-        env:
-          MECHANE_BASE_BRANCH: ${{ steps.plan.outputs.base }}
-        run: mise -C workspaces/core run check:source
-      - name: Check affected browser source
-        if: github.event_name != 'pull_request' && steps.plan.outputs.scope == 'browser'
-        env:
-          MECHANE_BASE_BRANCH: ${{ steps.plan.outputs.base }}
-        run: mise -C workspaces/core run check:browser
-      - name: Check complete static graph
-        if: steps.plan.outputs.scope == 'full'
-        env:
-          MECHANE_BASE_BRANCH: ${{ steps.plan.outputs.base || format('origin/{0}', github.base_ref || 'main') }}
-        run: mise run check:static
       - name: Test provider source
         if: steps.plan.outputs.provider == 'true'
         run: mise -C workspaces/core run infrastructure:provider-source
