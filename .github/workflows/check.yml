@@ -14,8 +14,10 @@ concurrency:
 jobs:
   check:
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
+      - name: Start the source check clock
+        run: echo "CHECK_START=$(date +%s)" >> "$GITHUB_ENV"
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
@@ -73,3 +75,20 @@ jobs:
       - name: Check OpenTofu formatting
         if: steps.plan.outputs.tofu == 'true'
         run: mise -C workspaces/core run infrastructure:format
+
+      - name: Report the selected work and PR latency budget
+        if: success() && github.event_name == 'pull_request'
+        env:
+          SCOPE: ${{ steps.plan.outputs.scope }}
+          PROVIDER: ${{ steps.plan.outputs.provider }}
+          TOFU: ${{ steps.plan.outputs.tofu }}
+        run: |
+          elapsed=$(( $(date +%s) - CHECK_START ))
+          printf 'Check took %ss for %s (provider %s, OpenTofu %s).\n' "$elapsed" "$SCOPE" "$PROVIDER" "$TOFU" >> "$GITHUB_STEP_SUMMARY"
+          # Provider builds include a clean Go compilation. Report those separately.
+          if [[ "$PROVIDER" == true ]]; then exit 0; fi
+          budget=90
+          if [[ "$SCOPE" == browser ]]; then budget=45; fi
+          if (( elapsed > budget )); then
+            echo "::warning::Check took ${elapsed}s, over the ${budget}s budget for $SCOPE. Review setup and selected inputs."
+          fi

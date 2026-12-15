@@ -40,22 +40,27 @@ checked_base() {
   return 1
 }
 
-# The two infrastructure commands live in the product workspace. Only plain
-# root task definitions can change without affecting their tools or environment.
-root_tasks_only() {
-  [[ -f mise.toml && ! -L mise.toml ]] || return 1
+# The infrastructure commands live in the product workspace. Compare their
+# root tool declarations and locked downloads together against the checked base.
+infrastructure_tool_changes() {
+  [[ -f mise.toml && ! -L mise.toml && -f mise.lock && ! -L mise.lock ]] || return 1
   # Optional Ubuntu stdlib parser. Missing support or unreadable inputs select both checks.
   python3 -I -S - "$base" "$head" 2>/dev/null <<'PYTHON'
 import json
+import re
 import subprocess
 import sys
 import tomllib
 
+def read(commit, path):
+    source = subprocess.check_output(["git", "cat-file", "blob", f"{commit}:{path}"])
+    return tomllib.loads(source.decode())
+
 def inputs(commit):
-    source = subprocess.check_output(["git", "cat-file", "blob", f"{commit}:mise.toml"])
-    config = tomllib.loads(source.decode())
+    config = read(commit, "mise.toml")
+    lock = read(commit, "mise.lock")
     # Templates can run commands or interpolate values during config loading.
-    encoded = json.dumps(config)
+    encoded = json.dumps([config, lock])
     if any(marker in encoded for marker in ("{{", "{%", "{#")):
         sys.exit(1)
     tasks = config.pop("tasks")
@@ -64,9 +69,28 @@ def inputs(commit):
             sys.exit(1)
         if task.keys() - {"description", "depends", "run"}:
             sys.exit(1)
-    return json.dumps(config)
+    # Ignore only ordinary version bumps with a matching lock entry. Keep
+    # custom install options, tool additions/removals and all shared settings.
+    infrastructure = {}
+    for name, pin in config["tools"].items():
+        if not isinstance(pin, str) or not re.fullmatch(r"\d+\.\d+\.\d+", pin):
+            continue
+        entry, = lock["tools"][name]
+        if entry["version"] != pin:
+            sys.exit(1)
+        if name in ("go", "opentofu"):
+            infrastructure[name] = entry
+        config["tools"][name] = None
+        lock["tools"][name] = None
+    if infrastructure.keys() != {"go", "opentofu"}:
+        sys.exit(1)
+    return json.dumps([config, lock], sort_keys=True), infrastructure
 
-sys.exit(inputs(sys.argv[1]) != inputs(sys.argv[2]))
+old_shared, old = inputs(sys.argv[1])
+new_shared, new = inputs(sys.argv[2])
+if old_shared != new_shared:
+    sys.exit(1)
+print(" ".join(name for name in old if old[name] != new[name]) or "none")
 PYTHON
 }
 
@@ -90,6 +114,7 @@ if [[ -n "$base" && "$base" != "$head" ]] && verified=$(checked_base "$base"); t
   if git diff --no-renames --name-only -z "$base" "$head" -- >"$changed" && [[ -s "$changed" ]]; then
     check_provider=false
     check_tofu=false
+    compare_tools=false
     selected='diff'
     guidance=false
     other=false
@@ -101,13 +126,13 @@ if [[ -n "$base" && "$base" != "$head" ]] && verified=$(checked_base "$base"); t
         workspaces/core/infrastructure/modules/*|workspaces/core/infrastructure/examples/*|.config/installations/*/*.tf)
           check_tofu=true
           ;;
-        mise.toml)
-          if ! root_tasks_only; then
-            check_provider=true
-            check_tofu=true
-          fi
+        mise.toml|mise.lock)
+          compare_tools=true
           ;;
-        workspaces/core/infrastructure/*|mise.lock)
+        # The Node action executes its .mts directly. This config is only for tsc.
+        .github/actions/bootstrap-mise/tsconfig.json) ;;
+        workspaces/core/infrastructure/*|workspaces/core/mise.toml|.config/bootstrap.sh|.config/mise-release.sh|\
+          .github/actions/setup/*|.github/actions/bootstrap-mise/*)
           check_provider=true
           check_tofu=true
           ;;
@@ -179,6 +204,14 @@ if [[ -n "$base" && "$base" != "$head" ]] && verified=$(checked_base "$base"); t
           ;;
       esac
     done <"$changed"
+    if [[ "$compare_tools" == true ]]; then
+      case "$(infrastructure_tool_changes || echo both)" in
+        none) ;;
+        go) check_provider=true ;;
+        opentofu) check_tofu=true ;;
+        *) check_provider=true; check_tofu=true ;;
+      esac
+    fi
     if [[ "$selected" != full ]]; then
       git diff --check "$base" "$head" --
       scope=$selected

@@ -80,6 +80,9 @@ tree (`HEAD^{tree}`), zero commits behind the push predecessor, and a completed 
 `scope=verified` and skips repeating identical checks while preserving the normal fallback whenever any check fails.
 Concurrency cancels only superseded pull-request runs. Manual and push runs use distinct groups.
 The owned checks reject unpinned third-party actions, local action paths outside `.github/actions`, and workflows without `permissions`.
+Isolate read-only release polling and the dispatch handoff on single-core runners. Limit polling to twelve minutes
+inside the fifteen-minute job. Reconcile late completions on schedule. Keep release credentials and artifact
+verification in the gated publisher on its own runner.
 The pinned actionlint validator checks every workflow's GitHub Actions syntax and expression contexts, including manual
 workflows before dispatch. Run it through `mise run factory:check` in the private source and `mise run repository:check`
 in its public export; both belong to `mise run check:static` and the pre-publication source check.

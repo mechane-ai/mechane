@@ -52,6 +52,13 @@ For any proposed Playwright or Chromium check, verify that the change explains w
 
 ### Local adaptations
 
+Use one runner for source checks. Report elapsed time from checkout through validation in the pull request summary.
+Warn on overruns. Record clean provider compilations separately so that they cannot hide a slower static path.
+The selector tests in `.config/check-guidance.test.mts` exercise real Git changes in the factory. A matching
+Tenet-only pin and lock update keeps static checks without compiling the provider. Go and OpenTofu inputs each
+select their own check. Unknown tool configuration, missing evidence or bootstrap changes require both.
+Run `mise run factory:check` after changing the selector or the input boundary.
+
 See [Verification philosophy](../../.context/design/verification-philosophy.md) for the three-tier verification model and measurement benchmarks.
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
