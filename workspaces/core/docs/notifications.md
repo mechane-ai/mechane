@@ -49,22 +49,30 @@ and timezone, then list deployment runs to find the session created for each occ
 
 ## Authorize exo work
 
-A workspace owner can authorize exo to wake an existing session from the mechane CLI. Sign in with the owner account and
-choose a new target file in a private directory:
+For a **new hosted import**, use a dedicated session and the
+[direct command setup](self-hosting.md#run-exo-work-without-a-model-turn). The assigned agent's program collects and
+interprets provider data without a model turn. Schedule the import only in exo Work. Leave mechane routines and
+deployments unset for this job.
+
+Existing calendar and sleep imports can keep their message grants until the owner moves them to direct execution.
+
+For a **conversational wake**, sign in as a workspace owner and choose a new target file in a private directory.
 
 ```sh
 mechane --workspace "$MECHANE_WORKSPACE" session wake-authorize "$SESSION_ID" --target-file "$TARGET_FILE"
 ```
 
-The grant lasts 90 days by default. Pass `--grant-days 1095` for a three-year grant. Review the request in your paired
-chat or open the link printed in the terminal and check the session, request ID, and grant duration before approving.
-The request is open for 24 hours. If the CLI stops before saving the approved target, rerun the same command with the
-same target file. A private `.pending` receipt beside the target lets the CLI resume the exact request. After approval,
-the CLI writes the target file and clears the receipt. Pass the target file to `exo work create` or `exo work update`
-with `--wake-target "@$TARGET_FILE"`. After exo saves it, remove the local copy.
+Both modes default to 90 days. Pass `--grant-days 1095` for a three-year grant. Review the request in your paired chat
+or open the link printed in the terminal. Check the session, request ID and duration before approving. The request stays
+open for 24 hours.
+
+If the CLI stops before saving the approved target, rerun the same command with the same files. A private `.pending`
+receipt beside the target lets the CLI resume the exact request. The CLI clears the receipt once it saves the target.
+Pass the target file to `exo work create` or `exo work update` with `--wake-target "@$TARGET_FILE"`. After exo saves it,
+remove the local copy.
 
 The session's **exo Work access** dialog lets an owner choose a grant duration, issue a credential directly, or revoke a
-grant. A direct issue shows the owner the credential once.
+grant. The Console shows a newly issued credential once. Issuing a credential alone leaves the command unconfigured.
 
 ### Renew the same wake grant
 
@@ -78,8 +86,9 @@ exo work install-wake "$WORK_ID" --workspace "$EXO_WORKSPACE" --wake-target "@$N
 ```
 
 Compare the displayed grant ID, session and duration before approval. The old credential stops working immediately on
-approval. Finish the exo installation and remove the local copy. If interrupted, resume with the same command and file.
-A revoked grant stays revoked. A second grant for the same session cannot recover a pending delivery.
+approval. Renewal keeps the installed command digest. Omit `--direct-command-file`. If interrupted before the target is
+saved, resume with the same command and file. Once saved, finish `exo work install-wake` with that file and remove the
+local copy. A revoked grant stays revoked. A second grant cannot recover a pending delivery.
 
 ### Check delivery
 
@@ -87,8 +96,7 @@ The credential authorizes a wake carrying an exo Work run ID for that session. I
 `exo work run execute RUN_ID --json` from its enrolled exo agent directory. It needs its own exo session, as described
 in the [exo CLI skill](https://exo.systems/cli/SKILL.md).
 
-exo owns Work creation, scheduling, run identity, and completion. A mechane wake receipt records that the selected
-session admitted the request. A bearer-authenticated `GET` to
+exo Work owns scheduling, run IDs, claims and retries. A bearer-authenticated `GET` to
 `/api/v1/workspaces/:workspace_id/sessions/:session_id/exo-work-wake` checks the live grant without sending work. It
 returns the grant ID, duration, expiry and command digest. A null digest means session message delivery. See
 [direct execution](self-hosting.md#run-exo-work-without-a-model-turn) for approved commands.
@@ -150,8 +158,18 @@ With session access, find `event_id` in the session event list. For a direct wak
 event. Its `user.tool_result` references the same ID in `tool_use_id`. For a message wake, it identifies the
 `user.message` event.
 
-A conflicting grant, run or command returns HTTP 409. Check the assignment before retrying. Look up the run in exo to
-verify completion.
+A conflicting grant, run or command returns HTTP 409. Check the assignment before retrying. Only exo decides when
+recovery needs a new occurrence for the same run.
+
+As the source owner, inspect the run and its source evidence in the assigned exo workspace.
+
+```sh
+exo work run show "$RUN_ID" --json
+exo work check "$WORK_ID" --run-id "$RUN_ID" --json
+```
+
+`pending` reserves delivery. `admitted` confirms a session event. A successful direct tool result confirms the command
+exited successfully. Only a matching source receipt or checkpoint confirms the import, even when nothing changed.
 
 ### Review wake requests in a paired chat
 

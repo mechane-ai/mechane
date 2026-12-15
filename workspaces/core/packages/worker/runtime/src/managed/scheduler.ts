@@ -165,6 +165,15 @@ export async function choose(transaction: Tx): Promise<string | null> {
     state.next = null;
     state.isReady = false;
 
+    // A session update can enqueue a running session while only its worker can advance it.
+    if (state.waiting !== null) {
+      const call = await transaction.doc(CallReceipts, JSON.stringify([id, state.waiting]), null);
+
+      if (call.nativeKind === 'worker' && call.stage === 'result') {
+        continue;
+      }
+    }
+
     if (state.status === 'running' && !state.isArchived && state.mutationId === null) {
       slot.owner = id;
       slot.epoch += 1;

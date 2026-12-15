@@ -164,6 +164,7 @@ export { MembershipRole } from './operations/workspaces/constants.ts';
 export { ServerFailure } from './errors/server-failure.errors.ts';
 export { WorkspacePolicy } from './operations/workspaces/policy.schemas.ts';
 
+export { canonicalExecutionAccess } from './operations/execution-access/canonical-execution-access.ts';
 export { ExecutionAccess, ExecutionAccessState, RestrictedCommand } from './operations/execution-access/schemas.ts';
 
 export { EvidenceQuery, EvidenceStatus } from '@mechane/sandbox-wire';

@@ -516,7 +516,10 @@ void test('direct grant installation and inspection enforce the same tool and wo
   }
 
   setReadiness({});
-  await commandAccess.set({ ...target, access });
+  await assert.rejects(commandAccess.set({ ...target, access, replaceGrantId: null }), RequestInvalid);
+  await commandAccess.set({ ...target, access: null });
+  await commandAccess.set({ ...target, access, replaceGrantId: null });
+  await assert.rejects(commandAccess.set({ ...target, access, replaceGrantId: WAKE_OCCURRENCE_ID }), RequestInvalid);
   assert.equal(await readWakeCommandDigest(context, wake), computeExecutionAccessDigest(access));
 
   for (const change of blocked) {

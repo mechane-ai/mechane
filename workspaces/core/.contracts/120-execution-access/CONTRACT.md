@@ -6,6 +6,10 @@ governs:
   - "packages/worker/runtime/**"
   - "packages/worker/server/src/mcp-connections/**"
   - "packages/worker/managed-store/src/store/managed/mcp-*.ts"
+  - "packages/worker/managed-store/src/store/managed/installed-command-access.ts"
+  - "packages/node/cli/src/runs/sessions/*wake*.ts"
+  - "packages/node/cli/src/settings/wake-approval-draft.ts"
+  - "packages/node/commands/src/declarations/access/session-wake-commands.ts"
   - "packages/shared/protocol/src/operations/mcp-connections/**"
   - "packages/browser/console/src/screens/personal-connections.tsx"
   - "packages/worker/control-store/**"
@@ -85,12 +89,26 @@ authorization to the browser session. A new consent replaces the connection iden
 connection at dispatch and before returning the result. Disconnect locally even if remote revocation fails.
 An owner read sends no request to a model. Never save its arguments or result in sessions, shared caches or logs.
 
+Treat wake approval, command installation and source authorization as separate decisions. For a direct wake, bind
+the owner's reviewed script, public variables, secret references and session to the approved grant. Save the private
+target only after verifying the live binding. Resume interrupted setup with the same request and command. Never
+substitute a message target when verification fails. Direct setup may replace an existing command only when
+the owner identifies its current direct wake grant. Check that identity in the transaction that changes access.
+
+Release the run UUID only once per admitted tool call. If the worker dies before claiming the command, a
+replacement lease can claim the same pending call. An interrupt prevents a new dispatch. After the claim,
+report a missing result as uncertain. Never start another command for that admission.
+
 ### Checks
 
 Run `mise -C workspaces/core run server:native:check` from the root. Verify issuer and endpoint checks, tool
 selection, and rejection of credential echoes. Try the same connection from another owner. Disconnect during
 a synthetic read and confirm the result never reaches the caller. Inspect stored state for the synthetic text.
 
+Interrupt direct setup after approval and after installation. Check that the original request recovers the same
+binding and a changed script cannot resume it. Try a stale replacement ID and verify the current grant survives.
+Simulate worker loss before and after the claim. Replay each wake. Verify one event ID per occurrence, at most
+one release of the UUID per event, no model submission and no command output in history.
 
 Exercise the packaged API and command path with current and revoked grants, a foreign workspace, a reused execution ID,
 and a lost response. Inspect emitted output and persisted records for fixture secrets. A new-notification refusal must
@@ -126,6 +144,10 @@ Derived from the installed command controls in [self-hosting](../../docs/self-ho
 ## Only the installed worker lease exposed to the pending wake tool can claim its run reference once, without a model submission. {#lease-claim}
 
 Derived from the direct admission and replay scenarios in [managed admission](../../packages/worker/runtime/testing/managed-admission.ts).
+
+## A replacement lease can recover only an unclaimed, uninterrupted direct wake. {#wake-recovery}
+
+Derived from the [worker loss scenarios](../../packages/worker/runtime/testing/managed-admission.ts).
 
 ## A personal MCP read requires its owner's current consent and leaves no durable content. {#personal-consent}
 

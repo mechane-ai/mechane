@@ -1,20 +1,24 @@
 import { CredentialsFailed } from '@mechane/cli-kernel';
-import type { RunFailure, RunInput } from '@mechane/cli-kernel';
-import { OriginUnreachable } from '@mechane/client';
-import { ManagedSessionId, WorkspaceId } from '@mechane/records';
+import type { CommandResult, RunFailure, RunInput } from '@mechane/cli-kernel';
+import { call as callHost, OriginUnreachable } from '@mechane/client';
+import { EXO_WAKE_LONG_GRANT_DAYS, findRoute, TokenPrefix } from '@mechane/protocol';
+import { HttpHeader, ManagedSessionId, PrincipalId, RoutineId, WorkspaceId } from '@mechane/records';
 import { Duration, Effect, Option, Redacted, Schema } from 'effect';
 import assert from 'node:assert/strict';
-import { lstat, mkdtemp, readFile, realpath, rm, stat, symlink } from 'node:fs/promises';
+import { lstat, mkdtemp, readFile, realpath, rm, stat, symlink, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { runWakeAuthorize } from '../src/runs/sessions/run-wake-authorize.ts';
+import { prepareWakeAuthorization, runWakeAuthorize } from '../src/runs/sessions/run-wake-authorize.ts';
 import { writeWakeTargetFile } from '../src/runs/sessions/wake-target-file.ts';
 import { programSettings } from '../src/settings/program-settings.ts';
 
 const TEST_WAIT_SECONDS = 5;
 const OWNER_FILE_MODE = 0o600;
 const FILE_MODE_RANGE = 0o1000;
+
+const GRANT_ID = '29a60cf5-004e-461c-9f94-473ee3cd6efb';
+const COMMAND_DIGEST = 'sha256:434d938c9ef2a5e25542f3449947931e79b53c9331fbb95b1479b66aa96b043a';
 
 function main(): void {
   const timeout = Duration.seconds(TEST_WAIT_SECONDS);
@@ -38,7 +42,8 @@ function main(): void {
       const sessionId = ManagedSessionId.make('sesn_example');
       const secret = 'synthetic-wake';
       const credential = Redacted.make(secret);
-      const target = { targetFile, workspaceId, sessionId, credential };
+      const commandDigest = Option.none<string>();
+      const target = { targetFile, workspaceId, sessionId, credential, commandDigest };
       const contents = JSON.stringify({ workspaceId, sessionId, credential: secret });
 
       const create = writeWakeTargetFile(target);
@@ -112,6 +117,123 @@ function main(): void {
 
       assert.ok(isSymlink);
       assert.deepEqual(unexpectedCalls, []);
+    },
+  );
+
+  void test(
+    'an interrupted direct wake exports only the approved credential and reviewed command pin',
+    { timeout: timeoutMs },
+    async (context) => {
+      const root = await realpath(tmpdir());
+      const folder = await mkdtemp(join(root, 'mechane-direct-wake-'));
+
+      context.after(() => rm(folder, { recursive: true }));
+
+      const origin = new URL('http://127.0.0.1:1');
+      const workspaceId = WorkspaceId.make(crypto.randomUUID());
+      const sessionId = ManagedSessionId.make('sesn_import');
+      const owner = PrincipalId.make(crypto.randomUUID());
+      const token = Redacted.make('synthetic-owner');
+
+      const targetFile = join(folder, 'wake.json');
+      const directCommandFile = join(folder, 'command.json');
+      const command = {
+        agent_id: 'agent_import',
+        grantee_principal_id: owner,
+        variables: { SOURCE: 'fixture' },
+        script: 'true',
+        secrets: { TOKEN: 'fixture' },
+      };
+      const review = JSON.stringify(command);
+      const term = { grant_days: EXO_WAKE_LONG_GRANT_DAYS, expires_at: '2099-01-01T00:00:00Z' };
+      const host = { grantId: RoutineId.make(crypto.randomUUID()), pin: Option.none<string>() };
+      const bearers = new Set<string>();
+
+      context.mock.method(globalThis, 'fetch', async (address: URL, options: RequestInit) => {
+        const request = new Request(address, options);
+        const url = new URL(request.url);
+        const route = findRoute({ method: request.method, pathname: url.pathname });
+
+        assert.ok(Option.isSome(route));
+
+        const authorization = request.headers.get(HttpHeader.Authorization);
+
+        if (route.value.name === 'inspectExoWake') {
+          assert.ok(authorization !== null && authorization.startsWith(`Bearer ${TokenPrefix.ExoWake}`));
+          bearers.add(authorization);
+
+          const pin = Option.getOrNull(host.pin);
+
+          return Response.json({ ...term, grant_id: host.grantId, command_digest: pin });
+        }
+
+        assert.ok(authorization === `Bearer ${Redacted.value(token)}`);
+
+        switch (route.value.name) {
+          case 'requestExoWake':
+          case 'getExoWakeRequest':
+            return Response.json({ ...term, request_id: GRANT_ID, agent_id: command.agent_id, status: 'approved' });
+          case 'installManagedWakeCommand':
+            assert.ok(Option.isNone(host.pin));
+            host.pin = Option.some(`sha256:${'0'.repeat(64)}`);
+
+            return Response.json(await request.json());
+          default:
+            return assert.fail('unexpected operation');
+        }
+      });
+
+      const selectedWorkspaceId = Option.some(workspaceId);
+      const input: RunInput<'session wake-authorize'>['input'] = {
+        sessionId,
+        targetFile,
+        directCommandFile,
+        grantDays: EXO_WAKE_LONG_GRANT_DAYS,
+      };
+      const maxResponseBytes = Option.none();
+      const call: RunInput<'session wake-authorize'>['call'] = (request) =>
+        callHost({ ...request, origin, timeout, userAgent: 'fixture', maxResponseBytes });
+
+      async function authorize(): Promise<CommandResult<'session wake-authorize'>> {
+        const request = prepareWakeAuthorization({ origin, selectedWorkspaceId, input, call });
+        const approval = await Effect.runPromise(request);
+        const operation = approval.use({ workspaceId, token });
+
+        return await Effect.runPromise(operation);
+      }
+
+      await writeFile(directCommandFile, review);
+      await assert.rejects(authorize);
+      assert.ok(Option.isNone(host.pin));
+
+      host.grantId = RoutineId.make(GRANT_ID);
+      await writeFile(directCommandFile, JSON.stringify({ ...command, script: 'false' }));
+      await assert.rejects(authorize);
+      assert.ok(Option.isNone(host.pin));
+
+      await writeFile(directCommandFile, review);
+      await assert.rejects(authorize);
+      assert.ok(Option.isSome(host.pin));
+      await assert.rejects(stat(targetFile));
+
+      host.pin = Option.some(COMMAND_DIGEST);
+
+      const result = await authorize();
+      const text = await readFile(targetFile, 'utf8');
+      const targetFields = Schema.Struct({
+        workspaceId: WorkspaceId,
+        sessionId: ManagedSessionId,
+        credential: Schema.String,
+        commandDigest: Schema.String,
+      });
+      const privateTarget = Schema.fromJsonString(targetFields);
+      const target = Schema.decodeUnknownResult(privateTarget, { onExcessProperty: 'error' })(text);
+
+      assert.ok(target._tag === 'Success');
+      assert.equal(target.success.commandDigest, COMMAND_DIGEST);
+      assert.ok(bearers.size === 1 && bearers.has(`Bearer ${target.success.credential}`));
+      assert.ok(!JSON.stringify(result).includes(target.success.credential));
+      await assert.rejects(stat(`${targetFile}.pending`));
     },
   );
 }

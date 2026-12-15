@@ -1,8 +1,6 @@
 import type { Tx } from '@earendil-works/pi-durable';
 import { failManagedRequest } from '@mechane/model-gateway';
 import { HttpStatusCode } from '@mechane/records';
-import { Schema } from 'effect';
-import { actorRecordCollection } from '../actor/record-store.ts';
 import { pauseManagedBudget } from './budget-resume.ts';
 import type { ManagedInputEvent } from './event-log/inputs.ts';
 import { appendManagedEvent, processManagedEvent, readManagedEvent } from './event-log/write.ts';
@@ -10,6 +8,7 @@ import { transition } from './lifecycle.ts';
 import { recordManagedOutcomeEvidence } from './outcomes.ts';
 import type { ManagedEvent } from './protocol.ts';
 import { CallReceipts, enqueue, sessionState } from './scheduler.ts';
+import { finishManagedTurn, interrupts } from './turn-settlement.ts';
 
 export type AdmissionSession = Awaited<ReturnType<typeof sessionState>>;
 
@@ -123,10 +122,6 @@ export async function acceptManagedToolReply(
   return settled;
 }
 
-function interrupts(id: string) {
-  return actorRecordCollection(`managed-interrupts:${id}`, Schema.String);
-}
-
 export async function pendingExternalEffect(
   transaction: Tx,
   state: AdmissionSession,
@@ -141,7 +136,7 @@ export async function pendingExternalEffect(
     return null;
   }
 
-  if (call.nativeKind === 'worker') {
+  if (call.nativeKind === 'worker' && (call.wakeCommand === undefined || call.hasStartedDispatch === true)) {
     return 'worker';
   }
 
@@ -150,16 +145,6 @@ export async function pendingExternalEffect(
   }
 
   return null;
-}
-
-export async function finishManagedInterrupt(transaction: Tx, id: string): Promise<void> {
-  const events = interrupts(id);
-
-  for (const eventId of await events.allInTransaction(transaction)) {
-    await processManagedEvent(transaction, id, eventId);
-  }
-
-  await events.retire(transaction);
 }
 
 export async function interruptManagedTurn(
@@ -183,39 +168,57 @@ export async function interruptManagedTurn(
     return { ...admitted, processed_at: processedAt };
   }
 
+  // A dispatched worker or MCP call owns its result, even if its caller requests an interrupt.
+  const effect = await pendingExternalEffect(transaction, state);
+
+  if (effect === null && state.waiting !== null) {
+    const closedWake = await interruptPendingTool(transaction, state.id, state.waiting);
+
+    if (closedWake) {
+      const processedAt = await processManagedEvent(transaction, state.id, admitted.id);
+
+      await finishManagedTurn(transaction, state.id, { kind: 'interrupted' });
+
+      return { ...admitted, processed_at: processedAt };
+    }
+  }
+
   await interrupts(state.id).put(transaction, admitted.id, admitted.id);
 
   const session = await sessionState(transaction, state.id);
   session.interrupt ??= admitted.id;
 
-  // A dispatched worker or MCP call owns its result, even if its caller requests an interrupt.
-  if ((await pendingExternalEffect(transaction, state)) !== null) {
+  if (effect !== null) {
     return admitted;
-  }
-
-  if (state.waiting !== null) {
-    const call = await transaction.doc(CallReceipts, callKey(state.id, state.waiting), null);
-
-    if (call.stage !== 'complete') {
-      const result = await appendManagedEvent(
-        transaction,
-        { sessionId: state.id, stableKey: `interrupt-call:${call.eventId}` },
-        {
-          ...interruptedResult(call.nativeKind, call.eventId),
-          is_error: true,
-          content: [{ type: 'text', text: 'Tool execution was interrupted before completion. Please retry.' }],
-        },
-      );
-
-      call.resultId = result.id;
-      call.stage = 'complete';
-    }
   }
 
   await transition(transaction, { sessionId: state.id, status: 'running' });
   await enqueue(transaction, state.id);
 
   return admitted;
+}
+
+async function interruptPendingTool(transaction: Tx, sessionId: string, toolId: string): Promise<boolean> {
+  const call = await transaction.doc(CallReceipts, callKey(sessionId, toolId), null);
+
+  if (call.stage === 'complete') {
+    return false;
+  }
+
+  const isWake = call.wakeCommand !== undefined;
+  const text = isWake
+    ? 'The wake command was interrupted before dispatch.'
+    : 'Tool execution was interrupted before completion. Please retry.';
+  const result = await appendManagedEvent(
+    transaction,
+    { sessionId, stableKey: `interrupt-call:${call.eventId}` },
+    { ...interruptedResult(call.nativeKind, call.eventId), is_error: true, content: [{ type: 'text', text }] },
+  );
+
+  call.resultId = result.id;
+  call.stage = 'complete';
+
+  return isWake;
 }
 
 function interruptedResult(kind: string, id: string) {

@@ -44,7 +44,12 @@ const KeyCreateResult = wireStruct({ fields: { principal: Principal, key: KeyMet
 type KeyCreateResult = typeof KeyCreateResult.Type;
 
 const WakeAuthorizationResult = wireStruct({
-  fields: { workspaceId: WorkspaceId, sessionId: ManagedSessionId, targetFile: Schema.String },
+  fields: {
+    workspaceId: WorkspaceId,
+    sessionId: ManagedSessionId,
+    targetFile: Schema.String,
+    grant: catalog.inspectExoWake.output,
+  },
 });
 
 const WakeReviewPairResult = wireStruct({

@@ -7,10 +7,11 @@ import { test } from 'node:test';
 import { resolveRuntimeEnvironment } from '../src/config.ts';
 import { acceptInputs, preflightManagedEvents } from '../src/managed/admission.ts';
 import { exoWakeEventId } from '../src/managed/event-log/exo-wake.ts';
+import { listManagedEvents } from '../src/managed/event-log/read.ts';
 import { claimWakeCommand } from '../src/managed/exo-command.ts';
 import { transition } from '../src/managed/lifecycle.ts';
-import { clearLostWorkerCall } from '../src/managed/local-worker-loss.ts';
-import { CallReceipts, choose, inputKey, Sessions, Slot, ThreadInputs } from '../src/managed/scheduler.ts';
+import { recoverLocalWorkerLease } from '../src/managed/local-worker-loss.ts';
+import { CallReceipts, choose, enqueue, inputKey, Sessions, Slot, ThreadInputs } from '../src/managed/scheduler.ts';
 import { registerManagedPrimary } from '../src/managed/thread-registration.ts';
 import { finishManagedTurn } from '../src/managed/turn-settlement.ts';
 import { managedUsageProjector, queueSessionUsage, queueThreadUsage } from '../src/managed/usage-projection.ts';
@@ -485,10 +486,7 @@ void test(
   },
 );
 
-void test('direct wake survives restart, releases only once to the exposed worker and settles with no model turn', async () => {
-  const storage = new MemoryStorage();
-  const session = await openIdleSession(storage);
-  const sessionId = SESSION_ID;
+function directTarget() {
   const command = {
     runId: crypto.randomUUID(),
     occurrenceId: crypto.randomUUID(),
@@ -496,16 +494,13 @@ void test('direct wake survives restart, releases only once to the exposed worke
     commandDigest: 'sha256:' + 'a'.repeat(64),
   };
   const exoWake = { ...command, credentialRevision: crypto.randomUUID() };
-  const target = { sessionId, exoWake };
-  const worker = { sessionId, leaseId: crypto.randomUUID() };
-  async function admit() {
-    return await session.commit((transaction) => acceptInputs(transaction, target, []), BACKGROUND_CONTEXT);
-  }
 
-  await assert.rejects(admit(), /pre-approved Bash/u);
+  return { command, target: { sessionId: SESSION_ID, exoWake } };
+}
 
+async function dedicateSession(session: ReturnType<typeof createSession>) {
   await session.commit(async (transaction) => {
-    const state = await transaction.doc(Sessions, sessionId, null);
+    const state = await transaction.doc(Sessions, SESSION_ID, null);
     state.tools = JSON.stringify([
       {
         type: 'agent_toolset_20260401',
@@ -514,6 +509,22 @@ void test('direct wake survives restart, releases only once to the exposed worke
       },
     ]);
   }, BACKGROUND_CONTEXT);
+}
+
+void test('a direct wake survives restart without a model turn', { timeout: TEST_TIMEOUT_MS }, async () => {
+  const storage = new MemoryStorage();
+  const session = await openIdleSession(storage);
+  const { target, command } = directTarget();
+  const { sessionId, exoWake } = target;
+  const worker = { sessionId, leaseId: crypto.randomUUID() };
+
+  async function admit() {
+    return await session.commit((transaction) => acceptInputs(transaction, target, []), BACKGROUND_CONTEXT);
+  }
+
+  await assert.rejects(admit(), /pre-approved Bash/u);
+
+  await dedicateSession(session);
 
   await assert.rejects(
     session.commit(
@@ -571,11 +582,9 @@ void test('direct wake survives restart, releases only once to the exposed worke
     ),
     /No pending wake/u,
   );
-  const lost = await cold.commit(
-    (transaction) => clearLostWorkerCall(transaction, worker, pending.id),
-    BACKGROUND_CONTEXT,
-  );
-  assert.equal(lost.changed, true);
+  const interrupted = await listManagedEvents(cold, { sessionId, afterId: pending.id, types: ['user.tool_result'] });
+  assert.equal(interrupted.data[0]?.['tool_use_id'], pending.id);
+  assert.equal(interrupted.data[0]?.['is_error'], true);
   assert.deepEqual(
     await cold.commit((transaction) => acceptInputs(transaction, next, []), BACKGROUND_CONTEXT),
     commands,
@@ -590,3 +599,104 @@ void test('direct wake survives restart, releases only once to the exposed worke
     assert.equal(await choose(transaction), null);
   }, BACKGROUND_CONTEXT);
 });
+
+void test(
+  'a direct wake stays off the model queue when a session update reschedules the running session',
+  { timeout: TEST_TIMEOUT_MS },
+  async () => {
+    const storage = new MemoryStorage();
+    const session = await openIdleSession(storage);
+    const { target } = directTarget();
+
+    await dedicateSession(session);
+    await session.commit((transaction) => acceptInputs(transaction, target, []), BACKGROUND_CONTEXT);
+    await session.commit((transaction) => enqueue(transaction, target.sessionId), BACKGROUND_CONTEXT);
+
+    const restored = createSession(storage);
+    assert.equal(await restored.commit(choose, BACKGROUND_CONTEXT), null);
+  },
+);
+
+void test(
+  'a lost worker leaves a direct wake available only before the run was claimed',
+  { timeout: TEST_TIMEOUT_MS },
+  async () => {
+    const storage = new MemoryStorage();
+    const session = await openIdleSession(storage);
+    const { command, target } = directTarget();
+    const { sessionId } = target;
+    const first = { sessionId, leaseId: crypto.randomUUID() };
+    const replacement = { sessionId, leaseId: crypto.randomUUID() };
+    const next = {
+      sessionId,
+      exoWake: { ...target.exoWake, occurrenceId: crypto.randomUUID(), runId: crypto.randomUUID() },
+    };
+
+    await dedicateSession(session);
+
+    const admitted = await session.commit((transaction) => acceptInputs(transaction, target, []), BACKGROUND_CONTEXT);
+    const [event] = admitted;
+
+    assert.ok(event);
+
+    const toolUseId = event.id;
+
+    await admitWorkerExposure(session, first, admitted);
+    await session.commit((transaction) => recoverLocalWorkerLease(transaction, first), BACKGROUND_CONTEXT);
+
+    const restored = createSession(storage);
+
+    async function send(owner: typeof restored, input: typeof target) {
+      return await owner.commit((transaction) => acceptInputs(transaction, input, []), BACKGROUND_CONTEXT);
+    }
+
+    async function claim(owner: typeof restored, worker: typeof first) {
+      return await owner.commit(
+        (transaction) => claimWakeCommand(transaction, { ...worker, toolUseId }),
+        BACKGROUND_CONTEXT,
+      );
+    }
+
+    async function sendSuccess(worker: typeof first) {
+      const result = preflightManagedEvents([{ type: 'user.tool_result', tool_use_id: toolUseId }]);
+      const scope = { sessionId, workerLeaseId: worker.leaseId };
+
+      return await restored.commit((transaction) => acceptInputs(transaction, scope, result), BACKGROUND_CONTEXT);
+    }
+
+    assert.deepEqual(await send(restored, next), []);
+    assert.deepEqual(await send(restored, target), admitted);
+    await assert.rejects(claim(restored, first), { status: HttpStatusCode.Forbidden });
+
+    const feed = await listManagedEvents(restored, { sessionId, workerLeaseId: replacement.leaseId });
+
+    await admitWorkerExposure(restored, replacement, feed.data);
+    await assert.rejects(sendSuccess(replacement), { status: HttpStatusCode.Forbidden });
+    assert.deepEqual(await claim(restored, replacement), command);
+    await assert.rejects(sendSuccess(first), { status: HttpStatusCode.Forbidden });
+
+    const afterClaim = createSession(storage);
+
+    await afterClaim.commit((transaction) => recoverLocalWorkerLease(transaction, first), BACKGROUND_CONTEXT);
+    assert.deepEqual(await send(afterClaim, next), []);
+
+    const lost = await afterClaim.commit(
+      (transaction) => recoverLocalWorkerLease(transaction, replacement),
+      BACKGROUND_CONTEXT,
+    );
+
+    assert.equal(lost.changed, true);
+    assert.deepEqual(await send(afterClaim, target), admitted);
+    await assert.rejects(claim(afterClaim, replacement), { status: HttpStatusCode.Forbidden });
+
+    const results = await listManagedEvents(afterClaim, { sessionId, types: ['user.tool_result'] });
+
+    assert.equal(results.data.length, 1);
+    assert.equal(results.data[0]?.['tool_use_id'], toolUseId);
+    assert.equal(results.data[0]?.['is_error'], true);
+
+    const resumed = await send(afterClaim, next);
+
+    assert.equal(resumed.length, 1);
+  },
+);

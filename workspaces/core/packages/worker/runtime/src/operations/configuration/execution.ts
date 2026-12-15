@@ -17,28 +17,36 @@ function commandGrantScope(workspaceId: string, actor: AuthenticatedCaller): Man
 }
 
 export function createExecutionOperations({ store }: ConfigurationOperationsInput) {
+  const configure = store.managed.installed.commandAccess.set;
+
   return {
     showManagedCommandAccess: validatedOperation({
       operation: catalog.showManagedCommandAccess,
       run: async ({ input, caller }) => {
         const actor = requireAuthenticated(caller);
 
-        const access = await store.managed.installed.commandAccess.get({
-          scope: commandGrantScope(input.workspaceId, actor),
-          agentId: input.agentId,
-          granteePrincipalId: input.granteePrincipalId,
-        });
+        const scope = commandGrantScope(input.workspaceId, actor);
+        const access = await store.managed.installed.commandAccess.get({ ...input, scope });
 
         return executionAccessWire(access);
+      },
+    }),
+    installManagedWakeCommand: validatedOperation({
+      operation: catalog.installManagedWakeCommand,
+      run: async ({ input, caller }) => {
+        const actor = requireAuthenticated(caller);
+        const { workspaceId, replaceGrantId, ...grant } = input;
+        const scope = commandGrantScope(workspaceId, actor);
+
+        const saved = await configure({ scope, ...grant, replaceGrantId: Option.getOrNull(replaceGrantId) });
+
+        return executionAccessWire(saved);
       },
     }),
     configureManagedCommandAccess: validatedOperation({
       operation: catalog.configureManagedCommandAccess,
       run: async ({ input, caller }) => {
         const actor = requireAuthenticated(caller);
-
-        const configure = store.managed.installed.commandAccess.set;
-
         const access = await configure({
           scope: commandGrantScope(input.workspaceId, actor),
           agentId: input.agentId,

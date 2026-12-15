@@ -1,7 +1,7 @@
 {
   "schema_version": 4,
   "program": "mechane",
-  "release": "0.33.155",
+  "release": "0.33.156",
   "flags": [
     {
       "name": "origin",
@@ -178,9 +178,17 @@
       "operations": [
         "listWorkspaces",
         "requestExoWake",
-        "getExoWakeRequest"
+        "getExoWakeRequest",
+        "inspectExoWake",
+        "installManagedWakeCommand"
       ],
       "flags": [
+        {
+          "name": "direct-command-file",
+          "kind": "text",
+          "summary": "install a reviewed JSON command on a fresh grant and pin its digest in the target",
+          "required": false
+        },
         {
           "name": "grant-days",
           "kind": "text",

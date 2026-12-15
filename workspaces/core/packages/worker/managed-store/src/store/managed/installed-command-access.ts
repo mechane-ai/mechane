@@ -9,17 +9,23 @@ import {
   requireCredentialReferences,
 } from '@mechane/authority-store';
 import type { CredentialKeyring, ManagedScope, StoreContext } from '@mechane/authority-store';
-import { ExecutionAccess, KeyUnrecognized, RequestInvalid, RestrictedCommand } from '@mechane/protocol';
+import {
+  canonicalExecutionAccess,
+  ExecutionAccess,
+  KeyUnrecognized,
+  RequestInvalid,
+  RestrictedCommand,
+} from '@mechane/protocol';
 import { HttpStatusCode, RoutineOccurrenceId } from '@mechane/records';
 import { hasDedicatedBash } from '@mechane/sandbox-wire';
-import { Order, Record, Schema } from 'effect';
+import { Record, Schema } from 'effect';
 import type { Redacted } from 'effect';
 import { createHash } from 'node:crypto';
 import { authorizeInstalledWork } from './installed-work-grant.ts';
 
 type Target = { readonly scope: ManagedScope; readonly agentId: string; readonly granteePrincipalId: string };
 type GrantRow = { readonly access: unknown };
-type SetAccess = Target & { readonly access: ExecutionAccess | null };
+type SetAccess = Target & { readonly access: ExecutionAccess | null; readonly replaceGrantId?: string | null };
 type WakeCommand = {
   readonly grantId: string;
   readonly commandDigest: string;
@@ -65,44 +71,10 @@ const StoredGrant = Schema.Union([
   }),
 ]);
 
-function sortedRecord(entries: Readonly<Record<string, string>>): Readonly<Record<string, string>> {
-  const ordered: Record<string, string> = {};
-
-  for (const key of Record.keys(entries).toSorted(Order.String)) {
-    const value = entries[key];
-
-    if (value !== undefined) {
-      ordered[key] = value;
-    }
-  }
-
-  return ordered;
-}
-
-/** Computes a deterministic SHA-256 digest over the canonical JSON encoding of an execution-access grant. */
 export function computeExecutionAccessDigest(access: ExecutionAccess): string {
-  const { restrictedCommand } = access;
-  const canonical = JSON.stringify({
-    restrictedCommand: restrictedCommandForDigest(restrictedCommand),
-    secrets: sortedRecord(access.secrets),
-    variables: sortedRecord(access.variables),
-  });
+  const canonical = canonicalExecutionAccess(access);
 
   return `sha256:${createHash('sha256').update(canonical).digest('hex')}`;
-}
-
-function restrictedCommandForDigest(command: RestrictedCommand | undefined): RestrictedCommand | undefined {
-  if (command === undefined) {
-    return undefined;
-  }
-
-  const sorted = { sessionId: command.sessionId, script: command.script, secrets: sortedRecord(command.secrets) };
-
-  if (command.exoWakeGrantId === undefined) {
-    return sorted;
-  }
-
-  return { ...sorted, exoWakeGrantId: command.exoWakeGrantId };
 }
 
 async function authorizeTarget(context: StoreContext, { scope, agentId, granteePrincipalId }: Target) {
@@ -375,24 +347,50 @@ async function revokeAccess(context: StoreContext, { scope, agentId, granteePrin
   );
 }
 
+async function readCommandAccess(context: StoreContext, target: Target) {
+  const result = await context.client.query<GrantRow>(
+    'SELECT access FROM mechane.managed_command_grants WHERE workspace_id=$1 AND agent_id=$2 AND principal_id=$3',
+    [target.scope.workspaceId, target.agentId, target.granteePrincipalId],
+  );
+  const grant = result.rows[0];
+
+  if (grant === undefined) {
+    return null;
+  }
+
+  return readAccess(grant.access);
+}
+
+async function prepareReplacement(transaction: StoreContext, input: SetAccess, target: ReadonlyArray<string>) {
+  // Check the reviewed replacement under the same workspace lock as revocation and installation.
+  if (input.replaceGrantId !== undefined) {
+    const current = await readCommandAccess(transaction, input);
+    const currentGrantId = current === null ? null : current.restrictedCommand?.exoWakeGrantId;
+
+    if (currentGrantId !== input.replaceGrantId) {
+      throw new RequestInvalid({
+        reason: 'Execution access changed. Use a dedicated agent or name its current wake grant to replace it.',
+      });
+    }
+  }
+
+  await transaction.client.query(
+    `UPDATE mechane.exo_wake_grants g SET revoked_at=clock_timestamp()
+           FROM mechane.managed_command_grants c
+           WHERE c.workspace_id=$1 AND c.agent_id=$2 AND c.principal_id=$3 AND g.workspace_id=c.workspace_id
+             AND g.id=(c.access #>> '{restrictedCommand,exoWakeGrantId}')::uuid
+             AND g.id IS DISTINCT FROM $4::uuid AND g.revoked_at IS NULL`,
+    [...target, input.access?.restrictedCommand?.exoWakeGrantId ?? null],
+  );
+}
+
 export function createInstalledCommandAccess(context: StoreContext, keyring: CredentialKeyring) {
   return {
     get: (input: Target) =>
       context.atomic(async (transaction) => {
         await authorizeTarget(transaction, input);
 
-        const result = await transaction.client.query<GrantRow>(
-          'SELECT access FROM mechane.managed_command_grants WHERE workspace_id=$1 AND agent_id=$2 AND principal_id=$3',
-          [input.scope.workspaceId, input.agentId, input.granteePrincipalId],
-        );
-
-        const grant = result.rows[0];
-
-        if (grant === undefined) {
-          return null;
-        }
-
-        return readAccess(grant.access);
+        return await readCommandAccess(transaction, input);
       }),
     set: (input: SetAccess) =>
       context.atomic(async (transaction) => {
@@ -402,15 +400,7 @@ export function createInstalledCommandAccess(context: StoreContext, keyring: Cre
         let action = 'managed-command-grant.saved';
         let saved = input.access;
 
-        // The workspace lock serializes removal and replacement with renewal and reservation.
-        await transaction.client.query(
-          `UPDATE mechane.exo_wake_grants g SET revoked_at=clock_timestamp()
-           FROM mechane.managed_command_grants c
-           WHERE c.workspace_id=$1 AND c.agent_id=$2 AND c.principal_id=$3 AND g.workspace_id=c.workspace_id
-             AND g.id=(c.access #>> '{restrictedCommand,exoWakeGrantId}')::uuid
-             AND g.id IS DISTINCT FROM $4::uuid AND g.revoked_at IS NULL`,
-          [...target, input.access?.restrictedCommand?.exoWakeGrantId ?? null],
-        );
+        await prepareReplacement(transaction, input, target);
 
         if (input.access === null) {
           action = 'managed-command-grant.removed';

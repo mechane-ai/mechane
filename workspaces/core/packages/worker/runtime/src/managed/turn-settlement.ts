@@ -8,10 +8,11 @@ import type {
 } from '@earendil-works/pi-durable';
 import { LiveDoc } from '@earendil-works/pi-durable';
 import { managedModelError, parseModelRefusal } from '@mechane/model-gateway';
+import { Schema } from 'effect';
+import { actorRecordCollection } from '../actor/record-store.ts';
 import { pauseManagedBudget } from './budget-resume.ts';
 import { sessionEvents } from './event-log/payload-storage.ts';
-import { appendManagedEvent } from './event-log/write.ts';
-import { finishManagedInterrupt } from './input-turns.ts';
+import { appendManagedEvent, processManagedEvent } from './event-log/write.ts';
 import { transition } from './lifecycle.ts';
 import { completeManagedOutcomeTurn, managedGraderHeartbeat } from './outcomes.ts';
 import { readManagedAnswer } from './preview-output.ts';
@@ -28,6 +29,10 @@ type SettledSubmission = Extract<SubmissionRecord, { readonly status: 'done' | '
 type ObservedBudget = { readonly settled: SubmissionId | null; readonly revision: number };
 
 const DEFAULT_TURN_END = { kind: 'end_turn' } as const satisfies TurnEnd;
+
+export function interrupts(id: string) {
+  return actorRecordCollection(`managed-interrupts:${id}`, Schema.String);
+}
 
 function idleStop(cause: TurnEnd): {
   readonly reason: 'end_turn' | 'retries_exhausted' | 'refusal';
@@ -50,6 +55,18 @@ export async function finishManagedTurn(
   cause: TurnEnd = DEFAULT_TURN_END,
 ): Promise<void> {
   const state = await sessionState(transaction, sessionId);
+
+  if (cause.kind === 'interrupted') {
+    const events = interrupts(sessionId);
+
+    for (const eventId of await events.allInTransaction(transaction)) {
+      await processManagedEvent(transaction, sessionId, eventId);
+    }
+
+    await events.retire(transaction);
+    state.interrupt = null;
+  }
+
   state.activeEvent = null;
   state.submission = null;
   state.activation = null;
@@ -115,12 +132,6 @@ async function recordCompletion(
   if (answer !== undefined && active.type !== 'span.outcome_evaluation_start') {
     const published = await readManagedAnswer(transaction, sessionId, answer);
     outcome = { ...outcome, answerId: published?.id };
-  }
-
-  if (wasInterrupted) {
-    await finishManagedInterrupt(transaction, sessionId);
-
-    state.interrupt = null;
   }
 
   await completeManagedOutcomeTurn(transaction, sessionId, outcome);

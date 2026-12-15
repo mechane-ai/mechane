@@ -237,28 +237,70 @@ committed.
 ### Run exo Work without a model turn
 
 Give each independent command its own agent and installed session. A workspace stores one command grant per agent and
-session creator. Setting another grant for that pair replaces the command and can revoke its previous wake, even across
-sessions. Inspect existing access before installing. Check that the workspace allows sandboxes and has a positive
+session creator. Inspect existing access before installing. Check that the workspace allows sandboxes and has a positive
 machine limit.
 
 Disable the default toolset and enable only Bash with `permission_policy.type` set to `always_allow`. Install a guest
-and Worker that both support direct execution. [Authorize a new wake](notifications.md#authorize-exo-work) for the
-session. Before sending its first occurrence, read the grant ID with an authenticated GET to
-`/api/v1/workspaces/WORKSPACE_ID/sessions/SESSION_ID/exo-work-wake`. Keep the bearer credential private.
+and Worker that both support direct execution. Authorize the assigned agent for its source in exo. A personal connection
+or a session wake grant gives the agent no source access.
 
-Add `"exo_wake_grant_id": "GRANT_UUID"` inside the `restricted_command` object above. Run `execution-access set` as the
-session creator with workspace owner access. The grant must be live and unused. Repeat the GET and verify the returned
-`grant_id` and `command_digest` before enabling Work. Pin this digest on the exo target. Every direct request must
-supply the matching `command_digest`. It covers the script, session, wake grant, public variables and secret references.
-Pin and check the program bytes inside the approved script. The host and everything the script executes have access to
-the injected secrets.
+#### Install the command
+
+As workspace owner, review the command file before invoking the CLI. Replace the example IDs with the managed agent and
+the principal who created the session. Supply the full script, public variables and workspace credential names. Keep
+secret values out of this file. The host and everything the script executes can access the injected secrets.
+
+The example assumes an installed importer and verifies its bytes against a SHA-256 digest you supply.
+
+```json
+{
+  "agent_id": "AGENT_ID",
+  "grantee_principal_id": "SESSION_CREATOR_ID",
+  "variables": { "IMPORT_SHA256": "REVIEWED_SHA256" },
+  "script": "set -eu\nprintf '%s  /usr/local/bin/import-app\\n' \"$IMPORT_SHA256\" | sha256sum -c -\nexec /usr/local/bin/import-app \"$1\"",
+  "secrets": { "IMPORT_KEY": "import-service" }
+}
+```
+
+To replace a direct command for the same agent and session creator, pause the Work item and account for any active run.
+Include `replace_grant_id` in the command file with the exact current wake grant UUID. Replacement revokes that grant.
+Direct setup refuses to overwrite ordinary command access. Choose a dedicated agent or explicitly revoke that access
+first.
+
+Set `COMMAND_FILE` to the reviewed JSON file and `TARGET_FILE` to a new path in a private directory.
+
+```sh
+mechane --workspace "$MECHANE_WORKSPACE" session wake-authorize "$SESSION_ID" \
+  --direct-command-file "$COMMAND_FILE" --target-file "$TARGET_FILE"
+```
+
+This command installs the reviewed configuration after [wake approval](notifications.md#authorize-exo-work). The browser
+or paired chat asks only about permission to wake the session. The CLI binds the fresh grant to the command and verifies
+the live digest before saving the target. The digest covers the script, session, wake grant, public variables and secret
+references.
+
+If interrupted before the target appears, rerun with the same files and unchanged command. Keep the private `.pending`
+receipt in place. Check the grant ID, expiry and command digest in the CLI result.
+
+Pass `--wake-target "@$TARGET_FILE"` to `exo work create` or `exo work update`. Remove the file after exo saves it. Keep
+the item paused until a manual run produces [source evidence](notifications.md#worked-wake-exchange). Use exo Work for
+the schedule and retries.
+
+#### Recover an interrupted run
 
 Each authenticated wake reserves one occurrence for one run UUID. The session publishes a Bash request to its installed
 worker. No model input or model call is needed. The worker obtains the UUID from the session receipt and passes it as
 `$1` to the pinned script. Ordinary messages, tool calls and copied command text cannot use this grant. The worker drops
-both output streams and stops the command after five minutes. Interruption fences a pending dispatch. A command already
-authorized may finish. A lost result can leave an uncertain outcome. Check exo's completion receipt before starting
-another run.
+both output streams and stops the command after five minutes.
+
+The worker claims the command in mechane. The agent's program separately claims the run in exo.
+
+- If the worker dies before claiming the command, a replacement can claim the same pending event.
+- If the owner interrupts before the claim, mechane blocks dispatch and reports an error.
+- After the claim, a missing result leaves the outcome uncertain. Check the source receipt in exo. mechane never
+  dispatches the command again for that event.
+
+#### Change access
 
 Renewing the same wake grant or rotating the values behind its secret references preserves the pin. A changed script,
 session, variable or reference requires a fresh wake grant and a new installation approval. Removing execution access

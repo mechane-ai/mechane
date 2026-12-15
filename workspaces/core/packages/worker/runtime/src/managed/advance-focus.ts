@@ -1,11 +1,11 @@
 import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context';
-import type { Harness } from '@earendil-works/pi-durable';
+import type { Conversation, Harness, Tx } from '@earendil-works/pi-durable';
 import { settledBudgetSubmission } from './budget-resume.ts';
 import { projectManagedCompactions } from './compaction-events.ts';
 import { sessionEvents } from './event-log/payload-storage.ts';
 import { processManagedEvent } from './event-log/write.ts';
 import type { ExclusiveEffect } from './execution-gate.ts';
-import { finishManagedInterrupt, pendingExternalEffect } from './input-turns.ts';
+import { pendingExternalEffect } from './input-turns.ts';
 import { nativeInputContent } from './large-native-content.ts';
 import { prepareSessionMcp } from './mcp/registry.ts';
 import { managedOutcomeConversation, outcomeInput } from './outcomes.ts';
@@ -93,10 +93,6 @@ export async function advanceManagedFocus(owner: FocusOwner, id: string): Promis
     }
 
     if (state.interrupt !== null && state.submission === null) {
-      await finishManagedInterrupt(transaction, id);
-
-      state.interrupt = null;
-
       await finishManagedTurn(transaction, id, { kind: 'interrupted' });
 
       return true;
@@ -123,47 +119,52 @@ export async function advanceManagedFocus(owner: FocusOwner, id: string): Promis
       return true;
     }
 
-    const queuedInput = await transaction.doc(ThreadInputs, inputKey(id, state.pendingHead), null);
-    const described = await sessionEvents(id).describe(transaction, queuedInput.eventId);
+    return await submitQueuedInput(transaction, id, conversation);
+  }, context);
+}
 
-    if (described === undefined) {
-      throw new Error('The queued input is missing');
-    }
+async function submitQueuedInput(transaction: Tx, id: string, conversation: Conversation): Promise<boolean> {
+  const state = await sessionState(transaction, id);
+  const queuedInput = await transaction.doc(ThreadInputs, inputKey(id, state.pendingHead), null);
+  const described = await sessionEvents(id).describe(transaction, queuedInput.eventId);
 
-    const event = described.event;
+  if (described === undefined) {
+    throw new Error('The queued input is missing');
+  }
 
-    if (event.type === 'system.message') {
-      await applyQueuedSystemMessages(transaction, id);
+  const event = described.event;
 
-      return true;
-    }
-
-    const special = await outcomeInput(transaction, id, event);
-
-    if (special === null) {
-      state.pendingHead += 1;
-
-      await finishManagedTurn(transaction, id);
-
-      return true;
-    }
-
-    const submission = await conversation.submit(transaction, {
-      type: 'input',
-      requestId: event.id,
-      content: special ?? nativeInputContent(event, described.large),
-      whenBusy: 'reject',
-    });
-
-    state.pendingHead += 1;
-    state.activeEvent = event.id;
-    state.activation = crypto.randomUUID();
-    state.submission = submission;
-
-    await ActiveNativeSessions.put(transaction, id, id);
-    await processManagedEvent(transaction, id, event.id);
+  if (event.type === 'system.message') {
     await applyQueuedSystemMessages(transaction, id);
 
-    return false;
-  }, context);
+    return true;
+  }
+
+  const special = await outcomeInput(transaction, id, event);
+
+  if (special === null) {
+    state.pendingHead += 1;
+
+    await finishManagedTurn(transaction, id);
+
+    return true;
+  }
+
+  const submission = await conversation.submit(transaction, {
+    type: 'input',
+    requestId: event.id,
+    content: special ?? nativeInputContent(event, described.large),
+    whenBusy: 'reject',
+  });
+
+  state.pendingHead += 1;
+  state.activeEvent = event.id;
+  state.activation = crypto.randomUUID();
+  state.submission = submission;
+
+  await ActiveNativeSessions.put(transaction, id, id);
+  await processManagedEvent(transaction, id, event.id);
+  await applyQueuedSystemMessages(transaction, id);
+
+  return false;
 }

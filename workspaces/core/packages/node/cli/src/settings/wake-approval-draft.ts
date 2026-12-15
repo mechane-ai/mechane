@@ -1,7 +1,7 @@
 import { CredentialsFailed, CredentialsStep } from '@mechane/cli-kernel';
 import { createFile, PrivateMode } from '@mechane/program';
 import { EXO_WAKE_TOKEN_PATTERN, ExoWakeGrantDays } from '@mechane/protocol';
-import { ManagedSessionId, RoutineId, WorkspaceId } from '@mechane/records';
+import { ManagedSessionId, RoutineId, SHA256_PATTERN, WorkspaceId } from '@mechane/records';
 import { Effect, Option, Schema } from 'effect';
 import { lstatSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
@@ -10,12 +10,15 @@ import { readPrivateApprovalFile } from './read-private-approval-file.ts';
 const WakeTokenPattern = Schema.isPattern(EXO_WAKE_TOKEN_PATTERN);
 const WakeToken = Schema.String.check(WakeTokenPattern);
 
+const CommandHash = Schema.String.check(Schema.isPattern(SHA256_PATTERN));
+
 const Draft = Schema.Struct({
   origin: Schema.String,
   workspaceId: WorkspaceId,
   sessionId: ManagedSessionId,
   grantDays: ExoWakeGrantDays,
   renewGrantId: Schema.optionalKey(RoutineId),
+  commandHash: Schema.optionalKey(CommandHash),
   credential: Schema.RedactedFromValue(WakeToken),
 });
 

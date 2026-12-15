@@ -4,7 +4,6 @@ import { HttpStatusCode } from '@mechane/records';
 import { hasDedicatedBash, INSTALLED_WAKE_COMMAND } from '@mechane/sandbox-wire';
 import type { ManagedInputEvent } from './event-log/inputs.ts';
 import { appendManagedEvent, readManagedEvent } from './event-log/write.ts';
-import { finishManagedInterrupt } from './input-turns.ts';
 import type { AdmissionSession } from './input-turns.ts';
 import { transition } from './lifecycle.ts';
 import type { ManagedWakeClaim, ManagedWakeCommand } from './protocol.ts';
@@ -134,6 +133,10 @@ export async function settleWakeCommand(
     return failManagedRequest(HttpStatusCode.BadRequest, 'This wake command is no longer pending');
   }
 
+  if (receipt.hasStartedDispatch !== true && event.is_error !== true) {
+    return failManagedRequest(HttpStatusCode.Forbidden, 'A worker cannot report success for an unclaimed wake');
+  }
+
   const result = await appendManagedEvent(transaction, { sessionId }, event);
   receipt.resultId = result.id;
   receipt.stage = 'complete';
@@ -141,8 +144,6 @@ export async function settleWakeCommand(
   session.isBudgetReached = isBudgetReached;
 
   if (state.interrupt !== null) {
-    await finishManagedInterrupt(transaction, sessionId);
-    session.interrupt = null;
     await finishManagedTurn(transaction, sessionId, { kind: 'interrupted' });
   } else {
     await finishManagedTurn(transaction, sessionId);

@@ -6,6 +6,7 @@ governs:
   - "packages/worker/runtime/**"
   - "packages/worker/server/**"
   - "packages/worker/managed-store/src/store/managed/exo-wake*.ts"
+  - "packages/shared/protocol/src/operations/routines/exo-wake-operations.ts"
 ---
 
 # Channel delivery
@@ -33,6 +34,13 @@ Keep output authorization and uncertain-delivery reconciliation with the tool's 
 identities for repeated calls. A delivery failure cannot rerun completed application work. Current destination policy
 still governs retry, and a rendered button or remembered destination cannot grant authority.
 
+For new and migrated hosted exo imports, accept a run reference for the
+[approved installed command](../120-execution-access/CONTRACT.md).
+Do not create a routine, deployment or model turn for the import. exo Work owns the schedule, run, claims and
+retries. The assigned agent's program collects and interprets provider data. Keep provider logic and source
+payloads out of the wake protocol. Only the source receipt in exo proves completion. Preserve existing calendar and
+sleep message assignments until their owners migrate them. Conversational work can still use message delivery.
+
 ### Checks
 
 Send events with different credentials, sessions and call IDs. Verify authorized admission, denial without protected
@@ -41,6 +49,10 @@ session status change. Exercise one explicit channel tool call and reconcile its
 
 Run the generated dependency boundaries from the product workspace. Platform adapters cannot enter runtime, server, or
 browser source through a new helper. Review the send callsites for implicit destinations and lifecycle-triggered output.
+
+Trace a [direct wake](../../docs/notifications.md#worked-wake-exchange) through admission and replay. Can a second
+provider use the same wake unchanged? Verify that a successful command without a source receipt leaves the import
+unconfirmed and that mechane never creates a new delivery occurrence for a run.
 
 ### Local adaptations
 
@@ -61,3 +73,7 @@ Derived from the exo Work renewal scenarios in `packages/node/smoke/src/auth/ver
 ## Admission and replay check current authority and reject an unrelated grant, a changed command or a revoked credential. {#admission-and-replay}
 
 Derived from the exo Work wake store and the session admission boundary.
+
+## New and migrated hosted exo imports run directly, leaving scheduling, retries and completion to exo. {#scheduled-imports}
+
+Derived from the [exo Work handoff](../../docs/notifications.md#authorize-exo-work).

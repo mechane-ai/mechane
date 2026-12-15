@@ -1,8 +1,6 @@
-import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context';
 import { defineDocFamily } from '@earendil-works/pi-durable';
 import type { Tx } from '@earendil-works/pi-durable';
 import { acceptInputs } from './admission.ts';
-import type { ManagedAgentEngine } from './engine.ts';
 import { indexedEvents } from './event-log/collections.ts';
 import type { ManagedWorkerLease } from './protocol.ts';
 import { CallReceipts, Sessions } from './scheduler.ts';
@@ -37,6 +35,7 @@ export async function clearLostWorkerCall(transaction: Tx, input: ManagedWorkerL
   const key = JSON.stringify([input.sessionId, input.leaseId]);
   const loss = await transaction.doc(LossReceipts, key, null);
 
+  // A repeated lease loss must not settle a call that a replacement has since claimed.
   if (loss.offset !== null) {
     return { changed: false, offset: loss.offset };
   }
@@ -49,9 +48,14 @@ export async function clearLostWorkerCall(transaction: Tx, input: ManagedWorkerL
     const eventKey = JSON.stringify([input.sessionId, useId]);
     const call = await transaction.doc(CallReceipts, eventKey, null);
 
+    // Seeing a direct tool event does not release the run ID. Only a committed claim can start its command.
+    const isUnclaimedWake = call.wakeCommand !== undefined && call.hasStartedDispatch !== true;
     const result = uncertainResult(call.nativeKind, useId);
 
-    if (call.stage === 'result' && result !== null) {
+    if (call.stage === 'result' && isUnclaimedWake && session.interrupt === null) {
+      call.nextWorkerCheckAt = 0;
+      hasChanged = true;
+    } else if (call.stage === 'result' && result !== null) {
       await acceptInputs(
         transaction,
         { sessionId: input.sessionId, isBudgetReached: session.isBudgetReached, isWorkerRecovery: true },
@@ -67,18 +71,11 @@ export async function clearLostWorkerCall(transaction: Tx, input: ManagedWorkerL
   return { changed: hasChanged, offset: loss.offset };
 }
 
-export async function recoverLocalWorkerLease(engine: ManagedAgentEngine, input: ManagedWorkerLease): Promise<void> {
-  // The same lost lease can be recovered again after the actor commit but before the queue records its acknowledgment.
-  const { changed } = await engine.harness.commit(async (transaction) => {
-    await closeWorkerExposure(transaction, input);
+export async function recoverLocalWorkerLease(transaction: Tx, input: ManagedWorkerLease) {
+  await closeWorkerExposure(transaction, input);
 
-    const session = await transaction.doc(Sessions, input.sessionId, null);
-    const exposedId = await exposedWorkerCall(transaction, input, session.waiting);
+  const session = await transaction.doc(Sessions, input.sessionId, null);
+  const exposedId = await exposedWorkerCall(transaction, input, session.waiting);
 
-    return await clearLostWorkerCall(transaction, input, exposedId);
-  }, BACKGROUND_CONTEXT);
-
-  if (changed) {
-    engine.options.wake();
-  }
+  return await clearLostWorkerCall(transaction, input, exposedId);
 }
