@@ -19,4 +19,4 @@ export {
 } from './managed/deployments.tsx';
 export type { DeploymentItem } from './managed/deployments.tsx';
 export { consoleTimestampOptions } from './record-time.ts';
-export { exoImportSurface } from './exo-imports.tsx';
+export { exoImportSurface, exoImportTitle } from './exo-imports.tsx';

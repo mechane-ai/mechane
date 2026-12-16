@@ -14,6 +14,7 @@ import {
   deploymentFormSurface,
   deploymentSurface,
   exoImportSurface,
+  exoImportTitle,
   managedAgentSurface,
   managedSessionSurface,
   pendingConversationSurface,
@@ -30,10 +31,11 @@ import {
   Routine,
   WorkspaceList,
 } from '@mechane/protocol';
+import type { ExoImportSettings } from '@mechane/protocol';
 import type { Meta, StoryObj } from '@storybook/react-vite';
-import { DateTime, Schema } from 'effect';
+import { Array, DateTime, Option, Schema } from 'effect';
 import { Bot, CalendarClock, FileText, Plug, Settings } from 'lucide-react';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
 import type { ComponentProps, ReactNode } from 'react';
 import { useManagedWrite } from '../managed-command.ts';
 import { useArchiveAction } from '../screens/archive-managed-resource.tsx';
@@ -156,33 +158,41 @@ function StoryShell({
   );
 }
 
-function GmailReviewStory(): ReactNode {
+type ImportExample = ExoImportSettings & {
+  readonly name: string;
+  readonly isInstalled?: boolean;
+  readonly isRenewal?: boolean;
+};
+
+function ImportReviewStory({ sources }: { readonly sources: readonly [ImportExample, ...ImportExample[]] }): ReactNode {
   const workspace = workspaceList.workspaces[0];
+  const garminKey = useRef<HTMLInputElement>(null);
   const [installed, setInstalled] = useState<ReadonlySet<string>>(() => new Set());
-  const items = ['Receipts', 'Orders', 'Personal'].map((name, index) => ({
-    name,
+  const items = Array.map(sources, (source, index) => ({
+    ...source,
     sourceId: ExoSourceId.make(`c23e2864-026b-476a-a7cf-dfc0618ee6d${index}`),
     agentId: ExoAgentId.make(`d2385d47-f31f-4306-b1c1-f2d9126aab9${index}`),
     programDigest: `sha256:${'b'.repeat(64)}`,
-    historyMonths: 24,
-    isInstalled: index === 0,
-    isRenewal: index === 1,
+    isInstalled: source.isInstalled ?? false,
+    isRenewal: source.isRenewal ?? false,
   }));
+  const review = {
+    items,
+    workspace: 'Personal',
+    digest: `sha256:${'a'.repeat(64)}`,
+    expiresAt: DateTime.makeUnsafe('2026-12-17T10:00:00Z'),
+    grantDays: EXO_WAKE_LONG_GRANT_DAYS,
+  } as const;
 
   return (
     <StoryShell initialWorkspaceId={workspace.id}>
       <WorkspacePage
-        title="Gmail imports"
+        title={exoImportTitle(review)}
         body={{
           kind: 'single',
           surface: exoImportSurface({
-            review: {
-              items,
-              workspace: 'Personal',
-              digest: `sha256:${'a'.repeat(64)}`,
-              expiresAt: DateTime.makeUnsafe('2026-12-17T10:00:00Z'),
-              grantDays: EXO_WAKE_LONG_GRANT_DAYS,
-            },
+            review,
+            garminKey,
             workspace,
             installed,
             isDisabled: false,
@@ -199,7 +209,52 @@ function GmailReviewStory(): ReactNode {
   );
 }
 
-export const ResumeGmailImports: Story = { render: () => <GmailReviewStory /> };
+export const ResumeGmailImports: Story = {
+  render: () => (
+    <ImportReviewStory
+      sources={[
+        { name: 'Receipts', sourceKind: 'gmail', historyMonths: Option.some(24), isInstalled: true },
+        { name: 'Orders', sourceKind: 'gmail', historyMonths: Option.some(6), isRenewal: true },
+        { name: 'Personal', sourceKind: 'gmail', historyMonths: Option.some(24) },
+      ]}
+    />
+  ),
+};
+
+export const GoogleCalendarImports: Story = {
+  render: () => (
+    <ImportReviewStory
+      sources={[{ name: 'Primary → Personal', sourceKind: 'google-calendar', historyMonths: Option.none() }]}
+    />
+  ),
+};
+
+export const GarminImports: Story = {
+  render: () => (
+    <ImportReviewStory
+      sources={[
+        {
+          name: 'Rest',
+          sourceKind: 'protected-stream',
+          historyMonths: Option.none(),
+          garmin: { schema: 'garmin.sleep.v1', fromDate: '2026-01-01', timeZone: 'America/Los_Angeles' },
+          isRenewal: true,
+        },
+        {
+          name: 'Workouts',
+          sourceKind: 'protected-stream',
+          historyMonths: Option.none(),
+          garmin: {
+            schema: 'garmin.activities.v1',
+            fromDate: '2026-01-01',
+            timeZone: 'America/Los_Angeles',
+            ownerId: '123',
+          },
+        },
+      ]}
+    />
+  ),
+};
 
 function DirectoryStory({
   isEmpty = false,

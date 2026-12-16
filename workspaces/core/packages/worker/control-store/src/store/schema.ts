@@ -3,6 +3,7 @@ import {
   approvalWindowMigrationSql,
   commandGrantPrincipalsMigrationSql,
   deploymentMigrationSql,
+  exoImportBatchMigrationSql,
   exoImportSessionMigrationSql,
   exoWakeGrantDaysMigrationSql,
   exoWakeMigrationSql,
@@ -490,14 +491,12 @@ CREATE TABLE mechane.managed_command_grants (
   },
   {
     version: 13,
-    sql: `
-CREATE TABLE mechane.workspace_service_principals (
+    sql: `\nCREATE TABLE mechane.workspace_service_principals (
   workspace_id uuid NOT NULL REFERENCES mechane.workspaces(id),
   subject text NOT NULL,
   principal_id uuid NOT NULL UNIQUE REFERENCES mechane.principals(id),
   PRIMARY KEY (workspace_id,subject)
-);
-`,
+);\n`,
   },
   {
     version: 14,
@@ -540,4 +539,5 @@ $policy$;
   { version: 35, rollout: 'rolling', sql: exoImportSessionMigrationSql },
   { version: 36, rollout: 'rolling', sql: installedDispatchMigrationSql },
   { version: 37, rollout: 'rolling', sql: installedAdmissionMigrationSql },
+  { version: 38, rollout: 'rolling', sql: exoImportBatchMigrationSql },
 ] as const;

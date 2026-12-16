@@ -52,26 +52,33 @@ and timezone, then list deployment runs to find the session created for each occ
 Schedule hosted imports only in exo Work. Each dedicated session runs its approved command without a model turn. Leave
 mechane routines and deployments unset for these jobs.
 
-### Approve Gmail imports together
+### Approve hosted imports together
 
-This flow uses the [registered exo client](self-hosting.md#register-exo-for-read-only-automation-sharing) at
-`https://exo.systems`. You can approve imports without sharing any automations. Each agent receives a key for its exo
-source. exo handles Google credentials and reads mail.
+Start in exo Connections. Review one provider at a time. Each source gets its own agent, session, enrollment key and
+wake grant. The [registered exo client](self-hosting.md#register-exo-for-read-only-automation-sharing) lets you install
+imports without sharing automations.
 
-1. [Connect Gmail in exo](https://exo.systems/connections?provider=gmail). Authorize each Google account, choose the
-   mailboxes and history to import, then open the review in mechane.
+| Import                                                    | Check before approval                                  | Schedule in exo Work |
+| --------------------------------------------------------- | ------------------------------------------------------ | -------------------- |
+| [Gmail](https://exo.systems/connections?provider=gmail)   | Mailboxes and history windows                          | Hourly               |
+| [Google Calendar](https://exo.systems/connections)        | Calendars and destinations                             | Every 15 minutes     |
+| [Garmin](https://exo.systems/connections?provider=garmin) | Sources, start dates, time zones and activity owner ID | Daily                |
+
+1. Choose your sources in exo and continue to mechane. Authorize Google accounts in exo, which keeps the Google
+   credentials.
 2. Sign in to the Console with the same GitHub account you use for exo. Choose a workspace you own with sandbox
    capacity. Use your personal workspace for private imports.
-3. In **Gmail imports**, check both workspaces, each mailbox, its history window, the importer and the 1,095-day term.
-   Approve the listed imports together. Each mailbox gets a dedicated agent, session and wake grant.
-4. Check each trial in exo Work. **Installed** means the command is ready. exo starts the hourly schedule only after the
-   matching trial receipt commits.
+3. Check both workspaces, the sources, the importer and the 1,095-day term. For new Garmin imports, enter your Garmin
+   Personal API key once in the Console. mechane stores a separate encrypted copy for each new source.
+4. Approve the listed imports together. Check each trial in exo Work. **Installed** means the command is ready. exo
+   starts each schedule after its matching trial receipt commits.
 
 If setup stops partway through, retry the remaining imports in the same tab. If the request expires, return to exo for a
 new review. A completed installation stays in place.
 
-Renew from exo to rotate credentials for the same session and pinned command. Revoke one session's wake grant in **exo
-Work access** to stop new deliveries to it. Pause its schedule in exo Work.
+Renew from exo to rotate the enrollment and wake credentials for the same session and pinned command. Renewal keeps the
+Garmin key. Revoke one session's wake grant in **exo Work access** to stop new deliveries to it. Pause its schedule in
+exo Work.
 
 ### Set up a session manually
 

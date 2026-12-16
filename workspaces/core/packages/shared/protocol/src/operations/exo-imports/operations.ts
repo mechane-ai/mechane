@@ -7,9 +7,8 @@ import type { Operation } from '../../operation/types.ts';
 import { WireTime } from '../../schemas.ts';
 import { EXO_WAKE_LONG_GRANT_DAYS } from '../routines/exo-wake-operations.ts';
 import { WorkspacePath } from '../workspaces/schemas.ts';
+import { ExoGarminKey, ExoGarminSettings, ExoImportSettings } from './settings.ts';
 
-export const EXO_IMPORT_PROGRAM_URL = 'https://exo.systems/cli/google/gmail-sync.mjs';
-export const EXO_IMPORT_RETURN_URL = 'https://exo.systems/connections?provider=gmail';
 export const ExoImportTicket = Schema.String.check(Schema.isPattern(/^[a-z0-9][a-z0-9-]{0,62}_[A-Za-z0-9_-]{43}$/));
 
 export const ExoSourceId = RecordId.pipe(Schema.brand('ExoSourceId'));
@@ -24,7 +23,9 @@ const item = wireStruct({
     agentId: ExoAgentId,
     name: Schema.NonEmptyString,
     programDigest: digest,
-    historyMonths: Schema.Int,
+    sourceKind: ExoImportSettings.fields.sourceKind,
+    historyMonths: ExoImportSettings.fields.historyMonths,
+    garmin: Schema.optionalKey(wireStruct({ fields: ExoGarminSettings.fields })),
     isInstalled: Schema.Boolean,
     isRenewal: Schema.Boolean,
   },
@@ -48,7 +49,7 @@ export const EXO_IMPORT_OPERATIONS = {
         workspace: Schema.NonEmptyString,
         digest,
         grantDays: Schema.Literal(EXO_WAKE_LONG_GRANT_DAYS),
-        items: Schema.Array(item),
+        items: Schema.NonEmptyArray(item),
         expiresAt: WireTime,
       },
     }),
@@ -56,7 +57,9 @@ export const EXO_IMPORT_OPERATIONS = {
   installExoImport: {
     ...ownerOperation,
     path: '/api/v1/workspaces/:workspace_id/exo-imports/install',
-    body: wireStruct({ fields: { ticket: ExoImportTicket, sourceId: ExoSourceId, digest } }),
+    body: wireStruct({
+      fields: { ticket: ExoImportTicket, sourceId: ExoSourceId, digest, garminKey: Schema.optionalKey(ExoGarminKey) },
+    }),
     output: wireStruct({ fields: { sourceId: ExoSourceId, isInstalled: Schema.Boolean } }),
   },
 } as const satisfies Readonly<Record<string, Operation>>;

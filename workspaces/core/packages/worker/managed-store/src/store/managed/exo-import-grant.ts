@@ -1,9 +1,8 @@
 import { createCredentialStore } from '@mechane/authority-store';
 import type { CredentialKeyring, StoreContext } from '@mechane/authority-store';
 import { EXO_WAKE_LONG_GRANT_DAYS, RequestConflict, RequestInvalid } from '@mechane/protocol';
-import type { ExecutionAccess } from '@mechane/protocol';
+import type { CredentialValue, ExecutionAccess } from '@mechane/protocol';
 import { Record } from 'effect';
-import type { Redacted } from 'effect';
 import { insertWakeGrant, lockIssuedGrant, lockWakeOwnerSession, renewWakeGrant } from './exo-wake-grant.ts';
 import type { WakeOwnerTarget } from './exo-wake-grant.ts';
 import { createExoWakeStore } from './exo-wakes.ts';
@@ -17,36 +16,55 @@ type Install = WakeOwnerTarget & {
   readonly batchId: string;
   readonly isRenewal: boolean;
   readonly access: ExecutionAccess;
-  readonly enrollment: Redacted.Redacted;
+  readonly enrollment: CredentialValue;
+  readonly garminKey: CredentialValue | undefined;
 };
 
-function enrollmentReference(input: Install): string {
+function importReferences(input: Install) {
   const command = input.access.restrictedCommand;
 
   if (command?.exoWakeGrantId !== input.grantId || command.sessionId !== input.sessionId) {
     throw new RequestInvalid({ reason: 'Choose a command for the approved exo wake.' });
   }
 
-  const [reference, ...others] = Record.values(command.secrets);
+  const { EXO_ENROLLMENT_KEY: enrollment, GARMIN_PERSONAL_KEY: garmin, ...others } = command.secrets;
 
-  if (reference === undefined || others.length !== 0) {
+  if (enrollment === undefined || enrollment === garmin || Record.keys(others).length !== 0) {
     throw new RequestInvalid({ reason: 'The exo import requires its own enrollment key.' });
   }
 
-  return reference;
+  const isGarmin = input.access.variables['EXO_SOURCE_KIND'] === 'protected-stream';
+  const needsKey = isGarmin && !input.isRenewal;
+
+  if (isGarmin !== (garmin !== undefined) || needsKey !== (input.garminKey !== undefined)) {
+    throw new RequestInvalid({ reason: 'Use a Garmin Personal key only for a new Garmin import.' });
+  }
+
+  return { enrollment, garmin };
 }
 
 async function installAccess(context: StoreContext, keyring: CredentialKeyring, input: Install) {
-  const { workspaceId, principalId, managedAgentId, access, enrollment, isRenewal } = input;
-  const reference = enrollmentReference(input);
+  const { workspaceId, principalId, managedAgentId, access, enrollment, garminKey, isRenewal } = input;
+  const references = importReferences(input);
+  const credentials = createCredentialStore(context, keyring);
 
-  await createCredentialStore(context, keyring).configureCredential({
+  await credentials.configureCredential({
     workspaceId,
     principalId,
-    reference,
+    reference: references.enrollment,
     value: enrollment,
     isCreateOnly: !isRenewal,
   });
+
+  if (references.garmin !== undefined && garminKey !== undefined) {
+    await credentials.configureCredential({
+      workspaceId,
+      principalId,
+      reference: references.garmin,
+      value: garminKey,
+      isCreateOnly: true,
+    });
+  }
 
   await createInstalledCommandAccess(context, keyring).set({
     scope: { workspaceId, principalId, isAdmin: false },

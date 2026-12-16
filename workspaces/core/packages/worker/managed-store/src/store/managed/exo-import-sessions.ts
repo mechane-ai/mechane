@@ -1,6 +1,7 @@
 import { createWorkspaceRecords, lockWorkspaceAuthority } from '@mechane/authority-store';
 import type { CredentialKeyring, ManagedScope, StoreContext, WorkspaceActor } from '@mechane/authority-store';
 import { RequestConflict, RequestInvalid } from '@mechane/protocol';
+import type { ExoImportSourceKind } from '@mechane/protocol';
 import { ManagedAgentId, ManagedSessionId, RecordId } from '@mechane/records';
 import { Schema } from 'effect';
 import { createManagedAgentStore } from './agents.ts';
@@ -9,6 +10,8 @@ import { createManagedFileStore } from './files.ts';
 import { createSession } from './session-create.ts';
 
 type ImportTarget = WorkspaceActor & {
+  readonly batchId: string;
+  readonly sourceKind: ExoImportSourceKind;
   readonly sourceId: string;
   readonly agentId: string;
   readonly fingerprint: string;
@@ -58,6 +61,8 @@ async function authorize(context: StoreContext, target: ImportTarget): Promise<M
 }
 
 async function findInstallation(context: StoreContext, target: ImportTarget): Promise<Installation | null> {
+  // Renew the exact session. A new approval can reuse the same writer across batches.
+  // Only older Gmail installs have a null batch, with a dedicated writer per approval.
   const result = await context.client.query<InstallationRow>(
     `SELECT s.agent_id AS "managedAgentId", i.session_id AS "sessionId", i.grant_id AS "grantId", i.file_id AS "fileId",
        s.creator_id=i.principal_id AND s.archived_at IS NULL AND s.status<>'terminated'
@@ -69,8 +74,19 @@ async function findInstallation(context: StoreContext, target: ImportTarget): Pr
      JOIN mechane.managed_sessions s ON (s.workspace_id,s.id)=(i.workspace_id,i.session_id)
      JOIN mechane.managed_files f ON (f.workspace_id,f.id)=(i.workspace_id,i.file_id)
      WHERE i.workspace_id=$1 AND i.principal_id=$2 AND i.source_id=$3 AND i.exo_agent_id=$4
+       AND (i.session_id=$7 OR ($7::text IS NULL AND (i.batch_id=$8 OR ($9::boolean AND i.batch_id IS NULL))))
      FOR SHARE OF s,f`,
-    [target.workspaceId, target.principalId, target.sourceId, target.agentId, target.fingerprint, target.mountPath],
+    [
+      target.workspaceId,
+      target.principalId,
+      target.sourceId,
+      target.agentId,
+      target.fingerprint,
+      target.mountPath,
+      target.renewSessionId,
+      target.batchId,
+      target.sourceKind === 'gmail',
+    ],
   );
 
   const row = result.rows[0];
@@ -79,7 +95,7 @@ async function findInstallation(context: StoreContext, target: ImportTarget): Pr
     return null;
   }
 
-  if (row?.isCurrent !== true || (target.renewSessionId !== null && target.renewSessionId !== row.sessionId)) {
+  if (row?.isCurrent !== true || result.rows.length !== 1) {
     throw new RequestConflict({ reason: 'The installed session or its approved program has changed' });
   }
 
@@ -116,9 +132,9 @@ async function provision(
   const sessionId = Schema.decodeUnknownSync(ManagedSessionId)(session['id']);
 
   const result = await context.client.query<Pick<Installation, 'grantId'>>(
-    `INSERT INTO mechane.exo_import_sessions (workspace_id,principal_id,source_id,exo_agent_id,session_id,file_id)
-     VALUES ($1,$2,$3,$4,$5,$6) RETURNING grant_id AS "grantId"`,
-    [scope.workspaceId, scope.principalId, target.sourceId, target.agentId, sessionId, file.id],
+    `INSERT INTO mechane.exo_import_sessions (workspace_id,principal_id,source_id,exo_agent_id,session_id,file_id,batch_id)
+     VALUES ($1,$2,$3,$4,$5,$6,$7) RETURNING grant_id AS "grantId"`,
+    [scope.workspaceId, scope.principalId, target.sourceId, target.agentId, sessionId, file.id, target.batchId],
   );
 
   return Schema.decodeUnknownSync(Installation)({

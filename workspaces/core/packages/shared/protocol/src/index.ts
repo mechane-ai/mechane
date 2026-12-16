@@ -1,10 +1,12 @@
 export {
-  EXO_IMPORT_PROGRAM_URL,
-  EXO_IMPORT_RETURN_URL,
-  ExoImportTicket,
-  ExoSourceId,
-  ExoAgentId,
-} from './operations/exo-imports/operations.ts';
+  ExoGarminKey,
+  ExoGarminSettings,
+  ExoImportSettings,
+  ExoImportSourceKind,
+  exoImportProgramUrl,
+  exoImportReturnUrl,
+} from './operations/exo-imports/settings.ts';
+export { ExoImportTicket, ExoSourceId, ExoAgentId } from './operations/exo-imports/operations.ts';
 export {
   REVIEW_CLIENT_PAIR_DAYS,
   ReviewClientDecision,

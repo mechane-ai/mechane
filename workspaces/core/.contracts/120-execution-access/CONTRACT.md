@@ -100,13 +100,19 @@ target only after verifying the live binding. Resume interrupted setup with the 
 substitute a message target when verification fails. Direct setup may replace an existing command only when
 the owner identifies its current direct wake grant. Check that identity in the transaction that changes access.
 
-An owner may approve several exo imports together. Match the owner's GitHub subject across services and check current
-ownership of the target workspace. Authenticate the exchange with exo and recheck the reviewed selection before
-installing each source. Keep enrollment keys and wake credentials out of the browser handoff.
+An owner may approve several exo imports of one kind together. Match the owner's GitHub subject across services and
+check current ownership of the target workspace. Authenticate the exchange with exo. Before installing each source,
+recheck the reviewed selection, including provider settings. Completing one source preserves approval for the rest.
+Keep enrollment keys and wake credentials out of the browser handoff.
+
+Leave Google credentials in exo. Accept the Garmin key only in the Console installation request for a new Garmin
+source. Store it encrypted under a separate reference per grant. Bind its fingerprint to the restricted command.
+Keep the key out of exo, URLs, session history and logs. Renewal retains the existing key.
 
 Give each source its own agent, session, credential reference and wake grant. Verify the launcher and reviewed
-program bytes. Commit the grant and restricted command together. Retry the same assignment after an interrupted
-installation. Renewal preserves the grant ID, session and command digest and cannot revive a revoked grant.
+program bytes. Commit the grant and restricted command together. Reuse the session when retrying the same assignment
+in one batch. A replacement gets a new session even if the exo agent ID stays the same. Renewal preserves the
+grant ID, session and command digest and cannot revive a revoked grant.
 
 Release the run UUID only once per admitted tool call. If the worker dies before claiming the command, a
 replacement lease can claim the same pending call. An interrupt prevents a new dispatch. After the claim,
@@ -123,9 +129,11 @@ binding and a changed script cannot resume it. Try a stale replacement ID and ve
 Simulate worker loss before and after the claim. Replay each wake. Verify one event ID per occurrence, at most
 one release of the UUID per event, no model submission and no command output in history.
 
-Review two imports, change one program and check that the stale approval fails. Interrupt setup after the first
-installation. Retry and verify distinct sessions with one grant each. Revoke one grant and check that the other
-still works. Try the same request as another workspace owner with a different GitHub identity.
+Review two imports, change one program or activity owner and check that the stale approval fails. Interrupt setup
+after the first installation. Retry and verify distinct sessions with one grant each. Revoke one grant and check that
+the other still works. Replace an import with the same exo agent ID and check that retry returns the new session.
+Try the same request as another workspace owner with a different GitHub identity.
+Try supplying a Garmin key on a renewal and on a Google import. Check that both fail before enrollment.
 
 Exercise the packaged API and command path with current and revoked grants, a foreign workspace, a reused execution ID,
 and a lost response. Inspect emitted output and persisted records for fixture secrets. A new-notification refusal must
@@ -160,7 +168,8 @@ Derived from the installed command controls in [self-hosting](../../docs/self-ho
 
 ## A grouped approval installs only the reviewed sources and keeps each grant independently revocable. {#import-review}
 
-Derived from the [Gmail import review](../../docs/notifications.md#approve-gmail-imports-together).
+Derived from the [hosted import review](../../docs/notifications.md#approve-hosted-imports-together) and the
+[approval check](../../packages/worker/server/testing/exo-imports.ts).
 
 ## Only the installed worker lease exposed to the pending wake tool can claim its run reference once, without a model submission. {#lease-claim}
 

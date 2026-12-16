@@ -10,3 +10,13 @@ CREATE TABLE mechane.exo_import_sessions (
   PRIMARY KEY (workspace_id,principal_id,source_id,exo_agent_id),
   FOREIGN KEY (workspace_id,session_id) REFERENCES mechane.managed_sessions(workspace_id,id) ON DELETE CASCADE
 );`;
+
+// Session IDs are already unique and required. Widening the assignment key preserves all existing rows.
+export const exoImportBatchMigrationSql = `
+ALTER TABLE mechane.exo_import_sessions
+  ADD COLUMN batch_id uuid,
+  DROP CONSTRAINT exo_import_sessions_pkey,
+  DROP CONSTRAINT exo_import_sessions_session_id_key,
+  ADD PRIMARY KEY (session_id),
+  ADD CONSTRAINT exo_import_sessions_batch_key
+    UNIQUE NULLS NOT DISTINCT (workspace_id,principal_id,source_id,exo_agent_id,batch_id);`;

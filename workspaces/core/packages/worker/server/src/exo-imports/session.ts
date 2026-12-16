@@ -1,6 +1,7 @@
 import { SandboxWebAccess } from '@mechane/deployment';
 import { managedModelSettings } from '@mechane/model-gateway';
-import { EXO_IMPORT_PROGRAM_URL, RequestConflict, ServiceUnavailable } from '@mechane/protocol';
+import { exoImportProgramUrl, RequestConflict, ServiceUnavailable } from '@mechane/protocol';
+import type { ExoImportSourceKind } from '@mechane/protocol';
 import { MediaType } from '@mechane/records';
 import { resolveManagedToolsets } from '@mechane/runtime';
 import { DEFAULT_WORKER_SETTING } from '@mechane/sandbox-wire';
@@ -15,9 +16,11 @@ type ImportInput = Omit<ImportTarget, 'mountPath'> & { readonly env: Services; r
 type ImportSession = Pick<Awaited<ReturnType<SessionStore['ensure']>>, 'managedAgentId' | 'sessionId' | 'grantId'>;
 
 const SOURCE_LABEL_LENGTH = 8;
-const program: Readonly<URL> = new URL(EXO_IMPORT_PROGRAM_URL);
-const filename = posix.basename(program.pathname);
-const mountPath = posix.join('/workspace', filename);
+const titles: Readonly<Record<ExoImportSourceKind, string>> = {
+  'gmail': 'Gmail',
+  'google-calendar': 'Google Calendar',
+  'protected-stream': 'Garmin',
+};
 
 const bashOnly = [
   {
@@ -27,7 +30,15 @@ const bashOnly = [
   },
 ] as const;
 
-function installation(configuration: Services['configuration'], title: string) {
+function importHosts(sourceKind: ExoImportSourceKind, hostname: string) {
+  if (sourceKind === 'protected-stream') {
+    return [hostname, 'personal.connectapi.garmin.com'];
+  }
+
+  return [hostname];
+}
+
+function installation(configuration: Services['configuration'], title: string, hosts: ReadonlyArray<string>) {
   const offers = configuration.model.offers;
   const [model] = offers;
 
@@ -36,7 +47,7 @@ function installation(configuration: Services['configuration'], title: string) {
   }
 
   const tools = resolveManagedToolsets(bashOnly, configuration.managedWeb);
-  const networking = { web_access: SandboxWebAccess.Packages, additional_hosts: [program.hostname] };
+  const networking = { web_access: SandboxWebAccess.Packages, additional_hosts: hosts };
   const config = { type: 'self_hosted', runtime: { mode: 'installed', networking } };
 
   return {
@@ -52,11 +63,15 @@ function installation(configuration: Services['configuration'], title: string) {
 export async function ensureImportSession({
   env: services,
   collector,
+  sourceKind,
   ...identity
 }: ImportInput): Promise<ImportSession> {
   const { store, configuration, workspaceFiles } = services;
   const imports = store.managed.exoImportSessions;
-  const target = { ...identity, mountPath };
+  const program = new URL(exoImportProgramUrl({ sourceKind }));
+  const filename = posix.basename(program.pathname);
+  const mountPath = posix.join('/workspace', filename);
+  const target = { ...identity, sourceKind, mountPath };
   const existing = await imports.find(target);
 
   if (existing !== null) {
@@ -67,8 +82,8 @@ export async function ensureImportSession({
     throw new RequestConflict({ reason: 'The original import session is unavailable' });
   }
 
-  const title = `exo Gmail ${target.sourceId.slice(0, SOURCE_LABEL_LENGTH)}`;
-  const settings = installation(configuration, title);
+  const title = `exo ${titles[sourceKind]} ${target.sourceId.slice(0, SOURCE_LABEL_LENGTH)}`;
+  const settings = installation(configuration, title, importHosts(sourceKind, program.hostname));
   const scope = { workspaceId: target.workspaceId, principalId: target.principalId, isAdmin: true };
   const uploaded = { filename, mimeType: MediaType.OctetStream, bytes: collector, expiresAt: null };
 

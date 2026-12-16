@@ -9,7 +9,7 @@ import {
 } from '@mechane/console-cache';
 import type { ConsoleStorageHealth } from '@mechane/console-cache';
 import { MembershipRole } from '@mechane/protocol';
-import type { ExoSourceId, Workspace } from '@mechane/protocol';
+import type { Workspace } from '@mechane/protocol';
 import { PrincipalId, WorkspaceId } from '@mechane/records';
 import { DbClient } from '@tanstack/db';
 import { QueryClient, QueryObserver } from '@tanstack/query-core';
@@ -25,10 +25,10 @@ import {
   upsertRows,
 } from './collections.ts';
 import type { CanonicalWriter } from './collections.ts';
-import { exoImportTicket, removeExoImport } from './exo-imports.ts';
+import { createExoImportCommand, removeExoImport } from './exo-imports.ts';
 import { containsRemovedResource, purgeManagedResource } from './managed-access.ts';
 import { createManagedCommands } from './managed-commands.ts';
-import { ManagedResourceMismatch, ManagedSessionUnavailable } from './managed-errors.ts';
+import { ManagedSessionUnavailable } from './managed-errors.ts';
 import type { ManagedAttention, ManagedHistoryPage } from './managed-reads.ts';
 import { loadManagedRead } from './managed-reads.ts';
 import { createReadDiagnostics } from './read-diagnostics.ts';
@@ -1222,14 +1222,7 @@ async function createData(options: CreateConsoleData, workspaceOwner: WorkspaceO
     },
     exoImports: {
       review: tabValue<'exoImports'>,
-      async install(requestId: string, digest: string, sourceId: ExoSourceId) {
-        const ticket = exoImportTicket(requestId);
-        const installed = await api('installExoImport', { workspaceId, ticket, digest, sourceId });
-
-        if (!installed.isInstalled || installed.sourceId !== sourceId) {
-          throw new ManagedResourceMismatch({});
-        }
-      },
+      install: createExoImportCommand(api, workspaceId),
       close(requestId: string) {
         removeExoImport(requestId);
         forgetTabReads((request) => request.kind === 'exoImports' && request.requestId === requestId);

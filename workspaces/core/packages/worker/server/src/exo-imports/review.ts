@@ -1,6 +1,6 @@
 import { catalog, EXO_WAKE_LONG_GRANT_DAYS, RequestConflict, RequestInvalid } from '@mechane/protocol';
-import { hashAuthToken } from '@mechane/runtime';
-import { DateTime, Schema } from 'effect';
+import { Array, DateTime, Option, Schema } from 'effect';
+import { sha256Hex } from '../managed/upload.ts';
 import { EXO_IMPORT_LAUNCHER_FINGERPRINT, fetchImportProgram } from './command.ts';
 import { readManifest } from './handoff.ts';
 import type { ExoManifest, ExoSource, ImportClient } from './handoff.ts';
@@ -8,6 +8,13 @@ import type { ExoManifest, ExoSource, ImportClient } from './handoff.ts';
 type ReviewInput = { readonly client: ImportClient; readonly principalId: string; readonly sessionId: string };
 
 function assertSource(source: ExoSource, workspaceId: string) {
+  if (
+    (source.sourceKind === 'gmail') !== Option.isSome(source.historyMonths) ||
+    (source.sourceKind === 'protected-stream') !== (source.garmin !== undefined)
+  ) {
+    throw new RequestInvalid({ reason: 'The import settings do not match their source' });
+  }
+
   const previous = [
     source.grantId,
     source.workspaceId,
@@ -39,6 +46,10 @@ function assertManifest(manifest: ExoManifest, { ticket, workspaceId }: ImportCl
     throw new RequestConflict({ reason: 'Each exo import needs a separate source and agent' });
   }
 
+  if (items.some((source) => source.sourceKind !== items[0].sourceKind)) {
+    throw new RequestInvalid({ reason: 'Review one type of exo import at a time' });
+  }
+
   for (const source of items) {
     assertSource(source, workspaceId);
   }
@@ -49,7 +60,7 @@ async function currentProgram({ items }: ExoManifest) {
     return null;
   }
 
-  return await fetchImportProgram();
+  return await fetchImportProgram(items[0].sourceKind);
 }
 
 function reviewItem(source: ExoSource, program: Awaited<ReturnType<typeof currentProgram>>) {
@@ -73,13 +84,22 @@ function approvalFields(source: ReviewedSource) {
     source.agentId,
     source.sourceKind,
     source.label,
-    source.historyMonths,
+    Option.getOrNull(source.historyMonths),
     source.workspaceId,
     source.sessionId,
     source.grantId,
     source.previousTokenHash,
     source.programDigest,
+    ...approvalSettings(source),
   ];
+}
+
+function approvalSettings({ garmin }: ReviewedSource) {
+  if (garmin === undefined) {
+    return [];
+  }
+
+  return [garmin.schema, garmin.fromDate, garmin.timeZone, garmin.ownerId];
 }
 
 export async function reviewImports({ client, principalId, sessionId }: ReviewInput) {
@@ -88,7 +108,7 @@ export async function reviewImports({ client, principalId, sessionId }: ReviewIn
   assertManifest(manifest, client);
 
   const program = await currentProgram(manifest);
-  const items = manifest.items.map((source) => reviewItem(source, program));
+  const items = Array.map(manifest.items, (source) => reviewItem(source, program));
   const { batchId, exoWorkspaceId } = manifest;
   const expiresAt = DateTime.formatIso(manifest.expiresAt);
   const claim = JSON.stringify([
@@ -103,7 +123,7 @@ export async function reviewImports({ client, principalId, sessionId }: ReviewIn
     EXO_IMPORT_LAUNCHER_FINGERPRINT,
     items.map(approvalFields),
   ]);
-  const digest = `sha256:${hashAuthToken(claim)}`;
+  const digest = `sha256:${await sha256Hex(new TextEncoder().encode(claim))}`;
 
   return { client, principalId, batchId, exoWorkspaceId, items, expiresAt: manifest.expiresAt, digest, program };
 }
@@ -116,14 +136,25 @@ export function publicReview({ digest, exoWorkspaceId, items, expiresAt }: Revie
     workspace: exoWorkspaceId,
     grantDays: EXO_WAKE_LONG_GRANT_DAYS,
     expiresAt,
-    items: items.map((source) => ({
-      name: source.label,
-      sourceId: source.sourceId,
-      agentId: source.agentId,
-      programDigest: source.programDigest,
-      historyMonths: source.historyMonths,
-      isRenewal: source.grantId !== null,
-      isInstalled: source.isInstalled,
-    })),
+    items: Array.map(items, publicItem),
   });
+}
+
+function publicItem(source: ReviewedSource) {
+  const summary = {
+    name: source.label,
+    sourceId: source.sourceId,
+    agentId: source.agentId,
+    programDigest: source.programDigest,
+    sourceKind: source.sourceKind,
+    historyMonths: source.historyMonths,
+    isRenewal: source.grantId !== null,
+    isInstalled: source.isInstalled,
+  };
+
+  if (source.garmin === undefined) {
+    return summary;
+  }
+
+  return { ...summary, garmin: source.garmin };
 }

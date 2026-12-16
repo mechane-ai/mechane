@@ -1,4 +1,11 @@
-import { bearerAuthorization, ExoAgentId, ExoSourceId, RequestConflict, ServiceUnavailable } from '@mechane/protocol';
+import {
+  bearerAuthorization,
+  ExoAgentId,
+  ExoImportSettings,
+  ExoSourceId,
+  RequestConflict,
+  ServiceUnavailable,
+} from '@mechane/protocol';
 import {
   BYTES_PER_KIBIBYTE,
   HttpHeader,
@@ -17,7 +24,6 @@ import type { ExoImportKeys } from '../settings/server.ts';
 const HANDOFF_TIMEOUT_MS = 15_000;
 const HANDOFF_MAX_BYTES = 64 * BYTES_PER_KIBIBYTE;
 const SOURCE_LIMIT = 16;
-const HISTORY_MONTHS = [1, 6, 12, 24] as const;
 const Step = {
   Review: 'https://exo.systems/v1/mechane/imports/review',
   Claim: 'https://exo.systems/v1/mechane/imports/claim',
@@ -25,11 +31,10 @@ const Step = {
 } as const;
 
 const source = Schema.Struct({
+  ...ExoImportSettings.fields,
   sourceId: ExoSourceId,
   agentId: ExoAgentId,
-  sourceKind: Schema.Literal('gmail'),
   label: Schema.NonEmptyString,
-  historyMonths: Schema.Literals(HISTORY_MONTHS),
   isInstalled: Schema.Boolean,
   workspaceId: Schema.NullOr(RecordId),
   sessionId: Schema.NullOr(ManagedSessionId),

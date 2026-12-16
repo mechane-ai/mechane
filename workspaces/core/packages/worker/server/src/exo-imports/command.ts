@@ -2,12 +2,12 @@ import { computeExecutionAccessDigest } from '@mechane/control-store';
 import type { ControlStore } from '@mechane/control-store';
 import {
   CredentialValue,
-  EXO_IMPORT_PROGRAM_URL,
+  exoImportProgramUrl,
   RequestConflict,
   RequestInvalid,
   ServiceUnavailable,
 } from '@mechane/protocol';
-import type { ExecutionAccess } from '@mechane/protocol';
+import type { ExecutionAccess, ExoImportSourceKind } from '@mechane/protocol';
 import {
   BYTES_PER_KIBIBYTE,
   BYTES_PER_MEBIBYTE,
@@ -19,6 +19,8 @@ import {
 import { Schema } from 'effect';
 import { readTextBody } from '../http/body.ts';
 import { sha256Hex } from '../managed/upload.ts';
+import { garminCommand } from './garmin.ts';
+import type { ExoSource } from './handoff.ts';
 
 const LAUNCHER_URL = 'https://exo.systems/cli/mechane/hosted-run.sh';
 export const EXO_IMPORT_LAUNCHER_FINGERPRINT = 'bac845055e2878919738fade211a8b87d7f2e2a6af9a827a72e502d461c7955f';
@@ -33,11 +35,9 @@ type ImportAssignment = {
   readonly managedAgentId: string;
   readonly sessionId: string;
   readonly grantId: string;
-  readonly isRenewal: boolean;
   readonly workspace: string;
-  readonly sourceId: string;
-  readonly agentId: string;
-  readonly programDigest: string;
+  readonly source: ExoSource & { readonly programDigest: string };
+  readonly garminKey: CredentialValue | undefined;
 };
 
 type PreparedCommand = { readonly access: ExecutionAccess; readonly commandDigest: string };
@@ -45,7 +45,6 @@ type Installation = ImportAssignment & {
   readonly prepared: PreparedCommand;
   readonly enrollmentKey: string;
   readonly tokenHash: string;
-  readonly previousTokenHash: string | null;
   readonly batchId: string;
 };
 
@@ -65,8 +64,8 @@ async function downloadImportAsset(url: string, maxBytes: number): Promise<strin
   throw new ServiceUnavailable({ reason: 'The published exo import program is unavailable.' });
 }
 
-export async function fetchImportProgram() {
-  const text = await downloadImportAsset(EXO_IMPORT_PROGRAM_URL, PROGRAM_MAX_BYTES);
+export async function fetchImportProgram(sourceKind: ExoImportSourceKind) {
+  const text = await downloadImportAsset(exoImportProgramUrl({ sourceKind }), PROGRAM_MAX_BYTES);
 
   if (text.length === 0) {
     throw new ServiceUnavailable({ reason: 'The published exo import program is empty.' });
@@ -77,19 +76,32 @@ export async function fetchImportProgram() {
   return { collector, fingerprint: await sha256Hex(collector) };
 }
 
-async function fetchLauncher() {
-  const launcher = await downloadImportAsset(LAUNCHER_URL, LAUNCHER_MAX_BYTES);
+async function verifyLauncher(launcher: string) {
   const fingerprint = await sha256Hex(new TextEncoder().encode(launcher));
 
   if (fingerprint !== EXO_IMPORT_LAUNCHER_FINGERPRINT) {
     throw new RequestConflict({ reason: 'The exo launcher differs from the version approved for this installation.' });
   }
-
-  return launcher;
 }
 
-function importAccess(input: ImportAssignment, launcher: string): ExecutionAccess {
-  const { workspace, sourceId, agentId, sessionId, grantId, programDigest } = input;
+async function providerCommand(
+  { source, grantId, garminKey }: ImportAssignment,
+  current: ExecutionAccess | null,
+): Promise<Pick<ExecutionAccess, 'variables' | 'secrets'>> {
+  if (source.sourceKind === 'protected-stream') {
+    return await garminCommand({ source, grantId, garminKey, current });
+  }
+
+  return { variables: {}, secrets: {} };
+}
+
+async function importAccess(
+  input: ImportAssignment,
+  launcher: string,
+  current: ExecutionAccess | null,
+): Promise<ExecutionAccess> {
+  const { workspace, sessionId, grantId, source } = input;
+  const { sourceId, sourceKind, agentId, programDigest } = source;
 
   if (
     !/^[a-z0-9][a-z0-9-]{0,62}$/u.test(workspace) ||
@@ -100,27 +112,32 @@ function importAccess(input: ImportAssignment, launcher: string): ExecutionAcces
     throw new RequestInvalid({ reason: 'The exo import assignment is invalid.' });
   }
 
+  await verifyLauncher(launcher);
+  const provider = await providerCommand(input, current);
+
   return {
     variables: {
       EXO_WORKSPACE: workspace,
-      EXO_SOURCE_KIND: 'gmail',
+      EXO_SOURCE_KIND: sourceKind,
       EXO_SOURCE_ID: sourceId,
       EXO_AGENT_ID: agentId,
       EXO_IMPORTER_SHA256: programDigest.slice('sha256:'.length),
+      ...provider.variables,
     },
     secrets: {},
     restrictedCommand: {
       sessionId: ManagedSessionId.make(sessionId),
       exoWakeGrantId: grantId,
       script: launcher,
-      secrets: { EXO_ENROLLMENT_KEY: `gmail-${sourceId}-${grantId}-writer` },
+      secrets: { EXO_ENROLLMENT_KEY: `${sourceKind}-${sourceId}-${grantId}-writer`, ...provider.secrets },
     },
   };
 }
 
 export async function prepareImportCommand(input: ImportAssignment): Promise<PreparedCommand> {
-  if (!input.isRenewal) {
-    const access = importAccess(input, await fetchLauncher());
+  if (input.source.grantId === null) {
+    const launcher = await downloadImportAsset(LAUNCHER_URL, LAUNCHER_MAX_BYTES);
+    const access = await importAccess(input, launcher, null);
 
     return { access, commandDigest: computeExecutionAccessDigest(access) };
   }
@@ -135,7 +152,7 @@ export async function prepareImportCommand(input: ImportAssignment): Promise<Pre
     throw new RequestConflict({ reason: 'The installed exo command is unavailable for renewal.' });
   }
 
-  const access = importAccess(input, current.restrictedCommand.script);
+  const access = await importAccess(input, current.restrictedCommand.script, current);
   const commandDigest = computeExecutionAccessDigest(access);
 
   if (computeExecutionAccessDigest(current) !== commandDigest) {
@@ -159,10 +176,11 @@ export async function installImportCommand(input: Installation) {
     sessionId: input.sessionId,
     grantId: input.grantId,
     tokenHash: input.tokenHash,
-    previousTokenHash: input.previousTokenHash,
-    isRenewal: input.isRenewal,
+    previousTokenHash: input.source.previousTokenHash,
+    isRenewal: input.source.grantId !== null,
     batchId: input.batchId,
     access: input.prepared.access,
     enrollment: credential.success,
+    garminKey: input.garminKey,
   });
 }

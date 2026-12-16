@@ -1,10 +1,11 @@
 import { Accordion, Muted, Stack } from '@mechane-ai/elements';
 import { Details, detailItems } from '@mechane-ai/elements/collections';
-import { formSurface } from '@mechane-ai/elements/forms';
+import { Field, formSurface, Input } from '@mechane-ai/elements/forms';
 import type { FormSubmitResult } from '@mechane-ai/elements/forms';
-import { EXO_IMPORT_PROGRAM_URL } from '@mechane/protocol';
+import { exoImportProgramUrl } from '@mechane/protocol';
 import type { catalog, OperationOutput, Workspace } from '@mechane/protocol';
-import { DateTime } from 'effect';
+import { DateTime, Option } from 'effect';
+import type { RefObject } from 'react';
 import { consoleTimestampOptions } from './record-time.ts';
 
 type Review = OperationOutput<typeof catalog.reviewExoImports>;
@@ -14,18 +15,66 @@ type ReviewProps = {
   readonly workspace: Pick<Workspace, 'name' | 'kind'>;
   readonly installed: ReadonlySet<string>;
   readonly isDisabled: boolean;
+  readonly garminKey: RefObject<HTMLInputElement | null>;
   readonly onApprove: () => Promise<FormSubmitResult<Record<string, never>>>;
   readonly onReturn: () => void;
 };
 
+const providers = {
+  'gmail': {
+    name: 'Gmail',
+    schedule: 'Hourly',
+    scope:
+      'exo checks billing emails for subscriptions and saves receipt and invoice attachments in private Files. Google credentials stay in exo.',
+  },
+  'google-calendar': {
+    name: 'Google Calendar',
+    schedule: 'Every 15 minutes',
+    scope: 'exo copies events into the selected calendars. Changes in exo stay there. Google credentials stay in exo.',
+  },
+  'protected-stream': {
+    name: 'Garmin',
+    schedule: 'Daily',
+    scope:
+      'The importer writes the selected Garmin data to protected sources in exo. Check that the data and any activity owner ID belong to you.',
+  },
+};
+
+const metrics = {
+  'garmin.sleep.v1': 'Sleep',
+  'garmin.steps.v1': 'Steps',
+  'garmin.vo2max.v1': 'VO₂ max',
+  'garmin.activities.v1': 'Activities',
+};
+
+export function exoImportTitle(review: Review): string {
+  return `${providers[review.items[0].sourceKind].name} imports`;
+}
+
+function sourceLabel({ name, garmin, historyMonths }: Source): string {
+  if (garmin !== undefined) {
+    const { schema, fromDate, timeZone, ownerId } = garmin;
+    const owner = ownerId === undefined ? '' : ` · Owner ID ${ownerId}`;
+
+    return `${name} · ${metrics[schema]} from ${fromDate} (${timeZone})${owner}`;
+  }
+
+  if (Option.isSome(historyMonths)) {
+    const history = historyMonths.value === 1 ? '1 month' : `${historyMonths.value} months`;
+
+    return `${name} · ${history} of history`;
+  }
+
+  return name;
+}
+
 function sourceReview(item: Source, isInstalled: boolean) {
-  const history = item.historyMonths === 1 ? '1 month' : `${item.historyMonths} months`;
   const action = isInstalled ? 'Installed' : item.isRenewal ? 'Renew' : 'Install';
 
   return (
     <Accordion.Item key={item.sourceId} value={item.sourceId}>
       <Accordion.Header>
-        <Accordion.Trigger>{`${item.name} · ${history} of history · ${action}`}</Accordion.Trigger>
+        <Accordion.Trigger>{`${sourceLabel(item)} · ${action}`}</Accordion.Trigger>
       </Accordion.Header>
       <Accordion.Panel>
         <Details
@@ -40,14 +89,77 @@ function sourceReview(item: Source, isInstalled: boolean) {
   );
 }
 
-export function exoImportSurface({ review, workspace, installed, isDisabled, onApprove, onReturn }: ReviewProps) {
+type Terms = Pick<ReviewProps, 'workspace' | 'review'> & { readonly hasRenewals: boolean };
+
+function ReviewTerms({ workspace, review, hasRenewals }: Terms) {
+  const { sourceKind } = review.items[0];
+  const provider = providers[sourceKind];
+  const grant = `${review.grantDays.toLocaleString('en-US')} days`;
+
+  return (
+    <>
+      <Muted>{provider.scope}</Muted>
+      <Muted>exo Work wakes a dedicated agent per source. You can revoke access in each session.</Muted>
+      {hasRenewals && <Muted>Renewal replaces the exo credentials and keeps the same session and command.</Muted>}
+      {workspace.kind === 'shared' && <Muted>Other owners of this shared workspace can change execution access.</Muted>}
+      <Details
+        items={[
+          detailItems.text('mechane workspace', workspace.name),
+          detailItems.text('exo workspace', review.workspace),
+          detailItems.text('Schedule', provider.schedule),
+          detailItems.text('Access duration', grant),
+          detailItems.link('Program', `${provider.name} importer`, exoImportProgramUrl({ sourceKind }), undefined, {
+            isExternal: true,
+          }),
+          detailItems.timestamp(
+            'Approve before (UTC)',
+            DateTime.toEpochMillis(review.expiresAt),
+            consoleTimestampOptions,
+          ),
+        ]}
+      />
+    </>
+  );
+}
+
+function GarminPersonalKey({ garminKey, isDisabled }: Pick<ReviewProps, 'garminKey' | 'isDisabled'>) {
+  return (
+    <Field.Root isSensitive>
+      <Field.Label>Garmin Personal API key</Field.Label>
+      <Input
+        ref={garminKey}
+        type="password"
+        isSensitive
+        autoComplete="off"
+        spellCheck={false}
+        disabled={isDisabled}
+        required
+      />
+      <Field.Description>
+        Enter your own key once for all new sources. mechane stores it encrypted and keeps it out of exo.
+      </Field.Description>
+    </Field.Root>
+  );
+}
+
+export function exoImportSurface({
+  review,
+  workspace,
+  installed,
+  isDisabled,
+  garminKey,
+  onApprove,
+  onReturn,
+}: ReviewProps) {
   function isDone(item: Source): boolean {
     return item.isInstalled || installed.has(item.sourceId);
   }
 
-  const installedCount = review.items.filter(isDone).length;
-  const remaining = review.items.length - installedCount;
-  const grant = `${review.grantDays.toLocaleString('en-US')} days`;
+  const { sourceKind } = review.items[0];
+  const pending = review.items.filter((item) => !isDone(item));
+  const remaining = pending.length;
+  const installedCount = review.items.length - remaining;
+  const needsKey = sourceKind === 'protected-stream' && pending.some((item) => !item.isRenewal);
   const submitLabel = remaining === 1 ? 'Approve 1 import' : `Approve ${remaining} imports`;
 
   return formSurface<Record<string, never>>({
@@ -60,31 +172,13 @@ export function exoImportSurface({ review, workspace, installed, isDisabled, onA
     onCancel: remaining > 0 ? onReturn : undefined,
     cancelLabel: installedCount > 0 ? 'Return to exo' : 'Cancel',
     isDisabled,
-    children: (
+    children: ({ isSubmitting }) => (
       <Stack>
-        <Muted>
-          exo Work can wake a separate agent for each mailbox to run the pinned Gmail importer. You can revoke access in
-          each session. Renewing rotates credentials and keeps the same session and command.
-        </Muted>
-        {workspace.kind === 'shared' && (
-          <Muted>Other owners of this shared workspace can change execution access.</Muted>
-        )}
-        <Details
-          items={[
-            detailItems.text('mechane workspace', workspace.name),
-            detailItems.text('exo workspace', review.workspace),
-            detailItems.text('Access duration', grant),
-            detailItems.link('Program', 'Gmail importer', EXO_IMPORT_PROGRAM_URL, undefined, { isExternal: true }),
-            detailItems.timestamp(
-              'Approve before (UTC)',
-              DateTime.toEpochMillis(review.expiresAt),
-              consoleTimestampOptions,
-            ),
-          ]}
-        />
-        <Accordion.Root aria-label="Gmail imports">
+        <ReviewTerms workspace={workspace} review={review} hasRenewals={pending.some((item) => item.isRenewal)} />
+        <Accordion.Root aria-label={exoImportTitle(review)}>
           {review.items.map((item) => sourceReview(item, isDone(item)))}
         </Accordion.Root>
+        {needsKey && <GarminPersonalKey garminKey={garminKey} isDisabled={isSubmitting || isDisabled} />}
       </Stack>
     ),
   });

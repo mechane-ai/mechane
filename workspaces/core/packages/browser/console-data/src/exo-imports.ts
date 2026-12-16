@@ -1,6 +1,10 @@
 import { ExoImportTicket } from '@mechane/protocol';
+import type { catalog, OperationInput } from '@mechane/protocol';
 import { RecordId } from '@mechane/records';
+import type { WorkspaceId } from '@mechane/records';
 import { Result, Schema } from 'effect';
+import type { ConsoleApi } from './api.ts';
+import { ManagedResourceMismatch } from './managed-errors.ts';
 
 const FRAGMENT = '#exo-install=';
 const PENDING_IMPORT = 'mechane:exo-install';
@@ -58,4 +62,17 @@ export function removeExoImport(requestId: string): void {
   if (pendingImport(requestId) !== null) {
     sessionStorage.removeItem(PENDING_IMPORT);
   }
+}
+
+type ExoInstallation = Omit<OperationInput<typeof catalog.installExoImport>, 'workspaceId' | 'ticket'>;
+
+export function createExoImportCommand(api: ConsoleApi, workspaceId: WorkspaceId) {
+  return async (requestId: string, input: ExoInstallation): Promise<void> => {
+    const ticket = exoImportTicket(requestId);
+    const installed = await api('installExoImport', { workspaceId, ticket, ...input });
+
+    if (!installed.isInstalled || installed.sourceId !== input.sourceId) {
+      throw new ManagedResourceMismatch({});
+    }
+  };
 }

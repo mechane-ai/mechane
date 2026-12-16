@@ -2,36 +2,38 @@ import { detailsSurface } from '@mechane-ai/elements/collections';
 import type { FormSubmitResult } from '@mechane-ai/elements/forms';
 import { readingSurface, WorkspacePage } from '@mechane-ai/elements/layout';
 import type { ConsoleData } from '@mechane/console-data';
-import { exoImportSurface } from '@mechane/console-views';
-import { EXO_IMPORT_RETURN_URL, MembershipRole } from '@mechane/protocol';
-import { useState } from 'react';
-import type { ReactNode } from 'react';
+import { exoImportSurface, exoImportTitle } from '@mechane/console-views';
+import { ExoGarminKey, exoImportReturnUrl, MembershipRole } from '@mechane/protocol';
+import type { CredentialValue, ExoImportSourceKind } from '@mechane/protocol';
+import { Redacted, Result, Schema } from 'effect';
+import { useRef, useState } from 'react';
+import type { ReactNode, RefObject } from 'react';
 import { useExoImports } from '../reads.ts';
 import { pageRead } from '../resource.tsx';
 import { useScreenLifetime } from '../use-screen-lifetime.ts';
 
 type Consent = { readonly data: ConsoleData; readonly requestId: string };
-type Installation = Consent & { readonly onReturn: () => void };
+type Installation = Consent & { readonly onReturn: (sourceKind?: ExoImportSourceKind) => void };
 type Ready = Extract<ReturnType<typeof useExoImports>, { kind: 'ready' }>;
-const TITLE = 'Gmail imports';
+const TITLE = 'exo imports';
 
 export function ExoImportConsent({ data, requestId }: Consent): ReactNode {
   const isCurrent = useScreenLifetime();
 
-  function returnToExo(): void {
+  function returnToExo(sourceKind?: ExoImportSourceKind): void {
     if (!isCurrent()) {
       return;
     }
 
     data.exoImports.close(requestId);
-    globalThis.location.replace(EXO_IMPORT_RETURN_URL);
+    globalThis.location.replace(exoImportReturnUrl(sourceKind === undefined ? {} : { sourceKind }));
   }
 
   if (data.workspace.role !== MembershipRole.Owner) {
     return (
       <WorkspacePage
         title={TITLE}
-        actions={[{ kind: 'local', label: 'Return to exo', onAction: returnToExo }]}
+        actions={[{ kind: 'local', label: 'Return to exo', onAction: () => returnToExo() }]}
         body={{
           kind: 'single',
           surface: readingSurface({ sections: [{ body: 'Choose a mechane workspace you own to approve imports.' }] }),
@@ -53,7 +55,7 @@ function Review({ data, requestId, onReturn }: Installation): ReactNode {
         title={TITLE}
         read={pageRead(state, resourceKey)}
         errorTitle="Cannot verify imports. Check the workspace or reopen the request from exo."
-        actions={[{ kind: 'local', label: 'Return to exo', onAction: onReturn }]}
+        actions={[{ kind: 'local', label: 'Return to exo', onAction: () => onReturn() }]}
         body={{ kind: 'single', surface: detailsSurface({ fields: [], placeholderRows: 5 }) }}
       />
     );
@@ -79,11 +81,11 @@ function Install({
   resourceKey,
 }: Installation & { readonly state: Ready; readonly resourceKey: string }): ReactNode {
   const review = state.value;
-  const { installed, onApprove } = useInstallation(data, requestId, review);
+  const { installed, garminKey, onApprove } = useInstallation(data, requestId, review);
 
   return (
     <WorkspacePage
-      title={TITLE}
+      title={exoImportTitle(review)}
       read={pageRead(state, resourceKey)}
       body={{
         kind: 'single',
@@ -91,8 +93,9 @@ function Install({
           review,
           workspace: data.workspace,
           installed,
+          garminKey,
           isDisabled: state.refresh.kind !== 'idle',
-          onReturn,
+          onReturn: () => onReturn(review.items[0].sourceKind),
           onApprove,
         }),
       }}
@@ -100,11 +103,38 @@ function Install({
   );
 }
 
+type Approval = Promise<FormSubmitResult<Record<string, never>>>;
+
+async function withGarminKey(
+  field: RefObject<HTMLInputElement | null>,
+  install: (key?: CredentialValue) => Approval,
+): Approval {
+  const input = field.current;
+
+  if (input === null) {
+    return await install();
+  }
+
+  const key = Schema.decodeUnknownResult(ExoGarminKey)(input.value.trim());
+  input.value = '';
+
+  if (Result.isFailure(key)) {
+    return { status: 'error', message: 'Enter a valid Garmin Personal API key without spaces.' };
+  }
+
+  try {
+    return await install(key.success);
+  } finally {
+    Redacted.wipeUnsafe(key.success);
+  }
+}
+
 function useInstallation(data: ConsoleData, requestId: string, review: Ready['value']) {
   const [installed, setInstalled] = useState<ReadonlySet<string>>(() => new Set());
   const isCurrent = useScreenLifetime();
+  const garminKey = useRef<HTMLInputElement>(null);
 
-  async function onApprove(): Promise<FormSubmitResult<Record<string, never>>> {
+  async function installRemaining(key?: CredentialValue): Approval {
     for (const item of review.items) {
       if (item.isInstalled || installed.has(item.sourceId)) {
         continue;
@@ -115,7 +145,13 @@ function useInstallation(data: ConsoleData, requestId: string, review: Ready['va
       }
 
       try {
-        await data.exoImports.install(requestId, review.digest, item.sourceId);
+        const input = { digest: review.digest, sourceId: item.sourceId };
+
+        if (item.sourceKind === 'protected-stream' && !item.isRenewal && key !== undefined) {
+          await data.exoImports.install(requestId, { ...input, garminKey: key });
+        } else {
+          await data.exoImports.install(requestId, input);
+        }
       } catch {
         return {
           status: 'error',
@@ -131,5 +167,5 @@ function useInstallation(data: ConsoleData, requestId: string, review: Ready['va
     return { status: 'ok' };
   }
 
-  return { installed, onApprove };
+  return { installed, garminKey, onApprove: () => withGarminKey(garminKey, installRemaining) };
 }
