@@ -3,7 +3,15 @@ id: cli-output-channels
 kind: boundary
 owner: mechane
 governs:
-  - "**/*.ts"
+  - "packages/node/**/*.ts"
+  - "packages/**/testing/**/*.ts"
+  - "packages/worker/**/main.ts"
+  - "packages/worker/runtime/src/output/**/*.ts"
+  - "packages/worker/server/src/http/failure.ts"
+  - "packages/worker/server/src/control/installed-progress.ts"
+  - "packages/worker/sandbox-egress/src/pass-egress.ts"
+  - "packages/worker/sandbox/src/evidence/evidence-cleanup.ts"
+  - "packages/worker/sandbox/src/output/**/*.ts"
 ---
 
 # CLI output channels
@@ -43,6 +51,10 @@ For each machine-readable document a change writes, does its schema version come
 
 ### Local adaptations
 
+Review command output in Node programs, test harnesses, Worker entries and declared diagnostic owners.
+The restrictions on direct logging, stream access and process exits still apply across the workspace.
+Run `mise run contracts:check` from the factory root to verify that the scope includes the output and shutdown roles.
+
 CLI output belongs to `packages/node/program/src/output/`; reference generation and test reporting use their declared output owners in `packages/node/cli/scripts/reference/main.ts` and `packages/node/smoke/src/run-scenarios.ts`. Server and SDK diagnostics belong to the narrow boundaries below rather than a global logging package.
 Every CLI run writes its results through the writer the output module hands it. A command declares its shape: a document command writes its one result when its run ends, and `event list`, a stream command, writes one record per event as it arrives, as human lines or JSON Lines, its default off a terminal, and refuses `--output json`.
 The CLI's command model declares its `ExitStatus`, which the generated block states from the command reference. Other executable output owners map their outcomes to their declared process status. The distribution entry point reports success as 0 and failure as 1 through `reportExit`.
@@ -59,7 +71,7 @@ status. The application Worker owns no process listener or process-exit path.
 The runtime's `runtime/src/output/write-actor-diagnostic.ts` and sandbox's
 `sandbox/src/output/write-sandbox-diagnostic.ts` own their bounded native recovery diagnostics.
 `sandbox/src/output/write-container-startup-timing.ts` owns fixed container startup steps and their measured outcomes. The sandbox's
-`sandbox/src/egress/pass-egress.ts` may write its fixed egress-refusal event and reason.
+`sandbox-egress/src/pass-egress.ts` may write its fixed egress-refusal event and reason.
 `sandbox/src/evidence/evidence-cleanup.ts` may report its fixed cleanup-failure tag and artifact identity while retaining
 the ready artifact and its retry receipt.
 These sites emit safe event descriptions and correlation identifiers, never raw SDK metadata, request bodies,

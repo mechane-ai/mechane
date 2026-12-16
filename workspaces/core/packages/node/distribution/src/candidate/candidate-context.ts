@@ -313,10 +313,7 @@ export async function runStaticAndFormatChecks({
   const formats = await executeDistributionCommand({
     settings,
     command: settings.nodeExecutable,
-    args: [
-      join(CORE_FOLDER, 'packages/node/distribution/testing/shipped-formats.ts'),
-      join(settings.folder, 'installation.json'),
-    ],
+    args: [join(CORE_FOLDER, 'packages/node/distribution/testing/main.ts'), join(settings.folder, 'installation.json')],
   });
 
   return [

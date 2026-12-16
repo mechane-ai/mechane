@@ -47,11 +47,7 @@ export function checkTargets({ bundles, catalog }: CheckTargetsInput): ReadonlyA
       task: CheckTask.Infrastructure,
       family: Option.none(),
       guarantees: ['provider validation', 'installation module validation', 'current API and migration compatibility'],
-      roots: [
-        'packages/node/distribution/src/main.ts',
-        'packages/node/distribution/testing/shipped-formats.ts',
-        ...workers,
-      ],
+      roots: ['packages/node/distribution/src/main.ts', 'packages/node/distribution/testing/main.ts', ...workers],
       inputs: [...SHARED_INPUTS, 'infrastructure/**', 'packages/worker/**/wrangler.jsonc'],
       artifacts: ['packages/worker/server/.output/**/*'],
     },

@@ -1,0 +1,16 @@
+id: script-entry-name
+language: TypeScript
+severity: error
+message: 'Move the executable into its own entry file, such as `scripts/check/main.ts` (ST-31)'
+files: ['**/*.ts']
+ignores: ['**/node_modules/**', '**/main.ts']
+rule:
+  any:
+    - kind: hash_bang_line
+    - pattern: import.meta.main
+    - inside:
+        kind: program
+      any:
+        - pattern: main($$$ARGS);
+        - pattern: await main($$$ARGS);
+        - pattern: void main($$$ARGS);

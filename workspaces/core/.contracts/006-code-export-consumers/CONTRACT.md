@@ -25,7 +25,7 @@ Reach every source file from an entry point: a manifest export, a file that a ru
 Remove a dependency that no source file imports, no configuration file names, and no repository task runs.
 
 Run the repository's dead-code check on every package, configured to report entry-point exports, unreachable files, and unused dependencies, and fail on any finding.
-Run it once counting imports from tests and once counting only production consumers, with the files of test support folders and packages left out, so that it reports both unused test helpers and exports that only tests import.
+Check unused test helpers in the same pass. Review production exports for a consumer outside tests.
 Let the check read the runtime's or framework's own configuration, such as the server's deployment file, so that the exports the runtime loads count as used; a plain entry for that file still reports them.
 Treat a public-API marker and each ignore entry in the check's configuration as suppressions under `code-lint-suppressions`, and name in each reason the consumer that the check cannot see, such as another repository, a framework, or a binary that a task runs.
 An ignore entry may also exclude files that are not the package's source, such as fixture projects or generated output.
@@ -36,7 +36,7 @@ Allowed: a published client entry point marks its `InvoiceClient` type as public
 
 ### Checks
 
-Run the repository's dead-code check from the repository root in both modes, and confirm that each one fails on a finding.
+Run the repository's dead-code check from the repository root and confirm that it fails on a finding.
 For each public-API marker or ignore entry a change adds, does its reason name a consumer that the check cannot see, or a set of files that are not source?
 For each entry a change adds to the check's configuration, does a runtime, a framework, or a repository task load that file?
 
@@ -50,8 +50,9 @@ The helpers remain outside the production application entry set.
 `mechane-ai/elements`) and is consumed here from npm rather than checked as a workspace package. Every workspace member
 here retains the ordinary consumer requirement.
 
-`mise -C workspaces/core run knip` runs single-pass `knip` with `includeEntryExports`. Production files carry `!` in `knip.jsonc`, and every member's files carry it, the smoke's
-and its support's among them, so the production run checks them too.
+Run `mise -C workspaces/core run knip` once with the generated `knip.jsonc`. The default pass includes test and
+development entries. It checks entry exports with `includeEntryExports` except where the framework owns them.
+Review imports of changed production exports because a test import alone can satisfy Knip's reachability check.
 Knip's Wrangler plugin reads `main` from the single application Worker's Wrangler configuration, and its mise plugin reads the binaries that the tasks in `mise.toml` run.
 The ignore entries, each with its reason in `knip.jsonc`, are `cloudflare`, the Workers runtime's own module; `@swc/core`, which dependency-cruiser loads; and the file `.dependency-cruiser.cjs`, which the checks program loads through dependency-cruiser's API from the root, which holds no source.
 `treatConfigHintsAsErrors` makes a stale ignore entry fail, so the registry generates one workspace for each member that `dependencies.json` declares, its entries following from its kind and its source roots, in place of folder globs that may match nothing.

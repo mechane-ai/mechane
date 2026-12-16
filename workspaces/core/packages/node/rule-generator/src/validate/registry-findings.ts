@@ -12,6 +12,7 @@ import { readRuleFiles } from '../rule-files/read-rule-files.ts';
 import type { RegistryFinding } from '../types.ts';
 import { messageFindings } from './message-findings.ts';
 import { patternFindings } from './pattern-findings.ts';
+import { checkProgramScopes } from './program-scopes.ts';
 import { ruleFindings } from './rule-findings.ts';
 import { suppressionFindings } from './suppression-findings.ts';
 import { wordListFindings } from './word-list-findings.ts';
@@ -29,6 +30,8 @@ export const registryFindings = Effect.fn('registryFindings')(function* ({
 }: RegistryFindingsInput): Effect.fn.Return<ReadonlyArray<RegistryFinding>, GenerateFailed> {
   const ruleFiles = yield* readRuleFiles();
   const files = yield* workspaceFiles();
+  yield* checkProgramScopes({ contracts, files, ruleFiles });
+
   const entries = assetEntries({ contracts });
   const lock = yield* readLock();
   const installed = yield* readInstalledRuleFiles({ entries, lock });

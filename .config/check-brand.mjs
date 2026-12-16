@@ -41,6 +41,7 @@ const exceptions = new Map([
 
 // The NUL-delimited fields keep filenames unambiguous even when they contain colons or newlines.
 for (const [, path, line, source] of grep.stdout.matchAll(/([^\0]+)\0(\d+)\0([^\n]*)\n/g)) {
+  if (path === undefined || line === undefined || source === undefined) throw new Error('Invalid git grep record');
   const exception = exceptions.get(path);
   const copy = exception ? source.replace(exception, ' ') : source;
   for (const [brand] of copy.matchAll(/\b(?:mechane|elements)\b/gi)) {

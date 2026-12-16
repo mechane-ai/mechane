@@ -78,7 +78,7 @@ Each catalog entry names its guarantee and the regression it guards; the pull re
 Report the failed scenario, elapsed time and its local replay command. Retain the primary failure when teardown
 also fails.
 
-The existing infrastructure check also runs `packages/node/distribution/testing/shipped-formats.ts` against its newly
+The existing infrastructure check also runs `packages/node/distribution/testing/main.ts` against its newly
 staged installation descriptor. This publication-safety check compares the actual build output with the current API
 catalog and exact migration ledger. It guards a builder emitting stale formats or changed migration checksums, without
 a second runner or a copied historical fixture.

@@ -4,7 +4,14 @@ import { HttpStatusCode } from '@mechane/records';
 import { agentDefinition, validateEffectiveToolsets } from './agent-definition.ts';
 import { loadAgent } from './agent-lookup.ts';
 import type { AgentLookup, AgentRow } from './agent-lookup.ts';
+import type { DeploymentRunError } from './deployment-errors.ts';
 import { resolveAgentSkills } from './skills.ts';
+
+function archivedAgentError(message: string): ManagedStoreError & DeploymentRunError {
+  const failure = new ManagedStoreError(HttpStatusCode.BadRequest, message);
+
+  return Object.assign(failure, { type: 'agent_archived_error' } as const);
+}
 
 type AgentSnapshotInput = {
   readonly context: StoreContext;
@@ -53,7 +60,7 @@ async function resolveChild({ context, scope, entry, row, primary }: ResolveChil
   const child = await loadAgent(context, { scope, id, version }, 'share');
 
   if (child.archived_at !== null) {
-    throw new ManagedStoreError(HttpStatusCode.BadRequest, 'Cannot start a session with an archived subagent');
+    throw archivedAgentError('Cannot start a session with an archived subagent');
   }
 
   const agent = await agentSnapshot({
@@ -88,7 +95,7 @@ export async function pinManagedAgent({
   const row = await loadAgent(context, { scope, id, version }, 'share');
 
   if (row.archived_at !== null) {
-    throw new ManagedStoreError(HttpStatusCode.BadRequest, 'Cannot start a session with an archived agent');
+    throw archivedAgentError('Cannot start a session with an archived agent');
   }
 
   const definition = agentDefinition({ previous: row.definition, patch: overrides, isOverride: true });

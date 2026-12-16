@@ -12,8 +12,6 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { CORE_FOLDER } from '../src/constants.ts';
 
-const ManifestFormats = Schema.Struct({ formats: ReleaseDescriptor.fields.formats });
-
 async function main(): Promise<void> {
   const [argument, ...extra] = process.argv.slice(PROGRAM_ARGUMENTS_START);
   const path = Option.fromUndefinedOr(argument);
@@ -27,6 +25,7 @@ async function main(): Promise<void> {
   const reads = [readFile(path.value, 'utf8'), readFile(wirePath, 'utf8'), readFile(migrationPath, 'utf8')] as const;
 
   const [manifestText, wireText, migrationText] = await Promise.all(reads);
+  const ManifestFormats = Schema.Struct({ formats: ReleaseDescriptor.fields.formats });
   const manifestJson = Schema.fromJsonString(ManifestFormats);
   const lockJson = Schema.fromJsonString(Lock);
   const decodeManifest = Schema.decodeUnknownPromise(manifestJson);

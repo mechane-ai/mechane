@@ -78,6 +78,7 @@
 /lint/ast-grep/tests/records-type-inferred.yml linguist-generated merge=ours
 /lint/ast-grep/tests/return-only-type-parameter.yml linguist-generated merge=ours
 /lint/ast-grep/tests/schema-alias.yml linguist-generated merge=ours
+/lint/ast-grep/tests/script-entry-name.yml linguist-generated merge=ours
 /lint/ast-grep/tests/script-exports.yml linguist-generated merge=ours
 /lint/ast-grep/tests/script-top-level-constants.yml linguist-generated merge=ours
 /lint/ast-grep/tests/script-top-level.yml linguist-generated merge=ours

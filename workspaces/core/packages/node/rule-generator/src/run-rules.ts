@@ -3,11 +3,14 @@ import { checkInstalledAssets } from './assets/check-installed-assets.ts';
 import { GenerateCommand, GenerateStatus } from './constants.ts';
 import type { GenerateFailed } from './errors.ts';
 import { readContracts } from './files/read-contracts.ts';
+import { workspaceFiles } from './files/workspace-files.ts';
 import { loadGenerateSettings } from './load-generate-settings.ts';
 import { pathRules } from './path-rules.ts';
+import { readRuleFiles } from './rule-files/read-rule-files.ts';
 import { runGenerator } from './run-generator.ts';
 import { subjectRules } from './subject-rules.ts';
 import type { GeneratorRun, Outcome } from './types.ts';
+import { checkProgramScopes } from './validate/program-scopes.ts';
 
 /**
  * Runs the command the command line names. A run of the generator fails on a stale file or a registry finding. A
@@ -22,7 +25,11 @@ export const runRules = Effect.fn('runRules')(function* (): Effect.fn.Return<Out
       return yield* generatorOutcome({ command: settings.command });
     case GenerateCommand.Contracts:
       yield* checkInstalledAssets();
-      yield* readContracts();
+      yield* checkProgramScopes({
+        contracts: yield* readContracts(),
+        files: yield* workspaceFiles(),
+        ruleFiles: yield* readRuleFiles(),
+      });
       return { status: GenerateStatus.Current, results: [] };
     case GenerateCommand.Explain:
       return yield* subjectRules({ subject: settings.subject });

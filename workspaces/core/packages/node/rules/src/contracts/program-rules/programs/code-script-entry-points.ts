@@ -8,6 +8,14 @@ export const codeScriptEntryPoints = {
     {
       ...AST_GREP_DEFAULTS,
       ...ADOPTED,
+      name: 'script-entry-name',
+      standard: 'ST-31',
+      violation: ['await main();', 'main();', 'if (import.meta.main) { main(); }'],
+      allowed: ['async function main() { await run(); }', 'function start() { main(); }'],
+    },
+    {
+      ...AST_GREP_DEFAULTS,
+      ...ADOPTED,
       name: 'script-exports',
       exemptRoles: [FileRole.WorkerModule],
       standard: 'ST-31',

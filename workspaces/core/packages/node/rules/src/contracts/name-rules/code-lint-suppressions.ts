@@ -12,10 +12,8 @@ import type { ContractEnforcement } from '@mechane/rule-shapes';
 import OXLINT_OPT_OUTS from './oxlint-opt-outs.json' with { type: 'json' };
 
 /**
- * How oxlint runs: its plugins, every rule of its six categories at error but those the opt-out list turns off, its
- * options, and the folders it skips. The list holds each rule that still has findings, which `rules:measure` prints and
- * a sweep turns on, and each rule off by decision, with its reason. No rule's budget allows more than three
- * suppressions.
+ * The verification budget selects the enabled categories. `rules:measure` checks their pending opt-outs against actual
+ * findings. Permanent opt-outs carry a reason. Each rule allows at most three suppressions.
  */
 const VALUES = {
   oxlint: {

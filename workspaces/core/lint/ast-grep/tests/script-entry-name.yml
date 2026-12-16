@@ -1,0 +1,9 @@
+# Generated from @mechane/rules by `mise run fix`; change the registry, never this file.
+id: script-entry-name
+valid:
+  - 'async function main() { await run(); }'
+  - 'function start() { main(); }'
+invalid:
+  - 'await main();'
+  - 'main();'
+  - 'if (import.meta.main) { main(); }'

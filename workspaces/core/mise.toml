@@ -147,7 +147,7 @@ description = "Refresh the current API catalog and append new immutable schema s
 run = "node packages/node/checks/src/main.ts lock"
 
 [tasks."rules:measure"]
-description = "Measure every oxlint rule of the six categories and each rule of the registry, print their findings, statuses and phases and the pending list, and fail where the registry differs from the run or a rule with findings has no phase"
+description = "Measure every oxlint rule in the enabled categories and each rule of the registry, print their findings, statuses and phases and the pending list, and fail where the registry differs from the run or a rule with findings has no phase"
 run = "node packages/node/checks/src/main.ts measure"
 
 [tasks."rules:generate"]
@@ -286,7 +286,7 @@ run = [
 [tasks."build:server"]
 depends = ["build:console"]
 description = "Compile the Worker, console inventory, and controlled migration commands once"
-run = ["node packages/node/distribution/src/build/build-worker.ts", "node packages/node/wrangler/src/main.ts"]
+run = ["node packages/node/distribution/src/build/worker/main.ts", "node packages/node/wrangler/src/main.ts"]
 
 [tasks."routes:generate"]
 description = "Generate the console route map through its pinned Vite plugins"
@@ -308,7 +308,7 @@ trap 'rm -rf "$metadata"' EXIT
 notices=$(cat ../../../licenses/apache-2.0.js ../../../licenses/effect.js)
 bun build src/main.ts --target=node --outfile image/guest.mjs --banner "$notices" --metafile="$metadata/guest.json"
 bun build ../cli/src/guest/main.ts --target=node --outfile image/mechane.mjs --banner "$notices" --metafile="$metadata/mechane.json"
-node ../distribution/src/build/append-guest-notices.ts "$metadata"
+node ../distribution/src/build/guest-notices/main.ts "$metadata"
 '''
 
 [tasks."build:cli"]

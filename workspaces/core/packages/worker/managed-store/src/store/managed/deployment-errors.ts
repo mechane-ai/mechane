@@ -33,7 +33,7 @@ export type DeploymentRunError = { readonly type: DeploymentRunErrorType; readon
 
 const AutoPausingRunErrorTypeSchema = Schema.Literals(AUTO_PAUSING_RUN_ERROR_LIST);
 const DeploymentRunErrorTypeSchema = Schema.Literals(ALL_RUN_ERROR_LIST);
-const DeploymentRunErrorSchema = Schema.Struct({ type: DeploymentRunErrorTypeSchema, message: StoredText });
+const isDeploymentRunError = Schema.is(Schema.Struct({ type: DeploymentRunErrorTypeSchema, message: StoredText }));
 
 const SELF_HOSTED_UNSUPPORTED_MARKERS: ReadonlyArray<string> = [
   'unsupported',
@@ -138,10 +138,6 @@ function isSessionRejectionMessage(normalized: string): boolean {
 }
 
 function classifyResourceMessage(normalized: string): DeploymentRunErrorType | null {
-  if (normalized.includes('agent') && normalized.includes('archived')) {
-    return 'agent_archived_error';
-  }
-
   if (normalized.includes('environment') && normalized.includes('archived')) {
     return 'environment_archived_error';
   }
@@ -252,7 +248,8 @@ function classifyDeploymentRunError(failure: unknown): DeploymentRunError {
     return { type: failure.runErrorType, message: sanitizeMessage(failure.message, failure.runErrorType) };
   }
 
-  if (Schema.is(DeploymentRunErrorSchema)(failure)) {
+  // A pin failure also carries the HTTP status of a ManagedStoreError. Its run type takes precedence.
+  if (isDeploymentRunError(failure)) {
     return { type: failure.type, message: sanitizeMessage(failure.message, failure.type) };
   }
 

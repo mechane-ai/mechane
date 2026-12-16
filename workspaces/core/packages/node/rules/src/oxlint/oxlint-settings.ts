@@ -19,7 +19,7 @@ type OxlintRulesInput = {
 };
 
 /**
- * oxlint's settings that run `rules`: the plugins and six categories, then each oxlint rule with its value in the
+ * oxlint's settings that run `rules`: the plugins and enabled categories, then each oxlint rule with its value in the
  * contracts' order. Restricted lists combine the exemptions of every matching role in disjoint scopes.
  */
 export function oxlintSettings({ rules, optOuts }: OxlintSettingsInput): OxlintSettings {

@@ -1,0 +1,12 @@
+# mechane scope decisions, 2026-12-16
+#
+# 039 code-script-entry-points changed from **/*.ts to **/main.ts minus **/.storybook/main.ts.
+# The Worker build, guest notices and shipped-format check now use main.ts. Storybook loads
+# configuration. WorkerModule keeps its runtime exports and remains in the contract.
+#
+# 043 cli-output-channels changed from **/*.ts to packages/node/**/*.ts, packages/**/testing/**/*.ts,
+# packages/worker/**/main.ts and the Worker diagnostic paths listed in the contract. The output and
+# shutdown roles are checked against that scope. Logging, stream and exit bans still scan all lanes.
+#
+# Neither change replaces a clause. Tenet reserves decisions for clause replacements.
+decisions: []

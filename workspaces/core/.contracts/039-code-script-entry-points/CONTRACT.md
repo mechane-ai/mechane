@@ -3,7 +3,8 @@ id: code-script-entry-points
 kind: boundary
 owner: mechane
 governs:
-  - "**/*.ts"
+  - "**/main.ts"
+  - "!**/.storybook/main.ts"
 ---
 
 # Code script entry points
@@ -36,11 +37,18 @@ For each executable file a change touches, does any other module import from it?
 
 ### Local adaptations
 
-Executables: every file named `main.ts` except Storybook’s required `.storybook/main.ts` configuration, and no other file is one; the declared top-level forms are a const bound to `new URL(path, import.meta.url)` and `fileURLToPath` of that const.
-ast-grep `script-top-level`, `script-top-level-constants` and `script-exports` cover `**/main.ts`, so a new executable is covered by its name.
+Name each executable TypeScript entry `main.ts`. Storybook loads `.storybook/main.ts` as configuration.
+The Worker runtime loads the exports of the `WorkerModule` role directly, so that module stays in scope but is
+exempt from the three script layout checks. A test module that only registers cases with the native runner
+is not a standalone command.
+
+A top-level constant may construct `new URL(path, import.meta.url)` or apply `fileURLToPath` to that constant.
+Run `mise run contracts:check` from the factory root to check command paths and the script rules' coverage.
+The product lint also checks for executable code outside the entry files.
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 
+- ast-grep `script-entry-name` (ST-31): enforced
 - ast-grep `script-exports` (ST-31): enforced
 - ast-grep `script-top-level` (ST-31): enforced
 - ast-grep `script-top-level-constants` (ST-31): enforced

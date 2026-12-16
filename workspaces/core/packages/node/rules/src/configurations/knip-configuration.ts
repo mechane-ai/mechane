@@ -28,7 +28,6 @@ const PROGRAM_ENTRIES = '**/main.ts!';
 /** Each generator's `main.ts`, one folder below the generators' root, a production file. */
 const GENERATOR_ENTRIES = '*/main.ts!';
 
-const DISTRIBUTION_PACKAGE = '@mechane/distribution';
 const TEST_FOLDER = 'testing';
 
 /** Every TypeScript file below a source root, each a production file. */
@@ -86,18 +85,6 @@ function memberWorkspace({ member }: MemberWorkspaceInput): MemberWorkspace {
       includeEntryExports: false,
       entry: ['src/routes/**/*.tsx!', 'src/auth/main.ts!', '.storybook/*.{ts,tsx}', 'src/stories/**/*.stories.tsx'],
       project: ['src/**/*.{ts,tsx,mdx}!', ...buildFiles],
-    };
-  }
-
-  if (member.name === DISTRIBUTION_PACKAGE) {
-    return {
-      entry: [
-        'src/**/main.ts!',
-        'src/build/build-worker.ts!',
-        'src/build/append-guest-notices.ts!',
-        'testing/shipped-formats.ts',
-      ],
-      project: ['src/**/*.ts!', 'testing/**/*.ts'],
     };
   }
 

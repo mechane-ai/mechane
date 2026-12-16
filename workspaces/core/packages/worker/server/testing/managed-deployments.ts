@@ -6,7 +6,7 @@ import {
 } from '@mechane/control-store';
 import type { DeploymentRunError, DeploymentRunErrorType } from '@mechane/control-store';
 import { HttpStatusCode } from '@mechane/records';
-import { Data, DateTime, Duration, Option, Result } from 'effect';
+import { Data, DateTime, Duration, Option, Record, Result } from 'effect';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { deliverDeployments } from '../src/control/deployment-delivery.ts';
@@ -24,8 +24,6 @@ const JITTER_SAMPLE_COUNT = 64;
 const ERROR_MESSAGE_MAX_CHARS = 1024;
 const OVERSIZED_ERROR_MESSAGE_CHARS = 1200;
 const EXPECTED_UPCOMING_COUNT = 3;
-const EXPECTED_AUTO_PAUSING_COUNT = 14;
-const EXPECTED_NON_AUTO_PAUSING_COUNT = 2;
 const DELIVERY_BATCH_MAX_ROWS = 10;
 
 const TEST_WORKSPACE = 'ws_deployment_test';
@@ -39,27 +37,24 @@ const DeploymentStatus = { Active: 'active', Paused: 'paused' } as const;
 const TriggerKind = { Schedule: 'schedule', Manual: 'manual' } as const;
 const SessionOutcomeKind = { Success: 'success', Failure: 'failure' } as const;
 
-const AUTO_PAUSING_VARIANTS: ReadonlyArray<DeploymentRunErrorType> = [
-  'agent_archived_error',
-  'environment_archived_error',
-  'environment_not_found_error',
-  'vault_not_found_error',
-  'vault_archived_error',
-  'file_not_found_error',
-  'memory_store_archived_error',
-  'skill_not_found_error',
-  'session_resource_not_found_error',
-  'workspace_archived_error',
-  'organization_disabled_error',
-  'self_hosted_resources_unsupported_error',
-  'mcp_egress_blocked_error',
-  'unknown_error',
-];
-
-const NON_AUTO_PAUSING_VARIANTS: ReadonlyArray<DeploymentRunErrorType> = [
-  'session_rate_limited_error',
-  'session_creation_rejected_error',
-];
+const EXPECTED_AUTO_PAUSE = {
+  agent_archived_error: true,
+  environment_archived_error: true,
+  environment_not_found_error: true,
+  vault_not_found_error: true,
+  vault_archived_error: true,
+  file_not_found_error: true,
+  memory_store_archived_error: true,
+  skill_not_found_error: true,
+  session_resource_not_found_error: true,
+  workspace_archived_error: true,
+  organization_disabled_error: true,
+  self_hosted_resources_unsupported_error: true,
+  mcp_egress_blocked_error: true,
+  unknown_error: true,
+  session_rate_limited_error: false,
+  session_creation_rejected_error: false,
+} as const satisfies Readonly<Record<DeploymentRunErrorType, boolean>>;
 
 type TransientFailureFields = { readonly reason: string };
 
@@ -551,40 +546,29 @@ void test(
 );
 
 void test(
-  'deployment run error taxonomy classifies all 16 variants and separates 14 auto-pausing from 2 active-preserving errors',
+  'each deployment failure preserves its type and applies the expected schedule policy',
   { timeout: TEST_TIMEOUT_MS },
   () => {
-    assert.equal(AUTO_PAUSING_VARIANTS.length, EXPECTED_AUTO_PAUSING_COUNT);
-    assert.equal(NON_AUTO_PAUSING_VARIANTS.length, EXPECTED_NON_AUTO_PAUSING_COUNT);
-
-    for (const variant of AUTO_PAUSING_VARIANTS) {
-      const isAutoPause = deploymentRunErrors.isAutoPausing(variant);
-
-      assert.equal(isAutoPause, true, `expected auto-pause for ${variant}`);
-
+    for (const [variant, shouldPause] of Record.toEntries(EXPECTED_AUTO_PAUSE)) {
       const created = deploymentRunErrors.create(variant, '');
-      const direct = deploymentRunErrors.classify(created);
-
-      assert.equal(direct.type, variant);
-      assert.ok(direct.message.length > 0);
-    }
-
-    for (const variant of NON_AUTO_PAUSING_VARIANTS) {
-      const isAutoPause = deploymentRunErrors.isAutoPausing(variant);
-
-      assert.equal(isAutoPause, false, `expected schedule active for ${variant}`);
-
+      const fallback = deploymentRunErrors.classify(created);
       const directFailure = new DeploymentRunFailureError(variant, 'Transient rejection');
       const direct = deploymentRunErrors.classify(directFailure);
 
-      assert.equal(direct.type, variant);
-      assert.equal(direct.message, 'Transient rejection');
+      assert.equal(fallback.type, variant);
+      assert.ok(fallback.message.length > 0);
+      assert.deepEqual(direct, { type: variant, message: 'Transient rejection' });
+      assert.equal(deploymentRunErrors.isAutoPausing(direct.type), shouldPause, variant);
     }
 
     const storeMappings: ReadonlyArray<readonly [unknown, DeploymentRunErrorType]> = [
       [new ManagedStoreError(HttpStatusCode.TooManyRequests, 'Too many requests'), 'session_rate_limited_error'],
       [{ status: HttpStatusCode.TooManyRequests, message: 'Quota throttled' }, 'session_rate_limited_error'],
-      [new ManagedStoreError(HttpStatusCode.BadRequest, 'Cannot use an archived agent'), 'agent_archived_error'],
+      [new ManagedStoreError(HttpStatusCode.BadRequest, 'Invalid input'), 'session_creation_rejected_error'],
+      [
+        new ManagedStoreError(HttpStatusCode.BadRequest, 'Invalid archived agent filter'),
+        'session_creation_rejected_error',
+      ],
       [
         new ManagedStoreError(HttpStatusCode.BadRequest, 'Cannot use an archived environment'),
         'environment_archived_error',
@@ -661,7 +645,7 @@ void test(
     assert.equal(alreadyClaimedHarness.recordedRuns.length, 0);
     assert.equal(alreadyClaimedHarness.completed.length, 0);
 
-    const archivedAgentError = new ManagedStoreError(HttpStatusCode.BadRequest, 'Agent is archived');
+    const archivedAgentError = deploymentRunErrors.create('agent_archived_error', 'Session unavailable');
 
     const autoPauseHarness = createFakeDeliveryHarness({
       options: {
@@ -682,7 +666,7 @@ void test(
     assert.equal(autoPauseStatus, DeploymentStatus.Paused);
     assert.deepEqual(autoPauseReason, expectedAutoPauseReason);
 
-    const rateLimitError = new ManagedStoreError(HttpStatusCode.TooManyRequests, 'Rate limit exceeded');
+    const rateLimitError = new ManagedStoreError(HttpStatusCode.TooManyRequests, 'Try later');
 
     const rateLimitedHarness = createFakeDeliveryHarness({
       options: {

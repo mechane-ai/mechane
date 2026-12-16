@@ -280,6 +280,11 @@ async function verifyScheduledTickAndAutoPause(
 
   await fixtures.owner.beta.agents.archive(fixtures.childAgentId);
 
+  await assert.rejects(
+    fixtures.owner.beta.sessions.create({ agent: fixtures.agentId, environment_id: fixtures.environmentId }),
+    { status: HttpStatusCode.BadRequest },
+  );
+
   const failedPage = await waitFor({
     name: 'scheduled deployment run to record agent_archived_error and auto-pause',
     timeoutMs: SCHEDULE_TICK_TIMEOUT_MS,
@@ -295,9 +300,12 @@ async function verifyScheduledTickAndAutoPause(
   assert.equal(failedRun.session_id, null);
   assert.equal(failedRun.error?.type, 'agent_archived_error');
 
+  assert.equal(JSON.stringify(failedRun.error).includes(fixtures.canaryToken), false);
+
   const autoPaused = await fixtures.owner.beta.deployments.retrieve(deploymentId);
 
   assert.equal(autoPaused.status, 'paused');
+  assert.equal(autoPaused.schedule?.last_run_at, lastRunAt);
   assert.deepEqual(autoPaused.paused_reason, { type: 'error', error: { type: 'agent_archived_error' } });
 
   return { scheduledRunId: scheduledRun.id, failedRunId: failedRun.id, lastRunAt };

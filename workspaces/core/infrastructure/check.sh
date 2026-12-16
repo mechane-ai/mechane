@@ -25,7 +25,7 @@ else
   mkdir "$infrastructure_check/module"
   cp -R "$1/." "$infrastructure_check/module"
 fi
-node packages/node/distribution/testing/shipped-formats.ts "$infrastructure_check/module/installation.json"
+node packages/node/distribution/testing/main.ts "$infrastructure_check/module/installation.json"
 if [ -n "$published_provider" ] && (
   source_directory=$(pwd)
   cd "$infrastructure_check/module" &&

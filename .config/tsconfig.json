@@ -4,6 +4,8 @@
     "module": "NodeNext",
     "moduleResolution": "NodeNext",
     "strict": true,
+    "allowJs": true,
+    "checkJs": true,
     "noUncheckedIndexedAccess": true,
     "noEmit": true,
     "erasableSyntaxOnly": true,
@@ -12,5 +14,5 @@
     "types": ["node"],
     "typeRoots": ["../workspaces/core/node_modules/@types"]
   },
-  "include": ["*.mts", "../.github/actions/bootstrap-mise/*.mts"]
+  "include": ["*.mts", "check-brand.mjs", "../.github/actions/bootstrap-mise/*.mts"]
 }

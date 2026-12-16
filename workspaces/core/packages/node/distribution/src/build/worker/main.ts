@@ -7,22 +7,21 @@ import { Record, Schema } from 'effect';
 import { build } from 'esbuild';
 import { execFile } from 'node:child_process';
 import { cp, mkdir, readFile, rm, writeFile } from 'node:fs/promises';
-import { join, resolve } from 'node:path';
+import { join } from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { promisify } from 'node:util';
-import { CORE_FOLDER, SOURCE_FOLDER } from '../constants.ts';
-import { distributionNodeExecutable } from '../load-distribution-settings.ts';
-import { PostgresMigrations, RUNTIME_OUTPUT_FOLDER } from '../runtime-artifact.ts';
-import type { RuntimeBuild } from '../runtime-artifact.ts';
-import { writeDependencyNotices } from './dependency-notices.ts';
+import { CORE_FOLDER, SOURCE_FOLDER } from '../../constants.ts';
+import { distributionNodeExecutable } from '../../load-distribution-settings.ts';
+import { PostgresMigrations, RUNTIME_OUTPUT_FOLDER } from '../../runtime-artifact.ts';
+import type { RuntimeBuild } from '../../runtime-artifact.ts';
+import { writeDependencyNotices } from '../dependency-notices.ts';
 
-const packageDirectory = resolve(CORE_FOLDER, 'packages/worker/server');
+const packageUrl: Readonly<URL> = new URL('../../../../../worker/server/', import.meta.url);
+const packageDirectory = fileURLToPath(packageUrl);
 const outputDirectory = RUNTIME_OUTPUT_FOLDER;
-const execute = promisify(execFile);
 
-const requireBanner = [
-  "import { createRequire as createMechaneRequire } from 'node:module';",
-  'const require = createMechaneRequire(import.meta.url);',
-].join('\n');
+const requireBanner =
+  "import { createRequire as createMechaneRequire } from 'node:module';\nconst require = createMechaneRequire(import.meta.url);";
 
 const REQUIRED_EXPORTS = [
   'default',
@@ -74,7 +73,8 @@ async function bundleCommand({ entry, output }: BundleCommandInput) {
   });
 }
 
-async function main(): Promise<void> {
+async function buildIdentity() {
+  const execute = promisify(execFile);
   const { stdout } = await execute('git', ['rev-parse', '--verify', 'HEAD'], {
     cwd: CORE_FOLDER,
     encoding: 'utf8',
@@ -94,6 +94,10 @@ async function main(): Promise<void> {
     throw new Error('Release operations require one exact pinned Node version');
   }
 
+  return { revision, nodeVersion };
+}
+
+async function bundleRuntime(revision: string): Promise<void> {
   await rm(outputDirectory, { recursive: true, force: true });
   await mkdir(outputDirectory, { recursive: true });
 
@@ -133,7 +137,14 @@ async function main(): Promise<void> {
     recursive: true,
     dereference: true,
   });
+}
 
+async function main(): Promise<void> {
+  const { revision, nodeVersion } = await buildIdentity();
+
+  await bundleRuntime(revision);
+
+  const execute = promisify(execFile);
   const migrationPath = join(outputDirectory, 'migrate.mjs');
   const nodeExecutable = distributionNodeExecutable();
   const descriptionPath = join(outputDirectory, '.postgres-migrations.json');
