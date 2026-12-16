@@ -8,6 +8,7 @@ type Reservation = {
 };
 type Read = {
   readonly isInstalled: boolean;
+  readonly readQueue: () => Promise<NonNullable<(typeof ConsoleSessionComputer.Encoded)['queue']>>;
   readonly readAllocation: () => Promise<Reservation | null>;
   readonly readWorkspace: () => Promise<Response | null>;
 };
@@ -15,6 +16,7 @@ type Read = {
 const encode = Schema.encodeSync(ConsoleSessionComputer);
 const unobserved = {
   allocation: Option.none(),
+  queue: Option.none(),
   generation: Option.none(),
   phase: Option.none(),
   startupPhase: Option.none(),
@@ -24,19 +26,20 @@ const unobserved = {
   hasSaveFailure: false,
 } as const;
 
-export async function readConsoleComputer({ isInstalled, readAllocation, readWorkspace }: Read) {
+export async function readConsoleComputer({ isInstalled, readAllocation, readQueue, readWorkspace }: Read) {
   if (!isInstalled) {
     return encode({ ...unobserved, status: 'external' });
   }
 
   const allocation = await readAllocation();
+  const queue = allocation === null || allocation.state === 'released' ? Option.some(await readQueue()) : Option.none();
 
   // Work may still be queued. Avoid creating a sandbox owner just to inspect it.
   if (allocation === null) {
-    return encode({ ...unobserved, status: 'empty' });
+    return encode({ ...unobserved, queue, status: 'empty' });
   }
 
-  const reserved = { allocation: Option.some(allocation.state), generation: Option.some(allocation.generation) };
+  const reserved = { queue, allocation: Option.some(allocation.state), generation: Option.some(allocation.generation) };
 
   const response = await readWorkspace();
 

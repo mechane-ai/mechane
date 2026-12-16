@@ -31,6 +31,15 @@ const statuses = {
   unavailable: 'Status unavailable',
 } satisfies Record<Computer['status'], string>;
 
+const queueMessages = {
+  empty: 'No queued work for this session.',
+  queued: 'Waiting for the scheduler to assign a computer.',
+  workspace_full: 'Waiting for a computer. This workspace has reached its limit.',
+  installation_full: 'Waiting for a computer. All computers in this installation are reserved.',
+  disabled: 'Computer execution is disabled for this workspace or installation.',
+  recovering: 'Waiting for the previous worker’s results to be reconciled.',
+} satisfies Record<Option.Option.Value<Computer['queue']>, string>;
+
 const allocations = { active: 'Active', releasing: 'Releasing', released: 'Released' };
 type ComputerRow = (computer: Computer) => DetailItem;
 
@@ -62,11 +71,21 @@ export function SessionComputerDetails({ computer }: { readonly computer: Comput
     return <Muted>This session uses an external worker. Check its status with the environment operator.</Muted>;
   }
 
+  const queue = Option.getOrNull(computer.queue);
+
   if (Option.isNone(computer.allocation)) {
-    return <Muted>No computer allocation recorded for this session.</Muted>;
+    const message = queue === null ? 'No computer allocation recorded for this session.' : queueMessages[queue];
+
+    return <Muted>{message}</Muted>;
   }
 
   const rows = computer.status === 'unavailable' ? allocationRows : reportRows;
 
-  return <Details items={rows.map((row) => row(computer))} />;
+  const items = rows.map((row) => row(computer));
+
+  if (queue !== null && queue !== 'empty') {
+    items.unshift(detailItems.text('Queue', queueMessages[queue]));
+  }
+
+  return <Details items={items} />;
 }

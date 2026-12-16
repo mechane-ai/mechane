@@ -5,6 +5,7 @@ import { HttpHeader, HttpMethod, HttpStatusCode } from '@mechane/records';
 import type { RuntimeConfiguration } from '@mechane/runtime';
 import { SandboxEvidenceMetadata } from '@mechane/sandbox-provider';
 import { Schema } from 'effect';
+import { resolveSandboxBackend } from '../sandboxes/provider-dispatch.ts';
 import { readConsoleComputer } from './console-computer.ts';
 import { ManagedHttpError } from './http-error.ts';
 import { privateComputerHeaders, proxyInstalledComputer, sessionComputer } from './installed-computer.ts';
@@ -122,6 +123,10 @@ async function authorizeConsoleSession({ route, request, store, authenticate }: 
   return { read, computer };
 }
 
+function installedCapacity(configuration: RuntimeConfiguration): number {
+  return resolveSandboxBackend(configuration).kind === 'none' ? 0 : configuration.maxMachines;
+}
+
 export async function readConsoleSession(input: Read): Promise<Response> {
   const { route, configuration, store, workspaceFiles } = input;
   const { read, computer } = await authorizeConsoleSession(input);
@@ -137,6 +142,8 @@ export async function readConsoleSession(input: Read): Promise<Response> {
   if (route.resource === 'computer') {
     const summary = await readConsoleComputer({
       isInstalled: computer.isInstalled,
+      readQueue: () =>
+        store.managed.installed.queueStatus({ ...computer, maximumMachines: installedCapacity(configuration) }),
       readAllocation: () => store.managed.worker.allocations.status(computer),
       readWorkspace: async () => {
         if (!hasCloudflareProxy) {

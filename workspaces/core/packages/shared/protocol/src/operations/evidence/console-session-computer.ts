@@ -10,6 +10,15 @@ import { Schema } from 'effect';
 
 const Allocation = { Active: 'active', Releasing: 'releasing', Released: 'released' } as const;
 
+const Queue = {
+  Empty: 'empty',
+  Queued: 'queued',
+  WorkspaceFull: 'workspace_full',
+  InstallationFull: 'installation_full',
+  Disabled: 'disabled',
+  Recovering: 'recovering',
+} as const;
+
 const Status = {
   Empty: 'empty',
   Starting: 'starting',
@@ -23,6 +32,7 @@ const Status = {
 /** The operator report can contain private process details. Only bounded status fields reach the Console. */
 export const ConsoleSessionComputer = wireStruct({
   fields: {
+    queue: Schema.OptionFromNullOr(Schema.Enum(Queue)),
     allocation: Schema.OptionFromNullOr(Schema.Enum(Allocation)),
     generation: Schema.OptionFromNullOr(ManagedWorkerAllocation.fields.generation),
     status: Schema.Enum(Status),

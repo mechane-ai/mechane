@@ -11,10 +11,12 @@ void test('queued sessions do not create a sandbox owner during inspection', { t
   const summary = await readConsoleComputer({
     isInstalled: true,
     readAllocation: async () => null,
+    readQueue: async () => 'workspace_full',
     readWorkspace: async () => assert.fail('No machine was reserved'),
   });
 
   assert.equal(summary.allocation, null);
+  assert.equal(summary.queue, 'workspace_full');
 });
 
 void test(
@@ -51,6 +53,7 @@ void test(
 
     const summary = await readConsoleComputer({
       isInstalled: true,
+      readQueue: async () => assert.fail('A releasing allocation is still held'),
       readAllocation: async () => ({ state: 'releasing', generation: 1 }),
       readWorkspace: async () => Response.json(report),
     });
