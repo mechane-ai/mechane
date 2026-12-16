@@ -5,6 +5,7 @@ use = ["universal@3", "typescript@2"]
 
 [policy]
 profile = "strict"
+filenameRoles = ["schemas", "constants", "errors", "types"]
 
 [roles]
 generated = ["workspaces/core/packages/browser/console/src/routeTree.gen.ts"]
