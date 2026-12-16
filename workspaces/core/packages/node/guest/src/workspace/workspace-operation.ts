@@ -1,5 +1,5 @@
 import { HttpHeader, HttpStatusCode, MediaType } from '@mechane/records';
-import { SandboxArchive, WorkspaceStep } from '@mechane/sandbox-wire';
+import { CheckpointFailureClass, SandboxArchive, WorkspaceStep } from '@mechane/sandbox-wire';
 import { Effect, Schema } from 'effect';
 import { archiveWorkspace } from '../archives/archive-workspace.ts';
 import type { ArchiveWorkspaceInput } from '../archives/archive-workspace.ts';
@@ -51,7 +51,19 @@ export const workspaceOperation = Effect.fn('workspaceOperation')(function* (
 const answerArchive = Effect.fn('answerArchive')(function* (
   input: WorkspaceOperationInput,
 ): Effect.fn.Return<ServedAnswer, WorkspaceFailed> {
-  const archive = yield* archiveWorkspace(input);
+  // A poll can see a completed job long after its archive failed.
+  const started = performance.now();
+
+  const archive = yield* archiveWorkspace(input).pipe(
+    Effect.mapError(
+      ({ generation, step, reason, evidence = { failureClass: CheckpointFailureClass.GuestRefusal } }) => {
+        const finished = performance.now();
+        const guestElapsedMs = Math.round(finished - started);
+
+        return new WorkspaceFailed({ generation, step, reason, evidence: { ...evidence, guestElapsedMs } });
+      },
+    ),
+  );
   const body = Schema.encodeSync(ArchiveBody)(archive);
 
   return { status: HttpStatusCode.Ok, headers: { [HttpHeader.ContentType]: MediaType.Json }, body };

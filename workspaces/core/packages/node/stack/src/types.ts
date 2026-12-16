@@ -1,4 +1,5 @@
 import type { WorkspaceId } from '@mechane/records';
+import type { ManagedSandboxWorkAction } from '@mechane/sandbox-wire';
 import type { Buffer } from 'node:buffer';
 import type { ChildProcess } from 'node:child_process';
 import type { HttpHandler } from './fixtures/http.ts';
@@ -170,6 +171,15 @@ export type LocalSandbox = {
 
 export type GuestResultFixture = { readonly sessionId: string; readonly answer: HttpHandler };
 
+export type SandboxAcknowledgementFixture = { readonly sessionId: string } & (
+  | { readonly action: typeof ManagedSandboxWorkAction.Start; readonly dropped: () => void }
+  | {
+      readonly action: typeof ManagedSandboxWorkAction.Release;
+      readonly generation: number;
+      readonly dropped: (replay: () => Promise<number>) => void;
+    }
+);
+
 export type LocalStack = {
   readonly origin: URL;
   readonly bootstrapWorkspaceId: typeof WorkspaceId.Encoded;
@@ -190,6 +200,7 @@ export type LocalStack = {
   readonly registerGuestFixture: (answer: HttpHandler) => GuestHttpFixture;
   readonly registerGuestFixturePrefix: (answer: HttpHandler) => GuestHttpFixture;
   readonly interceptGuestResults: (input: GuestResultFixture) => () => void;
+  readonly dropSandboxAcknowledgements: (input: SandboxAcknowledgementFixture) => () => void;
   readonly restart: (input?: RestartOptions) => Promise<void>;
   readonly stop: () => Promise<void>;
 };

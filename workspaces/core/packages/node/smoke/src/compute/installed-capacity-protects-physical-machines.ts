@@ -3,6 +3,7 @@ import {
   closeInstalledContext,
   createAccount,
   createInstalledContext,
+  readInstalledComputer,
   readSandboxMachines,
   requireFixtures,
   runCli,
@@ -15,9 +16,42 @@ import type { ManagedContext, ScenarioInput } from '@mechane/testing';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { posix } from 'node:path';
+import { InstalledAllocationStatus } from './guest-loss-proof.ts';
 
 const DISPATCH_TIMEOUT_MS = 150_000;
 const BOTH_SHELLS_TIMEOUT_MS = 300_000;
+
+type Candidate = {
+  readonly context: ManagedContext;
+  readonly gate: Awaited<ReturnType<typeof startCommandGate>>;
+  readonly result: Promise<readonly [PromiseSettledResult<string>]>;
+};
+
+async function verifyIdleCapacity(context: ManagedContext): Promise<void> {
+  const { client, session, stack, environment } = context;
+  const marker = randomUUID();
+
+  async function verifyUnallocated(): Promise<void> {
+    const queue = await client.beta.environments.work.stats(environment.id);
+    const status = await readInstalledComputer(context, InstalledAllocationStatus, { path: '/allocation' });
+
+    assert.equal(queue.depth, 0, 'A session without a pending tool queued a computer');
+    assert.equal(status.allocation, null);
+  }
+
+  await verifyUnallocated();
+  requireFixtures(stack).model.configure({ marker, replies: [{ text: marker }] });
+  await client.beta.sessions.events.send(session.id, {
+    events: [{ type: 'user.message', content: [{ type: 'text', text: marker }] }],
+  });
+  await waitFor({
+    name: 'a model-only turn to finish without a worker',
+    read: () => client.beta.sessions.events.list(session.id, { types: ['agent.message'] }),
+    accept: (history) => history.data.some((event) => event.type === 'agent.message'),
+  });
+
+  await verifyUnallocated();
+}
 
 export async function installedCapacityProtectsPhysicalMachines({ stack }: ScenarioInput): Promise<void> {
   const owner = await createAccount({ stack, login: requireFixtures(stack).github.users.owner.login });
@@ -55,7 +89,14 @@ export async function installedCapacityProtectsPhysicalMachines({ stack }: Scena
       contexts.add(await createInstalledContext({ stack, name }));
     }
 
-    const candidates = Array.from(contexts, (context, index) => {
+    const [idle] = contexts;
+
+    assert.ok(idle !== undefined);
+    await verifyIdleCapacity(idle);
+
+    const candidates: Array<Candidate> = [];
+
+    for (const [index, context] of Array.from(contexts).entries()) {
       const gate = gates[index];
 
       assert.ok(gate !== undefined);
@@ -64,41 +105,35 @@ export async function installedCapacityProtectsPhysicalMachines({ stack }: Scena
       const command = `test ! -e '${file}' && printf '%s' '${marker}' > '${file}' && curl -fsS '${gate.url}' && cat '${file}'`;
       const result = Promise.allSettled([runInstalledBash(context, { command, timeoutMs: BOTH_SHELLS_TIMEOUT_MS })]);
 
-      return { context, gate, result };
-    });
-
-    for (const { context } of candidates) {
+      candidates.push({ context, gate, result });
       await waitFor({
-        name: 'the requested shell to reach the installed worker queue',
+        name: 'the requested shell to reach session history',
         read: () => context.client.beta.sessions.events.list(context.session.id, { types: ['agent.tool_use'] }),
         accept: (history) => history.data.some((event) => event.type === 'agent.tool_use' && event.name === 'bash'),
       });
+      await waitFor({
+        name: 'the requested shell to reach the installed worker queue',
+        read: () => context.client.beta.environments.work.stats(context.environment.id),
+        accept: (stats) => stats.depth === index + 1,
+      });
     }
 
-    const left = candidates[0];
-
-    assert.ok(left !== undefined);
-
-    const paused = await left.context.client.beta.environments.work.stats(left.context.environment.id);
-
-    assert.ok(paused.depth >= candidates.length, 'The installation lost a waiting session at zero capacity');
     assert.deepEqual(await currentMachines(), [], 'Zero capacity started a physical machine');
     assert.ok(gates.every((gate) => gate.readRequests().length === 0));
 
     await setMachineLimit({ stack, account: administrator, machines: 1 });
 
-    const first = await waitFor({
+    const admitted = await waitFor({
       name: 'one waiting shell to enter the single physical slot',
       timeoutMs: DISPATCH_TIMEOUT_MS,
       read: async () => candidates.find(({ gate }) => gate.readRequests().length > 0),
       accept: (candidate) => candidate !== undefined,
     });
 
-    assert.ok(first !== undefined);
+    const [first, second] = candidates;
 
-    const second = candidates.find((candidate) => candidate !== first);
-
-    assert.ok(second !== undefined);
+    assert.ok(first !== undefined && second !== undefined);
+    assert.ok(admitted === first, 'A newer worker request overtook the oldest ready shell');
 
     const initialMachines = await currentMachines();
 
@@ -107,7 +142,7 @@ export async function installedCapacityProtectsPhysicalMachines({ stack }: Scena
 
     const occupied = await second.context.client.beta.environments.work.stats(second.context.environment.id);
 
-    assert.ok(occupied.depth >= 1, 'The installation dropped the second session while the slot was occupied');
+    assert.equal(occupied.depth, 1, 'The installation dropped the second session while the slot was occupied');
     first.gate.release();
 
     const [firstResult] = await first.result;

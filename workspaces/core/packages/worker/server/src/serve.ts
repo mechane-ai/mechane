@@ -81,12 +81,9 @@ export function createServer({
   const executeOperation = createOperationExecutor({
     exoImports: createExoImportOperations({ store, configuration, workspaceFiles, keys: settings.exoImportKeys }),
     mcpConnections: createMcpOperations(registry),
-    deliverExoWake: (target) => deliverExoWake({ store, sessions, configuration, wakeInstalledSession }, target),
+    deliverExoWake: (target) => deliverExoWake({ store, sessions }, target),
     deliverRoutine: (workspaceId, routineId, occurrenceId) =>
-      deliverRoutine(
-        { store, sessions, configuration, wakeInstalledSession },
-        { workspaceId, routineId, occurrenceId },
-      ),
+      deliverRoutine({ store, sessions }, { workspaceId, routineId, occurrenceId }),
     store,
     configuration,
     authentication,

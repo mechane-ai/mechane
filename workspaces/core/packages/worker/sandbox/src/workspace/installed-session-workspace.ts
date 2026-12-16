@@ -1,9 +1,11 @@
+import { SandboxProvider } from '@mechane/deployment';
 import { Bytes, HttpMethod, HttpStatusCode } from '@mechane/records';
-import { evidenceOwnerKey, FileCheckpointResult, MachineStatus } from '@mechane/sandbox-store';
+import { evidenceOwnerKey, MachineStatus } from '@mechane/sandbox-store';
 import {
   GuestCapabilities,
   GuestSegment,
   MANAGED_WORK_FINGERPRINT_HEADER,
+  SandboxRecoveryAction,
   SandboxStopOrigin,
   SandboxStopPhase,
 } from '@mechane/sandbox-wire';
@@ -11,15 +13,17 @@ import type { ManagedWorkerClaimWire, SandboxOwner } from '@mechane/sandbox-wire
 import { capturePromise, waitFor } from '@mechane/utilities';
 import { Array, DateTime, Duration, Option, Result, Schema } from 'effect';
 import { createHash } from 'node:crypto';
-import { advanceCheckpoint } from '../checkpoints/advance-checkpoint.ts';
-import { checkpointInactiveEnvironment } from '../checkpoints/checkpoint-inactive-environment.ts';
 import { boundGuestResponse } from '../files/bound-guest-response.ts';
 import { prepareInteractiveMachine } from '../machines/ready-interactive-machine.ts';
-import type { GuestConnection, MachineIdInput, ProviderStepInput, WorkspaceProviderStepInput } from '../types.ts';
+import type { MachineIdInput, ProviderStepInput, WorkspaceProviderStepInput } from '../types.ts';
 import { advanceSandboxStop } from './advance-sandbox-stop.ts';
 import { handoffWorker, requestWorker } from './installed-worker.ts';
 import type { ConnectedMachine, TransportMode } from './installed-worker.ts';
-import { observeInstalledMachineLoss } from './observe-installed-machine-loss.ts';
+import {
+  observeInstalledMachineLoss,
+  releasedFileStatus,
+  releaseLostMachine,
+} from './observe-installed-machine-loss.ts';
 import { requestSandboxStop } from './request-sandbox-stop.ts';
 import { workspaceOwnerKey } from './workspace-part-key.ts';
 
@@ -196,107 +200,100 @@ async function stopPhysicalMachine({ provider, machineId }: StopPhysicalInput): 
   return await provider.isAbsent({ machineId });
 }
 
-export async function releaseInstalledWorkspace({
-  store,
-  provider,
-  workspace,
-}: WorkspaceProviderStepInput): Promise<boolean> {
+export async function releaseInstalledWorkspace(input: WorkspaceProviderStepInput): Promise<number> {
+  const { store, provider } = input;
   const latest = store.latestMachine();
+  const reservation = Option.flatMap(store.capacity(), (binding) => binding.reservation);
 
   if (Option.isNone(latest)) {
-    return true;
+    return HttpStatusCode.Conflict;
   }
 
   const machineId = latest.value.id;
   const live = store.liveMachine();
 
-  if (Option.exists(live, (machine) => machine.id === machineId && machine.status === MachineStatus.Starting)) {
+  if (Option.exists(reservation, (held) => held.machineId !== machineId)) {
+    return HttpStatusCode.Conflict;
+  }
+
+  if (Option.exists(live, (machine) => machine.id !== machineId)) {
+    return HttpStatusCode.Conflict;
+  }
+
+  if (Option.exists(live, (machine) => machine.status === MachineStatus.Starting)) {
     if (!(await stopPhysicalMachine({ provider, machineId }))) {
-      return false;
+      return HttpStatusCode.Unavailable;
     }
 
     const now = DateTime.nowUnsafe();
 
     store.failMachine({ machineId, startupDeadline: now, now });
 
-    return true;
+    return releasedFileStatus({ store });
   }
 
-  const isLost = await observeInstalledMachineLoss({ store, provider });
-  let guest = Option.none<GuestConnection>();
-
-  if (!isLost) {
-    guest = await provider.connect({ machineId });
+  if (await observeInstalledMachineLoss(input)) {
+    return await releaseLostMachine({ ...input, machineId });
   }
 
-  if (Option.isSome(guest)) {
-    const quiet = await requestWorker({ guest: guest.value, machineId, init: { method: HttpMethod.Delete } });
+  const state = store.workspace();
 
-    if (quiet !== HttpStatusCode.NoContent) {
-      return false;
-    }
-  } else {
-    if (!isLost && !(await observeInstalledMachineLoss({ store, provider }))) {
-      return false;
+  if (Option.isSome(state.recovery)) {
+    if (Option.isSome(store.pendingRecoveryCheckpoint()) || Option.isSome(state.checkpoint)) {
+      return HttpStatusCode.Accepted;
     }
 
-    const input = { store, provider, workspace, machineId };
+    requestSandboxStop({ store, origin: SandboxStopOrigin.Explicit });
 
-    if (!(await settleLostCheckpoint(input))) {
-      return false;
-    }
+    return HttpStatusCode.UnprocessableEntity;
+  }
+
+  return await drainInstalledMachine({ ...input, machineId });
+}
+
+type DrainInput = WorkspaceProviderStepInput & MachineIdInput;
+
+async function drainInstalledMachine(input: DrainInput): Promise<number> {
+  const { store, machineId, provider } = input;
+  const { provider: selected } = store.workspace();
+
+  if (Option.contains(selected, SandboxProvider.Container) && !(await provider.confirmsIdentity({ machineId }))) {
+    return HttpStatusCode.Conflict;
+  }
+
+  const guest = await provider.connect({ machineId });
+
+  if (Option.isNone(guest)) {
+    return HttpStatusCode.Unavailable;
+  }
+
+  const quiet = await requestWorker({ guest: guest.value, machineId, init: { method: HttpMethod.Delete } });
+
+  if (quiet !== HttpStatusCode.NoContent) {
+    return HttpStatusCode.Accepted;
   }
 
   requestSandboxStop({ store, origin: SandboxStopOrigin.Explicit });
 
-  const stopped = await advanceSandboxStop({ store, provider, workspace, machineId });
+  const stopped = await advanceSandboxStop(input);
 
-  if (stopped.phase === SandboxStopPhase.Failed && (await provider.isAbsent({ machineId }))) {
-    const now = DateTime.nowUnsafe();
-
-    store.loseMachine({ machineId, now });
-
-    const checkpoint = Option.none();
-
-    await provider.stop({ machineId, checkpoint });
-
-    return true;
-  }
-
-  return stopped.phase === SandboxStopPhase.Completed && (await provider.isAbsent({ machineId }));
-}
-
-type LostCheckpointInput = WorkspaceProviderStepInput & MachineIdInput;
-
-async function settleLostCheckpoint({ store, provider, workspace, machineId }: LostCheckpointInput): Promise<boolean> {
-  const state = store.workspace();
-  const checkpoint = Option.filter(state.checkpoint, (value) => value.machineId === machineId);
-
-  if (Option.isSome(checkpoint)) {
-    await advanceCheckpoint({ store, provider, workspace, checkpoint: checkpoint.value });
-
-    const current = store.workspace();
-
-    if (Option.isSome(current.checkpoint)) {
-      return false;
+  if (stopped.phase === SandboxStopPhase.Failed) {
+    if (stopped.recoveryAction === SandboxRecoveryAction.RepairWorkspace) {
+      return HttpStatusCode.UnprocessableEntity;
     }
+
+    return HttpStatusCode.Unavailable;
   }
 
-  const recovery = store.workspace().recovery;
-
-  if (Option.isSome(recovery) && recovery.value.machineId === machineId) {
-    const installed = store.installedMachineRecovery({ machineId });
-
-    if (Option.exists(installed, (value) => value.isLost)) {
-      const saved = checkpointInactiveEnvironment({ store });
-
-      if (!FileCheckpointResult.guards.Failed(saved)) {
-        store.clearLiveRecovery(recovery.value);
-      }
-    }
+  if (stopped.phase !== SandboxStopPhase.Completed) {
+    return HttpStatusCode.Accepted;
   }
 
-  return true;
+  if (!(await provider.isAbsent({ machineId }))) {
+    return HttpStatusCode.Unavailable;
+  }
+
+  return releasedFileStatus({ store });
 }
 
 async function deletePrefix({ workspace, prefix }: PrefixInput): Promise<boolean> {

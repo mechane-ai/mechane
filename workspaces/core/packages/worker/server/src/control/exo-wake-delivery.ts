@@ -2,10 +2,9 @@ import { ManagedRuntimeError } from '@mechane/model-gateway';
 import { KeyUnrecognized, RequestConflict } from '@mechane/protocol';
 import { HttpStatusCode } from '@mechane/records';
 import { getSessionRuntime } from '../managed/session-runtime.ts';
-import type { ManagedRequest } from '../managed/types.ts';
+import type { SessionServices } from '../managed/session-runtime.ts';
 
-type Services = Pick<ManagedRequest, 'store' | 'configuration' | 'sessions' | 'wakeInstalledSession'>;
-type Grant = Awaited<ReturnType<Services['store']['managed']['exoWakes']['reserve']>>;
+type Grant = Awaited<ReturnType<SessionServices['store']['managed']['exoWakes']['reserve']>>;
 
 type Delivery = Pick<Grant, 'scope' | 'sessionId' | 'grantId' | 'commandDigest' | 'credentialRevision'> & {
   readonly occurrenceId: string;
@@ -23,7 +22,7 @@ function renderWakeMessage(runId: string) {
   return [{ type: 'user.message', content: [{ type: 'text', text }] }];
 }
 
-export async function deliverExoWake(services: Services, delivery: Delivery): Promise<boolean> {
+export async function deliverExoWake(services: SessionServices, delivery: Delivery): Promise<boolean> {
   const { scope, sessionId, grantId, occurrenceId, runId, commandDigest, credentialRevision } = delivery;
   const runtime = await getSessionRuntime({ ...services, scope }, sessionId);
 

@@ -86,6 +86,7 @@ export const FILE_ROLES = {
     'packages/node/program/src/output/**',
     'packages/worker/server/src/main.ts',
     'packages/worker/server/src/http/failure.ts',
+    'packages/worker/server/src/control/installed-progress.ts',
     'packages/node/stack/src/main.ts',
     'packages/node/stack/src/benchmark/main.ts',
     'packages/node/stack/src/run-stack-program.ts',

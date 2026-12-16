@@ -1,5 +1,5 @@
 import { RecordId } from '@mechane/records';
-import { ExecutionId, WorkspaceStep } from '@mechane/sandbox-wire';
+import { ExecutionId, GuestWorkspaceFailure, WorkspaceStep } from '@mechane/sandbox-wire';
 import { Schema } from 'effect';
 
 export class InstalledCommandFailed extends Schema.TaggedError<InstalledCommandFailed>()('InstalledCommandFailed', {
@@ -31,4 +31,5 @@ export class WorkspaceFailed extends Schema.TaggedError<WorkspaceFailed>()('Work
   generation: RecordId,
   step: Schema.Enum(WorkspaceStep),
   reason: Schema.String,
+  evidence: Schema.optionalKey(Schema.toType(GuestWorkspaceFailure)),
 }) {}

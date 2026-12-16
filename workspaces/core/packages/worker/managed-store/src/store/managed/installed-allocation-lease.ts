@@ -7,6 +7,7 @@ import type { InstalledSession } from './installed-session.ts';
 const AllocationLease = Schema.Struct({
   generation: Schema.Int,
   provider: PluggableSandboxProvider,
+  providerScope: Schema.NullOr(StoredText),
   state: Schema.Literals(['active', 'releasing', 'released']),
   workId: StoredText,
   leaseId: StoredText,
@@ -22,7 +23,8 @@ type Lookup = { readonly context: StoreContext; readonly session: InstalledSessi
 
 export async function readInstalledAllocationLease({ context, session }: Lookup): Promise<AllocationLease | null> {
   const result = await context.client.query(
-    `SELECT a.generation, a.provider, a.work_id AS "workId", a.lease_id AS "leaseId",
+    `SELECT a.generation::float8 AS generation, a.provider, a.provider_scope AS "providerScope",
+            a.work_id AS "workId", a.lease_id AS "leaseId",
             a.next_check_at AS "nextCheckAt", a.release_started_at AS "releaseStartedAt",
             a.released_at AS "releasedAt", w.effects_exposed AS "hasExposedEffects",
             CASE WHEN a.released_at IS NOT NULL THEN 'released'

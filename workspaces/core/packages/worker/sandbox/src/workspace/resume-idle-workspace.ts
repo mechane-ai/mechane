@@ -87,7 +87,7 @@ export function recordFailedDrain({ store, recovery }: RecoveryInput): Option.Op
     case SandboxStopPhase.Stopping:
     case SandboxStopPhase.WaitingForCommands: {
       const recoveryAction = SandboxRecoveryAction.RepairWorkspace;
-      const failed = failSandboxStop({ store, receipt, cause: reason, recoveryAction });
+      const failed = failSandboxStop({ store, receipt, failureReason: reason, recoveryAction });
 
       return Option.some(failed);
     }

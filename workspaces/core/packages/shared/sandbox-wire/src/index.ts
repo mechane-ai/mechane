@@ -129,6 +129,7 @@ export {
   sameWorkspaceBaseline,
   workspaceRestoreSize,
 } from './workspace-archive.ts';
+export { GuestWorkspaceFailure, classifyGuestFailure } from './guest-workspace-failure.ts';
 export { SandboxToolTarget, SANDBOX_TOOL_LIMITS } from './tools/constants.ts';
 export { SandboxTool, SandboxTools, SandboxToolArchive, SandboxToolsVariable } from './tools/schemas.ts';
 
@@ -148,7 +149,7 @@ export {
   BrowserProgress,
   SandboxBrowserArtifactAnswer,
 } from './interactive-service.ts';
-export { CheckpointFailureClass, WorkspaceTransferPhase } from './checkpoint-failure.ts';
+export { CheckpointFailureClass, CheckpointFailureMetadata, WorkspaceTransferPhase } from './checkpoint-failure.ts';
 export {
   InstalledWorkspaceInspection,
   InstalledWorkspaceObservation,
@@ -191,6 +192,10 @@ export {
 } from './startup.ts';
 export {
   MANAGED_WORK_PATH,
+  MANAGED_PROVIDER_SCOPE_HEADER,
+  MANAGED_RELEASE_GENERATION_HEADER,
+  ManagedProviderScope,
+  ManagedReleaseOutcome,
   MANAGED_WORK_DURABILITY_HEADER,
   MANAGED_WORK_DURABILITY_VERSION,
   MANAGED_WORK_FINGERPRINT_HEADER,

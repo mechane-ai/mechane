@@ -1,6 +1,6 @@
 import { FileCheckpointPurpose } from '@mechane/sandbox-store';
 import type { WorkspaceCheckpoint } from '@mechane/sandbox-store';
-import { WorkspaceStep } from '@mechane/sandbox-wire';
+import { CheckpointFailureClass, WorkspaceStep } from '@mechane/sandbox-wire';
 import { DateTime, Duration, Result } from 'effect';
 import { WORKSPACE_OPERATION_TIMEOUT } from '../constants.ts';
 import { WorkspaceTransferFailed } from '../errors.ts';
@@ -34,6 +34,7 @@ export function assertCheckpointDeadline({ checkpoint }: CheckpointDeadlineInput
     generation: checkpoint.generation,
     step: WorkspaceStep.Archive,
     reason: CHECKPOINT_DEADLINE_FAILURE,
+    failureClass: CheckpointFailureClass.Timeout,
   });
 
   const failure = Result.fail(cause);

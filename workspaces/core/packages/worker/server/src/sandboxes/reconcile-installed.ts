@@ -1,100 +1,56 @@
+import type { SlotNamespace } from '@mechane/agent-slot';
 import type { ControlStore, InstalledSession } from '@mechane/control-store';
 import type { RuntimeConfiguration } from '@mechane/runtime';
-import { releaseManagedSandboxWorker, startManagedSandboxWorker, touchManagedSandboxWorker } from '@mechane/runtime';
-import type { PluggableSandboxProvider } from '@mechane/sandbox-provider';
+import { readManagedProviderScope, startManagedSandboxWorker, touchManagedSandboxWorker } from '@mechane/runtime';
+import type { SandboxProviderAdapter } from '@mechane/sandbox-provider';
 import { deriveRuntimeImage } from '@mechane/sandbox-wire';
 import { Duration, Option } from 'effect';
 import { reportSessionDeliveryFailure } from '../http/failure.ts';
+import { readInstalledDemand } from '../managed/installed-demand.ts';
 import { awaitInstalledProgress } from './await-installed-progress.ts';
 import { resolveSandboxBackend } from './provider-dispatch.ts';
-
-const RESTARTABLE_SANDBOX_STATES: ReadonlySet<string> = new Set(['stopped', 'failed']);
+import { adapterScope, releaseInstalledAllocation } from './release-installed.ts';
 
 type ReconcileContext = { readonly store: ControlStore; readonly configuration: RuntimeConfiguration };
 
-type AllocationCheck = InstalledSession & {
-  readonly generation: number;
-  readonly provider: PluggableSandboxProvider;
-  readonly providerSandboxId: string | null;
-  readonly snapshotId: string | null;
-  readonly action: 'start' | 'touch' | 'release';
-};
+type SessionReader = Pick<SlotNamespace, 'getByName'>;
+type StartupContext = ReconcileContext & { readonly sessions: SessionReader };
+
+type AllocationStore = ControlStore['managed']['worker']['allocations'];
+type AllocationCheck = Awaited<ReturnType<AllocationStore['due']>>[number];
 
 async function reconcileAllocation(
-  { store, configuration }: ReconcileContext,
+  context: ReconcileContext,
   allocation: AllocationCheck,
+  sessions: SessionReader | null,
 ): Promise<boolean> {
-  const backend = resolveSandboxBackend(configuration);
-
-  if (backend.kind === 'none') {
-    if (allocation.action === 'release') {
-      await store.managed.worker.allocations.confirmRelease(allocation);
-
-      return true;
-    }
-
-    return false;
-  }
-
-  if (backend.kind === 'adapter') {
-    if (allocation.action === 'release') {
-      if (allocation.providerSandboxId !== null) {
-        const stopped = await backend.adapter.stop({ sandboxId: allocation.providerSandboxId, shouldSnapshot: true });
-
-        if (stopped.snapshotId !== null) {
-          await store.managed.worker.allocations.recordSnapshot({ ...allocation, snapshotId: stopped.snapshotId });
-        }
-      }
-
-      await store.managed.worker.allocations.confirmRelease(allocation);
-
-      return true;
-    }
-
-    if (allocation.action === 'start' || allocation.providerSandboxId === null) {
-      await resumeInstalledStartup({ store, configuration }, allocation);
-
-      return false;
-    }
-
-    const current = await backend.adapter.status({ sandboxId: allocation.providerSandboxId });
-
-    if (RESTARTABLE_SANDBOX_STATES.has(current.status)) {
-      await resumeInstalledStartup({ store, configuration }, allocation);
-    }
-
-    return false;
-  }
-
-  const binding = {
-    workspaceId: allocation.workspaceId,
-    environmentId: allocation.environmentId,
-    sessionId: allocation.sessionId,
-    generation: allocation.generation,
-    sandbox: configuration.sandbox,
-  };
-
   if (allocation.action === 'release') {
-    await releaseManagedSandboxWorker(binding);
-    await store.managed.worker.allocations.confirmRelease(allocation);
+    return await releaseInstalledAllocation(context, allocation);
+  }
 
-    return true;
+  if (allocation.provider !== context.configuration.sandbox.provider) {
+    return false;
   }
 
   if (allocation.action === 'start') {
-    return await resumeInstalledStartup({ store, configuration }, allocation);
+    return await resumeInstalledStartup({ ...context, sessions }, allocation);
   }
 
-  return await releaseLostInstalledAllocation({ store, configuration }, binding);
+  if (allocation.provider !== 'cloudflare') {
+    return false;
+  }
+
+  return await releaseLostInstalledAllocation(context, allocation);
 }
 
 type StartupScope = InstalledSession & { readonly generation: number };
 
 async function releaseLostInstalledAllocation(
   { store, configuration }: ReconcileContext,
-  allocation: StartupScope,
+  allocation: StartupScope & { readonly providerScope: string | null },
 ): Promise<boolean> {
-  const isLost = await touchManagedSandboxWorker({ ...allocation, sandbox: configuration.sandbox });
+  const providerScope = allocation.providerScope ?? (await readManagedProviderScope(configuration));
+  const isLost = await touchManagedSandboxWorker({ ...allocation, providerScope, sandbox: configuration.sandbox });
 
   if (!isLost) {
     return false;
@@ -113,16 +69,41 @@ async function expireLostInstalledAllocation(
 }
 
 export async function resumeInstalledStartup(
-  { store, configuration }: ReconcileContext,
-  scope: StartupScope,
+  { store, configuration, sessions }: ReconcileContext & { readonly sessions: SessionReader | null },
+  scope: StartupScope & { readonly agentId: string | null },
 ): Promise<boolean> {
+  const { agentId, workspaceId, sessionId } = scope;
+
+  if (sessions === null || agentId === null) {
+    return false;
+  }
+
+  const demand = await readInstalledDemand({ sessions, workspaceId, sessionId, agentId });
+
+  if (demand !== 'waiting') {
+    return false;
+  }
+
+  return await startInstalledWorker({ store, configuration }, scope);
+}
+
+async function launchScope(configuration: RuntimeConfiguration): Promise<string> {
+  if (configuration.sandbox.provider === 'cloudflare') {
+    return await readManagedProviderScope(configuration);
+  }
+
+  return adapterScope(configuration);
+}
+
+async function startInstalledWorker({ store, configuration }: ReconcileContext, scope: StartupScope): Promise<boolean> {
   const backend = resolveSandboxBackend(configuration);
 
   if (backend.kind === 'none') {
     return false;
   }
 
-  const apiOrigin = configuration.toolOrigin;
+  const { sandbox, toolOrigin: apiOrigin } = configuration;
+  const providerScope = await launchScope(configuration);
 
   const grant = await store.managed.worker.allocations.resumeStartup({
     ...scope,
@@ -134,49 +115,25 @@ export async function resumeInstalledStartup(
     return false;
   }
 
-  const { workspaceId, environmentId, sessionId, generation } = scope;
+  const launch = { ...scope, provider: sandbox.provider, providerScope };
+
+  if (!(await store.managed.worker.allocations.bindLaunch(launch))) {
+    return false;
+  }
 
   if (backend.kind === 'adapter') {
-    const derivedImage = deriveRuntimeImage({
-      installationImage: Option.some(configuration.sandbox.image),
-      runtime: Option.fromNullishOr(grant.runtimeSpec),
-    });
-    const image = Option.getOrElse(derivedImage, () => configuration.sandbox.image);
-
-    const handle = await backend.adapter.startOrResume({
-      workspaceId,
-      environmentId,
-      sessionId,
-      generation,
-      workId: grant.workId,
-      workSecret: grant.workSecret,
-      apiOrigin,
-      image,
-      existingSandboxId: grant.providerSandboxId,
-      snapshotId: grant.snapshotId,
-    });
-
-    await store.managed.worker.allocations.recordProviderHandle({
-      workspaceId,
-      environmentId,
-      sessionId,
-      generation,
-      provider: backend.adapter.kind,
-      sandboxId: handle.sandboxId,
-    });
+    await launchAdapter({ store, configuration }, scope, grant, backend.adapter);
 
     return false;
   }
 
   const startRequest: Parameters<typeof startManagedSandboxWorker>[0] = {
-    workspaceId,
-    environmentId,
-    sessionId,
-    generation,
+    ...scope,
     workId: grant.workId,
     workSecret: grant.workSecret,
     apiOrigin,
-    sandbox: configuration.sandbox,
+    sandbox,
+    providerScope,
     ...(configuration.sandbox.workerIdleMs !== null && {
       maxIdle: Duration.millis(configuration.sandbox.workerIdleMs),
     }),
@@ -186,6 +143,45 @@ export async function resumeInstalledStartup(
   const isLost = await startManagedSandboxWorker(startRequest);
 
   return isLost && (await expireLostInstalledAllocation({ store, configuration }, scope));
+}
+
+type StartupGrant = NonNullable<Awaited<ReturnType<AllocationStore['resumeStartup']>>>;
+
+async function launchAdapter(
+  { store, configuration }: ReconcileContext,
+  scope: StartupScope,
+  grant: StartupGrant,
+  adapter: SandboxProviderAdapter,
+): Promise<void> {
+  const { workspaceId, environmentId, sessionId, generation } = scope;
+  const apiOrigin = configuration.toolOrigin;
+  const derivedImage = deriveRuntimeImage({
+    installationImage: Option.some(configuration.sandbox.image),
+    runtime: Option.fromNullishOr(grant.runtimeSpec),
+  });
+  const image = Option.getOrElse(derivedImage, () => configuration.sandbox.image);
+
+  const handle = await adapter.startOrResume({
+    workspaceId,
+    environmentId,
+    sessionId,
+    generation,
+    workId: grant.workId,
+    workSecret: grant.workSecret,
+    apiOrigin,
+    image,
+    existingSandboxId: null,
+    snapshotId: grant.snapshotId,
+  });
+
+  await store.managed.worker.allocations.recordProviderHandle({
+    workspaceId,
+    environmentId,
+    sessionId,
+    generation,
+    provider: adapter.kind,
+    sandboxId: handle.sandboxId,
+  });
 }
 
 export async function destroyExternalSandboxSession({
@@ -203,12 +199,19 @@ export async function destroyExternalSandboxSession({
 
   const allocation = await store.managed.worker.allocations.status({ workspaceId, environmentId, sessionId });
 
+  if (
+    allocation !== null &&
+    (allocation.provider !== backend.adapter.kind || allocation.providerScope !== adapterScope(configuration))
+  ) {
+    throw new Error('The sandbox owner cannot be verified for deletion');
+  }
+
   if (allocation?.providerSandboxId !== null && allocation?.providerSandboxId !== undefined) {
     await backend.adapter.destroy({ sandboxId: allocation.providerSandboxId });
   }
 }
 
-type ReconcileInput = ReconcileContext & { readonly maxRows: number; readonly dispatchPending: () => Promise<void> };
+type ReconcileInput = StartupContext & { readonly maxRows: number; readonly dispatchPending: () => Promise<void> };
 
 type ReleaseInput = ReconcileContext & InstalledSession & { readonly generation?: number };
 
@@ -217,9 +220,7 @@ export async function reconcileInstalledRelease({ store, configuration, ...relea
   const [pending] = await allocations.due({ maxRows: 1, release });
 
   if (pending !== undefined) {
-    await reconcileAllocation({ store, configuration }, pending);
-
-    return true;
+    return await reconcileAllocation({ store, configuration }, pending, null);
   }
 
   const current = await allocations.status(release);
@@ -242,8 +243,12 @@ export async function waitForInstalledRelease(input: ReconcileContext & Installe
   const target = { workspaceId, environmentId, sessionId, generation: current.generation };
 
   return await awaitInstalledProgress(async () => {
-    if (current.state === 'active' && resolveSandboxBackend(input.configuration).kind === 'cloudflare') {
-      if (await releaseLostInstalledAllocation(input, target)) {
+    if (
+      current.state === 'active' &&
+      current.provider === 'cloudflare' &&
+      input.configuration.sandbox.provider === current.provider
+    ) {
+      if (await releaseLostInstalledAllocation(input, { ...target, providerScope: current.providerScope })) {
         return true;
       }
     }
@@ -256,6 +261,7 @@ export async function reconcileInstalledAllocations({
   store,
   configuration,
   maxRows,
+  sessions,
   dispatchPending,
 }: ReconcileInput): Promise<void> {
   const due = await store.managed.worker.allocations.due({ maxRows });
@@ -263,7 +269,7 @@ export async function reconcileInstalledAllocations({
   const results = await Promise.allSettled(
     due.map(async (allocation) => {
       try {
-        return await reconcileAllocation({ store, configuration }, allocation);
+        return await reconcileAllocation({ store, configuration }, allocation, sessions);
       } catch (failure) {
         const { workspaceId, sessionId } = allocation;
         reportSessionDeliveryFailure({ operation: 'reconcile', workspaceId, sessionId, failure });

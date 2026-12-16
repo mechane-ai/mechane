@@ -30,6 +30,7 @@ BEGIN
   EXECUTE format('GRANT INSERT,UPDATE ON mechane.provider_attempts TO %I',role_name);
   EXECUTE format('GRANT INSERT,UPDATE ON mechane.managed_agents,mechane.managed_skills TO %I',role_name);
   EXECUTE format('GRANT INSERT,UPDATE ON mechane.managed_installed_allocations TO %I',role_name);
+  EXECUTE format('GRANT UPDATE ON mechane.installed_progress TO %I',role_name);
   EXECUTE format('GRANT INSERT ON mechane.managed_agent_versions,mechane.managed_skill_versions,mechane.managed_budget_changes,mechane.managed_oidc_identities,mechane.managed_installations,mechane.workspace_service_principals,mechane.managed_usage_activity,mechane.managed_deployment_runs TO %I',role_name);
   EXECUTE format('GRANT INSERT,DELETE ON mechane.managed_session_mutations,mechane.managed_memory_versions TO %I',role_name);
   EXECUTE format('GRANT UPDATE(path,content,content_sha256,content_size_bytes,redacted_at,redacted_by) ON mechane.managed_memory_versions TO %I',role_name);

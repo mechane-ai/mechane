@@ -11,7 +11,7 @@ import { SandboxRecoveryAction, SandboxStopOrigin, SandboxStopPhase } from '@mec
 import { DateTime, Option } from 'effect';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { inspectManagedWorkspace } from '../src/service/inspect-managed-workspace.ts';
+import { inspectManagedWorkspace, requireReceiptAllocation } from '../src/service/inspect-managed-workspace.ts';
 import { installedProviderScope } from '../src/service/machine-settings.ts';
 import { requestSandboxStop } from '../src/workspace/request-sandbox-stop.ts';
 import { sqliteStore } from './store/sqlite-store.ts';
@@ -142,5 +142,36 @@ void test('a conflicting failed generation cannot authorize a repair', async (co
     assert.equal(report?.observation.presence, 'present');
     assert.equal(report?.observation.failedOperationId, null);
     assert.equal(report?.observation.repair, null);
+  });
+});
+
+void test('receipt recovery requires the original released machine ledger without contacting compute', async (context) => {
+  const db = sqliteStore();
+  context.after(db.close);
+  const { environment, observed } = provider();
+  const providerScope = installedProviderScope({ environment });
+  assert.ok(providerScope);
+
+  await db.usingStorage(async (storage) => {
+    const allocation = managedAllocationStore({ storage });
+    const input = { owner, storage, environment, generation: 1, phases: [AllocationPhase.Released] };
+    const inactive = { _tag: 'ManagedAllocationInactive' };
+    const released = { generation: input.generation, state: AllocationPhase.Released, providerScope } as const;
+
+    await allocation.save(released);
+    db.store.bindCapacity({ owner: { ...owner, isInstalled: true }, reservation: Option.none() });
+    await assert.rejects(requireReceiptAllocation(input), inactive);
+
+    const now = DateTime.nowUnsafe();
+    db.store.openMachine({ machineId, now });
+    db.store.readyMachine({ machineId, now });
+    db.readOnly();
+    await assert.rejects(requireReceiptAllocation({ ...input, generation: 2 }), inactive);
+    await assert.rejects(requireReceiptAllocation({ ...input, phases: [AllocationPhase.Active] }), inactive);
+    await allocation.save({ ...released, providerScope: digest });
+    await assert.rejects(requireReceiptAllocation(input), inactive);
+    await allocation.save(released);
+    await requireReceiptAllocation(input);
+    assert.equal(observed.probes, 0);
   });
 });

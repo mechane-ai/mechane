@@ -1,8 +1,9 @@
 import type { RecordId } from '@mechane/records';
+import { CheckpointFailureClass } from '@mechane/sandbox-wire';
 import type { WorkspaceStep } from '@mechane/sandbox-wire';
 import { capturePromise } from '@mechane/utilities';
 import { Duration, Option, Result, Schema } from 'effect';
-import { WorkspaceTransferFailed } from '../errors.ts';
+import { ArchivePartInterrupted, WorkspaceTransferFailed } from '../errors.ts';
 import { writeWorkspaceTransferFailure } from '../output/write-sandbox-diagnostic.ts';
 import type { WorkspaceTransferFailurePhase } from '../output/write-sandbox-diagnostic.ts';
 import type { MachineIdInput } from '../types.ts';
@@ -16,6 +17,7 @@ type WorkspaceTransferInput<Value> = {
   readonly failurePhase: WorkspaceTransferFailurePhase;
   readonly response: Option.Option<Response>;
   readonly run: () => Promise<Value>;
+  readonly started?: number;
 };
 
 type WorkspaceTransferObservation = NonNullable<WorkspaceTransferFailed['observation']>;
@@ -30,8 +32,8 @@ export async function observeWorkspaceTransfer<Value>({
   failurePhase,
   response,
   run,
+  started = performance.now(),
 }: WorkspaceTransferInput<Value>): Promise<Value> {
-  const started = performance.now();
   const invoke: typeof run = async () => await run();
   const promise = invoke();
   const result = await capturePromise({ promise });
@@ -43,14 +45,6 @@ export async function observeWorkspaceTransfer<Value>({
 
     writeWorkspaceTransferFailure({ machineId, generation, step, part, phase: failurePhase, response, elapsed });
 
-    const reason: string = (() => {
-      if (Schema.is(WorkspaceTransferFailed)(cause)) {
-        return cause.reason;
-      }
-
-      return String(cause);
-    })();
-
     const observation: WorkspaceTransferObservation = (() => {
       if (Option.isNone(part)) {
         return { phase, elapsed };
@@ -59,8 +53,51 @@ export async function observeWorkspaceTransfer<Value>({
       return { phase, elapsed, part: part.value };
     })();
 
-    return new WorkspaceTransferFailed({ generation, step, reason, observation });
+    return observedFailure({ generation, step, observation, failurePhase, cause });
   });
 
   return Result.getOrThrow(observed);
+}
+
+type ObservedFailureInput = Pick<WorkspaceTransferInput<unknown>, 'generation' | 'step' | 'failurePhase'> & {
+  readonly observation: WorkspaceTransferObservation;
+  readonly cause: unknown;
+};
+
+function observedFailure({
+  generation,
+  step,
+  observation,
+  failurePhase,
+  cause,
+}: ObservedFailureInput): WorkspaceTransferFailed {
+  if (Schema.is(WorkspaceTransferFailed)(cause)) {
+    return new WorkspaceTransferFailed({ ...cause, generation, step, observation });
+  }
+
+  const reason = String(cause);
+  const fields = { generation, step, reason, observation };
+
+  if (Schema.is(ArchivePartInterrupted)(cause)) {
+    const failureClass = transportClass({ isTimeout: cause.isTimeout });
+
+    return new WorkspaceTransferFailed({ ...fields, failureClass, bytes: cause.bytes, isPartReadInterrupted: true });
+  }
+
+  if (failurePhase === 'fetch') {
+    const isTimeout = cause instanceof DOMException && cause.name === 'TimeoutError';
+    const failureClass = transportClass({ isTimeout });
+
+    return new WorkspaceTransferFailed({ ...fields, failureClass });
+  }
+
+  return new WorkspaceTransferFailed({ ...fields, failureClass: CheckpointFailureClass.GuestRefusal });
+}
+
+function transportClass({ isTimeout }: Pick<ArchivePartInterrupted, 'isTimeout'>): CheckpointFailureClass {
+  if (isTimeout) {
+    return CheckpointFailureClass.Timeout;
+  }
+
+  return CheckpointFailureClass.Transport;
 }

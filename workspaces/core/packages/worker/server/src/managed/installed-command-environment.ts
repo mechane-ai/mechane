@@ -7,13 +7,10 @@ import {
 import { Schema } from 'effect';
 import { ManagedHttpError } from './http-error.ts';
 import { getSessionRuntime } from './session-runtime.ts';
-import type { ManagedRequest } from './types.ts';
+import type { SessionServices } from './session-runtime.ts';
 import { authenticateManagedResourceWorker, requireWorkerWorkspace, workerBearer } from './work-auth.ts';
 
-type EnvironmentRequest = Pick<ManagedRequest, 'store' | 'sessions' | 'configuration' | 'wakeInstalledSession'> & {
-  readonly request: Request;
-  readonly sessionId: string;
-};
+type EnvironmentRequest = SessionServices & { readonly request: Request; readonly sessionId: string };
 
 async function claimWake(input: EnvironmentRequest, toolUseId: string) {
   const { request, store, sessionId } = input;

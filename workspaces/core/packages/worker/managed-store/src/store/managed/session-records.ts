@@ -140,16 +140,12 @@ async function buildOpenDescriptor(
   initialEvents: ReadonlyArray<ManagedDocument>,
 ) {
   return {
-    id: row.id,
     creatorId: row.creator_id,
     createdAt: row.created_at,
     childRuntimeMechIds: row.child_runtime_mech_ids,
-    workspaceId: row.workspace_id,
-    agentId: row.agent_id,
     runtimeMechId: row.runtime_mech_id,
     threadId: row.thread_id,
     environmentId: row.environment_id,
-    isInstalled: row.environment_is_installed,
     agent: row.configuration.agent,
     memoryInstructions: describeMemoryMounts(row.configuration.resources),
     skillInstructions: await describeSkillMounts({

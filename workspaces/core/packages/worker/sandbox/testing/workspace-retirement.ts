@@ -1,4 +1,13 @@
-import { Bytes, MachineId, MechId, ModelToolCallId, RecordId, SandboxOperationId, WorkspaceId } from '@mechane/records';
+import {
+  Bytes,
+  HttpStatusCode,
+  MachineId,
+  MechId,
+  ModelToolCallId,
+  RecordId,
+  SandboxOperationId,
+  WorkspaceId,
+} from '@mechane/records';
 import { evidenceOwnerKey, ExecutionStatus, FileCheckpointPurpose } from '@mechane/sandbox-store';
 import type { WorkspaceSnapshot } from '@mechane/sandbox-store';
 import {
@@ -20,7 +29,7 @@ import {
 } from '../src/checkpoints/installed-tool-checkpoint.ts';
 import { managePortable } from '../src/maintenance/manage-portable.ts';
 import type { MachineProvider, WorkspaceFiles } from '../src/types.ts';
-import { destroyInstalledWorkspace } from '../src/workspace/installed-session-workspace.ts';
+import { destroyInstalledWorkspace, releaseInstalledWorkspace } from '../src/workspace/installed-session-workspace.ts';
 import { observeInstalledMachineLoss } from '../src/workspace/observe-installed-machine-loss.ts';
 import { retireWorkspace } from '../src/workspace/retire-workspace.ts';
 import { workspaceOwnerKey } from '../src/workspace/workspace-part-key.ts';
@@ -449,11 +458,11 @@ void test('installed recovery requires physical absence and the recorded generat
 
 void test('confirmed legacy loss and an explicit empty installed baseline have different recovery outcomes', async () => {
   const cases = [
-    { baseline: Option.none(), result: 'Failed' },
-    { baseline: Option.some(Option.none()), result: 'Unallocated' },
+    { baseline: Option.none(), result: 'Failed', release: HttpStatusCode.Gone },
+    { baseline: Option.some(Option.none()), result: 'Unallocated', release: HttpStatusCode.NoContent },
   ];
 
-  for (const { baseline, result } of cases) {
+  for (const { baseline, result, release } of cases) {
     const fixture = retirementFixture();
     const { store } = fixture;
 
@@ -465,6 +474,7 @@ void test('confirmed legacy loss and an explicit empty installed baseline have d
 
       assert.equal(await observeInstalledMachineLoss({ store, provider }), true);
       assert.equal(checkpointInactiveEnvironment({ store })._tag, result);
+      assert.equal(await releaseInstalledWorkspace({ ...fixture, provider }), release);
     } finally {
       fixture.close();
     }

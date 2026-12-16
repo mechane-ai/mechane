@@ -3,9 +3,9 @@ import { Equal, Schema } from 'effect';
 import { ManagedWorkerAllocation, ManagedWorkerClaim } from './managed-work.ts';
 
 export const INSTALLED_TOOL_CHECKPOINT = 'workspace/tool-checkpoint';
-// An older delivery endpoint accepts a tool ID alone and would discard a conflicting saved result.
-export const INSTALLED_TOOL_DELIVERY = 'workspace/tool-delivery-v2';
-export const INSTALLED_TOOL_RECOVERY = 'workspace/tool-recovery-v2';
+// Earlier private routes could ignore the provider or accept delivery without an allocation generation.
+export const INSTALLED_TOOL_DELIVERY = 'workspace/tool-delivery-v3';
+export const INSTALLED_TOOL_RECOVERY = 'workspace/tool-recovery-v3';
 const MANAGED_EXECUTION_REQUEST_MEBIBYTES = 32;
 export const MANAGED_EXECUTION_REQUEST_MAX_BYTES = MANAGED_EXECUTION_REQUEST_MEBIBYTES * BYTES_PER_MEBIBYTE;
 
@@ -44,7 +44,7 @@ export const InstalledToolRecovery = Schema.Struct({
 });
 
 export const InstalledToolDelivery = Schema.Struct({
-  workId: ManagedWorkerClaim.fields.workId,
+  ...InstalledToolRecovery.fields,
   toolId: ModelToolCallId,
   resultDigest: Schema.String.check(Schema.isPattern(SHA256_PATTERN)),
   isAccepted: Schema.Boolean,

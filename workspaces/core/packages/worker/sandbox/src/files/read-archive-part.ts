@@ -1,5 +1,6 @@
-import { afterSettling } from '@mechane/utilities';
+import { afterSettling, capturePromise } from '@mechane/utilities';
 import { Option, Result, Schema } from 'effect';
+import { ArchivePartInterrupted } from '../errors.ts';
 import { archiveCollector } from './archive-collector.ts';
 
 /** An archive response cannot provide a bounded protocol part. */
@@ -30,7 +31,21 @@ export async function readArchivePart({ response }: ReadArchivePartInput): Promi
 async function readChunks({ reader, failure }: ReadChunksInput): Promise<Uint8Array<ArrayBuffer>> {
   const collector = archiveCollector();
 
-  for (let chunk = await reader.read(); !chunk.done; chunk = await reader.read()) {
+  const next: typeof reader.read = async () => {
+    const promise = reader.read();
+    const read = await capturePromise({ promise });
+
+    const result = Result.mapError(read, (cause) => {
+      const bytes = collector.contents().byteLength;
+      const isTimeout = cause instanceof DOMException && cause.name === 'TimeoutError';
+
+      return new ArchivePartInterrupted({ bytes, isTimeout });
+    });
+
+    return Result.getOrThrow(result);
+  };
+
+  for (let chunk = await next(); !chunk.done; chunk = await next()) {
     const isAccepted = collector.append({ chunk: chunk.value });
 
     if (!isAccepted) {

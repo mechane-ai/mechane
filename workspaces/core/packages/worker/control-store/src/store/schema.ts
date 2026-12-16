@@ -9,6 +9,7 @@ import {
   exoWakeRenewalMigrationSql,
   exoWakeRequestMigrationSql,
   immutableEnvironmentMigrationSql,
+  installedAdmissionMigrationSql,
   installedAllocationMigrationSql,
   installedDispatchMigrationSql,
   installedEnvironmentMigrationSql,
@@ -448,10 +449,8 @@ CREATE INDEX control_changes_pending ON mechane.control_changes(next_attempt_at,
   { version: 7, sql: `\nALTER TABLE mechane.oauth_states ADD COLUMN session_token_hash text;\n` },
   {
     version: 8,
-    sql: `
-ALTER TABLE mechane.mechs ADD COLUMN native_tools text[];
-ALTER TABLE mechane.mech_revisions ADD COLUMN native_tools text[];
-`,
+    sql: `\nALTER TABLE mechane.mechs ADD COLUMN native_tools text[];
+ALTER TABLE mechane.mech_revisions ADD COLUMN native_tools text[];\n`,
   },
   {
     version: 9,
@@ -540,4 +539,5 @@ $policy$;
   { version: 34, rollout: 'rolling', sql: mcpConnectionMigrationSql },
   { version: 35, rollout: 'rolling', sql: exoImportSessionMigrationSql },
   { version: 36, rollout: 'rolling', sql: installedDispatchMigrationSql },
+  { version: 37, rollout: 'rolling', sql: installedAdmissionMigrationSql },
 ] as const;

@@ -102,10 +102,6 @@ export async function advanceCheckpointStep({
   const advanced = { ...checkpoint, part: nextPart };
 
   store.saveCheckpoint(advanced);
-
-  if (nextPart === segment.parts) {
-    await commitCheckpoint({ ...archivedInput, checkpoint: advanced });
-  }
 }
 
 async function connectCheckpointGuest({

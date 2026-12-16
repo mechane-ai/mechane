@@ -1,10 +1,11 @@
 import type { ControlStore, InstalledSession } from '@mechane/control-store';
-import { HttpHeader, HttpStatusCode } from '@mechane/records';
+import { HttpHeader } from '@mechane/records';
 import { ManagedSandboxResponseError } from '@mechane/runtime';
 import type { RuntimeConfiguration } from '@mechane/runtime';
 import {
   installedComputerServicePath,
   InstalledDrainReport,
+  ManagedReleaseOutcome,
   SandboxReport,
   SandboxStopPhase,
 } from '@mechane/sandbox-wire';
@@ -89,14 +90,14 @@ export async function drainInstalledAllocations(context: DrainContext): Promise<
         await installed.expireUnstarted(allocation);
       }
 
-      try {
-        await reconcileInstalledRelease({ ...context, ...allocation });
-      } catch (error) {
-        if (!(error instanceof ManagedSandboxResponseError && error.status === HttpStatusCode.Unavailable)) {
-          throw error;
-        }
+      if (await reconcileInstalledRelease({ ...context, ...allocation })) {
+        return;
+      }
 
-        observed.set(allocationKey(allocation), await inspectPendingSave(context.configuration, allocation));
+      const status = await blockedRelease(context, allocation);
+
+      if (status !== null) {
+        observed.set(allocationKey(allocation), status);
       }
     }),
   );
@@ -107,4 +108,22 @@ export async function drainInstalledAllocations(context: DrainContext): Promise<
     pending: current.pending.map((entry) => ({ ...entry, ...observed.get(allocationKey(entry)) })),
     hasMore: current.hasMore,
   });
+}
+
+async function blockedRelease(context: DrainContext, allocation: Allocation): Promise<Observation | null> {
+  const current = await context.store.managed.worker.allocations.status(allocation);
+
+  if (current?.generation !== allocation.generation) {
+    return null;
+  }
+
+  if (current.releaseOutcome === ManagedReleaseOutcome.Conflict) {
+    return { phase: 'failed', reason: 'The original computer owner is unverified' };
+  }
+
+  if (current.releaseOutcome === ManagedReleaseOutcome.RepairRequired) {
+    return await inspectPendingSave(context.configuration, allocation);
+  }
+
+  return null;
 }

@@ -128,6 +128,21 @@ export async function registerManagedSessionWork(
     return null;
   }
 
+  const target = { workspaceId: input.workspaceId, sessionId: input.sessionId, environmentId: session.environment_id };
+  const row = await ensureAvailableWork(transaction, target, session.is_installed);
+
+  if (session.is_installed && row !== undefined && (row.isReady || row.isRecoveringLease)) {
+    return { ...target, isRecoveringLease: row.isRecoveringLease };
+  }
+
+  return null;
+}
+
+async function ensureAvailableWork(
+  transaction: StoreContext,
+  input: SessionWork & WorkEnvironment,
+  isInstalled: boolean,
+) {
   await transaction.client.query(
     `UPDATE mechane.managed_work SET state='stopped',stopped_at=now()
      WHERE workspace_id=$1 AND session_id=$2 AND stopped_at IS NULL AND lease_until<=clock_timestamp() AND (
@@ -140,9 +155,11 @@ export async function registerManagedSessionWork(
        SELECT id FROM mechane.managed_work WHERE workspace_id=$2 AND session_id=$4 AND installation_owned
          AND effects_exposed AND (stopped_at IS NOT NULL OR lease_until<=clock_timestamp())
      ), admitted AS (
-       INSERT INTO mechane.managed_work(id,workspace_id,environment_id,session_id)
+       INSERT INTO mechane.managed_work AS w(id,workspace_id,environment_id,session_id)
        SELECT $1,$2,$3,$4 WHERE NOT EXISTS (SELECT 1 FROM lost)
-       ON CONFLICT(workspace_id,session_id) WHERE stopped_at IS NULL DO NOTHING
+       ON CONFLICT(workspace_id,session_id) WHERE stopped_at IS NULL DO UPDATE SET
+         installed_demand_at=now(),installed_observation=NULL,installed_observed_at=NULL
+       WHERE $5 AND w.installed_observation='idle' AND w.state IN ('queued','starting')
        RETURNING id
      )
      SELECT EXISTS (SELECT 1 FROM lost) AS "isRecoveringLease",
@@ -150,17 +167,8 @@ export async function registerManagedSessionWork(
          SELECT 1 FROM mechane.managed_work WHERE workspace_id=$2 AND session_id=$4 AND stopped_at IS NULL
            AND (state='queued' OR (installation_owned AND (state='active' OR (state='starting' AND NOT effects_exposed)))
              OR lease_until<=clock_timestamp()))) AS "isReady"`,
-    [managedId('work'), input.workspaceId, session.environment_id, input.sessionId],
+    [managedId('work'), input.workspaceId, input.environmentId, input.sessionId, isInstalled],
   );
 
-  const target = { ...input, environmentId: session.environment_id };
-  const row = ready.rows[0];
-
-  if (row !== undefined && session.is_installed) {
-    if (row.isReady || row.isRecoveringLease) {
-      return { ...target, isRecoveringLease: row.isRecoveringLease };
-    }
-  }
-
-  return null;
+  return ready.rows[0];
 }

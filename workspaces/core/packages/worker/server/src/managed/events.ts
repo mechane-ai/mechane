@@ -50,6 +50,37 @@ function lastEventIdHeader(request: Request): string | undefined {
   return value;
 }
 
+type Send = Awaited<ReturnType<typeof getSessionRuntime>>['send'];
+
+async function sendEvents(
+  { workerSession, configuration, store }: ManagedRequest,
+  batch: ManagedSessionSend,
+  send: Send,
+) {
+  if (!workerSession?.isInstalled) {
+    return await send(batch);
+  }
+
+  const allocation = await store.managed.installed.allocationLease(workerSession);
+
+  if (
+    allocation?.state !== 'active' ||
+    allocation.provider !== configuration.sandbox.provider ||
+    allocation.leaseId !== workerSession.leaseId ||
+    allocation.workId !== workerSession.workId
+  ) {
+    throw new ManagedHttpError(HttpStatusCode.Forbidden, 'The result is not from the active installed worker');
+  }
+
+  if (allocation.provider !== 'cloudflare') {
+    return await send(batch);
+  }
+
+  const { generation, providerScope } = allocation;
+
+  return await sendInstalledToolResults({ ...workerSession, generation, providerScope, configuration, send, batch });
+}
+
 export async function handleEvents(input: ManagedRequest): Promise<unknown> {
   const { operation, params, query } = input;
   const sessionId = pathIdentifier(params, 'session_id');
@@ -65,15 +96,7 @@ export async function handleEvents(input: ManagedRequest): Promise<unknown> {
         'Invalid event batch',
       );
 
-      const { workerSession, configuration } = input;
-
-      if (workerSession !== undefined && workerSession.isInstalled && configuration.sandbox.provider === 'cloudflare') {
-        const accepted = await sendInstalledToolResults({ ...workerSession, configuration, send: runtime.send, batch });
-
-        return { data: accepted };
-      }
-
-      return { data: await runtime.send(batch) };
+      return { data: await sendEvents(input, batch, runtime.send) };
     }
     case 'BetaListEvents':
     case 'BetaListSessionThreadEvents': {

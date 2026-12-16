@@ -6,8 +6,9 @@ import { Redacted } from 'effect';
 import { reportSessionDeliveryFailure } from '../http/failure.ts';
 import { getSessionRuntime } from '../managed/session-runtime.ts';
 import type { ManagedRequest } from '../managed/types.ts';
-import { dispatchInstalledSession } from '../sandboxes/dispatch-installed.ts';
-import { reconcileInstalledAllocations } from '../sandboxes/reconcile-installed.ts';
+import { reconcileLostWork } from '../managed/work-recovery.ts';
+import { dispatchInstalledWork } from '../sandboxes/dispatch-installed.ts';
+import { reconcileInstalledAllocations, waitForInstalledRelease } from '../sandboxes/reconcile-installed.ts';
 import { finishRecovery } from './finish-recovery.ts';
 
 type OpenStoreInput = { readonly configuration: RuntimeConfiguration };
@@ -69,11 +70,11 @@ export function installedSessionWake({ configuration, sessions, execution }: Wak
       }
 
       const context = { store, configuration, sessions };
-      const { hasReleasedCapacity } = await dispatchInstalledSession({ ...context, ...session });
 
-      if (hasReleasedCapacity) {
-        await dispatchPending(context);
-      }
+      await finishRecovery([
+        { step: 'session-release', work: recoverSession(context, session) },
+        { step: 'pending-work', work: dispatchPending(context) },
+      ]);
     });
 
     scheduleDelivery({
@@ -96,26 +97,34 @@ export function installedCapacityWake({ configuration, sessions, execution }: Wa
 
 export function sessionOpenScheduler(input: WakeInput): ManagedRequest['scheduleSessionOpen'] {
   const { configuration, sessions, execution } = input;
-  const wakeInstalledSession = installedSessionWake(input);
 
   return ({ scope, id }) => {
     const work = runWithServerStore(configuration, async (store) => {
-      await getSessionRuntime({ store, scope, configuration, sessions, wakeInstalledSession }, id);
+      await getSessionRuntime({ store, scope, sessions }, id);
     });
 
     scheduleDelivery({ execution, workspaceId: scope.workspaceId, sessionId: id, operation: 'open', work });
   };
 }
 
-async function dispatchPending({ store, configuration, sessions }: ReconcileInput): Promise<void> {
-  const pending = await store.managed.installed.pending({ maxRows: SWEEP_CONCURRENCY });
+async function dispatchPending(input: ReconcileInput): Promise<void> {
+  await dispatchInstalledWork({ ...input, maxRows: SWEEP_CONCURRENCY });
+}
 
-  await finishRecovery(
-    pending.map((session) => ({
-      step: session.sessionId,
-      work: dispatchInstalledSession({ store, configuration, sessions, ...session }),
-    })),
-  );
+async function recoverSession(input: ReconcileInput, session: InstalledSession): Promise<void> {
+  const target = { ...input, ...session };
+  const hasReleasedCapacity = await waitForInstalledRelease(target);
+
+  if (hasReleasedCapacity) {
+    await finishRecovery([
+      { step: 'session-loss', work: reconcileLostWork(target) },
+      { step: 'released-capacity', work: dispatchPending(input) },
+    ]);
+
+    return;
+  }
+
+  await reconcileLostWork(target);
 }
 
 export async function recoverInstalledSessions(input: ReconcileInput): Promise<void> {
@@ -128,6 +137,7 @@ export async function recoverInstalledSessions(input: ReconcileInput): Promise<v
         dispatchPending: () => dispatchPending(input),
       }),
     },
+    { step: 'lost-work', work: reconcileLostWork({ ...input, installedOnly: true }) },
     { step: 'pending-work', work: dispatchPending(input) },
   ]);
 }

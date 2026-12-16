@@ -14,6 +14,20 @@ import { ManagedRuntimeSpec } from './managed-runtime.ts';
 import { SANDBOX_SERVICE_PREFIX } from './service.ts';
 
 export const MANAGED_WORK_PATH = [SANDBOX_SERVICE_PREFIX, 'managed-work'].join('/');
+export const MANAGED_PROVIDER_SCOPE_HEADER = 'x-mechane-provider-scope';
+export const MANAGED_RELEASE_GENERATION_HEADER = 'x-mechane-release-generation';
+export const ManagedProviderScope = Schema.String.check(Schema.isPattern(SHA256_PATTERN));
+
+export const ManagedReleaseOutcome = {
+  Pending: 'pending',
+  Retryable: 'retryable',
+  RepairRequired: 'repair_required',
+  Conflict: 'conflict',
+  RecoveryRequired: 'recovery_required',
+  Completed: 'completed',
+} as const;
+
+export type ManagedReleaseOutcome = (typeof ManagedReleaseOutcome)[keyof typeof ManagedReleaseOutcome];
 export const SANDBOX_INSTALLED_HANDOFF_PATH = '/internal/sandbox-owners/authorize-handoff';
 export const MANAGED_WORK_DURABILITY_HEADER = 'x-mechane-work-durability';
 export const MANAGED_WORK_DURABILITY_VERSION = 'v1';

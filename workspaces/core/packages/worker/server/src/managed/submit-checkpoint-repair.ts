@@ -4,6 +4,7 @@ import {
   InstalledCheckpointRepair,
   SandboxRecoveryCheckpointRefusal,
   SandboxRecoveryCheckpointRefusalReason,
+  SandboxRecoveryCheckpointResult,
 } from '@mechane/sandbox-wire';
 import type { InstalledWorkspaceInspection } from '@mechane/sandbox-wire';
 import { Option, Result, Schema } from 'effect';
@@ -13,7 +14,7 @@ import { eligibleRepair } from './installed-inspection.ts';
 
 type Access = Pick<ControlStore['auth'], 'getMembership'>;
 type Sessions = Pick<ControlStore['managed']['sessions'], 'runtimeBinding'>;
-type Allocations = Pick<ControlStore['managed']['worker']['allocations'], 'status'>;
+type Allocations = Pick<ControlStore['managed']['worker']['allocations'], 'status' | 'recheckAfterRepair'>;
 
 type RepairInput = {
   readonly access: Access;
@@ -23,7 +24,8 @@ type RepairInput = {
   readonly computer: InstalledSession & { readonly agentId: string };
   readonly owner: { readonly scope: ManagedScope; readonly authenticate: () => Promise<ManagedScope> };
   readonly readWorkspace: () => Promise<typeof InstalledWorkspaceInspection.Type | null>;
-  readonly submit: (body: string) => Promise<Response>;
+  readonly readProviderScope: () => Promise<string>;
+  readonly submit: (body: string, scope: string) => Promise<Response>;
 };
 
 const matches = Schema.toEquivalence(InstalledCheckpointRepair);
@@ -56,8 +58,7 @@ async function reauthorizeRepair({ owner, access, sessions, computer }: RepairIn
   }
 }
 
-export async function submitCheckpointRepair(input: RepairInput): Promise<Response> {
-  const { request, computer, submit, readWorkspace, allocations } = input;
+async function readRepair(request: Request) {
   const submitted = Schema.decodeUnknownResult(InstalledCheckpointRepair, { onExcessProperty: 'error' })(
     await readJsonBody(request),
   );
@@ -69,6 +70,13 @@ export async function submitCheckpointRepair(input: RepairInput): Promise<Respon
     );
   }
 
+  return submitted.success;
+}
+
+export async function submitCheckpointRepair(input: RepairInput): Promise<Response> {
+  const { request, computer, submit, readWorkspace, allocations } = input;
+  const submitted = await readRepair(request);
+  const scope = await input.readProviderScope();
   const inspection = await readWorkspace();
 
   // Streaming the body and inspecting the provider can both outlive the original authorization.
@@ -78,10 +86,14 @@ export async function submitCheckpointRepair(input: RepairInput): Promise<Respon
 
   if (
     allocation?.state !== 'releasing' ||
-    allocation.generation !== submitted.success.generation ||
+    allocation.generation !== submitted.generation ||
     allocation.provider !== 'cloudflare'
   ) {
     throw new ManagedHttpError(HttpStatusCode.Conflict, 'The original allocation is not waiting for release');
+  }
+
+  if (allocation.providerScope !== null && allocation.providerScope !== scope) {
+    throw new ManagedHttpError(HttpStatusCode.Conflict, 'The installed computer owner has changed');
   }
 
   if (inspection === null) {
@@ -90,14 +102,32 @@ export async function submitCheckpointRepair(input: RepairInput): Promise<Respon
 
   const target = eligibleRepair(allocation, inspection.observation);
 
-  if (Option.isNone(target) || !matches(target.value, submitted.success)) {
+  if (Option.isNone(target) || !matches(target.value, submitted)) {
     const reason = SandboxRecoveryCheckpointRefusalReason.WorkspaceChanged;
     const refused = SandboxRecoveryCheckpointRefusal.cases.RecoveryCheckpointRefused.make({ reason });
 
     return Response.json(refused, { status: HttpStatusCode.Conflict });
   }
 
-  const body = Schema.encodeSync(Schema.fromJsonString(InstalledCheckpointRepair))(submitted.success);
+  const body = Schema.encodeSync(Schema.fromJsonString(InstalledCheckpointRepair))(submitted);
+  const reply = await submit(body, scope);
 
-  return await submit(body);
+  return await forwardRepairReceipt(reply, input, submitted.generation);
+}
+
+async function forwardRepairReceipt(reply: Response, { allocations, computer }: RepairInput, generation: number) {
+  if (!reply.ok) {
+    return reply;
+  }
+
+  // Celld cannot clone a streaming fetch response. Read the receipt once before waking release.
+  const result = Schema.decodeUnknownSync(SandboxRecoveryCheckpointResult, { onExcessProperty: 'error' })(
+    await reply.json(),
+  );
+
+  if (result._tag === 'Committed' || result._tag === 'Pending') {
+    await allocations.recheckAfterRepair({ ...computer, generation });
+  }
+
+  return Response.json(Schema.encodeSync(SandboxRecoveryCheckpointResult)(result), { status: reply.status });
 }

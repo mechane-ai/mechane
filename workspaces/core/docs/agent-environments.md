@@ -43,6 +43,23 @@ The worker resolves credentials at dispatch. Durable execution state stores refe
 credentials from retained output. Code that receives credentials can copy them deliberately, so scope the grant to code
 you trust with those values.
 
+## Installed worker scheduling
+
+Send the prompt before waiting for an installed computer. Opening a session or running a model alone uses no machine. A
+pending worker tool on any thread can request one. External workers still poll their environments.
+
+Direct wakes, retries and scheduled checks use the same queue. Within each workspace the oldest eligible request goes
+first. A grant moves that workspace behind other waiting workspaces. The dispatcher checks current tool demand before
+reserving capacity and again before starting the worker. If it cannot read the session, it defers that request.
+
+If a five-minute startup lease expires without a heartbeat, the first retry waits at least one minute after expiry. The
+delay doubles after each failure up to 64 minutes. After two failures the request yields to other eligible work. Only
+one such retry can start at a time across the installation. Unconfirmed releases still count against both limits.
+
+A workspace dispatch hold keeps pending calls intact. The dispatcher records which requests still need a computer while
+the hold is in force. Only the named exception can start in that workspace. Receipt reconciliation runs separately and
+can continue even at full capacity.
+
 ## Tools and files
 
 The generic image includes the developer tools needed to clone, edit, test, and publish repositories, plus Chromium, a

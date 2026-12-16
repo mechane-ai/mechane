@@ -1,8 +1,12 @@
 import { HttpHeader, HttpMethod, HttpStatusCode, MachineId, RecordId, SandboxOperationId } from '@mechane/records';
 import { FileCheckpointPurpose } from '@mechane/sandbox-store';
 import {
+  CheckpointFailureClass,
+  GuestWorkspaceFailure,
   guestWorkspacePath,
   SANDBOX_ARCHIVE_PART_BYTES,
+  SandboxRecoveryAction,
+  SandboxStopPhase,
   WorkspaceRestoreSource,
   WorkspaceStep,
   WorkspaceTransferPhase,
@@ -15,6 +19,7 @@ import type { TestContext } from 'node:test';
 import { advanceCheckpoint } from '../src/checkpoints/advance-checkpoint.ts';
 import { runRecoveryCheckpoint } from '../src/checkpoints/run-recovery-checkpoint.ts';
 import { uploadCheckpointPart } from '../src/checkpoints/upload-checkpoint-part.ts';
+import { installedWorkspaceEvidence } from '../src/inspection/installed-workspace.ts';
 import type { GuestConnection, GuestTransport, MachineProvider } from '../src/types.ts';
 import { advanceWorkspace } from '../src/workspace/advance-workspace.ts';
 import { observeWorkspaceTransfer } from '../src/workspace/observe-workspace-transfer.ts';
@@ -299,6 +304,125 @@ void test('a required checkpoint survives a lost part response', { timeout: 5000
   assert.deepEqual(reads, [expectedRead, expectedRead]);
   assert.deepEqual(fixture.objects.get(key), fixture.contents);
 });
+
+function interruptedPart(): Response {
+  const stream = new ReadableStream({
+    start: (controller) => controller.enqueue(new Uint8Array([1])),
+    pull: (controller) => controller.error(new Error(PRIVATE_TEXT)),
+  });
+
+  return new Response(stream);
+}
+
+void test(
+  'a lost body restarts the immutable part without appending partial bytes',
+  { timeout: 5000 },
+  async (context) => {
+    const fetch = context.mock.fn<GuestTransport['fetch']>(async () => new Response(CHECKPOINT_CONTENT));
+
+    fetch.mock.mockImplementationOnce(async () => interruptedPart());
+
+    const fixture = checkpointPartFixture({ fetch });
+
+    context.after(fixture.close);
+    await uploadCheckpointPart(fixture);
+
+    assert.deepEqual([...fixture.objects.values()], [fixture.contents]);
+  },
+);
+
+void test(
+  'two interrupted reads leave one private failed drain for explicit recovery',
+  { timeout: 5000 },
+  async (context) => {
+    const fetch = interruptFirstPartRead(context, new Error(PRIVATE_TEXT));
+
+    fetch.mock.mockImplementationOnce(async () => interruptedPart(), 1);
+
+    const fixture = checkpointPartFixture({ fetch });
+
+    context.after(fixture.close);
+
+    const provider = checkpointProvider(fixture);
+
+    await advanceCheckpoint({ ...fixture, provider });
+
+    const recovery = Option.getOrThrow(fixture.store.workspace().recovery);
+
+    assert.equal(fetch.mock.callCount(), 2);
+    assert.equal(fixture.objects.size, 0);
+    assert.equal(recovery.generation, generation);
+    assert.equal(recovery.reason.includes(PRIVATE_TEXT), false);
+    assert.deepEqual(Option.getOrThrow(fixture.store.fileCheckpointResult({ purpose: drain })), {
+      _tag: 'Failed',
+      reason: recovery.reason,
+    });
+  },
+);
+
+void test('a guest timeout remains a terminal refusal without leaking its body', { timeout: 5000 }, async (context) => {
+  const evidence = Schema.encodeSync(GuestWorkspaceFailure)({
+    failureClass: CheckpointFailureClass.Timeout,
+    guestElapsedMs: 18000,
+  });
+  const body = JSON.stringify(evidence);
+  const fetch = context.mock.fn<GuestTransport['fetch']>(
+    async () => new Response(body, { status: HttpStatusCode.Unavailable }),
+  );
+  const fixture = checkpointPartFixture({ fetch });
+
+  context.after(fixture.close);
+  const { store, checkpoint } = fixture;
+
+  store.claimSandboxStop({
+    machineId: Option.some(machineId),
+    operationId: drain.operationId,
+    phase: SandboxStopPhase.Checkpointing,
+    requestedAt: Option.some(checkpoint.startedAt),
+    updatedAt: checkpoint.startedAt,
+    generation: Option.none(),
+    lastError: Option.none(),
+    recoveryAction: SandboxRecoveryAction.Wait,
+  });
+
+  store.saveCheckpoint({ ...checkpoint, archive: Option.none() });
+
+  const pending = Option.getOrThrow(store.workspace().checkpoint);
+
+  await advanceCheckpoint({ ...fixture, checkpoint: pending, provider: checkpointProvider(fixture) });
+
+  const recovery = Option.getOrThrow(store.workspace().recovery);
+  const report = installedWorkspaceEvidence({ store });
+
+  assert.equal(fetch.mock.callCount(), 1);
+  assert.equal(recovery.reason.includes(body), false);
+  assert.equal(Option.getOrThrow(report.failureClass), CheckpointFailureClass.Timeout);
+  assert.equal(Option.getOrThrow(report.failureElapsedMs), evidence.guest_elapsed_ms);
+});
+
+void test(
+  'failed manifest publication retains recovery after the last part advances',
+  { timeout: 5000 },
+  async (context) => {
+    const fixture = checkpointPartFixture({ fetch: async () => new Response(CHECKPOINT_CONTENT) });
+
+    context.after(fixture.close);
+
+    const put = context.mock.method(fixture.workspace.bucket, 'put');
+
+    put.mock.mockImplementationOnce(async () => {
+      throw new Error(PRIVATE_TEXT);
+    }, 1);
+
+    await advanceCheckpoint({ ...fixture, provider: checkpointProvider(fixture) });
+
+    const { head, recovery } = fixture.store.workspace();
+
+    assert.ok(Option.isNone(head));
+    assert.equal(Option.getOrThrow(recovery).generation, generation);
+    assert.equal(Option.getOrThrow(recovery).reason.includes(PRIVATE_TEXT), false);
+  },
+);
 
 void test('a lost restore acknowledgement can poll the same generation again', async (context) => {
   const fetch = context.mock.fn<GuestTransport['fetch']>(async () => new Response());

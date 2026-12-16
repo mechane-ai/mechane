@@ -69,6 +69,20 @@ export async function requireBudgetable(agent: ManagedDocument, validate?: Budge
   await validate(agent);
 }
 
+async function isInstalledEnvironment(transaction: StoreContext, { scope, environmentId }: SessionCreate) {
+  const found = await transaction.client.query<{ readonly is_installed: boolean }>(
+    'SELECT is_installed FROM mechane.managed_environments WHERE workspace_id=$1 AND id=$2 AND archived_at IS NULL FOR SHARE',
+    [scope.workspaceId, environmentId],
+  );
+  const row = found.rows[0];
+
+  if (row === undefined) {
+    throw new ManagedStoreError(HttpStatusCode.NotFound, 'Environment not found');
+  }
+
+  return row.is_installed;
+}
+
 export async function createSession(transaction: StoreContext, keyring: CredentialKeyring, input: SessionCreate) {
   const { scope, agentId, environmentId, configuration } = input;
 
@@ -92,15 +106,7 @@ export async function createSession(transaction: StoreContext, keyring: Credenti
     await requireBudgetable(agent, input.validateBudgetModels);
   }
 
-  const foundEnvironment = await transaction.client.query(
-    'SELECT id FROM mechane.managed_environments WHERE workspace_id=$1 AND id=$2 AND archived_at IS NULL FOR SHARE',
-    [scope.workspaceId, environmentId],
-  );
-
-  if (foundEnvironment.rows.length === 0) {
-    throw new ManagedStoreError(HttpStatusCode.NotFound, 'Environment not found');
-  }
-
+  const isInstalled = await isInstalledEnvironment(transaction, input);
   const vaults = await validateSessionVaults(transaction, scope, configuration['vault_ids']);
   const id = managedId('sesn');
   const threadId = managedId('sthr');
@@ -151,7 +157,9 @@ export async function createSession(transaction: StoreContext, keyring: Credenti
     );
   }
 
-  await registerManagedSessionWork(transaction, { workspaceId: scope.workspaceId, sessionId: id });
+  if (!isInstalled) {
+    await registerManagedSessionWork(transaction, { workspaceId: scope.workspaceId, sessionId: id });
+  }
 
   const row = await readSession(transaction, { scope, id });
 

@@ -5,15 +5,18 @@ import {
   SandboxStopPhase,
   SandboxStopReceipt,
 } from '@mechane/sandbox-wire';
+import type { InstalledCheckpointRepair } from '@mechane/sandbox-wire';
 import {
   readInstalledComputer,
   requestInstalledComputer,
   runInstalledBash,
+  setMachineLimit,
+  setWorkspacePolicy,
   waitFor,
   waitForInstalledRelease,
   withInstalledContext,
 } from '@mechane/testing';
-import type { ScenarioInput } from '@mechane/testing';
+import type { ManagedContext, ScenarioInput } from '@mechane/testing';
 import { Option, Schema } from 'effect';
 import assert from 'node:assert/strict';
 import { execFile } from 'node:child_process';
@@ -21,11 +24,40 @@ import { randomUUID } from 'node:crypto';
 import { posix } from 'node:path';
 import { promisify } from 'node:util';
 import { InstalledAllocationStatus, stopReceiptPath, verifyBusyGuestFileLoss } from './guest-loss-proof.ts';
+import { verifyRecoveryHandoff } from './recovery-handoff.ts';
 
 const MULTIPART_FILE_BYTES = 33 * BYTES_PER_MEBIBYTE;
 
 export async function checkpointedFilesSurviveMachineLoss({ stack }: ScenarioInput): Promise<void> {
   const id = randomUUID();
+
+  await withInstalledContext({
+    stack,
+    name: `waiting-${id}`,
+    run: async (waiting) => {
+      const account = { ...waiting.account, workspaceId: stack.bootstrapWorkspaceId };
+      const before = await setWorkspacePolicy({ stack, account, changes: { machines: 1 } });
+      const failures: Array<unknown> = [];
+
+      try {
+        await verifyFileRecovery(waiting, id);
+      } catch (cause) {
+        failures.push(cause);
+      } finally {
+        await setMachineLimit({ stack, account, machines: before.machines }).catch((cause: unknown) =>
+          failures.push(cause),
+        );
+      }
+
+      if (failures.length > 0) {
+        throw new AggregateError(failures, 'The one-slot file recovery failed', { cause: failures[0] });
+      }
+    },
+  });
+}
+
+async function verifyFileRecovery(waiting: ManagedContext, id: string): Promise<void> {
+  const { stack } = waiting;
   const sandbox = stack.sandbox;
 
   assert.ok(sandbox !== undefined);
@@ -122,6 +154,7 @@ export async function checkpointedFilesSurviveMachineLoss({ stack }: ScenarioInp
       const seen = await readInstalledComputer(context, InstalledAllocationStatus, { path: '/allocation' });
 
       assert.ok(seen.allocation?.state === 'releasing');
+      assert.equal(recovery.machineId, heldMachineId);
 
       const repair = {
         generation: seen.allocation.generation,
@@ -159,52 +192,79 @@ export async function checkpointedFilesSurviveMachineLoss({ stack }: ScenarioInp
         'retained',
       );
 
-      // Undo only our permission fault on the retained guest before retrying the real owner checkpoint.
-      await promisify(execFile)('docker', [
-        'exec',
-        machine.containerId,
-        'chmod',
-        '700',
-        posix.join('/workspace', directory, 'unreadable'),
-      ]);
-
-      const repairPath = recoveryCheckpointPath({ operationId: randomUUID() });
-
-      await readInstalledComputer(context, SandboxRecoveryCheckpointResult, {
-        path: repairPath,
-        method: HttpMethod.Post,
-        body: repair,
+      await verifyRecoveryHandoff({
+        context,
+        waiting,
+        directory,
+        digest,
+        readFile,
+        generation: repair.generation,
+        repair: () =>
+          repairAndRelease({
+            context,
+            directory,
+            containerId: machine.containerId,
+            repair,
+            failedStop: blocked.receipt,
+          }),
       });
 
-      const savedReceipt = await waitFor({
-        name: 'the owner to save the repaired guest without starting another worker',
-        read: () => readInstalledComputer(context, SandboxRecoveryCheckpointResult, { path: repairPath }),
-        accept: (receipt) => receipt._tag !== 'Pending',
-      });
-
-      assert.equal(savedReceipt._tag, 'Committed');
-
-      const released = await waitForInstalledRelease(context, {
-        machineId: heldMachineId,
-        afterOperationId: blocked.receipt.operationId,
-      });
-
-      assert.equal(
-        released.receipt.phase,
-        SandboxStopPhase.Completed,
-        Option.getOrUndefined(released.receipt.lastError),
-      );
-      assert.ok(released.isPhysicallyAbsent);
-
-      const preserved = await runInstalledBash(context, { command: `cat '${directory}/live-only'` });
-
-      assert.equal(preserved.trim(), 'retained');
       assert.deepEqual(
         await readInstalledComputer(context, SandboxStopReceipt, { path: stopReceiptPath(blocked.receipt) }),
         blocked.receipt,
       );
     },
   });
+}
+
+type RepairInput = {
+  readonly context: ManagedContext;
+  readonly directory: string;
+  readonly containerId: string;
+  readonly repair: typeof InstalledCheckpointRepair.Encoded;
+  readonly failedStop: SandboxStopReceipt;
+};
+
+async function repairAndRelease({ context, directory, containerId, repair, failedStop }: RepairInput): Promise<string> {
+  await promisify(execFile)('docker', [
+    'exec',
+    containerId,
+    'chmod',
+    '700',
+    posix.join('/workspace', directory, 'unreadable'),
+  ]);
+
+  const repairPath = recoveryCheckpointPath({ operationId: randomUUID() });
+
+  await readInstalledComputer(context, SandboxRecoveryCheckpointResult, {
+    path: repairPath,
+    method: HttpMethod.Post,
+    body: repair,
+  });
+
+  const savedReceipt = await waitFor({
+    name: 'the owner to save the repaired guest without starting another worker',
+    read: () => readInstalledComputer(context, SandboxRecoveryCheckpointResult, { path: repairPath }),
+    accept: (receipt) => receipt._tag !== 'Pending',
+  });
+
+  assert.equal(savedReceipt._tag, 'Committed');
+  assert.notEqual(savedReceipt.generation, repair.committedGeneration);
+
+  const released = await waitForInstalledRelease(context, {
+    machineId: repair.machineId,
+    afterOperationId: failedStop.operationId,
+  });
+
+  assert.equal(released.receipt.phase, SandboxStopPhase.Completed, Option.getOrUndefined(released.receipt.lastError));
+  assert.ok(released.isPhysicallyAbsent);
+
+  const finalGeneration = Option.getOrThrow(released.receipt.generation);
+
+  assert.notEqual(finalGeneration, savedReceipt.generation, 'Repair skipped the final frozen save');
+  assert.equal(Option.getOrThrow(released.report.environment.committedGeneration), finalGeneration);
+
+  return finalGeneration;
 }
 
 function recoveryCheckpointPath({ operationId }: { readonly operationId: string }): string {

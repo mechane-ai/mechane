@@ -1,12 +1,19 @@
 import { BYTES_PER_MEBIBYTE } from '@mechane/records';
-import type { SandboxArchive, WorkspaceArchiveBaseline } from '@mechane/sandbox-wire';
-import { sameWorkspaceBaseline, WORKSPACE_DIFFERENTIAL_MAX_BYTES, WorkspaceStep } from '@mechane/sandbox-wire';
-import { Effect, Option } from 'effect';
+import type { SandboxArchive, WorkspaceArchiveBaseline, WorkspaceArchiveSegment } from '@mechane/sandbox-wire';
+import {
+  CheckpointFailureClass,
+  sameWorkspaceBaseline,
+  WORKSPACE_DIFFERENTIAL_MAX_BYTES,
+  WorkspaceStep,
+} from '@mechane/sandbox-wire';
+import { Array, Effect, Option } from 'effect';
 import { readFile, rm, stat, writeFile } from 'node:fs/promises';
+import { archivePartName } from '../archive-files/archive-part-name.ts';
 import { WorkspaceFailed } from '../errors.ts';
 import type { WorkspaceFilesInput } from '../types.ts';
 import { workspaceFilePath } from '../workspace/workspace-file-path.ts';
-import { ARCHIVE_FILE, WORKSPACE_TRANSFER_TIMEOUT } from './constants.ts';
+import { archiveFileFailure } from './archive-file-failure.ts';
+import { WORKSPACE_TRANSFER_TIMEOUT } from './constants.ts';
 import { incrementalCutoff, inventoryWorkspace } from './incremental-inventory.ts';
 import type { WorkspaceInventory } from './incremental-inventory.ts';
 import { splitArchive } from './split-archive.ts';
@@ -55,77 +62,120 @@ export const captureIncrementalArchive = Effect.fn('captureIncrementalArchive')(
 ): Effect.fn.Return<SandboxArchive, WorkspaceFailed> {
   const { generation, folder, baseline, baselineCache } = input;
   const cursorPath = workspaceFilePath({ folder, generation, file: CURSOR_FILE });
-  const archiveFile = workspaceFilePath({ folder, generation, file: ARCHIVE_FILE });
   const snapshotFile = Option.some(cursorPath);
   const saved = baselineCache.read();
   const verified = yield* verifyBaseline({ input, saved });
 
   if (Option.isSome(baseline) && Option.isSome(verified)) {
-    const savedBaseline = verified.value;
+    const differential = yield* captureDifferential({ input, cursorPath, saved: verified.value });
 
-    if ('differential' in savedBaseline) {
-      yield* Effect.tryPromise({
-        try: () => writeFile(archiveFile, savedBaseline.differential),
-        catch: (cause) => new WorkspaceFailed({ generation, step: WorkspaceStep.Archive, reason: String(cause) }),
-      });
-    } else {
-      yield* Effect.tryPromise({
-        try: () => writeFile(cursorPath, savedBaseline.cursor),
-        catch: (cause) => new WorkspaceFailed({ generation, step: WorkspaceStep.Archive, reason: String(cause) }),
-      });
-      yield* writeWorkspaceArchive({ ...input, snapshotFile });
+    if (differential.bytes <= WORKSPACE_DIFFERENTIAL_MAX_BYTES) {
+      return { baseline: baseline.value, differential };
     }
 
-    const metadata = yield* Effect.tryPromise({
-      try: () => stat(archiveFile),
-      catch: (cause) => new WorkspaceFailed({ generation, step: WorkspaceStep.Archive, reason: String(cause) }),
-    });
+    // No part is visible to the Worker until this job publishes its final metadata.
+    const parts = Array.range(0, differential.parts - 1);
 
-    if (metadata.size <= WORKSPACE_DIFFERENTIAL_MAX_BYTES) {
-      const segment = yield* splitArchive(input);
+    for (const part of parts) {
+      const file = archivePartName({ part });
+      const path = workspaceFilePath({ folder, generation, file });
 
-      return { baseline: baseline.value, differential: segment };
+      yield* Effect.tryPromise({
+        try: () => rm(path),
+        catch: (cause) => new WorkspaceFailed(archiveFileFailure({ generation, cause })),
+      });
     }
   }
 
   yield* Effect.tryPromise({
     try: () => rm(cursorPath, { force: true }),
-    catch: (cause) => new WorkspaceFailed({ generation, step: WorkspaceStep.Archive, reason: String(cause) }),
+    catch: (cause) => new WorkspaceFailed(archiveFileFailure({ generation, cause })),
   });
-  yield* writeWorkspaceArchive({ ...input, snapshotFile });
 
-  const archive = yield* splitArchive(input);
+  const archive = yield* writeWorkspaceArchive({ ...input, snapshotFile });
+
+  yield* rememberBaseline({ input, archive, cursorPath });
+
+  return archive;
+});
+
+type RememberBaselineInput = {
+  readonly input: IncrementalArchiveInput;
+  readonly archive: WorkspaceArchiveSegment;
+  readonly cursorPath: string;
+};
+
+const rememberBaseline = Effect.fn('rememberBaseline')(function* ({
+  input,
+  archive,
+  cursorPath,
+}: RememberBaselineInput): Effect.fn.Return<void, WorkspaceFailed> {
+  const { generation, baselineCache } = input;
 
   const metadata = yield* Effect.tryPromise({
     try: () => stat(cursorPath),
-    catch: (cause) => new WorkspaceFailed({ generation, step: WorkspaceStep.Archive, reason: String(cause) }),
+    catch: (cause) => new WorkspaceFailed(archiveFileFailure({ generation, cause })),
   });
 
-  if (metadata.size <= CURSOR_MAX_BYTES) {
-    const cursor = yield* Effect.tryPromise({
-      try: () => readFile(cursorPath),
-      catch: (cause) => new WorkspaceFailed({ generation, step: WorkspaceStep.Archive, reason: String(cause) }),
-    });
-
-    const cutoff = incrementalCutoff({ cursor });
-
-    if (Option.isSome(cutoff)) {
-      const check = Option.none();
-      const inventory = yield* scanInventory({ input, check });
-
-      if (Option.isSome(inventory)) {
-        // The Worker must name this exact committed generation before a later save can reuse its cursor.
-        baselineCache.save({
-          identity: { generation, ...archive },
-          cursor,
-          cutoff: cutoff.value,
-          inventory: inventory.value,
-        });
-      }
-    }
+  if (metadata.size > CURSOR_MAX_BYTES) {
+    return;
   }
 
-  return archive;
+  const cursor = yield* Effect.tryPromise({
+    try: () => readFile(cursorPath),
+    catch: (cause) => new WorkspaceFailed(archiveFileFailure({ generation, cause })),
+  });
+
+  const cutoff = incrementalCutoff({ cursor });
+
+  if (Option.isNone(cutoff)) {
+    return;
+  }
+
+  const check = Option.none();
+  const inventory = yield* scanInventory({ input, check });
+
+  if (Option.isSome(inventory)) {
+    // The Worker must name this exact committed generation before a later save can reuse its cursor.
+    baselineCache.save({
+      identity: { generation, ...archive },
+      cursor,
+      cutoff: cutoff.value,
+      inventory: inventory.value,
+    });
+  }
+});
+
+type CaptureDifferentialInput = {
+  readonly input: IncrementalArchiveInput;
+  readonly saved: ArchivedBaseline;
+  readonly cursorPath: string;
+};
+
+const captureDifferential = Effect.fn('captureDifferential')(function* ({
+  input,
+  saved,
+  cursorPath,
+}: CaptureDifferentialInput): Effect.fn.Return<WorkspaceArchiveSegment, WorkspaceFailed> {
+  const { generation, folder } = input;
+
+  if ('differential' in saved) {
+    const chunks = [saved.differential];
+
+    return yield* Effect.tryPromise({
+      try: (signal) => splitArchive({ folder, generation, chunks, signal }),
+      catch: (cause) => new WorkspaceFailed(archiveFileFailure({ generation, cause })),
+    });
+  }
+
+  yield* Effect.tryPromise({
+    try: () => writeFile(cursorPath, saved.cursor),
+    catch: (cause) => new WorkspaceFailed(archiveFileFailure({ generation, cause })),
+  });
+
+  const snapshotFile = Option.some(cursorPath);
+
+  return yield* writeWorkspaceArchive({ ...input, snapshotFile });
 });
 
 type VerifyBaselineInput = { readonly input: IncrementalArchiveInput; readonly saved: Option.Option<ArchivedBaseline> };
@@ -172,7 +222,7 @@ const scanInventory = Effect.fn('scanInventory')(function* ({
 
   return yield* Effect.tryPromise({
     try: (signal) => inventoryWorkspace({ home: settings.home, check, signal }),
-    catch: (cause) => new WorkspaceFailed({ generation, step: WorkspaceStep.Archive, reason: String(cause) }),
+    catch: (cause) => new WorkspaceFailed(archiveFileFailure({ generation, cause })),
   }).pipe(
     Effect.timeoutOrElse({
       duration: WORKSPACE_TRANSFER_TIMEOUT,
@@ -180,6 +230,7 @@ const scanInventory = Effect.fn('scanInventory')(function* ({
         new WorkspaceFailed({
           generation,
           step: WorkspaceStep.Archive,
+          evidence: { failureClass: CheckpointFailureClass.Timeout },
           reason: 'workspace inventory exceeded its deadline',
         }),
     }),

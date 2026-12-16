@@ -103,8 +103,12 @@ export class MachineObject extends DurableObject<unknown> {
     });
   }
 
+  async isUnoccupied(): Promise<boolean> {
+    return await this.#calls.run({ run: async () => !this.#container.running });
+  }
+
   async isAbsent({ machineId }: MachineIdInput): Promise<boolean> {
-    return await this.#provider.isAbsent({ machineId });
+    return await this.#calls.run({ run: () => this.#provider.isAbsent({ machineId }) });
   }
 
   async confirmsIdentity({ machineId }: MachineIdInput): Promise<boolean> {

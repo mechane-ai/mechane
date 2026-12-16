@@ -1,6 +1,7 @@
 import { SandboxContainerNetwork, SandboxWebAccess } from '@mechane/deployment';
 import { HttpStatusCode, MachineId, RecordId } from '@mechane/records';
 import type { EgressGatewayProps } from '@mechane/sandbox-egress';
+import { AllocationPhase, managedAllocationStore } from '@mechane/sandbox-store';
 import type { WorkspaceSnapshot } from '@mechane/sandbox-store';
 import {
   GUEST_VARIABLES,
@@ -45,6 +46,7 @@ type FixtureInput = {
 type ControllerLifecycle = Omit<Parameters<typeof createManagedMachineController>[0], 'storage'>;
 
 type NativeFixture = {
+  readonly allocation: ReturnType<typeof managedAllocationStore>;
   readonly openController: (lifecycle: ControllerLifecycle) => ReturnType<typeof createManagedMachineController>;
   readonly provider: MachineProvider;
   readonly snapshotError: Error;
@@ -231,6 +233,7 @@ function createNativeFixture({
   });
 
   return {
+    allocation: managedAllocationStore({ storage }),
     openController: (lifecycle) => createManagedMachineController({ ...lifecycle, storage }),
     provider,
     snapshotError,
@@ -534,7 +537,10 @@ void test('an installed worker retry keeps the first negotiated result transport
 
     const base = {
       touch: async () => HttpStatusCode.Unavailable,
-      release: async () => false,
+      providerScope: 'a'.repeat(DIGEST_CHARACTERS),
+      confirmsVacancy: async () => false,
+      ownsLegacyGuest: async () => false,
+      release: async () => HttpStatusCode.Unavailable,
       destroy: async () => false,
     };
 
@@ -759,3 +765,113 @@ void test(
     assert.equal(Option.getOrThrow(decodedPinned.runtime).digest, runtimeA.digest);
   },
 );
+
+void test('legacy retirement needs the original guest and replays an unresolved loss without a new launch', async () => {
+  const { allocation, openController } = createNativeFixture();
+  const target = { generation: 1, isLaunchBound: false };
+  const lifecycle: ControllerLifecycle = {
+    confirmsVacancy: async () => false,
+    providerScope: 'a'.repeat(DIGEST_CHARACTERS),
+    ownsLegacyGuest: async () => false,
+    release: async () => assert.fail('An unproved owner cannot authorize retirement'),
+    touch: async () => assert.fail(),
+    start: async () => assert.fail('File recovery must precede a new allocation'),
+    observed: async () => assert.fail(),
+    destroy: async () => assert.fail(),
+  };
+
+  assert.equal(await openController(lifecycle).release(target), HttpStatusCode.Conflict);
+  await allocation.save({ generation: target.generation, state: AllocationPhase.Releasing });
+  assert.equal(await openController(lifecycle).release(target), HttpStatusCode.Conflict);
+
+  const confirmed = openController({ ...lifecycle, ownsLegacyGuest: async () => true });
+
+  await confirmed.withRelease({
+    generation: target.generation,
+    run: async () => {
+      const held = Option.getOrThrow(await allocation.read());
+
+      assert.equal(held.providerScope, lifecycle.providerScope);
+    },
+  });
+
+  const absent = openController({ ...lifecycle, release: async () => HttpStatusCode.Gone });
+
+  assert.equal(await absent.release(target), HttpStatusCode.Gone);
+
+  const recovered = openController(lifecycle);
+  const changed = openController({ ...lifecycle, providerScope: 'b'.repeat(DIGEST_CHARACTERS) });
+
+  assert.equal(await recovered.release(target), HttpStatusCode.Gone);
+  assert.equal(await changed.release(target), HttpStatusCode.Conflict);
+  assert.equal(await recovered.release({ ...target, generation: target.generation + 1 }), HttpStatusCode.Conflict);
+
+  const claim = {
+    sessionId: 'sesn_retry',
+    environmentId: 'env_retry',
+    workId: 'work_retry',
+    workSecret: 'fixture',
+    apiOrigin: 'https://example.invalid',
+  };
+
+  assert.equal(
+    await recovered.start({ generation: target.generation + 1, claim, isToolDurabilityEnforced: true }),
+    HttpStatusCode.Conflict,
+  );
+});
+
+void test('a missing launch needs a bound generation and positive vacancy before retiring', async () => {
+  const { openController } = createNativeFixture();
+  const target = { generation: 1, isLaunchBound: true };
+  const lifecycle: ControllerLifecycle = {
+    confirmsVacancy: async () => false,
+    providerScope: 'a'.repeat(DIGEST_CHARACTERS),
+    ownsLegacyGuest: async () => false,
+    release: async () => assert.fail(),
+    touch: async () => assert.fail(),
+    start: async () => assert.fail(),
+    observed: async () => assert.fail(),
+    destroy: async () => assert.fail(),
+  };
+
+  assert.equal(await openController(lifecycle).release(target), HttpStatusCode.Conflict);
+
+  const verified = openController({ ...lifecycle, confirmsVacancy: async () => true });
+
+  assert.equal(await verified.release({ ...target, isLaunchBound: false }), HttpStatusCode.Conflict);
+  assert.equal(await verified.release(target), HttpStatusCode.Gone);
+  assert.equal(await openController(lifecycle).release(target), HttpStatusCode.Gone);
+});
+
+void test('deletion releases only its own generation after the original provider confirms retirement', async () => {
+  const { allocation, openController } = createNativeFixture();
+  const target = { generation: 1, isLaunchBound: true };
+  const providerScope = 'a'.repeat(DIGEST_CHARACTERS);
+  const lifecycle: ControllerLifecycle = {
+    providerScope,
+    confirmsVacancy: async () => false,
+    ownsLegacyGuest: async () => false,
+    release: async () => assert.fail('A deleted machine cannot run a second shutdown'),
+    touch: async () => assert.fail(),
+    start: async () => assert.fail(),
+    observed: async () => assert.fail(),
+    destroy: async () => false,
+  };
+
+  await allocation.save({ generation: target.generation, providerScope, state: AllocationPhase.Active });
+  const changed = openController({ ...lifecycle, providerScope: 'b'.repeat(DIGEST_CHARACTERS) });
+
+  assert.equal(await changed.destroy(), HttpStatusCode.Conflict);
+  assert.equal(await openController(lifecycle).destroy(), HttpStatusCode.Accepted);
+  assert.equal(await openController(lifecycle).release(target), HttpStatusCode.Accepted);
+
+  const completed = openController({ ...lifecycle, destroy: async () => true });
+
+  assert.equal(await completed.destroy(), HttpStatusCode.NoContent);
+  assert.equal(await changed.release(target), HttpStatusCode.Conflict);
+  assert.equal(await openController(lifecycle).release(target), HttpStatusCode.NoContent);
+  assert.equal(
+    await openController(lifecycle).release({ ...target, generation: target.generation + 1 }),
+    HttpStatusCode.Conflict,
+  );
+});

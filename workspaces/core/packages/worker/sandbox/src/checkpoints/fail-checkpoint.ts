@@ -2,6 +2,7 @@ import { MachineId } from '@mechane/records';
 import { FileCheckpointPurpose, FileCheckpointResult } from '@mechane/sandbox-store';
 import {
   checkpointArchiveSegment,
+  CheckpointFailureClass,
   guestWorkspacePath,
   SANDBOX_FAILURE_MAX_CHARS,
   WorkspaceTransferPhase,
@@ -9,6 +10,8 @@ import {
 import { DateTime, Duration, Option, Schema } from 'effect';
 import { AUTOMATIC_CHECKPOINT_RETRY } from '../constants.ts';
 import { WorkspaceTransferFailed } from '../errors.ts';
+import { writeCheckpointFailure } from '../output/write-sandbox-diagnostic.ts';
+import type { CheckpointFailureDiagnostic } from '../output/write-sandbox-diagnostic.ts';
 import type { CheckpointStepInput } from './types.ts';
 
 type FailedCheckpointInput = CheckpointStepInput & { readonly cause: unknown; readonly elapsed: Duration.Duration };
@@ -62,64 +65,92 @@ export function failCheckpoint({ store, checkpoint, cause, elapsed }: FailedChec
   store.atomic({ run: recover });
 }
 
-function failureReason({
-  checkpoint,
-  cause,
-  elapsed,
-}: Pick<FailedCheckpointInput, 'checkpoint' | 'cause' | 'elapsed'>): string {
-  const transfer: Option.Option<WorkspaceTransferFailed> = (() => {
-    if (Schema.is(WorkspaceTransferFailed)(cause)) {
-      return Option.some(cause);
-    }
+type FailureInput = Pick<FailedCheckpointInput, 'checkpoint' | 'cause' | 'elapsed'>;
 
-    return Option.none();
-  })();
-
-  const defaultPhase: WorkspaceTransferPhase = (() => {
-    if (Option.isNone(checkpoint.archive)) {
-      return WorkspaceTransferPhase.Archive;
-    }
-
-    if (checkpoint.part < checkpointArchiveSegment({ archive: checkpoint.archive.value }).parts) {
-      return WorkspaceTransferPhase.Parts;
-    }
-
-    return WorkspaceTransferPhase.Manifest;
-  })();
-
+function failureReason({ checkpoint, cause, elapsed }: FailureInput): string {
+  const transfer = Option.liftPredicate(Schema.is(WorkspaceTransferFailed))(cause);
   const observed = Option.flatMap(transfer, (failure) => Option.fromUndefinedOr(failure.observation));
+  const archive = Option.map(checkpoint.archive, (value) => checkpointArchiveSegment({ archive: value }));
 
-  const observation: WorkspaceTransferObservation = Option.getOrElse(observed, () => ({
-    phase: defaultPhase,
-    elapsed,
-  }));
+  const observation: WorkspaceTransferObservation = Option.getOrElse(observed, () => {
+    if (Option.isNone(archive)) {
+      return { phase: WorkspaceTransferPhase.Archive, elapsed };
+    }
+
+    if (checkpoint.part < archive.value.parts) {
+      return { phase: WorkspaceTransferPhase.Parts, elapsed };
+    }
+
+    return { phase: WorkspaceTransferPhase.Manifest, elapsed };
+  });
 
   const knownPath = Option.map(transfer, (failure) => {
     const part = Option.fromUndefinedOr(observation.part);
 
     return guestWorkspacePath({
       machineId: checkpoint.machineId,
-      generation: failure.generation,
+      generation: checkpoint.generation,
       step: failure.step,
       part,
     });
   });
 
   const path = Option.getOrNull(knownPath);
-  const elapsedMs = Duration.toMillis(observation.elapsed);
-  const stepElapsedMs = Duration.toMillis(elapsed);
+  const details = failureDetails({ checkpoint, transfer, observation, elapsed });
+  const metadata = JSON.stringify({ ...details, path });
 
-  const metadata = JSON.stringify({
-    operationId: checkpoint.purpose.operationId,
-    generation: checkpoint.generation,
-    path,
-    cursor: checkpoint.part,
-    phase: observation.phase,
-    elapsedMs,
-    stepElapsedMs,
+  writeCheckpointFailure({ machineId: checkpoint.machineId, details });
+
+  return `workspace transfer ${metadata}: ${details.failureClass}`.slice(0, SANDBOX_FAILURE_MAX_CHARS);
+}
+
+type FailureDetailsInput = Pick<FailureInput, 'checkpoint' | 'elapsed'> & {
+  readonly transfer: Option.Option<WorkspaceTransferFailed>;
+  readonly observation: WorkspaceTransferObservation;
+};
+
+function failureDetails({
+  checkpoint,
+  transfer,
+  observation,
+  elapsed,
+}: FailureDetailsInput): CheckpointFailureDiagnostic {
+  const { phase } = observation;
+  const recorded = Option.flatMap(transfer, (failure) => Option.fromUndefinedOr(failure.failureClass));
+
+  const failureClass = Option.getOrElse(recorded, () => {
+    if (phase === WorkspaceTransferPhase.Manifest) {
+      return CheckpointFailureClass.Manifest;
+    }
+
+    if (phase === WorkspaceTransferPhase.Parts) {
+      return CheckpointFailureClass.Upload;
+    }
+
+    return CheckpointFailureClass.Unknown;
   });
 
-  const reason = Option.match(transfer, { onSome: (failure) => failure.reason, onNone: () => String(cause) });
+  const archive = Option.map(checkpoint.archive, (value) => checkpointArchiveSegment({ archive: value }).bytes);
+  const archiveBytes = Option.getOrUndefined(archive);
+  const measurements: Pick<WorkspaceTransferFailed, 'bytes' | 'limitBytes' | 'guestElapsedMs' | 'retries'> =
+    Option.getOrElse(transfer, () => ({}));
 
-  return `workspace transfer ${metadata}: ${reason}`.slice(0, SANDBOX_FAILURE_MAX_CHARS);
+  const { bytes, limitBytes, guestElapsedMs, retries = 0 } = measurements;
+
+  return {
+    operationId: checkpoint.purpose.operationId,
+    purpose: checkpoint.purpose._tag,
+    generation: checkpoint.generation,
+    cursor: checkpoint.part,
+    part: observation.part,
+    phase,
+    failureClass,
+    bytes,
+    archiveBytes,
+    limitBytes,
+    guestElapsedMs,
+    retries,
+    elapsedMs: Duration.toMillis(observation.elapsed),
+    stepElapsedMs: Duration.toMillis(elapsed),
+  };
 }

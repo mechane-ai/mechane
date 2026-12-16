@@ -594,6 +594,14 @@ export async function startLocalStack(options: StackOptions): Promise<LocalStack
 
     const postgres = resources.postgres;
 
+    function guestGateway(): GuestGateway {
+      if (resources.gateway === undefined) {
+        throw new Error('Guest fixtures require the owned local container stack');
+      }
+
+      return resources.gateway;
+    }
+
     const stack: LocalStack = {
       origin,
       bootstrapWorkspaceId: state.secrets.workspaceId,
@@ -627,26 +635,15 @@ export async function startLocalStack(options: StackOptions): Promise<LocalStack
         return `${relational}\n${durable}`;
       },
       captureFailure: async (label) => await captureStackFailure({ stack, label, environment }),
-      registerGuestFixture: (answer) => {
-        if (resources.gateway === undefined) {
-          throw new Error('Guest HTTP fixtures require the owned local container stack');
+      registerGuestFixture: (answer) => guestGateway().registerFixture(answer),
+      registerGuestFixturePrefix: (answer) => guestGateway().registerFixturePrefix(answer),
+      interceptGuestResults: (input) => guestGateway().interceptResults(input),
+      dropSandboxAcknowledgements: (input) => {
+        if (resources.ingress === undefined) {
+          throw new Error('Sandbox acknowledgement fixtures require the owned local container stack');
         }
 
-        return resources.gateway.registerFixture(answer);
-      },
-      registerGuestFixturePrefix: (answer) => {
-        if (resources.gateway === undefined) {
-          throw new Error('Guest HTTP fixtures require the owned local container stack');
-        }
-
-        return resources.gateway.registerFixturePrefix(answer);
-      },
-      interceptGuestResults: (input) => {
-        if (resources.gateway === undefined) {
-          throw new Error('Guest result fixtures require the owned local container stack');
-        }
-
-        return resources.gateway.interceptResults(input);
+        return resources.ingress.dropAcknowledgements(input);
       },
       restart,
       stop,

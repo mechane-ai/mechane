@@ -1,7 +1,14 @@
 import { HttpHeader, MachineId, RecordId } from '@mechane/records';
 import type { WorkspaceCheckpoint } from '@mechane/sandbox-store';
 import { checkpointSaveSummary } from '@mechane/sandbox-wire';
-import type { ExecutionId, NativeSnapshotCapture, SandboxArchive, WorkspaceStep } from '@mechane/sandbox-wire';
+import type {
+  CheckpointFailureClass,
+  CheckpointFailureMetadata,
+  ExecutionId,
+  NativeSnapshotCapture,
+  SandboxArchive,
+  WorkspaceStep,
+} from '@mechane/sandbox-wire';
 import { safeCloudflareRay, safeFailureLocation } from '@mechane/utilities';
 import { DateTime, Duration, Option, Result, Schema } from 'effect';
 
@@ -82,6 +89,24 @@ export function writeWorkspaceTransferFailure({
 }
 
 type CheckpointCommittedInput = { readonly checkpoint: WorkspaceCheckpoint; readonly archive: SandboxArchive };
+
+export type CheckpointFailureDiagnostic = CheckpointFailureMetadata & {
+  readonly purpose: WorkspaceCheckpoint['purpose']['_tag'];
+  readonly failureClass: CheckpointFailureClass;
+  readonly cursor: number;
+};
+
+type CheckpointFailureInput = { readonly machineId: MachineId; readonly details: CheckpointFailureDiagnostic };
+
+export function writeCheckpointFailure({ machineId, details }: CheckpointFailureInput): void {
+  const written = Result.try(() => {
+    const line = JSON.stringify({ event: 'sandbox.checkpoint_failed', machineId, ...details });
+
+    console.error(line);
+  });
+
+  Result.getOrElse(written, () => undefined);
+}
 
 export function writeCheckpointCommitted({ checkpoint, archive }: CheckpointCommittedInput): void {
   const { machineId, generation, startedAt, purpose } = checkpoint;

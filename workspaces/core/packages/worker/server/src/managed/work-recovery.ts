@@ -6,13 +6,12 @@ import type { RuntimeConfiguration } from '@mechane/runtime';
 import { ManagedHttpError } from './http-error.ts';
 import { replayInstalledToolResults } from './installed-tool-receipts.ts';
 
-type WorkRecovery = {
+type EnvironmentLosses = { readonly environmentId: string; readonly workspaceId: string; readonly sessionId?: string };
+
+type WorkRecovery = (EnvironmentLosses | { readonly installedOnly: true }) & {
   readonly store: ControlStore;
   readonly configuration: RuntimeConfiguration;
   readonly sessions: Pick<SlotNamespace, 'getByName'>;
-  readonly environmentId: string;
-  readonly workspaceId: string;
-  readonly sessionId?: string;
 };
 
 const RECOVERY_BATCH_ROWS = 4;

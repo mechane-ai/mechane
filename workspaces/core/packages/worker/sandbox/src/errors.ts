@@ -1,6 +1,13 @@
 import { RecordId } from '@mechane/records';
-import { SandboxRecoveryCheckpointRefusalReason, WorkspaceStep, WorkspaceTransferPhase } from '@mechane/sandbox-wire';
+import {
+  CheckpointFailureClass,
+  SandboxRecoveryCheckpointRefusalReason,
+  WorkspaceStep,
+  WorkspaceTransferPhase,
+} from '@mechane/sandbox-wire';
 import { Schema } from 'effect';
+
+const Measurement = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0));
 
 /** A maintenance request cannot proceed without violating its recorded workspace intent. */
 export class PortableMaintenanceRefused extends Schema.TaggedError<PortableMaintenanceRefused>()(
@@ -13,6 +20,12 @@ export class WorkspaceTransferFailed extends Schema.TaggedError<WorkspaceTransfe
   generation: RecordId,
   step: Schema.Enum(WorkspaceStep),
   reason: Schema.String,
+  failureClass: Schema.optionalKey(Schema.Enum(CheckpointFailureClass)),
+  bytes: Schema.optionalKey(Measurement),
+  limitBytes: Schema.optionalKey(Measurement),
+  guestElapsedMs: Schema.optionalKey(Measurement),
+  retries: Schema.optionalKey(Measurement),
+  isPartReadInterrupted: Schema.optionalKey(Schema.Boolean),
   observation: Schema.optionalKey(
     Schema.Struct({
       phase: Schema.Enum(WorkspaceTransferPhase),
@@ -20,6 +33,12 @@ export class WorkspaceTransferFailed extends Schema.TaggedError<WorkspaceTransfe
       part: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
     }),
   ),
+}) {}
+
+/** Only a failed stream read can interrupt a successful response. An invalid part remains terminal. */
+export class ArchivePartInterrupted extends Schema.TaggedError<ArchivePartInterrupted>()('ArchivePartInterrupted', {
+  bytes: Schema.Int,
+  isTimeout: Schema.Boolean,
 }) {}
 
 export class RecoveryCheckpointRefused extends Schema.TaggedError<RecoveryCheckpointRefused>()(

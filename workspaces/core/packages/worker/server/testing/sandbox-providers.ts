@@ -145,6 +145,10 @@ void test('tensorlake sandbox provider creates, snapshots, suspends, resumes, an
       return { body: { sandbox_id: 'sbx_tl_1', status: 'running' } };
     }
 
+    if (method === HttpMethod.Get && path === '/sandboxes/sbx_waiting') {
+      return { body: { sandbox_id: 'sbx_waiting', status: 'suspending' } };
+    }
+
     if (method === HttpMethod.Get && path === '/sandboxes/sbx_tl_1') {
       return { body: { sandbox_id: 'sbx_tl_1', status: 'running' } };
     }
@@ -183,8 +187,11 @@ void test('tensorlake sandbox provider creates, snapshots, suspends, resumes, an
   const activeStatus = await provider.status({ sandboxId: 'sbx_tl_1' });
   const missingStatus = await provider.status({ sandboxId: 'sbx_missing' });
 
+  const waiting = await provider.status({ sandboxId: 'sbx_waiting' });
+
+  assert.equal(waiting.status, 'suspending');
   assert.equal(activeStatus.status, 'running');
-  assert.equal(missingStatus.status, 'stopped');
+  assert.equal(missingStatus.status, 'unknown');
 
   await provider.destroy({ sandboxId: 'sbx_tl_1' });
 
@@ -248,7 +255,7 @@ void test('modal sandbox provider starts from snapshot, snapshots, stops, and de
   const missingStatus = await provider.status({ sandboxId: 'sb_missing' });
 
   assert.equal(stopped.snapshotId, 'im-modal-snap-2');
-  assert.equal(missingStatus.status, 'stopped');
+  assert.equal(missingStatus.status, 'unknown');
 
   await provider.destroy({ sandboxId: 'sb_modal_42' });
 });

@@ -6,6 +6,7 @@ import {
   INSTALLED_TOOL_DELIVERY,
   installedComputerPath,
   InstalledToolDelivery,
+  MANAGED_PROVIDER_SCOPE_HEADER,
   SandboxCheckpointResult,
 } from '@mechane/sandbox-wire';
 import { Redacted, Schema } from 'effect';
@@ -114,13 +115,15 @@ void test(
   { timeout: 5000 },
   async (context) => {
     const sandbox = { origin: 'https://sandbox.example.test', bearer: Redacted.make('fixture') };
-    const scope = { ...grant, leaseId: 'lease_original', configuration: { sandbox } };
+    const scope = { ...grant, leaseId: 'lease_original', configuration: { sandbox }, providerScope: 'a'.repeat(64) };
     const toolId = 'sevt_test';
     const event = { type: 'user.tool_result', tool_use_id: toolId, content: [{ type: 'text', text: 'saved' }] };
     const accepted = { ...event, id: 'sevt_result', processed_at: '2026-01-01T00:00:00Z' };
     const saved = { pending: true };
 
     context.mock.method(globalThis, 'fetch', async (address: URL, request: RequestInit) => {
+      assert.equal(new Headers(request.headers).get(MANAGED_PROVIDER_SCOPE_HEADER), scope.providerScope);
+
       if (address.pathname.endsWith(INSTALLED_TOOL_RECOVERY)) {
         assert.equal(request.body, JSON.stringify({ workId: grant.workId, generation: grant.generation }));
 
@@ -165,12 +168,13 @@ void test('a live result must agree with storage before admission and with Pi be
   const sandbox = { origin: 'https://sandbox.example.test', bearer: Redacted.make('fixture') };
   const event = { type: 'user.tool_result', tool_use_id: 'sevt_result', content: [{ type: 'text', text: 'saved' }] };
   const batch = { sessionId: grant.sessionId, workerLeaseId: 'lease_original', events: [event] };
-  const scope = { ...grant, configuration: { sandbox }, batch };
+  const scope = { ...grant, configuration: { sandbox }, batch, providerScope: 'b'.repeat(64) };
   const accepted = { ...event, id: 'sevt_accepted', processed_at: '2026-01-01T00:00:00Z' };
   const storage = { matches: false, delivered: false };
 
   context.mock.method(globalThis, 'fetch', async (address: URL, request: RequestInit) => {
     assert.ok(address.pathname.endsWith(INSTALLED_TOOL_DELIVERY));
+    assert.equal(new Headers(request.headers).get(MANAGED_PROVIDER_SCOPE_HEADER), scope.providerScope);
 
     if (!storage.matches) {
       return new Response(null, { status: HttpStatusCode.Conflict });
@@ -178,6 +182,7 @@ void test('a live result must agree with storage before admission and with Pi be
 
     const delivery = await Schema.decodeUnknownPromise(Schema.fromJsonString(InstalledToolDelivery))(request.body);
 
+    assert.equal(delivery.generation, scope.generation);
     storage.delivered = delivery.isAccepted;
 
     return new Response(null, { status: HttpStatusCode.NoContent });

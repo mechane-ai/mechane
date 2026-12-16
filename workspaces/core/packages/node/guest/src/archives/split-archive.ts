@@ -1,50 +1,62 @@
 import type { WorkspaceArchiveSegment } from '@mechane/sandbox-wire';
-import { WorkspaceStep } from '@mechane/sandbox-wire';
-import { Effect } from 'effect';
-import type { Scope } from 'effect';
+import { SANDBOX_ARCHIVE_PART_BYTES } from '@mechane/sandbox-wire';
 import { createHash } from 'node:crypto';
-import { rm, writeFile } from 'node:fs/promises';
+import { writeFile } from 'node:fs/promises';
 import { archivePartName } from '../archive-files/archive-part-name.ts';
-import { openWorkspaceFile } from '../archive-files/open-workspace-file.ts';
-import { readFilePart } from '../archive-files/read-file-part.ts';
-import { WorkspaceFailed } from '../errors.ts';
 import type { WorkspaceFilesInput } from '../types.ts';
 import { workspaceFilePath } from '../workspace/workspace-file-path.ts';
-import { ARCHIVE_FILE } from './constants.ts';
 
-/** Splits a completed archive into protocol-sized files and calculates its complete checksum. */
-export const splitArchive = Effect.fn('splitArchive')(function* ({
+type SplitArchiveInput = Pick<WorkspaceFilesInput, 'folder' | 'generation'> & {
+  readonly chunks: AsyncIterable<Uint8Array> | ReadonlyArray<Uint8Array>;
+  readonly signal: AbortSignal;
+};
+
+/** Writers stay frozen until tar exits and every part is on disk. No second copy of the gzip file is needed. */
+export async function splitArchive({
   folder,
   generation,
-}: WorkspaceFilesInput): Effect.fn.Return<WorkspaceArchiveSegment, WorkspaceFailed, Scope.Scope> {
-  const path = workspaceFilePath({ folder, generation, file: ARCHIVE_FILE });
-  const file = yield* openWorkspaceFile({ path, generation, step: WorkspaceStep.Archive, mode: 'r' });
+  chunks,
+  signal,
+}: SplitArchiveInput): Promise<WorkspaceArchiveSegment> {
+  const buffer = Buffer.alloc(SANDBOX_ARCHIVE_PART_BYTES);
   const hash = createHash('sha256');
-  const state = { bytes: 0, parts: 0 };
+  const state = { bytes: 0, parts: 0, buffered: 0 };
 
-  for (
-    let body = yield* readFilePart({ file, generation });
-    body.byteLength > 0;
-    body = yield* readFilePart({ file, generation })
-  ) {
-    const name = archivePartName({ part: state.parts });
-    const part = workspaceFilePath({ folder, generation, file: name });
+  const flush: () => Promise<void> = async () => {
+    const file = archivePartName({ part: state.parts });
+    const path = workspaceFilePath({ folder, generation, file });
+    const body = buffer.subarray(0, state.buffered);
 
-    yield* Effect.tryPromise({
-      try: () => writeFile(part, body),
-      catch: (cause) => new WorkspaceFailed({ generation, step: WorkspaceStep.Archive, reason: String(cause) }),
-    });
-
+    await writeFile(path, body, { flag: 'wx', signal });
     hash.update(body);
 
-    state.bytes += body.byteLength;
+    state.bytes += body.length;
     state.parts += 1;
+    state.buffered = 0;
+  };
+
+  const append: (chunk: Uint8Array) => Promise<void> = async (chunk) => {
+    for (let offset = 0; offset < chunk.length;) {
+      const end = Math.min(offset + buffer.length - state.buffered, chunk.length);
+      const slice = chunk.subarray(offset, end);
+
+      buffer.set(slice, state.buffered);
+      state.buffered += slice.length;
+      offset = end;
+
+      if (state.buffered === buffer.length) {
+        await flush();
+      }
+    }
+  };
+
+  for await (const chunk of chunks) {
+    await append(chunk);
   }
 
-  yield* Effect.tryPromise({
-    try: () => rm(path),
-    catch: (cause) => new WorkspaceFailed({ generation, step: WorkspaceStep.Archive, reason: String(cause) }),
-  });
+  if (state.buffered > 0) {
+    await flush();
+  }
 
-  return { ...state, sha256: hash.digest('hex') };
-}, Effect.scoped);
+  return { bytes: state.bytes, parts: state.parts, sha256: hash.digest('hex') };
+}

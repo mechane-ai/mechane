@@ -15,7 +15,8 @@ import { environmentReport } from '../inspection/environment-report.ts';
 import { installedWorkspaceEvidence, recordedMachine, recordedProvider } from '../inspection/installed-workspace.ts';
 import { inspectInstalledMachine } from '../providers/inspect-installed-machine.ts';
 import type { InspectionEnvironment } from './machine-settings.ts';
-import { configuredProvider } from './machine-settings.ts';
+import { configuredProvider, installedProviderScope } from './machine-settings.ts';
+import { ManagedAllocationInactive } from './managed-machine-controller.ts';
 
 type LedgerInput = { readonly storage: DurableObjectStorage; readonly owner: typeof SandboxOwner.Encoded };
 type InspectionInput = LedgerInput & { readonly environment: InspectionEnvironment; readonly name: string };
@@ -24,7 +25,7 @@ type Binding = NonNullable<Awaited<ReturnType<typeof installedBinding>>>;
 type Physical = Awaited<ReturnType<typeof inspectInstalledMachine>>;
 const UNKNOWN: Readonly<Physical> = { presence: 'unknown', machineObjectId: Option.none() };
 
-export async function installedBinding({ storage, owner }: LedgerInput) {
+async function installedBinding({ storage, owner }: LedgerInput) {
   const allocation = await managedAllocationStore({ storage }).read();
 
   if (Option.isNone(allocation)) {
@@ -57,6 +58,30 @@ export async function installedBinding({ storage, owner }: LedgerInput) {
   );
 
   return { store, machineId, matches, provider, reservation, allocation: allocation.value };
+}
+
+type ReceiptAllocation = LedgerInput & {
+  readonly environment: InspectionEnvironment;
+  readonly generation: number;
+  readonly phases: ReadonlyArray<AllocationPhase>;
+};
+
+export async function requireReceiptAllocation(input: ReceiptAllocation): Promise<void> {
+  const binding = await installedBinding(input);
+
+  // Release can record an allocation that never ran. Such a ledger cannot establish absence of a saved result.
+  if (binding?.allocation.generation !== input.generation || Option.isNone(binding.machineId)) {
+    throw new ManagedAllocationInactive();
+  }
+
+  const { state, providerScope } = binding.allocation;
+
+  if (
+    !input.phases.includes(state) ||
+    (providerScope !== undefined && providerScope !== installedProviderScope(input))
+  ) {
+    throw new ManagedAllocationInactive();
+  }
 }
 
 type TargetInput = {

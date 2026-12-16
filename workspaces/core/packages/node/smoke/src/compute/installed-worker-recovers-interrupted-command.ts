@@ -1,6 +1,4 @@
-import { HttpHeader, HttpMethod, HttpStatusCode } from '@mechane/records';
-import { MANAGED_WORK_PATH } from '@mechane/sandbox-wire';
-import { startHttpService } from '@mechane/stack';
+import { ManagedSandboxWorkAction } from '@mechane/sandbox-wire';
 import {
   requireFixtures,
   sendInstalledBashTurn,
@@ -25,27 +23,6 @@ export async function installedWorkerRecoversInterruptedCommand({ stack }: Scena
   const marker = randomUUID();
   const gate = await startCommandGate({ stack });
   let hasDroppedAcknowledgement = false;
-
-  const proxy = await startHttpService(async (request) => {
-    const url = new URL(request.url);
-    const forwarded = new Request(new URL(url.pathname + url.search, sandbox.origin), request);
-
-    forwarded.headers.delete(HttpHeader.Host);
-
-    const response = await fetch(forwarded, { redirect: 'manual' });
-
-    const isLaunch = url.pathname === MANAGED_WORK_PATH && request.method === HttpMethod.Post;
-
-    if (isLaunch && response.status === HttpStatusCode.Accepted && !hasDroppedAcknowledgement) {
-      hasDroppedAcknowledgement = true;
-
-      await response.body?.cancel();
-
-      return new Response(null, { status: HttpStatusCode.BadGateway });
-    }
-
-    return response;
-  });
 
   async function observeRecovery(context: ManagedContext): Promise<void> {
     const { client, session } = context;
@@ -90,24 +67,31 @@ export async function installedWorkerRecoversInterruptedCommand({ stack }: Scena
   }
 
   try {
-    await stack.restart({ environment: { MECHANE_SANDBOX_ORIGIN: proxy.origin.origin } });
     await withInstalledContext({
       stack,
       name: marker,
       run: async (context) => {
+        function dropFirstReply(): void {
+          hasDroppedAcknowledgement = true;
+          removeFault();
+        }
+
+        const removeFault = stack.dropSandboxAcknowledgements({
+          sessionId: context.session.id,
+          action: ManagedSandboxWorkAction.Start,
+          dropped: dropFirstReply,
+        });
+
         try {
           await observeRecovery(context);
         } finally {
+          removeFault();
           gate.release();
         }
       },
     });
   } finally {
-    try {
-      await stack.restart({ environment: { MECHANE_SANDBOX_ORIGIN: sandbox.origin.origin } });
-    } finally {
-      await Promise.all([gate.close(), proxy.close()]);
-    }
+    await gate.close();
   }
 
   await withInstalledContext({

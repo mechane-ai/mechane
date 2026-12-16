@@ -6,8 +6,8 @@ import type { ManagedRequest } from './types.ts';
 
 type ManagedAgentRuntime = ReturnType<typeof createManagedAgentRuntime>;
 
-type Services = Pick<ManagedRequest, 'store' | 'sessions' | 'configuration' | 'wakeInstalledSession'>;
-type SessionAccess = Services & Pick<ManagedRequest, 'scope'>;
+export type SessionServices = Pick<ManagedRequest, 'store' | 'sessions'>;
+type SessionAccess = SessionServices & Pick<ManagedRequest, 'scope'>;
 
 const WireObject = Schema.Record(Schema.String, Schema.Unknown);
 
@@ -27,15 +27,9 @@ type OpenSessionInput = {
   readonly runtime: ManagedAgentRuntime;
   readonly sessionId: string;
   readonly descriptor: OpenDescriptor;
-  readonly wakeInstalledSession: ManagedRequest['wakeInstalledSession'];
 };
 
-async function openSessionObject({
-  runtime,
-  sessionId,
-  descriptor,
-  wakeInstalledSession,
-}: OpenSessionInput): Promise<void> {
+async function openSessionObject({ runtime, sessionId, descriptor }: OpenSessionInput): Promise<void> {
   const fields = Schema.decodeUnknownSync(RuntimeFields)(descriptor.agent);
 
   await runtime.open({
@@ -59,10 +53,6 @@ async function openSessionObject({
     hasBudget: descriptor.hasBudget,
     isArchived: descriptor.isArchived,
   });
-
-  if (!descriptor.isArchived && descriptor.isInstalled) {
-    wakeInstalledSession({ workspaceId: descriptor.workspaceId, environmentId: descriptor.environmentId, sessionId });
-  }
 }
 
 function isMissingSessionActor(error: unknown): boolean {
@@ -102,10 +92,7 @@ function withLazyRecovery(runtime: ManagedAgentRuntime, reopen: () => Promise<vo
   };
 }
 
-export async function bindSessionRuntime(
-  { store, scope, sessions, wakeInstalledSession }: SessionAccess,
-  sessionId: string,
-) {
+export async function bindSessionRuntime({ store, scope, sessions }: SessionAccess, sessionId: string) {
   const target = { scope, id: sessionId };
   const catalog = store.managed.sessions;
   const binding = await catalog.runtimeBinding(target);
@@ -113,7 +100,7 @@ export async function bindSessionRuntime(
   const pending = binding.pendingOpen;
 
   if (pending !== null) {
-    await openSessionObject({ runtime: raw, sessionId, descriptor: pending, wakeInstalledSession });
+    await openSessionObject({ runtime: raw, sessionId, descriptor: pending });
     await catalog.confirmOpen(target);
 
     return { runtime: raw, environmentId: binding.environmentId, isInstalled: binding.isInstalled };
@@ -122,7 +109,7 @@ export async function bindSessionRuntime(
   const runtime = withLazyRecovery(raw, async () => {
     const descriptor = await catalog.reopenDescriptor(target);
 
-    await openSessionObject({ runtime: raw, sessionId, descriptor, wakeInstalledSession });
+    await openSessionObject({ runtime: raw, sessionId, descriptor });
   });
 
   return { runtime, environmentId: binding.environmentId, isInstalled: binding.isInstalled };
@@ -137,7 +124,7 @@ export async function getSessionRuntime(input: SessionAccess, sessionId: string)
 export async function resumePendingSessions({
   maxRows,
   ...services
-}: Services & { readonly maxRows: number }): Promise<void> {
+}: SessionServices & { readonly maxRows: number }): Promise<void> {
   const pending = await services.store.managed.sessions.listPendingOpen({ maxRows });
   const failures: Array<unknown> = [];
 

@@ -37,6 +37,7 @@ export { resolveManagedToolsets } from './managed/tools/resolve-toolsets.ts';
 
 export {
   ManagedSandboxResponseError,
+  readManagedProviderScope,
   releaseManagedSandboxWorker,
   startManagedSandboxWorker,
   touchManagedSandboxWorker,

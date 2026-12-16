@@ -87,7 +87,7 @@ export function createModalSandboxProvider({
     const response = await request(HttpMethod.Get, `/v1/sandboxes/${encodeURIComponent(sandboxId)}`);
 
     if (response.status === HttpStatusCode.NotFound) {
-      return { provider: 'modal', sandboxId, status: 'stopped' };
+      return { provider: 'modal', sandboxId, status: 'unknown' };
     }
 
     return decodeHandle(requireSandboxOk('modal', response, 'status'));

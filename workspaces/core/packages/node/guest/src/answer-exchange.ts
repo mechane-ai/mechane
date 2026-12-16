@@ -1,8 +1,8 @@
 import type { BrowserFailed, BrowserRuntime } from '@mechane/browser';
 import type { RequestInvalid, RouteNotFound } from '@mechane/protocol';
 import { HttpHeader, HttpStatusCode, MediaType } from '@mechane/records';
-import { GuestSegment } from '@mechane/sandbox-wire';
-import { Effect } from 'effect';
+import { CheckpointFailureClass, GuestSegment, GuestWorkspaceFailure } from '@mechane/sandbox-wire';
+import { Effect, Schema } from 'effect';
 import type { IncomingMessage } from 'node:http';
 import { answerCapabilities } from './answer-capabilities.ts';
 import { routeBrowser } from './browser/route-browser.ts';
@@ -24,6 +24,16 @@ const NOT_FOUND: Readonly<ServedAnswer> = { status: HttpStatusCode.NotFound, hea
 
 /** The headers of a 400, whose body says what did not decode. */
 const REFUSAL_HEADERS = { [HttpHeader.ContentType]: MediaType.PlainText } as const;
+
+const FailureJson = Schema.fromJsonString(GuestWorkspaceFailure);
+
+function workspaceFailureAnswer({
+  evidence = { failureClass: CheckpointFailureClass.GuestRefusal },
+}: WorkspaceFailed): ServedAnswer {
+  const body = Schema.encodeSync(FailureJson)(evidence);
+
+  return { status: HttpStatusCode.Unavailable, headers: { [HttpHeader.ContentType]: MediaType.Json }, body };
+}
 
 type AnswerExchangeInput = {
   readonly exchange: Exchange;
@@ -71,8 +81,7 @@ export const answerExchange = Effect.fn('answerExchange')(function* ({
       RouteNotFound: () => Effect.succeed(NOT_FOUND),
       RequestInvalid: ({ reason }) =>
         Effect.succeed({ status: HttpStatusCode.BadRequest, headers: REFUSAL_HEADERS, body: reason }),
-      WorkspaceFailed: ({ reason }) =>
-        Effect.succeed({ status: HttpStatusCode.Unavailable, headers: REFUSAL_HEADERS, body: reason }),
+      WorkspaceFailed: (failure) => Effect.succeed(workspaceFailureAnswer(failure)),
       ProcessFailed: ({ reason }) =>
         Effect.succeed({ status: HttpStatusCode.Unavailable, headers: REFUSAL_HEADERS, body: reason }),
       BrowserFailed: ({ reason }) =>

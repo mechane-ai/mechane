@@ -1,3 +1,5 @@
+import { SandboxProvider } from '@mechane/deployment';
+import { HttpStatusCode } from '@mechane/records';
 import { MachineStatus, openSandboxStore } from '@mechane/sandbox-store';
 import { StartupFailure } from '@mechane/sandbox-wire';
 import { afterSettling } from '@mechane/utilities';
@@ -16,6 +18,7 @@ import {
   startInstalledWorkspace,
   touchInstalledWorkspace,
 } from '../workspace/installed-session-workspace.ts';
+import { installedProviderScope, machineStub } from './machine-settings.ts';
 import { createManagedMachineController, ManagedAllocationInactive } from './managed-machine-controller.ts';
 
 type RuntimeInput = {
@@ -63,19 +66,26 @@ export function openSandboxRuntime(input: RuntimeInput) {
     admission.isActive = isActive;
   }
 
-  const managed = installedController({ ...input, resources, capacity, setAdmission });
+  const managed = installedController({
+    ...input,
+    resources,
+    capacity,
+    setAdmission,
+    providerName: settings.variables.provider,
+  });
 
   return { ...resources, capacity, managed, providerName: settings.variables.provider };
 }
 
 type ControllerInput = RuntimeInput & {
   readonly resources: WorkspaceProviderStepInput;
+  readonly providerName: SandboxProvider;
   readonly capacity: ReturnType<typeof machineCapacity>;
   readonly setAdmission: (isActive: boolean) => void;
 };
 
 function installedController(controller: ControllerInput) {
-  const { state, calls, resources, capacity, pendingFiles, armBackground } = controller;
+  const { state, calls, resources, capacity, armBackground } = controller;
   const settings = sandboxRuntimeSettings(controller);
 
   function guard({ generation, claim }: Pick<Parameters<typeof canHandoffInstalledWorker>[0], 'generation' | 'claim'>) {
@@ -84,6 +94,9 @@ function installedController(controller: ControllerInput) {
 
   return createManagedMachineController({
     storage: state.storage,
+    providerScope: installedProviderScope({ environment: controller.environment }),
+    confirmsVacancy: () => calls.run({ run: () => confirmsVacancy(controller) }),
+    ownsLegacyGuest: () => ownsLegacyGuest(controller),
     observed: (input) =>
       calls.run({ run: () => observeInstalledWorkspace({ ...resources, ...input, canHandoff: guard(input) }) }),
     start: (input) => calls.run({ run: () => launchInstalled(controller, { ...input, canHandoff: guard(input) }) }),
@@ -93,27 +106,14 @@ function installedController(controller: ControllerInput) {
         run: async () => {
           const released = await releaseInstalledWorkspace(resources);
 
-          if (!released) {
+          if (released !== HttpStatusCode.NoContent && released !== HttpStatusCode.Gone) {
             await armBackground();
           }
 
           return released;
         },
       }),
-    destroy: () =>
-      calls.run({
-        run: async () => {
-          const pending = pendingFiles();
-
-          if (Option.isSome(pending)) {
-            await pending.value;
-          }
-
-          const owner = capacity.requireOwner();
-
-          return await destroyInstalledWorkspace({ ...resources, owner });
-        },
-      }),
+    destroy: ({ generation }) => calls.run({ run: () => destroyGeneration(controller, generation) }),
   });
 }
 
@@ -129,4 +129,49 @@ async function launchInstalled({ resources, capacity, setAdmission }: Controller
   const promise = startInstalledWorkspace({ ...resources, ...input });
 
   return await afterSettling({ promise, run: () => setAdmission(false) });
+}
+
+async function ownsLegacyGuest({ capacity, resources }: ControllerInput): Promise<boolean> {
+  const held = capacity.reservation();
+  const latest = resources.store.latestMachine();
+
+  if (Option.isNone(held) || !Option.exists(latest, ({ id }) => id === held.value.machineId)) {
+    return false;
+  }
+
+  return await resources.provider.confirmsIdentity({ machineId: held.value.machineId });
+}
+
+async function confirmsVacancy({ environment, state, resources, capacity, providerName }: ControllerInput) {
+  if (providerName !== SandboxProvider.Container || Option.isSome(capacity.reservation())) {
+    return false;
+  }
+
+  const { store } = resources;
+  const workspace = store.workspace();
+
+  if (Option.isSome(store.liveMachine()) || Option.isSome(workspace.checkpoint) || Option.isSome(workspace.recovery)) {
+    return false;
+  }
+
+  const machine = machineStub({ environment, name: state.id.toString() });
+
+  return await machine.isUnoccupied();
+}
+
+async function destroyGeneration(controller: ControllerInput, generation: number): Promise<boolean> {
+  const { capacity, resources, pendingFiles } = controller;
+  const pending = pendingFiles();
+
+  if (Option.isSome(pending)) {
+    await pending.value;
+  }
+
+  if (generation > 0 && Option.isNone(resources.store.latestMachine()) && !(await confirmsVacancy(controller))) {
+    return false;
+  }
+
+  const owner = capacity.requireOwner();
+
+  return await destroyInstalledWorkspace({ ...resources, owner });
 }

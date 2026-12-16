@@ -59,7 +59,7 @@ function normalizeState(raw: string): SandboxLifecycleState {
       return 'running';
     case 'suspended':
     case 'suspending':
-      return 'suspended';
+      return raw;
     case 'terminated':
     case 'stopped':
       return 'stopped';
@@ -191,7 +191,7 @@ export function createTensorlakeSandboxProvider({
     const response = await request(HttpMethod.Get, `/sandboxes/${encodeURIComponent(sandboxId)}`);
 
     if (response.status === HttpStatusCode.NotFound) {
-      return { provider: 'tensorlake', sandboxId, status: 'stopped' };
+      return { provider: 'tensorlake', sandboxId, status: 'unknown' };
     }
 
     return decodeHandle(requireSandboxOk('tensorlake', response, 'status'));

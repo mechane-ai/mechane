@@ -4,6 +4,7 @@ import type { SandboxOperationId } from '@mechane/records';
 import type { RuntimeConfiguration } from '@mechane/runtime';
 import {
   INSTALLED_TOOL_CHECKPOINT,
+  MANAGED_PROVIDER_SCOPE_HEADER,
   installedComputerAccess,
   installedComputerQuery,
   installedComputerServicePath,
@@ -46,6 +47,7 @@ type RequestScope = {
   readonly store: ControlStore;
   readonly request: Request;
   readonly authenticate: () => Promise<ManagedScope>;
+  readonly readProviderScope: () => Promise<string>;
   readonly configuration: RuntimeConfiguration;
 };
 
@@ -146,12 +148,12 @@ export async function handleInstalledComputer(input: RequestScope & Endpoint): P
 
 type BoundComputer = Awaited<ReturnType<typeof resolveComputer>>;
 
-export async function proxyInstalledComputer(
-  input: Omit<RequestScope, 'authenticate'> & Endpoint,
-  { computer, headers: grantedHeaders, owner, verifyDispatch }: BoundComputer,
-): Promise<Response> {
+type ProxyRequest = Omit<RequestScope, 'authenticate'> & Endpoint;
+
+export async function proxyInstalledComputer(input: ProxyRequest, bound: BoundComputer): Promise<Response> {
   const { request, resource, configuration } = input;
-  const headers = new Headers(grantedHeaders);
+  const { computer, verifyDispatch } = bound;
+  const headers = new Headers(bound.headers);
   const path = installedComputerServicePath({ ...computer, resource });
   const destination = new URL(path, configuration.sandbox.origin);
   const query = new URL(request.url).searchParams;
@@ -183,54 +185,69 @@ export async function proxyInstalledComputer(
     signal: AbortSignal.any([request.signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]),
   };
 
-  async function submit(body: string): Promise<Response> {
+  async function submit(body: string, scope?: string): Promise<Response> {
+    headers.set(HttpHeader.ContentType, MediaType.Json);
+
+    if (scope !== undefined) {
+      headers.set(MANAGED_PROVIDER_SCOPE_HEADER, scope);
+    }
+
     await verifyDispatch?.();
 
     return await fetch(destination, { ...options, body });
   }
 
-  async function forward(): Promise<Response> {
-    if (request.method !== HttpMethod.Post) {
-      return await fetch(destination, options);
-    }
-
-    if (request.headers.get(HttpHeader.ContentType)?.split(';')[0]?.trim() !== MediaType.Json) {
-      throw new ManagedHttpError(HttpStatusCode.BadRequest, 'Expected application/json');
-    }
-
-    headers.set(HttpHeader.ContentType, MediaType.Json);
-
-    if (/^processes\/[^/]+$/u.test(resource)) {
-      return await startInstalledProcess({ ...input, submit });
-    }
-
-    if (resource.startsWith(REPAIR_PREFIX)) {
-      if (owner === undefined) {
-        throw new ManagedHttpError(HttpStatusCode.Forbidden, 'Computer repair requires a workspace owner');
-      }
-
-      return await submitCheckpointRepair({
-        request,
-        computer,
-        owner,
-        submit,
-        access: input.store.auth,
-        sessions: input.store.managed.sessions,
-        allocations: input.store.managed.worker.allocations,
-        readWorkspace: () => readInstalledInspection({ configuration, computer, request, headers: grantedHeaders }),
-      });
-    }
-
-    if (resource === INSTALLED_TOOL_CHECKPOINT && 'workId' in computer) {
-      const { worker } = input.store.managed;
-
-      return await submitInstalledToolCheckpoint({ request, submit, worker, grant: computer });
-    }
-
-    return await submit(await readTextBody(request));
+  if (request.method !== HttpMethod.Post) {
+    return await computerReply(await fetch(destination, options), resource);
   }
 
-  return await computerReply(await forward(), resource);
+  return await computerReply(await forwardComputerPost(input, bound, submit), resource);
+}
+
+async function forwardComputerPost(
+  input: ProxyRequest,
+  { computer, headers: grantedHeaders, owner }: BoundComputer,
+  submit: (body: string, scope?: string) => Promise<Response>,
+): Promise<Response> {
+  const { request, resource, configuration } = input;
+
+  if (request.headers.get(HttpHeader.ContentType)?.split(';')[0]?.trim() !== MediaType.Json) {
+    throw new ManagedHttpError(HttpStatusCode.BadRequest, 'Expected application/json');
+  }
+
+  if (/^processes\/[^/]+$/u.test(resource)) {
+    return await startInstalledProcess({ ...input, submit });
+  }
+
+  if (resource.startsWith(REPAIR_PREFIX)) {
+    if (owner === undefined) {
+      throw new ManagedHttpError(HttpStatusCode.Forbidden, 'Computer repair requires a workspace owner');
+    }
+
+    if (configuration.sandbox.provider !== 'cloudflare') {
+      throw new ManagedHttpError(HttpStatusCode.Conflict, 'The installed computer provider has changed');
+    }
+
+    return await submitCheckpointRepair({
+      request,
+      computer,
+      owner,
+      submit,
+      readProviderScope: input.readProviderScope,
+      access: input.store.auth,
+      sessions: input.store.managed.sessions,
+      allocations: input.store.managed.worker.allocations,
+      readWorkspace: () => readInstalledInspection({ configuration, computer, request, headers: grantedHeaders }),
+    });
+  }
+
+  if (resource === INSTALLED_TOOL_CHECKPOINT && 'workId' in computer) {
+    const { worker } = input.store.managed;
+
+    return await submitInstalledToolCheckpoint({ request, submit, worker, grant: computer });
+  }
+
+  return await submit(await readTextBody(request));
 }
 
 async function computerReply(reply: Response, resource: string): Promise<Response> {

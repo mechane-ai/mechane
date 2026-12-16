@@ -4,7 +4,15 @@ export const PluggableSandboxProvider = Schema.Literals(['cloudflare', 'docker',
 
 export type PluggableSandboxProvider = typeof PluggableSandboxProvider.Type;
 
-export const SandboxLifecycleState = Schema.Literals(['starting', 'running', 'suspended', 'stopped', 'failed']);
+export const SandboxLifecycleState = Schema.Literals([
+  'starting',
+  'running',
+  'suspending',
+  'suspended',
+  'stopped',
+  'failed',
+  'unknown',
+]);
 
 export type SandboxLifecycleState = typeof SandboxLifecycleState.Type;
 

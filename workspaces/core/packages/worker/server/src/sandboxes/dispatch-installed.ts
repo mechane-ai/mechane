@@ -1,63 +1,62 @@
 import type { SlotNamespace } from '@mechane/agent-slot';
 import type { ControlStore } from '@mechane/control-store';
 import type { RuntimeConfiguration } from '@mechane/runtime';
-import { reconcileLostWork } from '../managed/work-recovery.ts';
+import { finishRecovery } from '../control/finish-recovery.ts';
+import { reportSessionDeliveryFailure } from '../http/failure.ts';
+import { readInstalledDemand } from '../managed/installed-demand.ts';
 import { awaitInstalledProgress } from './await-installed-progress.ts';
 import { resolveSandboxBackend } from './provider-dispatch.ts';
-import { resumeInstalledStartup, waitForInstalledRelease } from './reconcile-installed.ts';
+import { resumeInstalledStartup } from './reconcile-installed.ts';
 
-type DispatchInstalledInput = {
+type DispatchInput = {
   readonly store: ControlStore;
   readonly configuration: RuntimeConfiguration;
   readonly sessions: Pick<SlotNamespace, 'getByName'>;
-  readonly workspaceId: string;
-  readonly environmentId: string;
-  readonly sessionId: string;
+  readonly maxRows: number;
 };
 
-export async function dispatchInstalledSession({
-  store,
-  configuration,
-  sessions,
-  workspaceId,
-  environmentId,
-  sessionId,
-}: DispatchInstalledInput): Promise<{ readonly hasReleasedCapacity: boolean }> {
-  const backend = resolveSandboxBackend(configuration);
+export async function dispatchInstalledWork(input: DispatchInput): Promise<void> {
+  const { store, configuration, sessions, maxRows } = input;
+  const maximumMachines = configuration.maxMachines;
 
-  if (backend.kind === 'none') {
-    return { hasReleasedCapacity: false };
+  if (resolveSandboxBackend(configuration).kind === 'none') {
+    return;
   }
 
-  const hasReleasedCapacity = await waitForInstalledRelease({
-    store,
-    configuration,
-    workspaceId,
-    environmentId,
-    sessionId,
-  });
+  const provider = configuration.sandbox.provider;
+  const pending = await store.managed.installed.pending({ maxRows, maximumMachines, provider });
 
-  await reconcileLostWork({ store, sessions, configuration, workspaceId, environmentId, sessionId });
+  if (pending.length === 0) {
+    return;
+  }
 
-  const apiOrigin = configuration.toolOrigin;
+  // Probe Pi outside the capacity transaction. An unavailable reader cannot authorize a startup.
+  const observations = await Promise.all(
+    pending.map(async (candidate) => {
+      try {
+        const demand = await readInstalledDemand({ sessions, ...candidate });
 
-  const claim = await store.managed.worker.claimInstalledWork({
-    workspaceId,
-    environmentId,
-    sessionId,
-    origin: apiOrigin,
+        return { ...candidate, demand };
+      } catch (failure) {
+        reportSessionDeliveryFailure({ operation: 'dispatch', ...candidate, failure });
+
+        return { ...candidate, demand: 'unknown' as const };
+      }
+    }),
+  );
+
+  const starts = await store.managed.worker.claimInstalledWork({
+    observations,
+    maximumMachines,
+    origin: configuration.toolOrigin,
     signingKey: configuration.sandbox.bearer,
-    maximumMachines: configuration.maxMachines,
+    provider,
   });
 
-  const session = { workspaceId, environmentId, sessionId };
-  const allocation = claim ?? (await store.managed.worker.allocations.status(session));
-
-  if (allocation !== null) {
-    const target = { ...session, generation: allocation.generation };
-
-    await awaitInstalledProgress(() => resumeInstalledStartup({ store, configuration }, target));
-  }
-
-  return { hasReleasedCapacity };
+  await finishRecovery(
+    starts.map((target) => ({
+      step: target.sessionId,
+      work: awaitInstalledProgress(() => resumeInstalledStartup(input, target)),
+    })),
+  );
 }

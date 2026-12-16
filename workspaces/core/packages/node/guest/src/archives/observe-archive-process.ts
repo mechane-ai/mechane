@@ -1,10 +1,11 @@
 import { Bytes } from '@mechane/records';
 import type { RecordId } from '@mechane/records';
-import { OUTPUT_TAIL_BYTES, WorkspaceStep } from '@mechane/sandbox-wire';
-import { Deferred, Effect, Result } from 'effect';
+import { CheckpointFailureClass, classifyGuestFailure, OUTPUT_TAIL_BYTES, WorkspaceStep } from '@mechane/sandbox-wire';
+import { Deferred, Effect, Option, Result } from 'effect';
 import type { ChildProcess } from 'node:child_process';
 import { WorkspaceFailed } from '../errors.ts';
 import { outputTail } from '../executions/output-tail.ts';
+import { archiveFileFailure } from './archive-file-failure.ts';
 import type { ArchiveProcess } from './types.ts';
 
 type ObserveArchiveProcessInput = ArchiveProcess & {
@@ -25,8 +26,7 @@ export function observeArchiveProcess({ generation, child, exited, resume }: Obs
   const output = outputTail({ limit });
 
   const refused: (error: Error) => void = (error) => {
-    const reason = error.message;
-    const failure = new WorkspaceFailed({ generation, step: WorkspaceStep.Archive, reason });
+    const failure = new WorkspaceFailed(archiveFileFailure({ generation, cause: error }));
 
     resume(failure);
   };
@@ -50,7 +50,7 @@ export function observeArchiveProcess({ generation, child, exited, resume }: Obs
   child.once('close', closed);
 }
 
-/** A nonzero exit or signal carries the same archive failure as the original tar process. */
+/** GNU tar reports filesystem errors through stderr and can include private names. */
 const archiveOutcome = Effect.fn('archiveOutcome')(function* ({
   generation,
   code,
@@ -60,7 +60,14 @@ const archiveOutcome = Effect.fn('archiveOutcome')(function* ({
     return;
   }
 
-  const diagnostic = output.output();
+  const { text } = output.output();
+  const classified = classifyGuestFailure({ reason: text });
+  const evidence = Option.getOrElse(classified, () => ({ failureClass: CheckpointFailureClass.GuestRefusal }));
 
-  return yield* new WorkspaceFailed({ generation, step: WorkspaceStep.Archive, reason: diagnostic.text });
+  return yield* new WorkspaceFailed({
+    generation,
+    step: WorkspaceStep.Archive,
+    reason: evidence.failureClass,
+    evidence,
+  });
 });

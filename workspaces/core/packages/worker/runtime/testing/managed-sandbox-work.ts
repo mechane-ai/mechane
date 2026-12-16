@@ -1,6 +1,9 @@
 import { HttpMethod, HttpStatusCode, WorkspaceId } from '@mechane/records';
 import {
+  MANAGED_PROVIDER_SCOPE_HEADER,
+  MANAGED_RELEASE_GENERATION_HEADER,
   MANAGED_WORK_PATH,
+  ManagedReleaseOutcome,
   ManagedSandboxWorkAction,
   ManagedWorkerAllocation,
   ManagedWorkerSession,
@@ -48,7 +51,15 @@ void test('installed requests send the original allocation identity through the 
   };
 
   const allocation = { ...session, generation: 1 };
-  const input = { ...allocation, sandbox, configuration: { internal: 'fixture' }, store: { internal: 'fixture' } };
+  const providerScope = 'a'.repeat(HEX_LENGTH);
+  const input = {
+    ...allocation,
+    sandbox,
+    providerScope,
+    launchRequested: true,
+    configuration: { internal: 'fixture' },
+    store: { internal: 'fixture' },
+  };
   const url = new URL(MANAGED_WORK_PATH, sandbox.origin);
   const received: Array<typeof SessionBody.Type | typeof AllocationBody.Type> = [];
   const rejectExtraFields = { onExcessProperty: 'error' } as const;
@@ -70,11 +81,20 @@ void test('installed requests send the original allocation identity through the 
 
     received.push(command);
 
-    return new Response(null, { status: HttpStatusCode.NoContent });
+    const headers = new Headers(init.headers);
+
+    if (init.method === HttpMethod.Post) {
+      assert.equal(headers.get(MANAGED_PROVIDER_SCOPE_HEADER), providerScope);
+    }
+
+    return new Response(null, {
+      status: HttpStatusCode.NoContent,
+      headers: { [MANAGED_PROVIDER_SCOPE_HEADER]: providerScope, [MANAGED_RELEASE_GENERATION_HEADER]: '1' },
+    });
   });
 
   assert.equal(await touchManagedSandboxWorker(input), false);
-  await releaseManagedSandboxWorker(input);
+  assert.equal(await releaseManagedSandboxWorker(input), ManagedReleaseOutcome.Completed);
   assert.equal(await destroySessionWorkspace(input), true);
 
   assert.deepEqual(received, [
@@ -82,6 +102,10 @@ void test('installed requests send the original allocation identity through the 
     { ...allocation, action: ManagedSandboxWorkAction.Release },
     session,
   ]);
+
+  const successor = { ...input, generation: allocation.generation + 1 };
+
+  assert.equal(await releaseManagedSandboxWorker(successor), ManagedReleaseOutcome.Conflict);
 });
 
 const HEX_LENGTH = 64;

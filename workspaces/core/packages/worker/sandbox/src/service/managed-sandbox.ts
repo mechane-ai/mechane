@@ -45,12 +45,12 @@ export async function accessExistingWorkspace({ request, environment, session, s
     if (path === INSTALLED_TOOL_RECOVERY) {
       const identity = Schema.decodeUnknownSync(InstalledToolRecovery)(body);
 
-      return Response.json(await stub.recoverInstalledToolResult({ owner, ...identity }));
+      return Response.json(await stub.recoverAllocationToolResult({ owner, ...identity }));
     }
 
     const delivery = Schema.decodeUnknownSync(InstalledToolDelivery)(body);
 
-    await stub.reconcileInstalledToolResult(delivery);
+    await stub.reconcileAllocationToolResult({ owner, ...delivery });
 
     return new Response(null, { status: HttpStatusCode.NoContent });
   }
@@ -82,7 +82,7 @@ export async function accessExistingWorkspace({ request, environment, session, s
   return readResponse(await stub.readManagedReport({ owner }));
 }
 
-function readResponse(value: unknown): Response {
+export function readResponse(value: unknown): Response {
   if (value === null) {
     return Response.json({ error: 'NotFound' }, { status: HttpStatusCode.NotFound });
   }

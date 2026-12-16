@@ -114,10 +114,10 @@ export function createManagedWorkerStore(context: StoreContext) {
         readonly workers_polling: number | null;
       }>(
         `SELECT count(*) FILTER(WHERE polled_at IS NULL)::int AS depth,
-            count(*) FILTER(WHERE polled_at IS NOT NULL)::int AS pending, min(created_at) AS oldest_queued_at,
+            count(*) FILTER(WHERE polled_at IS NOT NULL)::int AS pending, min(coalesce(installed_demand_at,created_at)) AS oldest_queued_at,
             (SELECT nullif(count(*),0)::int FROM mechane.managed_worker_polls
              WHERE environment_id=$2 AND observed_at >= now()-interval '30 seconds') AS workers_polling
-         FROM mechane.managed_work WHERE workspace_id=$1 AND environment_id=$2 AND state='queued'`,
+         FROM mechane.managed_work WHERE workspace_id=$1 AND environment_id=$2 AND state='queued' AND installed_observation IS DISTINCT FROM 'idle'`,
         [input.workspaceId, input.environmentId],
       );
 

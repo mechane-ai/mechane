@@ -1,5 +1,5 @@
 import type { SandboxArchive, WorkspaceArchiveRequest } from '@mechane/sandbox-wire';
-import { ArchiveMode, GuestScope, WorkspaceStep } from '@mechane/sandbox-wire';
+import { ArchiveMode, CheckpointFailureClass, GuestScope } from '@mechane/sandbox-wire';
 import { Effect, Option } from 'effect';
 import type { Scope } from 'effect';
 import { mkdir } from 'node:fs/promises';
@@ -7,9 +7,9 @@ import { WorkspaceFailed } from '../errors.ts';
 import { freezeWorkspace } from '../quiescence/freeze-workspace.ts';
 import type { FreezeInput, FreezeLease } from '../quiescence/freeze.types.ts';
 import { workspaceFilePath } from '../workspace/workspace-file-path.ts';
+import { archiveFileFailure } from './archive-file-failure.ts';
 import type { ArchiveBaselineCache } from './capture-incremental-archive.ts';
 import { captureIncrementalArchive } from './capture-incremental-archive.ts';
-import { splitArchive } from './split-archive.ts';
 import { writeWorkspaceArchive } from './write-workspace-archive.ts';
 
 export type ArchiveWorkspaceInput = FreezeInput & {
@@ -28,10 +28,20 @@ export const archiveWorkspace = Effect.fn('archiveWorkspace')(function* (
 
   yield* Effect.tryPromise({
     try: () => mkdir(directory, { recursive: true }),
-    catch: (cause) => new WorkspaceFailed({ generation, step: WorkspaceStep.Archive, reason: String(cause) }),
+    catch: (cause) => new WorkspaceFailed(archiveFileFailure({ generation, cause })),
   });
 
-  const lease = yield* freezeWorkspace(input);
+  const lease = yield* freezeWorkspace(input).pipe(
+    Effect.mapError(
+      ({ step, reason }) =>
+        new WorkspaceFailed({
+          generation,
+          step,
+          reason,
+          evidence: { failureClass: CheckpointFailureClass.WriterFreeze },
+        }),
+    ),
+  );
 
   const archive = yield* captureArchive(input);
 
@@ -58,7 +68,5 @@ const captureArchive = Effect.fn('captureArchive')(function* (
 
   const snapshotFile = Option.none();
 
-  yield* writeWorkspaceArchive({ ...input, snapshotFile });
-
-  return yield* splitArchive(input);
+  return yield* writeWorkspaceArchive({ ...input, snapshotFile });
 });

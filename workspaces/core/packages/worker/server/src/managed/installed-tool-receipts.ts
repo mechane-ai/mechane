@@ -9,6 +9,7 @@ import {
   installedToolResultId,
   InstalledToolResultJson,
   InstalledToolResultKind,
+  MANAGED_PROVIDER_SCOPE_HEADER,
   matchesToolResult,
 } from '@mechane/sandbox-wire';
 import { capturePromise } from '@mechane/utilities';
@@ -25,6 +26,8 @@ type ReceiptScope = {
   readonly sessionId: string;
   readonly environmentId: string;
   readonly workId: string;
+  readonly generation: number;
+  readonly providerScope: string | null;
 };
 
 type ReceiptRequest = ReceiptScope & {
@@ -33,8 +36,7 @@ type ReceiptRequest = ReceiptScope & {
   readonly body: string;
 };
 type Admission = ReceiptScope & { readonly send: ReturnType<typeof createManagedAgentRuntime>['send'] };
-type Recovery = Admission & { readonly leaseId: string; readonly generation: number };
-type RecoveryScope = ReceiptScope & Pick<Recovery, 'generation'>;
+type Recovery = Admission & { readonly leaseId: string };
 type Delivery = ReceiptScope & { readonly toolId: string; readonly resultDigest: string; readonly isAccepted: boolean };
 type Acceptance = { readonly submitted: ManagedSessionSend['events']; readonly accepted: ManagedSessionSend['events'] };
 
@@ -58,6 +60,10 @@ async function requestReceipt(input: ReceiptRequest): Promise<Response> {
 
   headers.set(HttpHeader.ContentType, MediaType.Json);
 
+  if (input.providerScope !== null) {
+    headers.set(MANAGED_PROVIDER_SCOPE_HEADER, input.providerScope);
+  }
+
   const timeoutMs = Duration.toMillis(RECEIPT_TIMEOUT);
   const signal = AbortSignal.timeout(timeoutMs);
   const response = await fetch(url, { method: HttpMethod.Post, headers, body, redirect: 'manual', signal });
@@ -71,7 +77,7 @@ async function requestReceipt(input: ReceiptRequest): Promise<Response> {
   return response;
 }
 
-async function recoverInstalledToolResult(scope: RecoveryScope): Promise<typeof InstalledToolReceipt.Type | null> {
+async function recoverInstalledToolResult(scope: ReceiptScope): Promise<typeof InstalledToolReceipt.Type | null> {
   const body = JSON.stringify({ workId: scope.workId, generation: scope.generation });
   const response = await requestReceipt({
     ...scope,
@@ -107,7 +113,7 @@ function identifyResult(value: ManagedSessionSend['events'][number]) {
 }
 
 async function reconcileInstalledToolResult({ isAccepted, resultDigest, toolId, ...scope }: Delivery): Promise<void> {
-  const body = JSON.stringify({ workId: scope.workId, toolId, resultDigest, isAccepted });
+  const body = JSON.stringify({ workId: scope.workId, generation: scope.generation, toolId, resultDigest, isAccepted });
   const response = await requestReceipt({
     ...scope,
     resource: INSTALLED_TOOL_DELIVERY,

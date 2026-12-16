@@ -22,6 +22,7 @@ export function localSandboxVariables(input: SandboxEnvironmentOptions): Environ
     ...configured,
     MECHANE_ORIGIN: input.origin.origin,
     MECHANE_SANDBOX_PROVIDER: 'container',
+    MECHANE_CONTAINER_APPLICATION_NAME: 'mechane-local-machines',
     MECHANE_SANDBOX_CONTAINER_NETWORK: 'direct',
     MECHANE_SANDBOX_SERVICE_KEY: input.bearer,
     MECHANE_RUNTIME_ORIGIN: input.origin.origin,

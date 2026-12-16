@@ -1,7 +1,13 @@
 import { HttpHeader, HttpMethod, HttpStatusCode } from '@mechane/records';
-import { installedComputerAccess, MANAGED_WORK_PATH, ManagedSandboxWorkAction } from '@mechane/sandbox-wire';
+import {
+  installedComputerAccess,
+  MANAGED_WORK_PATH,
+  ManagedSandboxWorkAction,
+  ManagedWorkerAllocation,
+} from '@mechane/sandbox-wire';
 import { Option, Result, Schema } from 'effect';
 import { startHttpService } from './fixtures/http.ts';
+import type { SandboxAcknowledgementFixture } from './types.ts';
 
 const REQUEST_TIMEOUT_MS = 60_000;
 const ADMISSION_WAIT_MS = 50_000;
@@ -11,6 +17,13 @@ const BODYLESS_METHODS: ReadonlySet<string> = new Set([HttpMethod.Get, HttpMetho
 
 const Reconcile = Schema.fromJsonString(
   Schema.Struct({ action: Schema.Literals([ManagedSandboxWorkAction.Touch, ManagedSandboxWorkAction.Release]) }),
+);
+
+const Acknowledgement = Schema.fromJsonString(
+  Schema.Struct({
+    ...ManagedWorkerAllocation.fields,
+    action: Schema.Literals([ManagedSandboxWorkAction.Start, ManagedSandboxWorkAction.Release]),
+  }),
 );
 
 const HOP_HEADERS: ReadonlySet<string> = new Set([
@@ -25,6 +38,7 @@ type Admission = ReturnType<typeof Promise.withResolvers<void>>;
 
 export type SandboxIngress = {
   readonly origin: URL;
+  readonly dropAcknowledgements: (input: SandboxAcknowledgementFixture) => () => void;
   readonly hold: () => Promise<void>;
   readonly resume: () => void;
   readonly isHeld: () => boolean;
@@ -35,6 +49,7 @@ export type SandboxIngress = {
 export async function startSandboxIngress({ target }: IngressInput): Promise<SandboxIngress> {
   const state: { admission: Admission | undefined; isClosed: boolean } = { admission: undefined, isClosed: false };
   const pending = new Set<Promise<void>>();
+  const faults = new Map<string, SandboxAcknowledgementFixture>();
 
   function unavailable(): Response {
     return Response.json(
@@ -83,26 +98,7 @@ export async function startSandboxIngress({ target }: IngressInput): Promise<San
     }
 
     try {
-      const received = new URL(request.url);
-      const url = new URL(received.pathname + received.search, target);
-      const headers = new Headers(request.headers);
-
-      for (const name of HOP_HEADERS) {
-        headers.delete(name);
-      }
-
-      const options: RequestInit = {
-        method: request.method,
-        headers,
-        redirect: 'manual',
-        signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-      };
-
-      if (!BODYLESS_METHODS.has(request.method)) {
-        options.body = new Uint8Array(await request.arrayBuffer());
-      }
-
-      return await fetch(url, options);
+      return await forward(request, target, faults);
     } catch {
       return unavailable();
     } finally {
@@ -113,6 +109,19 @@ export async function startSandboxIngress({ target }: IngressInput): Promise<San
 
   return {
     origin: service.origin,
+    dropAcknowledgements: (fixture) => {
+      if (faults.has(fixture.sessionId)) {
+        throw new Error('This session already has a sandbox acknowledgement fixture');
+      }
+
+      faults.set(fixture.sessionId, fixture);
+
+      return () => {
+        if (faults.get(fixture.sessionId) === fixture) {
+          faults.delete(fixture.sessionId);
+        }
+      };
+    },
     hold: async () => {
       state.admission ??= Promise.withResolvers<void>();
 
@@ -129,11 +138,97 @@ export async function startSandboxIngress({ target }: IngressInput): Promise<San
     close: async () => {
       state.isClosed = true;
 
+      faults.clear();
       state.admission?.resolve();
 
       await service.close();
     },
   };
+}
+
+async function forward(request: Request, target: URL, faults: ReadonlyMap<string, SandboxAcknowledgementFixture>) {
+  const received = new URL(request.url);
+  const url = new URL(received.pathname + received.search, target);
+  const headers = new Headers(request.headers);
+
+  for (const name of HOP_HEADERS) {
+    headers.delete(name);
+  }
+
+  const options: RequestInit = { method: request.method, headers, redirect: 'manual' };
+
+  if (!BODYLESS_METHODS.has(request.method)) {
+    options.body = new Uint8Array(await request.arrayBuffer());
+  }
+
+  async function send(): Promise<Response> {
+    return await fetch(url, { ...options, signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS) });
+  }
+
+  const response = await send();
+
+  if (faults.size === 0 || url.pathname !== MANAGED_WORK_PATH || request.method !== HttpMethod.Post) {
+    return response;
+  }
+
+  const fixture = acknowledgedFixture(faults, options.body, response.status);
+
+  if (fixture === undefined) {
+    return response;
+  }
+
+  if (fixture.action === ManagedSandboxWorkAction.Start) {
+    fixture.dropped();
+  } else {
+    fixture.dropped(async () => {
+      const repeated = await send();
+
+      await repeated.body?.cancel();
+
+      return repeated.status;
+    });
+  }
+
+  await response.body?.cancel();
+
+  return new Response(null, { status: HttpStatusCode.BadGateway });
+}
+
+function acknowledgedFixture(
+  faults: ReadonlyMap<string, SandboxAcknowledgementFixture>,
+  body: RequestInit['body'],
+  status: number,
+): SandboxAcknowledgementFixture | undefined {
+  if (!(body instanceof Uint8Array)) {
+    return undefined;
+  }
+
+  const command = Schema.decodeUnknownResult(Acknowledgement)(new TextDecoder().decode(body));
+
+  if (Result.isFailure(command)) {
+    return undefined;
+  }
+
+  const { sessionId, generation, action } = command.success;
+  const fixture = faults.get(sessionId);
+
+  if (fixture === undefined || fixture.action !== action) {
+    return undefined;
+  }
+
+  if (fixture.action === ManagedSandboxWorkAction.Start && status === HttpStatusCode.Accepted) {
+    return fixture;
+  }
+
+  if (
+    fixture.action === ManagedSandboxWorkAction.Release &&
+    fixture.generation === generation &&
+    status === HttpStatusCode.NoContent
+  ) {
+    return fixture;
+  }
+
+  return undefined;
 }
 
 async function mayFinishInstalledWork(request: Request): Promise<boolean> {
@@ -150,7 +245,7 @@ async function mayFinishInstalledWork(request: Request): Promise<boolean> {
     return false;
   }
 
-  if (request.method === HttpMethod.Delete) {
+  if (request.method === HttpMethod.Delete || request.method === HttpMethod.Head) {
     return true;
   }
 

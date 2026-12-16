@@ -1,6 +1,7 @@
 import { HttpMethod, HttpStatusCode, SandboxOperationId } from '@mechane/records';
 import {
   MANAGED_WORK_PATH,
+  MANAGED_PROVIDER_SCOPE_HEADER,
   SandboxCheckpointIdentity,
   SandboxCompletionIdentity,
   SandboxCompletionReceipt,
@@ -20,7 +21,8 @@ import { authenticate } from './authenticate.ts';
 import { serveEvidence } from './evidence-route.ts';
 import { serveInstalledComputer } from './installed-computer.ts';
 import { serveInteractive } from './interactive-route.ts';
-import { accessExistingWorkspace, boundManagedSandbox, InstalledSession } from './managed-sandbox.ts';
+import { installedProviderScope } from './machine-settings.ts';
+import { accessExistingWorkspace, boundManagedSandbox, InstalledSession, readResponse } from './managed-sandbox.ts';
 import type { SandboxServiceEnvironment } from './managed-sandbox.ts';
 import { serveManagedWork } from './managed-work.ts';
 import { InvalidSandboxRequestError, readBody } from './read-body.ts';
@@ -77,6 +79,12 @@ async function routeSandbox({ request, environment }: ServeInput): Promise<Respo
       .split('/');
 
     const session = Schema.decodeUnknownSync(InstalledSession)({ workspaceId, environmentId, sessionId });
+    const scope = request.headers.get(MANAGED_PROVIDER_SCOPE_HEADER);
+
+    if (scope !== null && scope !== installedProviderScope({ environment })) {
+      return new Response(null, { status: HttpStatusCode.Conflict });
+    }
+
     const inspection = await accessExistingWorkspace({ request, environment, session, segments });
 
     if (inspection !== null) {
@@ -119,13 +127,7 @@ async function routeResources({ request, url, identity, stub, segments }: BoundR
       operationId: decodeURIComponent(executionId),
     });
 
-    const receipt = await stub.readStop({ operationId: stop.operationId });
-
-    if (receipt === null) {
-      return Response.json({ error: 'NotFound' }, { status: HttpStatusCode.NotFound });
-    }
-
-    return Response.json(receipt);
+    return readResponse(await stub.readStop({ operationId: stop.operationId }));
   }
 
   if (resource !== undefined && INTERACTIVE_RESOURCES.has(resource)) {
@@ -160,13 +162,7 @@ async function routeResources({ request, url, identity, stub, segments }: BoundR
       executionId: decodeURIComponent(executionId),
     });
 
-    const receipt = await stub.completionReceipt({ executionId: completion.executionId });
-
-    if (receipt === null) {
-      return Response.json({ error: 'NotFound' }, { status: HttpStatusCode.NotFound });
-    }
-
-    return Response.json(receipt);
+    return readResponse(await stub.completionReceipt({ executionId: completion.executionId }));
   }
 
   const isCheckpoint = resource === 'workspace' && executionId === 'checkpoints';
@@ -193,13 +189,7 @@ async function routeResources({ request, url, identity, stub, segments }: BoundR
 
   if (isCheckpoint && action !== undefined && request.method === HttpMethod.Get) {
     const operationId = Schema.decodeUnknownSync(SandboxOperationId)(decodeURIComponent(action));
-    const result = await stub.readCheckpoint({ operationId });
-
-    if (result === null) {
-      return Response.json({ error: 'NotFound' }, { status: HttpStatusCode.NotFound });
-    }
-
-    return Response.json(result);
+    return readResponse(await stub.readCheckpoint({ operationId }));
   }
 
   if (isCheckpoint && action !== undefined && request.method === HttpMethod.Post) {

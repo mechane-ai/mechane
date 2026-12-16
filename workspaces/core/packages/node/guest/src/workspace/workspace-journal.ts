@@ -1,6 +1,6 @@
 import { HttpHeader, HttpMethod, HttpStatusCode } from '@mechane/records';
 import type { RecordId } from '@mechane/records';
-import { ArchiveMode, WorkspaceStep } from '@mechane/sandbox-wire';
+import { ArchiveMode, CheckpointFailureClass, WorkspaceStep } from '@mechane/sandbox-wire';
 import { Deferred, Effect, Fiber, FiberSet, Option, Schema } from 'effect';
 import { makeArchiveBaselineCache } from '../archives/capture-incremental-archive.ts';
 import type { ObserveStartupPhase } from '../bootstrap/startup-progress.ts';
@@ -29,6 +29,14 @@ type WorkspaceJob = {
 };
 
 const PENDING: Readonly<ServedAnswer> = { status: HttpStatusCode.NoContent, headers: {}, body: '' };
+
+type ConflictInput = Pick<WorkspaceFailed, 'generation' | 'step' | 'reason'>;
+
+function generationConflict({ generation, step, reason }: ConflictInput): WorkspaceFailed {
+  const evidence = { failureClass: CheckpointFailureClass.GenerationConflict } as const;
+
+  return new WorkspaceFailed({ generation, step, reason, evidence });
+}
 
 /**
  * Archive jobs outlive HTTP polls. Snapshot admission resumes once the immutable copy is ready; drains retain the
@@ -76,11 +84,11 @@ export function workspaceJournal({
         return { status: HttpStatusCode.Ok, headers: {}, body: '' };
       }
 
-      return yield* new WorkspaceFailed({ generation, step, reason: 'workspace generation was released' });
+      return yield* generationConflict({ generation, step, reason: 'workspace generation was released' });
     }
 
     if (Option.isSome(state.generation) && state.generation.value !== generation) {
-      return yield* new WorkspaceFailed({
+      return yield* generationConflict({
         generation,
         step,
         reason: 'another workspace generation owns the guest fence',
@@ -204,7 +212,7 @@ const answerKnownJob = Effect.fn('answerKnownJob')(function* ({
   archiveMode,
 }: KnownJobInput): Effect.fn.Return<ServedAnswer, WorkspaceFailed> {
   if (job.step !== step || job.archiveMode !== archiveMode) {
-    return yield* new WorkspaceFailed({
+    return yield* generationConflict({
       generation,
       step,
       reason: 'workspace generation already names another operation',

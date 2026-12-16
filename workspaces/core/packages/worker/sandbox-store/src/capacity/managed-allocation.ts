@@ -20,6 +20,7 @@ const Allocation = Schema.Struct({
   generation: Schema.Int,
   state: Schema.Enum(AllocationPhase),
   isToolDurabilityEnforced: Schema.optionalKey(Schema.Boolean),
+  isRecoveryRequired: Schema.optionalKey(Schema.Boolean),
   providerScope: Schema.optionalKey(Schema.String.check(Schema.isPattern(SHA256_PATTERN))),
   fingerprint: Schema.optionalKey(Schema.String.check(Schema.isPattern(SHA256_PATTERN))),
 });

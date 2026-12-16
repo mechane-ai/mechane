@@ -35,6 +35,7 @@ type SessionRequest = {
   readonly sessions: ManagedRequest['sessions'];
   readonly workspaceFiles: R2Bucket | undefined;
   readonly authenticate: (request: Request) => Promise<ManagedScope>;
+  readonly readProviderScope: () => Promise<string>;
 };
 
 async function tryReadDirectEvidence({
@@ -171,6 +172,7 @@ async function processComputer(input: SessionRequest, { scope, computer, authent
       sessionId: route.sessionId,
       request,
       resource: repairResource(route.operationId),
+      readProviderScope: input.readProviderScope,
     };
     const reply = await proxyInstalledComputer(target, { computer, headers, owner: { scope, authenticate } });
     const receipt = await readConsoleRepairReceipt(route.operationId, reply);
@@ -193,7 +195,7 @@ async function processComputer(input: SessionRequest, { scope, computer, authent
 }
 
 export async function handleConsoleSession(input: SessionRequest): Promise<Response> {
-  const { route, configuration, store, request } = input;
+  const { route, configuration } = input;
   const admission = await authorizeConsoleSession(input);
 
   if (route.resource === 'computer' || route.operationId !== undefined) {
@@ -217,7 +219,7 @@ export async function handleConsoleSession(input: SessionRequest): Promise<Respo
     return Response.json(page, { headers: PRIVATE_HEADERS });
   }
 
-  const target = { configuration, store, request, resource: route.resource, sessionId: route.sessionId };
+  const target = { ...input, resource: route.resource, sessionId: route.sessionId };
 
   return await proxyInstalledComputer(target, { computer, headers: privateComputerHeaders(configuration) });
 }

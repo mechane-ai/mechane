@@ -54,6 +54,12 @@ When switching providers, keep application-owned schedules and completion checks
 depends on direct execution needs a replacement runner on a host without this extension. Changing the SDK base URL alone
 cannot move a grant, an installed command or its secrets.
 
+## When workers start
+
+Send the first prompt before waiting for an installed computer. An installed session queues work when a primary or
+delegated thread needs a worker tool and has any required approval. Idle sessions, model-only turns and client tools can
+finish without a computer. An external environment queues its first assignment at session creation.
+
 ## External worker key lifetime
 
 An administrator can request a lifetime of 1 to 1095 whole days when issuing an environment key with

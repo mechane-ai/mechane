@@ -1,6 +1,7 @@
 import { allowedManagedMethods, managedWorkspaceId, matchManagedRoute } from '@mechane/managed-protocol';
 import { matchConsoleSession } from '@mechane/protocol';
 import { HttpHeader, HttpMethod, HttpStatusCode } from '@mechane/records';
+import { readManagedProviderScope } from '@mechane/runtime';
 import type { AuthenticationConfiguration } from '@mechane/runtime';
 import { matchInstalledCommandEnvironment } from '@mechane/sandbox-wire';
 import { Option } from 'effect';
@@ -143,6 +144,7 @@ export function createManagedHandler(dependencies: Dependencies) {
           store,
           sessions,
           workspaceFiles,
+          readProviderScope: () => readManagedProviderScope(configuration),
           authenticate: (selected) => authenticate(selected, peerAddress),
         });
 
@@ -152,14 +154,7 @@ export function createManagedHandler(dependencies: Dependencies) {
       }
 
       if (Option.isSome(commandSession)) {
-        return await installedCommandEnvironment({
-          store,
-          request,
-          sessions,
-          configuration,
-          wakeInstalledSession,
-          sessionId: commandSession.value,
-        });
+        return await installedCommandEnvironment({ store, request, sessions, sessionId: commandSession.value });
       }
 
       if (computer !== null) {
@@ -168,6 +163,7 @@ export function createManagedHandler(dependencies: Dependencies) {
           store,
           configuration,
           request,
+          readProviderScope: () => readManagedProviderScope(configuration),
           authenticate: () => authenticate(request, peerAddress),
         });
 

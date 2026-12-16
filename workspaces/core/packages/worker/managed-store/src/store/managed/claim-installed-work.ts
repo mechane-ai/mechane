@@ -1,77 +1,101 @@
-import { countHeldSandboxes, createWorkspaceRecords, managedId } from '@mechane/authority-store';
+import { managedId } from '@mechane/authority-store';
 import type { StoreContext } from '@mechane/authority-store';
+import type { PluggableSandboxProvider } from '@mechane/sandbox-provider';
+import { installedCandidates } from './installed-admission.ts';
+import type { InstalledCandidate } from './installed-admission.ts';
 import { reserveInstalledAllocation } from './installed-allocations.ts';
 import { installedWorkCredential } from './installed-work-credential.ts';
 import type { InstalledSigning } from './installed-work-credential.ts';
-import type { WorkEnvironment } from './work-records.ts';
 
-type InstalledClaim = WorkEnvironment &
-  InstalledSigning & { readonly sessionId: string; readonly maximumMachines: number };
+type Observation = InstalledCandidate & { readonly demand: 'idle' | 'waiting' | 'unknown' };
+type InstalledClaim = InstalledSigning & {
+  readonly maximumMachines: number;
+  readonly provider: PluggableSandboxProvider;
+  readonly observations: ReadonlyArray<Observation>;
+};
 
 const STARTUP_TTL_SECONDS = 300;
 
-async function canClaimInstalledWork(transaction: StoreContext, input: InstalledClaim) {
-  await transaction.client.query("SELECT pg_advisory_xact_lock(hashtext('mechane-machine-capacity'))");
-
-  const target = await transaction.client.query(
-    `SELECT id FROM mechane.managed_environments WHERE workspace_id=$1 AND id=$2 AND is_installed
-         AND mechane.workspace_allows_worker_effect(workspace_id,true,$3)`,
-    [input.workspaceId, input.environmentId, input.sessionId],
+async function recordObservations(context: StoreContext, observations: ReadonlyArray<Observation>) {
+  const result = await context.client.query<{ readonly id: string }>(
+    `WITH probes AS MATERIALIZED (
+       SELECT item.* FROM jsonb_to_recordset($1::jsonb) AS item(
+         "workId" text,revision text,demand text,"workspaceId" uuid,"sessionId" text)
+       JOIN mechane.workspaces space ON space.id=item."workspaceId"
+       JOIN mechane.managed_sessions s ON (s.workspace_id,s.id)=(space.id,item."sessionId")
+       FOR SHARE OF space,s
+     )
+     UPDATE mechane.managed_work w SET installed_observation=probe.demand,installed_observed_at=clock_timestamp()
+       FROM probes probe
+      WHERE w.id=probe."workId" AND w.xmin::text=probe.revision
+        AND (w.workspace_id,w.session_id)=(probe."workspaceId",probe."sessionId")
+      RETURNING w.id`,
+    [JSON.stringify(observations)],
   );
 
-  if (target.rowCount !== 1) {
-    return false;
+  const updated = new Set(result.rows.map((row) => row.id));
+
+  return new Set(
+    observations
+      .filter((probe) => probe.canStart && probe.demand === 'waiting' && updated.has(probe.workId))
+      .map((probe) => probe.workId),
+  );
+}
+
+async function startLease(context: StoreContext, input: InstalledClaim, candidate: InstalledCandidate) {
+  const { workId, workspaceId, environmentId, sessionId, agentId } = candidate;
+  const leaseId = managedId('lease');
+  const session = { workspaceId, environmentId, sessionId };
+  const secret = installedWorkCredential({ ...input, ...session, leaseId });
+
+  const result = await context.client.query(
+    `UPDATE mechane.managed_work w SET state='starting',installation_owned=true,token_hash=$2,lease_id=$3,
+            polled_at=now(),acknowledged_at=now(),started_at=NULL,latest_heartbeat_at=NULL,
+            installed_start_attempts=CASE WHEN w.state='starting' AND w.latest_heartbeat_at IS NULL
+              THEN greatest(1,w.installed_start_attempts)+1 ELSE 1 END,
+            lease_until=clock_timestamp()+$4*interval '1 second'
+      WHERE w.id=$1 AND mechane.workspace_allows_worker_effect(w.workspace_id,true,w.session_id)`,
+    [workId, secret.digest, leaseId, STARTUP_TTL_SECONDS],
+  );
+
+  if (result.rowCount !== 1) {
+    return null;
   }
 
-  const policy = await createWorkspaceRecords(transaction).getRuntimePolicy(input);
+  const generation = await reserveInstalledAllocation(context, {
+    ...session,
+    workId,
+    leaseId,
+    provider: input.provider,
+  });
 
-  if (policy === null) {
-    return false;
-  }
-
-  const allocation = await countHeldSandboxes(transaction, input.workspaceId);
-
-  return allocation.held_machines < input.maximumMachines && allocation.workspace_machines < policy.machines;
+  return { ...session, generation, agentId };
 }
 
 export async function claimInstalledWork(context: StoreContext, input: InstalledClaim) {
   return await context.atomic(async (transaction) => {
-    if (!(await canClaimInstalledWork(transaction, input))) {
-      return null;
+    await transaction.client.query("SELECT pg_advisory_xact_lock(hashtext('mechane-machine-capacity'))");
+
+    const ready = await recordObservations(transaction, input.observations);
+    const starts = [];
+
+    // A lost race or a policy change can put an unprobed session first. Never skip over it.
+    while (ready.size > 0) {
+      const [next] = await installedCandidates(transaction, { ...input, maxRows: 1 });
+
+      if (next?.canStart !== true || !ready.delete(next.workId)) {
+        break;
+      }
+
+      const start = await startLease(transaction, input, next);
+
+      if (start === null) {
+        break;
+      }
+
+      starts.push(start);
     }
 
-    const leaseId = managedId('lease');
-    const secret = installedWorkCredential({ ...input, leaseId });
-
-    const result = await transaction.client.query<{ readonly id: string }>(
-      `UPDATE mechane.managed_work w SET state='starting',installation_owned=true,token_hash=$4,lease_id=$6,
-         polled_at=now(),acknowledged_at=now(),started_at=NULL,latest_heartbeat_at=NULL,
-         lease_until=clock_timestamp()+$5*interval '1 second'
-       WHERE workspace_id=$1 AND environment_id=$2 AND session_id=$3
-         AND EXISTS (
-           SELECT 1 FROM mechane.managed_sessions s WHERE s.workspace_id=w.workspace_id AND s.id=w.session_id
-             AND s.environment_id=w.environment_id AND s.status<>'terminated' AND s.archived_at IS NULL)
-         AND stopped_at IS NULL AND NOT effects_exposed AND (lease_until IS NULL OR lease_until<=clock_timestamp())
-         AND (state='queued' OR (state='starting' AND lease_until IS NOT NULL))
-         AND NOT EXISTS (
-           SELECT 1 FROM mechane.managed_work dirty WHERE dirty.workspace_id=w.workspace_id
-             AND dirty.session_id=w.session_id AND dirty.effects_exposed
-             AND (dirty.stopped_at IS NOT NULL OR dirty.lease_until<=clock_timestamp()))
-         AND NOT EXISTS (
-           SELECT 1 FROM mechane.managed_installed_allocations a
-           WHERE a.workspace_id=w.workspace_id AND a.session_id=w.session_id AND a.released_at IS NULL)
-       RETURNING id`,
-      [input.workspaceId, input.environmentId, input.sessionId, secret.digest, STARTUP_TTL_SECONDS, leaseId],
-    );
-
-    const claim = result.rows[0];
-
-    if (claim === undefined) {
-      return null;
-    }
-
-    const generation = await reserveInstalledAllocation(transaction, { ...input, workId: claim.id, leaseId });
-
-    return { workId: claim.id, workSecret: secret.secret, generation };
+    return starts;
   });
 }

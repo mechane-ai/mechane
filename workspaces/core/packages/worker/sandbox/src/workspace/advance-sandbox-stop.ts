@@ -9,6 +9,7 @@ import type { SandboxStopReceipt } from '@mechane/sandbox-wire';
 import { capturePromise } from '@mechane/utilities';
 import { DateTime, Option, Result } from 'effect';
 import { checkpointInactiveEnvironment } from '../checkpoints/checkpoint-inactive-environment.ts';
+import { WorkspaceTransferFailed } from '../errors.ts';
 import type { MachineIdInput, WorkspaceProviderStepInput } from '../types.ts';
 import { advanceIdleWorkspace } from './advance-idle-workspace.ts';
 import { canCancelIdleStop, cancelIdleStop } from './cancel-idle-stop.ts';
@@ -74,7 +75,7 @@ export async function advanceSandboxStop({
     return failSandboxStop({
       ...input,
       receipt,
-      cause: result.value.reason,
+      failureReason: result.value.reason,
       recoveryAction: SandboxRecoveryAction.RepairWorkspace,
     });
   }
@@ -100,7 +101,7 @@ export async function advanceSandboxStop({
     return failSandboxStop({
       ...input,
       receipt,
-      cause: saved.reason,
+      failureReason: saved.reason,
       recoveryAction: SandboxRecoveryAction.RepairWorkspace,
     });
   }
@@ -173,13 +174,31 @@ function waitingPhase({ store }: AdvanceStopInput): SandboxStopReceipt['phase'] 
 type FailedStopInput = {
   readonly store: AdvanceStopInput['store'];
   readonly receipt: SandboxStopReceipt;
-  readonly cause: unknown;
   readonly recoveryAction: SandboxStopReceipt['recoveryAction'];
-};
+} & (StopFailure | RecordedFailure);
+
+type StopFailure = { readonly cause: unknown };
+type RecordedFailure = { readonly failureReason: string };
 
 /** Retains a failure under its admitted stop identity before returning it to the caller. */
-export function failSandboxStop({ store, receipt, cause, recoveryAction }: FailedStopInput): SandboxStopReceipt {
-  const reason = String(cause).slice(0, SANDBOX_FAILURE_MAX_CHARS).toWellFormed();
+export function failSandboxStop(input: FailedStopInput): SandboxStopReceipt {
+  const { store, receipt, recoveryAction } = input;
+
+  const reason: string = (() => {
+    if ('failureReason' in input) {
+      return input.failureReason.slice(0, SANDBOX_FAILURE_MAX_CHARS).toWellFormed();
+    }
+
+    if (input.cause instanceof WorkspaceTransferFailed && input.cause.failureClass !== undefined) {
+      return input.cause.failureClass;
+    }
+
+    if (recoveryAction === SandboxRecoveryAction.RetryStop) {
+      return 'provider stop was not confirmed';
+    }
+
+    return 'workspace shutdown failed';
+  })();
 
   const failed: SandboxStopReceipt = {
     ...receipt,

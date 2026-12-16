@@ -14,6 +14,7 @@ import { expireSignOutCookies } from './auth/sign-out.ts';
 import { createConsoleHandler } from './console/handler.ts';
 import { deliverDeployments } from './control/deployment-delivery.ts';
 import { finishRecovery } from './control/finish-recovery.ts';
+import { reportInstalledProgress } from './control/installed-progress.ts';
 import {
   installedCapacityWake,
   installedSessionWake,
@@ -156,7 +157,7 @@ const worker: Readonly<ExportedHandler<WorkerEnvironment>> = {
       return requestFailure(request, url, failure);
     }
   },
-  async scheduled(_controller, environment, execution): Promise<void> {
+  async scheduled(controller, environment, execution): Promise<void> {
     const bindings = loadWorkerBindings({ environment });
     const resolved = await resolveRuntimeEnvironment({ environment });
     const configuration = loadRuntimeConfiguration({ environment: resolved });
@@ -166,13 +167,7 @@ const worker: Readonly<ExportedHandler<WorkerEnvironment>> = {
       await finishRecovery([
         {
           step: 'pending-sessions',
-          work: resumePendingSessions({
-            store,
-            sessions: bindings.sessions,
-            configuration,
-            maxRows: SCHEDULED_DELIVERY_MAX_ROWS,
-            wakeInstalledSession: installedSessionWake({ configuration, sessions: bindings.sessions, execution }),
-          }),
+          work: resumePendingSessions({ store, sessions: bindings.sessions, maxRows: SCHEDULED_DELIVERY_MAX_ROWS }),
         },
         {
           step: 'installed-workers',
@@ -180,15 +175,7 @@ const worker: Readonly<ExportedHandler<WorkerEnvironment>> = {
         },
         {
           step: 'routines',
-          work: deliverRoutines(
-            {
-              store,
-              configuration,
-              sessions: bindings.sessions,
-              wakeInstalledSession: installedSessionWake({ configuration, sessions: bindings.sessions, execution }),
-            },
-            SCHEDULED_DELIVERY_MAX_ROWS,
-          ),
+          work: deliverRoutines({ store, sessions: bindings.sessions }, SCHEDULED_DELIVERY_MAX_ROWS),
         },
         {
           step: 'deployments',
@@ -204,6 +191,11 @@ const worker: Readonly<ExportedHandler<WorkerEnvironment>> = {
         { step: 'memory-retention', work: store.managed.memory.pruneVersions() },
       ]);
     } finally {
+      await reportInstalledProgress({
+        store,
+        limitCount: configuration.maxMachines,
+        sweepAtMs: controller.scheduledTime,
+      });
       await store.close();
     }
   },

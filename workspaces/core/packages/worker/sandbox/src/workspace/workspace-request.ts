@@ -1,8 +1,14 @@
 import { HttpHeader, HttpStatusCode } from '@mechane/records';
 import type { RecordId } from '@mechane/records';
-import { guestWorkspacePath, WorkspaceTransferPhase } from '@mechane/sandbox-wire';
+import {
+  CheckpointFailureClass,
+  classifyGuestFailure,
+  GuestWorkspaceFailure,
+  guestWorkspacePath,
+  WorkspaceTransferPhase,
+} from '@mechane/sandbox-wire';
 import type { WorkspaceStep } from '@mechane/sandbox-wire';
-import { Duration, Option, Result } from 'effect';
+import { Duration, Option, Result, Schema } from 'effect';
 import { ANSWER_SLACK } from '../constants.ts';
 import { WorkspaceTransferFailed } from '../errors.ts';
 import type { GuestConnection, MachineIdInput } from '../types.ts';
@@ -42,6 +48,7 @@ export async function workspaceRequest({
   }
 
   const pendingResponse = Option.none<Response>();
+  const started = performance.now();
 
   const response = await observeWorkspaceTransfer({
     machineId,
@@ -59,13 +66,16 @@ export async function workspaceRequest({
     case HttpStatusCode.NoContent:
       return response;
     default:
-      return await failedWorkspaceResponse({ response, machineId, generation, step, part });
+      return await failedWorkspaceResponse({ response, machineId, generation, step, part, started });
   }
 }
 
 type FailedWorkspaceResponseInput = Pick<WorkspaceRequestInput, 'machineId' | 'generation' | 'step' | 'part'> & {
   readonly response: Response;
+  readonly started: number;
 };
+
+const GuestFailure = Schema.fromJsonString(GuestWorkspaceFailure);
 
 async function failedWorkspaceResponse({
   response,
@@ -73,6 +83,7 @@ async function failedWorkspaceResponse({
   generation,
   step,
   part,
+  started,
 }: FailedWorkspaceResponseInput): Promise<Response> {
   const observed = Option.some(response);
 
@@ -88,7 +99,8 @@ async function failedWorkspaceResponse({
   });
 
   const fail: () => Promise<never> = async () => {
-    const cause = new WorkspaceTransferFailed({ generation, step, reason });
+    const evidence = guestFailureEvidence({ reason });
+    const cause = new WorkspaceTransferFailed({ generation, step, reason, ...evidence });
     const failure = Result.fail(cause);
 
     return Result.getOrThrow(failure);
@@ -101,7 +113,20 @@ async function failedWorkspaceResponse({
     part,
     phase: WorkspaceTransferPhase.ResponseBody,
     failurePhase: 'http',
+    started,
     response: observed,
     run: fail,
   });
+}
+
+function guestFailureEvidence({ reason }: Pick<WorkspaceTransferFailed, 'reason'>): GuestWorkspaceFailure {
+  const decoded = Schema.decodeUnknownResult(GuestFailure, { onExcessProperty: 'error' })(reason);
+
+  if (Result.isSuccess(decoded)) {
+    return decoded.success;
+  }
+
+  const legacy = classifyGuestFailure({ reason });
+
+  return Option.getOrElse(legacy, () => ({ failureClass: CheckpointFailureClass.GuestRefusal }));
 }

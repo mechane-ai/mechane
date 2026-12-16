@@ -1,8 +1,6 @@
 import { getSessionRuntime } from '../managed/session-runtime.ts';
-import type { ManagedRequest } from '../managed/types.ts';
+import type { SessionServices } from '../managed/session-runtime.ts';
 import { finishRecoveryBatches } from './finish-recovery.ts';
-
-type Services = Pick<ManagedRequest, 'store' | 'configuration' | 'sessions' | 'wakeInstalledSession'>;
 
 type DeliveryKey = {
   readonly workspaceId: string;
@@ -12,7 +10,7 @@ type DeliveryKey = {
 
 const DELIVERY_CONCURRENCY = 4;
 
-export async function deliverRoutine(services: Services, target: DeliveryKey): Promise<void> {
+export async function deliverRoutine(services: SessionServices, target: DeliveryKey): Promise<void> {
   const { routineId } = target;
   const schedule = services.store.managed.routines.schedule;
   const ticket = await schedule.claim(target);
@@ -40,7 +38,7 @@ export async function deliverRoutine(services: Services, target: DeliveryKey): P
   }
 }
 
-export async function deliverRoutines(services: Services, maxRows: number): Promise<void> {
+export async function deliverRoutines(services: SessionServices, maxRows: number): Promise<void> {
   const schedule = services.store.managed.routines.schedule;
 
   await schedule.reserve(maxRows);

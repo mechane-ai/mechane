@@ -1,4 +1,5 @@
 import { FileCheckpointPurpose } from '@mechane/sandbox-store';
+import { checkpointArchiveSegment } from '@mechane/sandbox-wire';
 import { capturePromise } from '@mechane/utilities';
 import { Array, DateTime, Duration, Option, Result } from 'effect';
 import {
@@ -50,12 +51,11 @@ export async function advanceCheckpoint({
     }
 
     const input = { store, provider, workspace, checkpoint: current.value };
-    const stepStarted = performance.now();
-    const promise = advanceCheckpointStep(input);
-    const advanced = await capturePromise({ promise });
-    const stepFinished = performance.now();
-    const elapsedMs = Math.round(stepFinished - stepStarted);
-    const elapsed = Duration.millis(elapsedMs);
+
+    if (!(await runCheckpointStep(input))) {
+      return;
+    }
+
     const saved = store.workspace().checkpoint;
 
     if (
@@ -66,27 +66,13 @@ export async function advanceCheckpoint({
       return;
     }
 
-    if (Result.isFailure(advanced)) {
-      if (!isCurrentCheckpoint({ store, checkpoint: current.value })) {
-        return;
+    // Publication failures belong to the final durable cursor. The earlier batch's fence would discard them.
+    const { archive } = saved.value;
+
+    if (Option.isSome(archive) && saved.value.part === checkpointArchiveSegment({ archive: archive.value }).parts) {
+      if (saved.value.part > part) {
+        await runCheckpointStep({ ...input, checkpoint: saved.value });
       }
-
-      failCheckpoint({ ...input, cause: advanced.failure, elapsed });
-
-      if (FileCheckpointPurpose.guards.Recovery(checkpoint.purpose)) {
-        await releaseRecoveryCheckpoint(input);
-
-        return;
-      }
-
-      if (
-        FileCheckpointPurpose.guards.Automatic(checkpoint.purpose) ||
-        FileCheckpointPurpose.guards.InstalledTool(checkpoint.purpose)
-      ) {
-        return;
-      }
-
-      await releaseMachineWorkspace({ store, provider, workspace, machineId: checkpoint.machineId });
 
       return;
     }
@@ -101,4 +87,42 @@ export async function advanceCheckpoint({
       return;
     }
   }
+}
+
+async function runCheckpointStep(input: CheckpointStepInput): Promise<boolean> {
+  const { store, checkpoint } = input;
+  const stepStarted = performance.now();
+  const promise = advanceCheckpointStep(input);
+  const advanced = await capturePromise({ promise });
+
+  if (Result.isSuccess(advanced)) {
+    return true;
+  }
+
+  if (!isCurrentCheckpoint({ store, checkpoint })) {
+    return false;
+  }
+
+  const stepFinished = performance.now();
+  const elapsedMs = Math.round(stepFinished - stepStarted);
+  const elapsed = Duration.millis(elapsedMs);
+
+  failCheckpoint({ ...input, cause: advanced.failure, elapsed });
+
+  if (FileCheckpointPurpose.guards.Recovery(checkpoint.purpose)) {
+    await releaseRecoveryCheckpoint(input);
+
+    return false;
+  }
+
+  if (
+    FileCheckpointPurpose.guards.Automatic(checkpoint.purpose) ||
+    FileCheckpointPurpose.guards.InstalledTool(checkpoint.purpose)
+  ) {
+    return false;
+  }
+
+  await releaseMachineWorkspace({ ...input, machineId: checkpoint.machineId });
+
+  return false;
 }

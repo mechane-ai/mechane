@@ -1,8 +1,12 @@
 import { HttpHeader, HttpMethod, HttpStatusCode, MediaType } from '@mechane/records';
 import {
+  MANAGED_PROVIDER_SCOPE_HEADER,
+  MANAGED_RELEASE_GENERATION_HEADER,
   MANAGED_WORK_DURABILITY_HEADER,
   MANAGED_WORK_DURABILITY_VERSION,
   MANAGED_WORK_PATH,
+  ManagedProviderScope,
+  ManagedReleaseOutcome,
   ManagedRuntimeSpec,
   ManagedSandboxWorkAction,
   ManagedWorkerClaim,
@@ -14,7 +18,7 @@ import type { RuntimeConfiguration } from '../config.ts';
 
 type Connection = Pick<RuntimeConfiguration, 'sandbox'>;
 type Session = typeof ManagedWorkerSession.Type & { readonly workspaceId: string };
-type Allocation = Session & { readonly generation: number };
+type Allocation = Session & { readonly generation: number; readonly providerScope: string };
 type LeaseAction = typeof ManagedSandboxWorkAction.Touch | typeof ManagedSandboxWorkAction.Release;
 
 type StartCommand = Allocation &
@@ -23,7 +27,10 @@ type StartCommand = Allocation &
     readonly action: typeof ManagedSandboxWorkAction.Start;
   };
 
-type Command = Session | (Allocation & { readonly action: LeaseAction }) | StartCommand;
+type Command =
+  | Session
+  | (Allocation & { readonly action: LeaseAction; readonly isLaunchBound?: boolean })
+  | StartCommand;
 
 type RequestInput = Connection & { readonly method: HttpMethod; readonly command: Command };
 
@@ -64,6 +71,25 @@ function encodeCommand({ command }: Pick<RequestInput, 'command'>): string {
   return JSON.stringify({ ...session, generation, action });
 }
 
+const REQUEST_TIMEOUT_MS = 60_000;
+
+export async function readManagedProviderScope({ sandbox }: Connection): Promise<string> {
+  const url = new URL(MANAGED_WORK_PATH, sandbox.origin);
+  const bearer = Redacted.value(sandbox.bearer);
+  const response = await fetch(url, {
+    headers: { [HttpHeader.Authorization]: `Bearer ${bearer}` },
+    method: HttpMethod.Head,
+    redirect: 'manual',
+    signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
+  });
+
+  if (response.status !== HttpStatusCode.NoContent) {
+    throw new ManagedSandboxResponseError(response.status, 'inspect');
+  }
+
+  return Schema.decodeUnknownSync(ManagedProviderScope)(response.headers.get(MANAGED_PROVIDER_SCOPE_HEADER));
+}
+
 async function requestManagedWorkspace({ sandbox, method, command }: RequestInput): Promise<number> {
   const url = new URL(MANAGED_WORK_PATH, sandbox.origin);
   const bearer = Redacted.value(sandbox.bearer);
@@ -77,10 +103,32 @@ async function requestManagedWorkspace({ sandbox, method, command }: RequestInpu
     headers.set(MANAGED_WORK_DURABILITY_HEADER, MANAGED_WORK_DURABILITY_VERSION);
   }
 
+  if ('action' in command) {
+    headers.set(MANAGED_PROVIDER_SCOPE_HEADER, command.providerScope);
+  }
+
+  if ('isLaunchBound' in command && command.isLaunchBound) {
+    headers.set(MANAGED_RELEASE_GENERATION_HEADER, String(command.generation));
+  }
+
   const body = encodeCommand({ command });
-  const response = await fetch(url, { method, redirect: 'manual', headers, body });
+  const signal = AbortSignal.timeout(REQUEST_TIMEOUT_MS);
+  const response = await fetch(url, { method, redirect: 'manual', headers, body, signal });
 
   await response.body?.cancel();
+
+  if ('action' in command && command.action === ManagedSandboxWorkAction.Release) {
+    const scope = response.headers.get(MANAGED_PROVIDER_SCOPE_HEADER);
+    const generation = response.headers.get(MANAGED_RELEASE_GENERATION_HEADER);
+
+    if (response.status >= HttpStatusCode.InternalServerError) {
+      return response.status;
+    }
+
+    if (scope !== command.providerScope || generation !== String(command.generation)) {
+      return HttpStatusCode.Conflict;
+    }
+  }
 
   return response.status;
 }
@@ -125,13 +173,28 @@ export async function touchManagedSandboxWorker({ sandbox, ...allocation }: Conn
   }
 }
 
-export async function releaseManagedSandboxWorker({ sandbox, ...allocation }: Connection & Allocation): Promise<void> {
-  const command = { ...allocation, action: ManagedSandboxWorkAction.Release };
+export async function releaseManagedSandboxWorker({
+  sandbox,
+  ...allocation
+}: Connection & Allocation & { readonly launchRequested: boolean | null }): Promise<ManagedReleaseOutcome> {
+  const isLaunchBound = allocation.launchRequested === true;
+  const command = { ...allocation, isLaunchBound, action: ManagedSandboxWorkAction.Release };
 
   const status = await requestManagedWorkspace({ sandbox, command, method: HttpMethod.Post });
 
-  if (status !== HttpStatusCode.NoContent) {
-    throw new ManagedSandboxResponseError(status, command.action);
+  switch (status) {
+    case HttpStatusCode.NoContent:
+      return ManagedReleaseOutcome.Completed;
+    case HttpStatusCode.Gone:
+      return ManagedReleaseOutcome.RecoveryRequired;
+    case HttpStatusCode.Accepted:
+      return ManagedReleaseOutcome.Pending;
+    case HttpStatusCode.Conflict:
+      return ManagedReleaseOutcome.Conflict;
+    case HttpStatusCode.UnprocessableEntity:
+      return ManagedReleaseOutcome.RepairRequired;
+    default:
+      return ManagedReleaseOutcome.Retryable;
   }
 }
 

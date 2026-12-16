@@ -21,6 +21,7 @@ const held = {
   generation: 1,
   state: 'releasing',
   provider: 'cloudflare',
+  providerScope: null,
   workId: 'work_private',
   leaseId: 'private-lease',
   nextCheckAt: observedAt,
@@ -146,7 +147,19 @@ function requestRepair(body: unknown, isOwner: boolean, agentId: string = sessio
     owner: { scope, authenticate: async () => scope },
     access: { getMembership: async () => (isOwner ? 'owner' : 'member') },
     sessions: { runtimeBinding: async () => ({ ...session, agentId, isInstalled: true, pendingOpen: null }) },
-    allocations: { status: async () => ({ ...held, providerSandboxId: null, snapshotId: null }) },
+    allocations: {
+      status: async () => ({
+        ...held,
+        launchRequested: true,
+        releaseAttempts: 1,
+        releaseOutcome: null,
+        releaseBlockedAt: null,
+        providerSandboxId: null,
+        snapshotId: null,
+      }),
+      recheckAfterRepair: async () => assert.fail('A failed checkpoint must not wake release'),
+    },
+    readProviderScope: async () => 'a'.repeat(64),
     readWorkspace: computer.readWorkspace,
     submit: async () => Response.json(refusal),
   });

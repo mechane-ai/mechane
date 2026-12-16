@@ -1,8 +1,13 @@
 import { HttpMethod } from '@mechane/records';
-import { FileCheckpointResult } from '@mechane/sandbox-store';
-import { checkpointArchiveSegment, WorkspaceStep, WorkspaceTransferPhase } from '@mechane/sandbox-wire';
+import { FileCheckpointPurpose, FileCheckpointResult } from '@mechane/sandbox-store';
+import {
+  checkpointArchiveSegment,
+  CheckpointFailureClass,
+  WorkspaceStep,
+  WorkspaceTransferPhase,
+} from '@mechane/sandbox-wire';
 import { capturePromise } from '@mechane/utilities';
-import { DateTime, Duration, Option, Result } from 'effect';
+import { DateTime, Duration, Option, Result, Schema } from 'effect';
 import { Hex } from 'effect/encoding';
 import { ANSWER_SLACK } from '../constants.ts';
 import { WorkspaceTransferFailed } from '../errors.ts';
@@ -92,17 +97,21 @@ export async function uploadCheckpointPart({
 
 type ReadCheckpointPartInput = Pick<UploadCheckpointPartInput, 'store' | 'checkpoint' | 'archive' | 'guest' | 'part'>;
 
-async function readCheckpointPart({
-  store,
+type PartRequestInput = Omit<ReadCheckpointPartInput, 'store'> & { readonly init: RequestInit };
+
+async function requestCheckpointPart({
   checkpoint,
   archive,
   guest,
   part,
-}: ReadCheckpointPartInput): Promise<Uint8Array<ArrayBuffer>> {
+  init,
+}: PartRequestInput): Promise<Uint8Array<ArrayBuffer>> {
   const { generation, machineId } = checkpoint;
   const selectedPart = Option.some(part);
   const snapshot = { generation, parent: checkpoint.parent, archive };
-  const response = await requestCheckpointPart({ store, checkpoint, guest, part });
+  const lease = Option.none<number>();
+  const step = WorkspaceStep.Part;
+  const response = await workspaceRequest({ guest, machineId, generation, step, part: selectedPart, lease, init });
 
   const observedResponse = Option.some(response);
 
@@ -123,6 +132,8 @@ async function readCheckpointPart({
     const cause = new WorkspaceTransferFailed({
       generation,
       step: WorkspaceStep.Part,
+      bytes: bytes.byteLength,
+      failureClass: CheckpointFailureClass.GuestRefusal,
       reason: 'archive part has the wrong byte count',
     });
 
@@ -134,35 +145,17 @@ async function readCheckpointPart({
   return bytes;
 }
 
-type RequestCheckpointPartInput = Omit<ReadCheckpointPartInput, 'archive'>;
-
-/** A lost connection can retry the same immutable read once within its original checkpoint deadline. */
-async function requestCheckpointPart({
-  store,
-  checkpoint,
-  guest,
-  part,
-}: RequestCheckpointPartInput): Promise<Response> {
-  const { generation, machineId } = checkpoint;
-
-  const request = {
-    guest,
-    machineId,
-    generation,
-    step: WorkspaceStep.Part,
-    part: Option.some(part),
-    lease: Option.none<number>(),
-    init: { method: HttpMethod.Get },
-  };
-
-  const promise = workspaceRequest(request);
+/** A connection loss before or after headers shares one retry of the entire immutable part. */
+async function readCheckpointPart({ store, ...request }: ReadCheckpointPartInput): Promise<Uint8Array<ArrayBuffer>> {
+  const init = { method: HttpMethod.Get };
+  const promise = requestCheckpointPart({ ...request, init });
   const first = await capturePromise({ promise });
 
   if (Result.isSuccess(first)) {
     return first.success;
   }
 
-  const timeout = checkpointPartRetryTimeout({ store, checkpoint, cause: first.failure });
+  const timeout = checkpointPartRetryTimeout({ store, checkpoint: request.checkpoint, cause: first.failure });
 
   if (Option.isNone(timeout)) {
     return Result.getOrThrow(first);
@@ -171,7 +164,18 @@ async function requestCheckpointPart({
   const timeoutMs = Duration.toMillis(timeout.value);
   const signal = AbortSignal.timeout(timeoutMs);
 
-  return await workspaceRequest({ ...request, init: { ...request.init, signal } });
+  const retry = requestCheckpointPart({ ...request, init: { ...init, signal } });
+  const second = await capturePromise({ promise: retry });
+
+  const recorded = Result.mapError(second, (failure) => {
+    if (Schema.is(WorkspaceTransferFailed)(failure)) {
+      return new WorkspaceTransferFailed({ ...failure, retries: 1 });
+    }
+
+    return failure;
+  });
+
+  return Result.getOrThrow(recorded);
 }
 
 type CheckpointPartRetryInput = Pick<ReadCheckpointPartInput, 'store' | 'checkpoint'> & { readonly cause: unknown };
@@ -181,7 +185,13 @@ function checkpointPartRetryTimeout({
   checkpoint,
   cause,
 }: CheckpointPartRetryInput): Option.Option<Duration.Duration> {
-  if (!isInterruptedWorkspaceRequest({ cause })) {
+  if (FileCheckpointPurpose.guards.Automatic(checkpoint.purpose)) {
+    return Option.none();
+  }
+
+  const interruptedBody = Schema.is(WorkspaceTransferFailed)(cause) && cause.isPartReadInterrupted === true;
+
+  if (!interruptedBody && !isInterruptedWorkspaceRequest({ cause })) {
     return Option.none();
   }
 
