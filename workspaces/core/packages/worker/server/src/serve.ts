@@ -126,7 +126,7 @@ export function createServer({
     execute: async (request) => {
       const value = await executeOperation(request);
 
-      if (request.name === 'setWorkspacePolicy') {
+      if (request.name === 'setWorkspacePolicy' || request.name === 'setWorkspaceDispatch') {
         wakeInstalledCapacity();
       }
 

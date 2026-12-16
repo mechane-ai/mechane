@@ -37,6 +37,18 @@ function callKey(lease: ManagedWorkerLease, id: string) {
   return JSON.stringify([lease.sessionId, lease.leaseId, id]);
 }
 
+type ExposureRead = {
+  readonly reader: Pick<Session, 'snapshot'>;
+  readonly lease: ManagedWorkerLease;
+  readonly toolUseId: string;
+};
+
+export async function readWorkerExposure({ reader, lease, toolUseId }: ExposureRead): Promise<boolean> {
+  const call = await reader.snapshot(Calls, callKey(lease, toolUseId), BACKGROUND_CONTEXT);
+
+  return call?.wasSeen === true && call.isAllowed;
+}
+
 function observedCall(event: ManagedEvent) {
   if (event.processed_at === null) {
     return null;

@@ -1,9 +1,14 @@
 import { MachineId } from '@mechane/records';
 import { FileCheckpointPurpose, FileCheckpointResult } from '@mechane/sandbox-store';
-import { checkpointArchiveSegment, guestWorkspacePath, SANDBOX_FAILURE_MAX_CHARS } from '@mechane/sandbox-wire';
+import {
+  checkpointArchiveSegment,
+  guestWorkspacePath,
+  SANDBOX_FAILURE_MAX_CHARS,
+  WorkspaceTransferPhase,
+} from '@mechane/sandbox-wire';
 import { DateTime, Duration, Option, Schema } from 'effect';
 import { AUTOMATIC_CHECKPOINT_RETRY } from '../constants.ts';
-import { WorkspaceTransferFailed, WorkspaceTransferPhase } from '../errors.ts';
+import { WorkspaceTransferFailed } from '../errors.ts';
 import type { CheckpointStepInput } from './types.ts';
 
 type FailedCheckpointInput = CheckpointStepInput & { readonly cause: unknown; readonly elapsed: Duration.Duration };

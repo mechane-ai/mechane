@@ -1,12 +1,13 @@
 import { countHeldSandboxes, createWorkspaceRecords } from '@mechane/authority-store';
 import type { StoreContext } from '@mechane/authority-store';
+import { readInstalledAllocationLease } from './installed-allocation-lease.ts';
 import { expireUnstartedAllocation, installedDrainInventory } from './installed-drain.ts';
 import type { InstalledAllocation, InstalledSession } from './installed-session.ts';
 
 type PendingWorkInput = { readonly maxRows: number };
 type QueueInput = InstalledSession & { readonly maximumMachines: number };
 type QueueStatus = 'empty' | 'queued' | 'workspace_full' | 'installation_full' | 'disabled' | 'recovering';
-type SessionWork = { readonly isWaiting: boolean; readonly isRecovering: boolean };
+type SessionWork = { readonly isWaiting: boolean; readonly isRecovering: boolean; readonly isHeld: boolean };
 
 /** Observe the claim conditions without reserving capacity, extending a lease or dispatching work. */
 async function readQueueStatus(context: StoreContext, input: QueueInput): Promise<QueueStatus> {
@@ -22,8 +23,11 @@ async function readQueueStatus(context: StoreContext, input: QueueInput): Promis
               WHERE (dirty.workspace_id,dirty.environment_id,dirty.session_id)=(s.workspace_id,s.environment_id,s.id)
                 AND dirty.effects_exposed AND dirty.lease_id IS NOT NULL
                 AND (dirty.stopped_at IS NOT NULL OR dirty.lease_until<=now())
-            ) AS "isRecovering"
+            ) AS "isRecovering",
+            (space.installed_dispatch_hold IS NOT NULL
+              AND space.installed_dispatch_hold->>'allowed_session_id' IS DISTINCT FROM s.id) AS "isHeld"
        FROM mechane.managed_sessions s
+       JOIN mechane.workspaces space ON space.id=s.workspace_id
        JOIN mechane.managed_environments e ON (e.workspace_id,e.id)=(s.workspace_id,s.environment_id)
       WHERE s.workspace_id=$1 AND s.environment_id=$2 AND s.id=$3
         AND e.is_installed AND s.archived_at IS NULL AND s.status<>'terminated'
@@ -41,6 +45,10 @@ async function readQueueStatus(context: StoreContext, input: QueueInput): Promis
 
   if (work?.isWaiting !== true) {
     return 'empty';
+  }
+
+  if (work.isHeld) {
+    return 'disabled';
   }
 
   return await readQueueCapacity(context, input);
@@ -70,6 +78,7 @@ async function readQueueCapacity(context: StoreContext, input: QueueInput): Prom
 
 export function createInstalledEnvironmentStore(context: StoreContext) {
   return {
+    allocationLease: (session: InstalledSession) => readInstalledAllocationLease({ context, session }),
     queueStatus: (input: QueueInput) => readQueueStatus(context, input),
     expireUnstarted: (allocation: InstalledAllocation) => expireUnstartedAllocation(context, allocation),
     drainInventory: (input: PendingWorkInput) => installedDrainInventory(context, input),
@@ -93,6 +102,7 @@ export function createInstalledEnvironmentStore(context: StoreContext) {
              OR (s.archived_at IS NULL AND s.status<>'terminated' AND w.state IN ('queued','starting') AND (w.lease_until IS NULL OR w.lease_until<=now())
                AND NOT coalesce((space.policy->>'isSuspended')::boolean,false)
                AND coalesce((space.policy->>'hasSandboxes')::boolean,true)
+               AND (space.installed_dispatch_hold IS NULL OR space.installed_dispatch_hold->>'allowed_session_id'=w.session_id)
                AND coalesce(occupancy.machines,0)<coalesce((space.policy->>'machines')::int,1)
                AND NOT EXISTS (SELECT 1 FROM mechane.managed_installed_allocations a
                  WHERE (a.workspace_id,a.session_id)=(w.workspace_id,w.session_id) AND a.released_at IS NULL))))

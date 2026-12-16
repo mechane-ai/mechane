@@ -7,15 +7,12 @@ import { appendManagedEvent, processManagedEvent, readManagedEvent } from './eve
 import { transition } from './lifecycle.ts';
 import { recordManagedOutcomeEvidence } from './outcomes.ts';
 import type { ManagedEvent } from './protocol.ts';
+import { replayToolReply, replyUseId } from './result-replay.ts';
+import type { ResultSource, ToolReply } from './result-replay.ts';
 import { CallReceipts, enqueue, sessionState } from './scheduler.ts';
 import { finishManagedTurn, interrupts } from './turn-settlement.ts';
 
 export type AdmissionSession = Awaited<ReturnType<typeof sessionState>>;
-
-type Reply = Extract<
-  ManagedInputEvent,
-  { readonly type: 'user.tool_confirmation' | 'user.tool_result' | 'user.custom_tool_result' }
->;
 
 function callKey(id: string, toolId: string) {
   return JSON.stringify([id, toolId]);
@@ -31,19 +28,18 @@ export async function pendingManagedCall(transaction: Tx, state: AdmissionSessio
   return receipt.stage !== 'complete' && (receipt.stage === 'approval' || receipt.nativeKind === 'custom');
 }
 
+type ReplyAdmission = {
+  readonly state: AdmissionSession;
+  readonly isBudgetReached: boolean;
+  readonly source: ResultSource;
+};
+
 export async function acceptManagedToolReply(
   transaction: Tx,
-  { state, isBudgetReached }: { readonly state: AdmissionSession; readonly isBudgetReached: boolean },
-  event: Reply,
+  { state, isBudgetReached, source }: ReplyAdmission,
+  event: ToolReply,
 ): Promise<ManagedEvent> {
-  let id = '';
-
-  if (event.type === 'user.custom_tool_result') {
-    id = event.custom_tool_use_id;
-  } else {
-    id = event.tool_use_id;
-  }
-
+  const id = replyUseId(event);
   const call = await transaction.doc(CallReceipts, callKey(state.id, id), null);
 
   if (call.eventId === '' || call.eventId !== id) {
@@ -59,13 +55,14 @@ export async function acceptManagedToolReply(
   }
 
   if (event.type !== 'user.tool_confirmation' && call.stage === 'complete') {
-    const prior = await readManagedEvent(transaction, state.id, call.resultId);
-
-    if (prior?.type === event.type) {
-      return prior;
-    }
-
-    failManagedRequest(HttpStatusCode.BadRequest, 'The tool call was closed before this result');
+    return await replayToolReply({
+      transaction,
+      sessionId: state.id,
+      resultId: call.resultId,
+      resultLeaseId: call.resultLeaseId,
+      workerLeaseId: source.workerLeaseId,
+      submitted: event,
+    });
   }
 
   if (state.waiting !== id) {
@@ -96,6 +93,10 @@ export async function acceptManagedToolReply(
 
   call.stage = 'complete';
   call.resultId = admitted.id;
+
+  if (!isConfirmation && !source.isWorkerRecovery) {
+    call.resultLeaseId = source.workerLeaseId ?? null;
+  }
 
   let settled = admitted;
 

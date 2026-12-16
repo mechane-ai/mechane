@@ -237,11 +237,7 @@ async function createOidcHarness(): Promise<Harness> {
     const route = matched.value;
     const query = decodeManagedQuery({ route, query: [...url.searchParams] });
     const access = managedWorkerAccess({ operation: route.operation });
-    const callerWorker = await authenticateManagedResourceWorker({
-      store,
-      request,
-      isToolResult: access === 'tool_result',
-    });
+    const callerWorker = await authenticateManagedResourceWorker({ store, request, operation: route.operation });
 
     if (callerWorker !== null && access === 'denied') {
       throw new ManagedHttpError(HttpStatusCode.Forbidden, 'Work credential cannot access this operation');

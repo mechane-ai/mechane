@@ -14,6 +14,7 @@ export { immutableEnvironmentMigrationSql } from './store/managed/immutable-envi
 export { computeExecutionAccessDigest } from './store/managed/installed-command-access.ts';
 export { installedAllocationMigrationSql } from './store/managed/installed-allocations-schema.ts';
 export {
+  installedDispatchMigrationSql,
   installedEnvironmentMigrationSql,
   personalEnvironmentMigrationSql,
   sandboxNameMigrationSql,

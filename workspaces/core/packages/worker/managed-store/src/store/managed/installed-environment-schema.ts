@@ -35,3 +35,16 @@ BEGIN
 END;
 $$;
 `;
+
+/** Policy replacements leave the owner's hold intact. Dispatch takes a shared lock against a concurrent change. */
+export const installedDispatchMigrationSql = `
+ALTER TABLE mechane.workspaces ADD COLUMN installed_dispatch_hold jsonb;
+CREATE FUNCTION mechane.workspace_allows_worker_effect(workspace uuid, installed boolean, worker_session text)
+RETURNS boolean LANGUAGE sql VOLATILE SECURITY INVOKER AS $dispatch$
+  SELECT mechane.workspace_allows_worker_effect(workspace, installed) AND (NOT installed OR EXISTS (
+    SELECT 1 FROM mechane.workspaces space WHERE space.id=workspace
+      AND (space.installed_dispatch_hold IS NULL OR space.installed_dispatch_hold->>'allowed_session_id'=worker_session)
+    FOR SHARE OF space
+  ));
+$dispatch$;
+`;

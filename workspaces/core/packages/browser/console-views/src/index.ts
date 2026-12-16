@@ -3,7 +3,7 @@ export { pendingConversationSurface } from './conversation.tsx';
 export { SessionComposer, SessionThreadPicker } from './managed/forms.tsx';
 export { managedAgentSurface, managedSessionSurface, SessionPagination } from './managed/lists.tsx';
 export { sessionStatus } from './managed/session-status.tsx';
-export { SessionComputerDetails, sessionComputerRowCount } from './managed/session-computer.tsx';
+export { SessionComputerRecord } from './managed/session-computer.tsx';
 export { SessionTranscript } from './managed/transcript.tsx';
 export { NewAgentDialog, NewEnvironmentDialog, sessionFormSurface } from './managed/setup.tsx';
 export { managedEvidenceSurface, ManagedEvidenceRecord } from './managed/evidence.tsx';

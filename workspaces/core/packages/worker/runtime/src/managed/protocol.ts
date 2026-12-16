@@ -62,6 +62,15 @@ export const ManagedSessionSend = Schema.Struct({
 
 export type ManagedSessionSend = typeof ManagedSessionSend.Type;
 
+// Older session actors acknowledge results without checking their lease and content.
+export function admissionMethod({ workerLeaseId }: ManagedSessionSend): 'send' | 'sendWorkerResults' {
+  if (workerLeaseId !== undefined) {
+    return 'sendWorkerResults';
+  }
+
+  return 'send';
+}
+
 const WakeFields = {
   grantId: Schema.String.check(Schema.isUUID()),
   occurrenceId: Schema.String.check(Schema.isUUID()),

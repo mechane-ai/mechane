@@ -6,6 +6,7 @@ import {
   InstalledToolResult,
   installedToolResultId,
   InstalledToolResultKind,
+  matchesToolResult,
   SandboxCheckpointResult,
   WORKSPACE_RESTORE_SECONDS,
 } from '@mechane/sandbox-wire';
@@ -18,10 +19,6 @@ import type { PublicationGuard } from './tool-publication.ts';
 const POLL_INTERVAL = Duration.millis(250);
 const CHECKPOINT_WAIT = Duration.seconds(WORKSPACE_RESTORE_SECONDS);
 const ResultEvents = Schema.Array(InstalledToolResultKind);
-const EventStamp = Schema.Struct({
-  id: Schema.NonEmptyString,
-  processed_at: Schema.OptionFromNullOr(Schema.NonEmptyString),
-});
 const SuccessfulEvents = Schema.Array(InstalledToolResult);
 const ResultBatch = Schema.Struct({ events: ResultEvents });
 const committed = Schema.decodeUnknownResult(Schema.fromJsonString(SandboxCheckpointResult.cases.Committed));
@@ -128,12 +125,7 @@ function matchesSubmission(sent: EventBatch['events'], received: EventBatch['eve
     sent.every((event, index) => {
       const found = received[index];
 
-      return (
-        found !== undefined &&
-        Result.isSuccess(Schema.decodeUnknownResult(EventStamp)(found)) &&
-        found.type === event.type &&
-        installedToolResultId({ event: found }) === installedToolResultId({ event })
-      );
+      return found !== undefined && matchesToolResult({ submitted: event, accepted: found });
     })
   );
 }

@@ -24,24 +24,7 @@ export function initialReads(location: ConsoleLocation): ReadonlyArray<ReadReque
       return [agent, readRequests.sessions(location.agent, location.page ?? null, location)];
     }
 
-    const session = readRequests.session(location.agent, location.session);
-
-    if (location.isSessionEvidence === true) {
-      const capture = sessionEvidenceRead({ agentId: location.agent, sessionId: location.session }, location);
-
-      return capture === undefined ? [agent, session] : [agent, session, capture];
-    }
-
-    return [
-      agent,
-      session,
-      readRequests.threads(location.agent, location.session),
-      readRequests.sessionEvents(
-        { agentId: location.agent, sessionId: location.session, threadId: location.thread ?? null },
-        location.page ?? null,
-        location.through,
-      ),
-    ];
+    return sessionReads(location, location.agent, location.session);
   }
 
   if (location.view === 'definition' || location.view === 'connections' || location.exoInstall !== undefined) {
@@ -57,4 +40,29 @@ export function initialReads(location: ConsoleLocation): ReadonlyArray<ReadReque
   }
 
   return [readRequests.agents(location.page ?? null, location)];
+}
+
+function sessionReads(location: ConsoleLocation, agentId: string, sessionId: string): ReadonlyArray<ReadRequest> {
+  // Reading conversation history can reopen a missing session actor.
+  if (location.view === 'computer') {
+    return [readRequests.sessionComputer(agentId, sessionId)];
+  }
+
+  const context = [readRequests.agent(agentId), readRequests.session(agentId, sessionId)];
+
+  if (location.isSessionEvidence === true) {
+    const capture = sessionEvidenceRead({ agentId, sessionId }, location);
+
+    return capture === undefined ? context : [...context, capture];
+  }
+
+  return [
+    ...context,
+    readRequests.threads(agentId, sessionId),
+    readRequests.sessionEvents(
+      { agentId, sessionId, threadId: location.thread ?? null },
+      location.page ?? null,
+      location.through,
+    ),
+  ];
 }

@@ -1,6 +1,7 @@
 import {
   Allowance,
   Workspace,
+  WorkspaceDispatch,
   WorkspaceList,
   WorkspaceMember,
   WorkspaceMemberList,
@@ -13,6 +14,9 @@ export const WORKSPACE_OUTPUTS = {
   'workspace list': WorkspaceList,
   'workspace create': Workspace,
   'workspace members': WorkspaceMemberList,
+  'workspace dispatch show': WorkspaceDispatch,
+  'workspace dispatch hold': WorkspaceDispatch,
+  'workspace dispatch resume': WorkspaceDispatch,
   'workspace member set': WorkspaceMember,
   'workspace member remove': WorkspaceMemberRemoval,
   'allowance show': Allowance,

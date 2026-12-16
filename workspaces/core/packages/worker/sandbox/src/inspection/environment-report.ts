@@ -3,7 +3,7 @@ import { RELEASE } from '@mechane/releases';
 import { FileCheckpointPurpose } from '@mechane/sandbox-store';
 import type { SandboxStore } from '@mechane/sandbox-store';
 import { checkpointArchiveSegment, checkpointSaveSummary, SandboxPhase } from '@mechane/sandbox-wire';
-import type { SandboxReport } from '@mechane/sandbox-wire';
+import type { InstalledWorkspaceObservation, SandboxReport } from '@mechane/sandbox-wire';
 import { Option, Result } from 'effect';
 import { storedProcessSummaries } from './stored-process-summaries.ts';
 
@@ -22,10 +22,11 @@ type EnvironmentReportStore = Pick<
 >;
 
 type EnvironmentReportInput = { readonly store: EnvironmentReportStore; readonly providerName: string };
+type RecordedReport = SandboxReport & Pick<InstalledWorkspaceObservation, 'status'>;
 type StoreInput = Pick<EnvironmentReportInput, 'store'>;
 
 /** Reports durable machine and maintenance state without waking a sleeping guest. */
-export function environmentReport({ store, providerName }: EnvironmentReportInput): SandboxReport {
+export function environmentReport({ store, providerName }: EnvironmentReportInput): RecordedReport {
   const job = store.portableMaintenance();
   const live = store.liveMachine();
   const sandboxId = Option.map(live, ({ id }) => RemoteSandboxId.make(id));
@@ -95,7 +96,7 @@ function environmentState({ store }: StoreInput): SandboxReport['environment'] {
   };
 }
 
-function portableStatus({ store }: StoreInput): string {
+function portableStatus({ store }: StoreInput): RecordedReport['status'] {
   const live = store.liveMachine();
   const state = store.workspace();
 

@@ -1,16 +1,6 @@
 import { RecordId } from '@mechane/records';
-import { SandboxRecoveryCheckpointRefusalReason, WorkspaceStep } from '@mechane/sandbox-wire';
+import { SandboxRecoveryCheckpointRefusalReason, WorkspaceStep, WorkspaceTransferPhase } from '@mechane/sandbox-wire';
 import { Schema } from 'effect';
-
-export const WorkspaceTransferPhase = {
-  Request: 'request',
-  ResponseBody: 'response_body',
-  Archive: 'archive',
-  Parts: 'part_transfer',
-  Manifest: 'manifest',
-} as const;
-
-export type WorkspaceTransferPhase = (typeof WorkspaceTransferPhase)[keyof typeof WorkspaceTransferPhase];
 
 /** A maintenance request cannot proceed without violating its recorded workspace intent. */
 export class PortableMaintenanceRefused extends Schema.TaggedError<PortableMaintenanceRefused>()(

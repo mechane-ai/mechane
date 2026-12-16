@@ -1,12 +1,10 @@
 import type { SlotNamespace } from '@mechane/agent-slot';
 import type { ControlStore } from '@mechane/control-store';
-import { ManagedRuntimeError } from '@mechane/model-gateway';
 import { HttpStatusCode } from '@mechane/records';
 import { createManagedAgentRuntime } from '@mechane/runtime';
-import type { ManagedSessionSend, RuntimeConfiguration } from '@mechane/runtime';
-import { capturePromise } from '@mechane/utilities';
-import { Result, Schema } from 'effect';
-import { deliverInstalledToolResult, recoverInstalledToolResult } from './installed-tool-receipts.ts';
+import type { RuntimeConfiguration } from '@mechane/runtime';
+import { ManagedHttpError } from './http-error.ts';
+import { replayInstalledToolResults } from './installed-tool-receipts.ts';
 
 type WorkRecovery = {
   readonly store: ControlStore;
@@ -18,48 +16,24 @@ type WorkRecovery = {
 };
 
 const RECOVERY_BATCH_ROWS = 4;
-const TERMINAL_RESULT_REFUSALS: ReadonlySet<number> = new Set([HttpStatusCode.BadRequest, HttpStatusCode.Forbidden]);
-
-type ReplayInput = {
-  readonly actor: ReturnType<typeof createManagedAgentRuntime>;
-  readonly eventBatch: ManagedSessionSend;
-};
-
-async function replayResult({ actor, eventBatch }: ReplayInput): Promise<void> {
-  const sending = actor.send(eventBatch);
-  const sent = await capturePromise({ promise: sending });
-
-  if (Result.isSuccess(sent)) {
-    return;
-  }
-
-  const refusal = sent.failure;
-
-  if (!Schema.is(ManagedRuntimeError)(refusal) || !TERMINAL_RESULT_REFUSALS.has(refusal.status)) {
-    Result.getOrThrow(sent);
-  }
-}
 
 export async function reconcileLostWork({ store, sessions, configuration, ...scope }: WorkRecovery): Promise<void> {
   const lossStore = store.managed.worker.losses;
   const pending = await lossStore.pending({ ...scope, maxRows: RECOVERY_BATCH_ROWS });
 
-  await Promise.all(
+  const results = await Promise.allSettled(
     pending.map(async (loss) => {
       const actor = createManagedAgentRuntime(sessions, { workspaceId: loss.workspaceId, agentId: loss.agentId });
 
-      if (loss.isInstalled && configuration.sandbox.provider === 'cloudflare') {
-        const identity = { ...loss, configuration };
+      if (loss.isInstalled) {
+        const { generation, provider } = loss;
 
-        for (
-          let receipt = await recoverInstalledToolResult(identity);
-          receipt !== null;
-          receipt = await recoverInstalledToolResult(identity)
-        ) {
-          const eventBatch = { sessionId: loss.sessionId, workerLeaseId: loss.leaseId, events: [receipt.event] };
+        if (generation === null || provider !== configuration.sandbox.provider) {
+          throw new ManagedHttpError(HttpStatusCode.Unavailable, 'Cannot verify the released worker allocation');
+        }
 
-          await replayResult({ actor, eventBatch });
-          await deliverInstalledToolResult({ ...identity, toolId: receipt.toolId });
+        if (provider === 'cloudflare') {
+          await replayInstalledToolResults({ ...loss, generation, configuration, send: actor.send });
         }
       }
 
@@ -67,4 +41,10 @@ export async function reconcileLostWork({ store, sessions, configuration, ...sco
       await lossStore.clear(loss);
     }),
   );
+
+  for (const result of results) {
+    if (result.status === 'rejected') {
+      throw result.reason;
+    }
+  }
 }

@@ -148,6 +148,13 @@ export {
   BrowserProgress,
   SandboxBrowserArtifactAnswer,
 } from './interactive-service.ts';
+export { CheckpointFailureClass, WorkspaceTransferPhase } from './checkpoint-failure.ts';
+export {
+  InstalledWorkspaceInspection,
+  InstalledWorkspaceObservation,
+  InstalledRepairReceipt,
+  installedRepairReceipt,
+} from './installed-workspace-inspection.ts';
 export {
   SandboxCheckpointIdentity,
   SandboxCheckpointResult,
@@ -193,6 +200,8 @@ export {
   type ManagedGuestReplacementReceipt,
   ManagedSandboxWorkAction,
   ManagedWorkerAllocation,
+  InstalledHandoff,
+  SANDBOX_INSTALLED_HANDOFF_PATH,
   ManagedWorkerClaim,
   type ManagedWorkerClaimWire,
   ManagedWorkerSession,
@@ -254,8 +263,10 @@ export {
   InstalledToolReceipt,
   InstalledToolRecovery,
   InstalledToolResult,
+  InstalledToolResultJson,
   InstalledToolResultKind,
   installedToolResultId,
   InstalledToolSubmission,
   MANAGED_EXECUTION_REQUEST_MAX_BYTES,
+  matchesToolResult,
 } from './installed-tool-checkpoint.ts';

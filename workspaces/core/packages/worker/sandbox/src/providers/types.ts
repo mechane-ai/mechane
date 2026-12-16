@@ -7,7 +7,6 @@ import type { MachineIdInput } from '../types.ts';
 
 type ContainerState = {
   readonly waitUntil: DurableObjectState['waitUntil'];
-  readonly blockConcurrencyWhile: DurableObjectState['blockConcurrencyWhile'];
   readonly storage: Parameters<typeof machineCacheRecords>[0]['storage'];
 };
 

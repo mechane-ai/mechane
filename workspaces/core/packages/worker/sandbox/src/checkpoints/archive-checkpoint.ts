@@ -12,9 +12,10 @@ import {
   WORKSPACE_DIFFERENTIAL_MAX_BYTES,
   WorkspaceArchiveRequest,
   WorkspaceStep,
+  WorkspaceTransferPhase,
 } from '@mechane/sandbox-wire';
 import { Option, Result, Schema } from 'effect';
-import { WorkspaceTransferFailed, WorkspaceTransferPhase } from '../errors.ts';
+import { WorkspaceTransferFailed } from '../errors.ts';
 import type { GuestConnection } from '../types.ts';
 import { observeWorkspaceTransfer } from '../workspace/observe-workspace-transfer.ts';
 import { workspaceRequest } from '../workspace/workspace-request.ts';

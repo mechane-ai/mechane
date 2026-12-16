@@ -346,6 +346,7 @@ export const Sessions: Story = {
               filters: [{ id: 'status', label: 'Status', value: (session) => session.status }],
             },
             activeSessionId: dependencyUpdate.id,
+            computerLink: (id) => ({ href: `#computer-${id}`, onNavigate: () => undefined }),
             href: (id) => `#${id}`,
             onOpen: () => undefined,
           }),

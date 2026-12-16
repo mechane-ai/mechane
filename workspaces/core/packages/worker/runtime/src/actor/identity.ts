@@ -1,5 +1,28 @@
 import type { RuntimeBindings } from './types.ts';
 
+type Sessions = RuntimeBindings['SESSIONS'];
+export type SessionNamespace = Pick<Sessions, 'getByName'> &
+  Partial<Pick<Sessions, 'idFromName' | 'get'>> & { readonly getExisting?: Sessions['get'] };
+
+type Inspection = { readonly sessions: SessionNamespace; readonly name: string };
+
+export function inspectionStub({ sessions, name }: Inspection): DurableObjectStub {
+  if (sessions.idFromName !== undefined) {
+    const id = sessions.idFromName(name);
+
+    if (sessions.getExisting !== undefined) {
+      return sessions.getExisting(id);
+    }
+
+    if (sessions.get !== undefined) {
+      return sessions.get(id);
+    }
+  }
+
+  // Name-only hosts rely on the dedicated endpoint to reject empty identities before opening storage.
+  return sessions.getByName(name);
+}
+
 type AddressInput = {
   readonly state: Pick<DurableObjectState, 'id'>;
   readonly bindings: RuntimeBindings;

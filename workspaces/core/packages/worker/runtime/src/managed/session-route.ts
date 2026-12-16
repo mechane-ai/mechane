@@ -1,5 +1,16 @@
-import { decodeManagedInput } from '@mechane/model-gateway';
+import { managedSessionName } from '@mechane/agent-slot';
+import {
+  decodeManagedInput,
+  failManagedRequest,
+  ManagedRuntimeError,
+  ManagedRuntimeFailureWire,
+} from '@mechane/model-gateway';
+import { HttpStatusCode } from '@mechane/records';
+import { Schema } from 'effect';
+import { ownsSessionAddress } from '../actor/identity.ts';
 import { fingerprint } from '../actor/state.ts';
+import type { RuntimeBindings } from '../actor/types.ts';
+import { writeActorOperationFailure } from '../output/write-actor-diagnostic.ts';
 import {
   ManagedDelegationBudgetUpdate,
   ManagedDelegationLeaseLoss,
@@ -9,11 +20,68 @@ import {
   ManagedDelegationSend,
 } from './delegation/protocol.ts';
 import { assertDelegationOpen, validateScope } from './delegation/receiver-origin.ts';
+import { isInspection, managedInspectionUrl } from './identity.ts';
 import { managedWriteOperations } from './operations.ts';
 import { ManagedDelegationPreview } from './preview-coordinates.ts';
-import { ManagedSessionMutation, ManagedSessionOpen, ManagedSessionReference } from './protocol.ts';
-import type { ManagedAgentScope } from './protocol.ts';
+import { ManagedAgentScope, ManagedSessionMutation, ManagedSessionOpen, ManagedSessionReference } from './protocol.ts';
+import { sessionMissing } from './store/session-meta.ts';
 import type { SessionRoute } from './store/session-meta.ts';
+
+const ManagedEnvelope = Schema.Struct({
+  scope: ManagedAgentScope,
+  method: Schema.NonEmptyString,
+  input: Schema.Unknown,
+});
+
+type ManagedEnvelope = typeof ManagedEnvelope.Type;
+
+type RequestTarget = {
+  readonly state: Pick<DurableObjectState, 'id'>;
+  readonly bindings: RuntimeBindings;
+  readonly request: Request;
+};
+
+export async function resolveSessionRequest({
+  state,
+  bindings,
+  request,
+}: RequestTarget): Promise<ManagedEnvelope & { readonly route: SessionRoute }> {
+  const decoded = Schema.decodeUnknownResult(ManagedEnvelope)(await request.json());
+
+  if (decoded._tag === 'Failure') {
+    return failManagedRequest(HttpStatusCode.BadRequest, 'Invalid managed agent operation');
+  }
+
+  const { scope, method, input } = decoded.success;
+
+  if ((request.url === managedInspectionUrl) !== isInspection(method)) {
+    return sessionMissing();
+  }
+
+  const route = await managedSessionRoute(scope, method, input);
+  const addressName = managedSessionName({ workspaceId: scope.workspaceId, id: route.id });
+
+  if (!ownsSessionAddress({ state, bindings, name: addressName })) {
+    return sessionMissing();
+  }
+
+  return { scope, method, input, route };
+}
+
+export function sessionRequestFailure(failure: unknown): Response {
+  if (failure instanceof ManagedRuntimeError) {
+    return Response.json(Schema.encodeSync(ManagedRuntimeFailureWire)(failure), { status: failure.status });
+  }
+
+  writeActorOperationFailure(failure);
+
+  const safe = new ManagedRuntimeError({
+    status: HttpStatusCode.InternalServerError,
+    reason: 'The managed agent operation could not finish',
+  });
+
+  return Response.json(Schema.encodeSync(ManagedRuntimeFailureWire)(safe), { status: safe.status });
+}
 
 function delegatedOrigin(scope: ManagedAgentScope, method: string, input: unknown) {
   switch (method) {
@@ -34,6 +102,7 @@ function delegatedOrigin(scope: ManagedAgentScope, method: string, input: unknow
       return decodeManagedInput(ManagedDelegationLeaseLoss, input).origin;
     case 'delegateSend':
       return decodeManagedInput(ManagedDelegationSend, input).origin;
+    case 'delegateCallDiagnostic':
     case 'delegateStop':
     case 'delegateDelete':
       return decodeManagedInput(ManagedDelegationOrigin, input);
@@ -51,11 +120,7 @@ const creatableDelegations: ReadonlySet<string> = new Set([
   'delegateLoseWorkerLease',
 ]);
 
-export async function managedSessionRoute(
-  scope: ManagedAgentScope,
-  method: string,
-  input: unknown,
-): Promise<SessionRoute> {
+async function managedSessionRoute(scope: ManagedAgentScope, method: string, input: unknown): Promise<SessionRoute> {
   const origin = delegatedOrigin(scope, method, input);
   const isWrite = managedWriteOperations.has(method);
 

@@ -54,6 +54,7 @@ type NativeFixture = {
     readonly starts: number;
     readonly destroys: number;
     readonly inspections: number;
+    readonly renewals: number;
     readonly snapshotStarts: number;
     readonly startRequests: number;
   };
@@ -78,6 +79,7 @@ function createNativeFixture({
   let starts = 0;
   let destroys = 0;
   let inspections = 0;
+  let renewals = 0;
   let snapshotStarts = 0;
   let startRequests = 0;
   const snapshotError = new Error('snapshot cannot be restored');
@@ -150,6 +152,7 @@ function createNativeFixture({
       await Effect.runPromise(Deferred.succeed(stopped, undefined));
     },
     setInactivityTimeout: async () => {
+      renewals += 1;
       assert.equal(running, true);
     },
     getTcpPort: () => {
@@ -201,7 +204,6 @@ function createNativeFixture({
     waitUntil: (promise) => {
       observations.push(promise);
     },
-    blockConcurrencyWhile: async (run) => await run(),
   };
 
   const provider = containerProvider({
@@ -234,7 +236,7 @@ function createNativeFixture({
     snapshotError,
     startedOptions,
     gatewayProps,
-    counts: () => ({ starts, destroys, inspections, snapshotStarts, startRequests }),
+    counts: () => ({ starts, destroys, inspections, renewals, snapshotStarts, startRequests }),
     settle: async () => {
       await Promise.all(observations);
     },
@@ -274,6 +276,9 @@ void test(
 
 void test('present native instances retain their identity and inspection failures', { timeout: 5000 }, async () => {
   const inspectionError = new Error('inspection unavailable');
+  const present = createNativeFixture({ isRunning: true, labels: { 'mechane.machine': machineId } });
+  assert.equal(await present.provider.confirmsIdentity({ machineId }), true);
+  assert.equal(present.counts().renewals, 0);
 
   const fixtures = [
     createNativeFixture({ isRunning: true, labels: { 'mechane.machine': 'another-machine' } }),

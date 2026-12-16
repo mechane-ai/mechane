@@ -11,8 +11,8 @@ import {
 } from '@mechane/sandbox-wire';
 import { Schema } from 'effect';
 import { boundManagedSandbox, InstalledSession } from './managed-sandbox.ts';
+import type { SandboxServiceEnvironment } from './managed-sandbox.ts';
 import { readBody } from './read-body.ts';
-import type { SandboxServiceEnvironment } from './settings.ts';
 
 const AllocationFields = { ...ManagedWorkerAllocation.fields, ...InstalledSession.fields } as const;
 const MANAGED_WORK_METHODS: ReadonlySet<string> = new Set([HttpMethod.Post, HttpMethod.Delete]);

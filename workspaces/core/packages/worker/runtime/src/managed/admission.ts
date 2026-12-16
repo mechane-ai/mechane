@@ -11,6 +11,7 @@ import type { AdmissionSession } from './input-turns.ts';
 import { transition } from './lifecycle.ts';
 import { defineManagedOutcome, interruptManagedOutcome, validateManagedOutcome } from './outcomes.ts';
 import type { ManagedEvent } from './protocol.ts';
+import type { ResultSource } from './result-replay.ts';
 import { prepareScheduledAdmission } from './routine-admission.ts';
 import type { ScheduledScope } from './routine-admission.ts';
 import { ensureManagedSessionAvailable, queueInput, sessionState } from './scheduler.ts';
@@ -114,15 +115,11 @@ export async function acceptInputs(
   }
 
   const batch: Array<ManagedEvent> = [];
+  const source = { workerLeaseId, isWorkerRecovery };
 
   for (const event of inputs) {
     if (event.type === 'user.tool_result') {
-      const settled = await settleWakeCommand(transaction, {
-        state,
-        event,
-        hasWorkerAuthority: workerLeaseId !== undefined || isWorkerRecovery,
-        isBudgetReached,
-      });
+      const settled = await settleWakeCommand(transaction, { state, event, source, isBudgetReached });
 
       if (settled !== null) {
         batch.push(settled);
@@ -131,7 +128,7 @@ export async function acceptInputs(
       }
     }
 
-    const admitted = await admit(transaction, { state, isBudgetReached, stableKey }, event);
+    const admitted = await admit(transaction, { state, isBudgetReached, stableKey, source }, event);
 
     if (admitted !== null) {
       batch.push(admitted);
@@ -149,6 +146,7 @@ const workInputs: ReadonlySet<ManagedInputEvent['type']> = new Set([
 
 type Admission = {
   readonly state: AdmissionSession;
+  readonly source: ResultSource;
   readonly isBudgetReached: boolean;
   readonly stableKey?: string | undefined;
 };
@@ -172,7 +170,7 @@ async function admit(transaction: Tx, context: Admission, event: ManagedInputEve
   }
 
   if (state.id === state.publicSessionId) {
-    const child = await admitChildInput(transaction, state.id, event);
+    const child = await admitChildInput(transaction, state.id, event, context.source.workerLeaseId);
 
     if (child !== null) {
       return child;
@@ -197,7 +195,7 @@ async function admit(transaction: Tx, context: Admission, event: ManagedInputEve
 
 async function acceptPrimaryInput(
   transaction: Tx,
-  { state, isBudgetReached, stableKey }: Admission,
+  { state, isBudgetReached, stableKey, source }: Admission,
   event: ManagedInputEvent,
 ): Promise<ManagedEvent> {
   switch (event.type) {
@@ -206,7 +204,7 @@ async function acceptPrimaryInput(
     case 'user.tool_confirmation':
     case 'user.tool_result':
     case 'user.custom_tool_result':
-      return await acceptManagedToolReply(transaction, { state, isBudgetReached }, event);
+      return await acceptManagedToolReply(transaction, { state, isBudgetReached, source }, event);
     case 'user.interrupt':
       await interruptManagedOutcome(transaction, state.id);
 

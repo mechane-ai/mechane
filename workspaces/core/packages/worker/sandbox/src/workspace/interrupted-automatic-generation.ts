@@ -1,6 +1,7 @@
 import { RecordId, SandboxOperationId } from '@mechane/records';
+import { WorkspaceTransferPhase } from '@mechane/sandbox-wire';
 import { Option, Result, Schema } from 'effect';
-import { WorkspaceTransferFailed, WorkspaceTransferPhase } from '../errors.ts';
+import { WorkspaceTransferFailed } from '../errors.ts';
 
 const FIRST_PART = 0;
 const HELD_BY_OTHER_GENERATION = 'another workspace generation owns the guest fence';

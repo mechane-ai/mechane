@@ -10,28 +10,33 @@ type InstalledClaim = WorkEnvironment &
 
 const STARTUP_TTL_SECONDS = 300;
 
+async function canClaimInstalledWork(transaction: StoreContext, input: InstalledClaim) {
+  await transaction.client.query("SELECT pg_advisory_xact_lock(hashtext('mechane-machine-capacity'))");
+
+  const target = await transaction.client.query(
+    `SELECT id FROM mechane.managed_environments WHERE workspace_id=$1 AND id=$2 AND is_installed
+         AND mechane.workspace_allows_worker_effect(workspace_id,true,$3)`,
+    [input.workspaceId, input.environmentId, input.sessionId],
+  );
+
+  if (target.rowCount !== 1) {
+    return false;
+  }
+
+  const policy = await createWorkspaceRecords(transaction).getRuntimePolicy(input);
+
+  if (policy === null) {
+    return false;
+  }
+
+  const allocation = await countHeldSandboxes(transaction, input.workspaceId);
+
+  return allocation.held_machines < input.maximumMachines && allocation.workspace_machines < policy.machines;
+}
+
 export async function claimInstalledWork(context: StoreContext, input: InstalledClaim) {
   return await context.atomic(async (transaction) => {
-    const target = await transaction.client.query<{ readonly is_installed: boolean }>(
-      'SELECT is_installed FROM mechane.managed_environments WHERE workspace_id=$1 AND id=$2',
-      [input.workspaceId, input.environmentId],
-    );
-
-    if (target.rows[0]?.is_installed !== true) {
-      return null;
-    }
-
-    await transaction.client.query("SELECT pg_advisory_xact_lock(hashtext('mechane-machine-capacity'))");
-
-    const policy = await createWorkspaceRecords(transaction).getRuntimePolicy(input);
-
-    if (policy === null || policy.isSuspended || !policy.hasSandboxes) {
-      return null;
-    }
-
-    const allocation = await countHeldSandboxes(transaction, input.workspaceId);
-
-    if (allocation.held_machines >= input.maximumMachines || allocation.workspace_machines >= policy.machines) {
+    if (!(await canClaimInstalledWork(transaction, input))) {
       return null;
     }
 

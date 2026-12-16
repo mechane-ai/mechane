@@ -48,16 +48,17 @@ export function managedAgentSurface({ href, onOpen, ...controls }: Navigation<Ag
   });
 }
 
-export function managedSessionSurface({
-  href,
-  onOpen,
-  activeSessionId,
-  queuedSessionIds,
-  ...controls
-}: Navigation<Session> & {
+type SessionColumns = {
+  readonly computerLink: (sessionId: string) => { readonly href: string; readonly onNavigate: () => void };
   readonly activeSessionId?: string | null | undefined;
   readonly queuedSessionIds?: ReadonlyArray<string> | undefined;
-}) {
+};
+
+function sessionColumns({
+  computerLink,
+  activeSessionId,
+  queuedSessionIds,
+}: SessionColumns): CollectionSurfaceSpec<Session>['columns'] {
   function status(session: Session) {
     const queueIndex = queuedSessionIds?.indexOf(session.id) ?? -1;
 
@@ -68,6 +69,45 @@ export function managedSessionSurface({
     });
   }
 
+  return [
+    tableColumns.primary({
+      id: 'session',
+      label: 'Session',
+      width: MANAGED_NAME_WIDTH_PX,
+      text: (session) => session.title || session.id,
+    }),
+    tableColumns.status({
+      id: 'status',
+      label: 'Status',
+      value: (session) => status(session).label,
+      tone: (session) => status(session).tone,
+    }),
+    tableColumns.timestamp({
+      id: 'updated',
+      label: 'Updated (UTC)',
+      ms: (session) => Date.parse(session.updatedAt),
+      ...consoleTimestampOptions,
+      fallback: 'Unknown time',
+      isSecondary: true,
+    }),
+    tableColumns.link({
+      id: 'computer',
+      label: 'Computer',
+      text: () => 'Inspect',
+      href: (session) => computerLink(session.id).href,
+      onNavigate: (session) => computerLink(session.id).onNavigate(),
+    }),
+  ];
+}
+
+export function managedSessionSurface({
+  href,
+  onOpen,
+  computerLink,
+  activeSessionId,
+  queuedSessionIds,
+  ...controls
+}: Navigation<Session> & SessionColumns) {
   return collectionSurface<Session>({
     ...controls,
     caption: 'Sessions',
@@ -78,28 +118,7 @@ export function managedSessionSurface({
       onNavigate: (session) => onOpen(session.id),
       label: (session) => `Open ${session.title || session.id}`,
     },
-    columns: [
-      tableColumns.primary({
-        id: 'session',
-        label: 'Session',
-        width: MANAGED_NAME_WIDTH_PX,
-        text: (session) => session.title || session.id,
-      }),
-      tableColumns.status({
-        id: 'status',
-        label: 'Status',
-        value: (session) => status(session).label,
-        tone: (session) => status(session).tone,
-      }),
-      tableColumns.timestamp({
-        id: 'updated',
-        label: 'Updated (UTC)',
-        ms: (session) => Date.parse(session.updatedAt),
-        ...consoleTimestampOptions,
-        fallback: 'Unknown time',
-        isSecondary: true,
-      }),
-    ],
+    columns: sessionColumns({ computerLink, activeSessionId, queuedSessionIds }),
     emptyTitle: 'No sessions yet',
     emptyMessage: 'Start a session to work with this agent.',
     filteredEmptyTitle: 'No matching records.',

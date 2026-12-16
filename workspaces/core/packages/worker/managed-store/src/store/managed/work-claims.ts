@@ -22,15 +22,16 @@ export function createWorkClaims(context: StoreContext) {
            WHERE workspace_id=$1 AND environment_id=$2 AND state='stopping' AND lease_until<=clock_timestamp()
          ), candidate AS (
            SELECT w.id FROM mechane.managed_work w WHERE w.workspace_id=$1 AND w.environment_id=$2
-             AND mechane.workspace_allows_worker_effect(w.workspace_id,w.installation_owned)
-             AND EXISTS(SELECT 1 FROM mechane.managed_sessions s WHERE s.workspace_id=w.workspace_id
-               AND s.id=w.session_id AND s.status<>'terminated' AND s.archived_at IS NULL)
+             AND mechane.workspace_allows_worker_effect(w.workspace_id,w.installation_owned,w.session_id)
+             AND EXISTS(SELECT 1 FROM mechane.managed_sessions s
+               JOIN mechane.managed_environments e ON (e.workspace_id,e.id)=(s.workspace_id,s.environment_id)
+               WHERE (s.workspace_id,s.environment_id,s.id)=(w.workspace_id,w.environment_id,w.session_id)
+                 AND NOT e.is_installed AND s.archived_at IS NULL AND s.status<>'terminated')
              AND NOT EXISTS(SELECT 1 FROM mechane.managed_work dirty WHERE dirty.workspace_id=w.workspace_id
                AND dirty.session_id=w.session_id AND dirty.effects_exposed
                AND (dirty.stopped_at IS NOT NULL OR dirty.lease_until<=clock_timestamp()))
-             AND (
-             (state='queued' AND (polled_at IS NULL OR polled_at<=now()-$3*interval '1 millisecond')) OR
-             (state IN ('starting','active') AND lease_until<=clock_timestamp()))
+             AND ((state='queued' AND (polled_at IS NULL OR polled_at<=now()-$3*interval '1 millisecond')) OR
+                  (state IN ('starting','active') AND lease_until<=clock_timestamp()))
            ORDER BY created_at,id LIMIT 1 FOR UPDATE SKIP LOCKED)
          UPDATE mechane.managed_work w SET state='queued', polled_at=now(), token_hash=$4,
            acknowledged_at=NULL, started_at=NULL, latest_heartbeat_at=NULL,effects_exposed=false,lease_id=$6,lease_until=clock_timestamp()+$5*interval '1 second'
@@ -45,8 +46,7 @@ export function createWorkClaims(context: StoreContext) {
         ],
       );
 
-      const row = result.rows[0];
-
+      const [row] = result.rows;
       if (row === undefined) {
         return null;
       }
@@ -60,7 +60,7 @@ export function createWorkClaims(context: StoreContext) {
            acknowledged_at=coalesce(acknowledged_at,now())
          WHERE workspace_id=$1 AND environment_id=$2 AND id=$3 AND polled_at IS NOT NULL
            AND state IN ('queued','starting','active') AND lease_until>clock_timestamp()
-           AND ($4::text IS NULL OR token_hash=$4) AND mechane.workspace_allows_worker_effect(w.workspace_id,w.installation_owned)
+           AND ($4::text IS NULL OR token_hash=$4) AND mechane.workspace_allows_worker_effect(w.workspace_id,w.installation_owned,w.session_id)
          RETURNING *`,
         [input.workspaceId, input.environmentId, input.workId, input.tokenHash],
       );

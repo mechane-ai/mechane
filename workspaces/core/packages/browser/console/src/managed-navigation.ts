@@ -56,7 +56,11 @@ export function managedDestination({
         };
   }
 
-  return { to: '/workspaces/$workspaceId/agents/$agentId/sessions/$sessionId' as const, params, search };
+  return {
+    to: '/workspaces/$workspaceId/agents/$agentId/sessions/$sessionId' as const,
+    params,
+    search: view === 'computer' ? { view } : search,
+  };
 }
 
 /** Each nested path determines its agent and session; query parameters select only the view within that path. */
@@ -83,6 +87,10 @@ export function tableSearch(search: Readonly<Record<string, unknown>>) {
 }
 
 export function sessionSearch(search: Readonly<Record<string, unknown>>) {
+  if (search['view'] === 'computer') {
+    return { view: 'computer' } as const;
+  }
+
   const wakeRequest = Schema.decodeUnknownResult(RoutineId)(search['wakeRequest']);
   const wakeReviewPair = Schema.decodeUnknownResult(RoutineId)(search['wakeReviewPair']);
 

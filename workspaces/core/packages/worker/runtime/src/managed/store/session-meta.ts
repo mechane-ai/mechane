@@ -1,9 +1,13 @@
-import { openDurableObjectSqliteStorage } from '@earendil-works/pi-durable/storage/sqlite/cloudflare';
+import {
+  DurableObjectSqliteDatabase,
+  openDurableObjectSqliteStorage,
+} from '@earendil-works/pi-durable/storage/sqlite/cloudflare';
 import type { DurableObjectSqliteStorage } from '@earendil-works/pi-durable/storage/sqlite/cloudflare';
 import { failManagedRequest } from '@mechane/model-gateway';
 import { HttpStatusCode } from '@mechane/records';
 import { Schema } from 'effect';
 import { ManagedAgentScope } from '../protocol.ts';
+import { openPassiveSessionStorage } from './passive-session-storage.ts';
 
 const META_KEY = 'managed.session.meta';
 const RETRY_MS = 1000;
@@ -77,8 +81,43 @@ async function armRecovery(transaction: DurableObjectTransaction, row: SessionMe
   return next;
 }
 
+function resolveMeta(prior: SessionMeta | undefined, { scope, route }: AdmitInput): SessionMeta {
+  if (prior === undefined && !route.canCreate) {
+    return sessionMissing();
+  }
+
+  if (prior !== undefined) {
+    const hasSameScope = prior.scope.workspaceId === scope.workspaceId && prior.scope.agentId === scope.agentId;
+
+    const hasSameIdentity = prior.id === route.id && prior.publicId === route.publicId && prior.origin === route.origin;
+
+    if (!hasSameScope || !hasSameIdentity) {
+      return sessionMissing();
+    }
+  }
+
+  return (
+    prior ?? {
+      scope,
+      id: route.id,
+      publicId: route.publicId,
+      origin: route.origin,
+      state: 'live',
+      receipt: null,
+      at: null,
+      revision: 0,
+    }
+  );
+}
+
 export function openManagedSessionMeta(storage: SessionMetaStorage) {
-  async function openStorage() {
+  async function openStorage(isPassive = false) {
+    if (isPassive) {
+      const database = new DurableObjectSqliteDatabase(storage);
+
+      return await openPassiveSessionStorage(database);
+    }
+
     return await openDurableObjectSqliteStorage(storage);
   }
 
@@ -86,39 +125,14 @@ export function openManagedSessionMeta(storage: SessionMetaStorage) {
     return decodeMeta(await storage.get(META_KEY));
   }
 
-  async function admit({ scope, route }: AdmitInput): Promise<AdmittedSessionMeta> {
+  async function admit(input: AdmitInput): Promise<AdmittedSessionMeta> {
     return await storage.transaction(async (transaction: DurableObjectTransaction) => {
       const prior = decodeMeta(await transaction.get(META_KEY));
 
-      if (prior === undefined && !route.canCreate) {
-        return sessionMissing();
-      }
-
-      if (prior !== undefined) {
-        const hasSameScope = prior.scope.workspaceId === scope.workspaceId && prior.scope.agentId === scope.agentId;
-
-        const hasSameIdentity =
-          prior.id === route.id && prior.publicId === route.publicId && prior.origin === route.origin;
-
-        if (!hasSameScope || !hasSameIdentity) {
-          return sessionMissing();
-        }
-      }
-
+      const row = resolveMeta(prior, input);
       const isCreated = prior === undefined;
 
-      const row: SessionMeta = prior ?? {
-        scope,
-        id: route.id,
-        publicId: route.publicId,
-        origin: route.origin,
-        state: 'live',
-        receipt: null,
-        at: null,
-        revision: 0,
-      };
-
-      if (row.state !== 'live' || !route.isWrite) {
+      if (row.state !== 'live' || !input.route.isWrite) {
         return { row, isCreated };
       }
 

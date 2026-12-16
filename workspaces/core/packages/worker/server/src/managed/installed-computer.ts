@@ -1,23 +1,31 @@
 import type { ControlStore, ManagedScope } from '@mechane/control-store';
 import { HttpHeader, HttpMethod, HttpStatusCode, MediaType } from '@mechane/records';
+import type { SandboxOperationId } from '@mechane/records';
 import type { RuntimeConfiguration } from '@mechane/runtime';
 import {
   INSTALLED_TOOL_CHECKPOINT,
-  InstalledCheckpointRepair,
   installedComputerAccess,
   installedComputerQuery,
   installedComputerServicePath,
 } from '@mechane/sandbox-wire';
-import { Option, Redacted, Result, Schema } from 'effect';
-import { readJsonBody, readTextBody } from '../http/body.ts';
+import { Option, Redacted } from 'effect';
+import { readTextBody } from '../http/body.ts';
 import { ManagedHttpError } from './http-error.ts';
 import { linkInstalledCapture } from './installed-capture-link.ts';
+import { authorizeWorkerComputer } from './installed-computer-access.ts';
+import { readInstalledInspection } from './installed-inspection.ts';
 import { startInstalledProcess } from './installed-process-start.ts';
 import { submitInstalledToolCheckpoint } from './installed-tool-checkpoint.ts';
-import { requireWorkerWorkspace, workerBearer } from './work-auth.ts';
+import { isComputerOwner, submitCheckpointRepair } from './submit-checkpoint-repair.ts';
+import { workerBearer } from './work-auth.ts';
 
 const ComputerPath = /^\/internal\/managed\/sessions\/(sesn_[A-Za-z0-9_-]{1,128})\/computer\/(.+)$/u;
 const REQUEST_TIMEOUT_MS = 30_000;
+const REPAIR_PREFIX = 'workspace/recovery-checkpoints/';
+
+export function repairResource(operationId: SandboxOperationId): string {
+  return REPAIR_PREFIX + encodeURIComponent(operationId);
+}
 
 const PRIVATE_HEADERS = {
   [HttpHeader.CacheControl]: 'private, no-store',
@@ -51,7 +59,9 @@ export function matchInstalledComputer(path: string): Endpoint | null {
   return { sessionId, resource };
 }
 
-export function privateComputerHeaders(configuration: RuntimeConfiguration): Headers {
+type ComputerService = { readonly sandbox: Pick<RuntimeConfiguration['sandbox'], 'bearer'> };
+
+export function privateComputerHeaders(configuration: ComputerService): Headers {
   return new Headers({ [HttpHeader.Authorization]: `Bearer ${Redacted.value(configuration.sandbox.bearer)}` });
 }
 
@@ -79,24 +89,19 @@ async function resolveComputer(input: RequestScope & Endpoint) {
       throw new ManagedHttpError(HttpStatusCode.Forbidden, 'Computer repair requires a workspace owner');
     }
 
-    if (request.headers.has(HttpHeader.ApiKey)) {
-      throw new ManagedHttpError(HttpStatusCode.Forbidden, 'Use a single worker credential');
-    }
+    const { grant, verifyDispatch } = await authorizeWorkerComputer({
+      store,
+      request,
+      sessionId,
+      token,
+      resource,
+      access,
+    });
 
-    const grant = await store.managed.worker.allocations.authorizeComputer({ token, sessionId, access });
-
-    if (grant === null) {
-      throw new ManagedHttpError(
-        HttpStatusCode.Forbidden,
-        'The workspace or worker lease does not allow this computer operation',
-      );
-    }
-
-    requireWorkerWorkspace(request, grant.workspaceId);
     headers.set(HttpHeader.MechaneAllocationGeneration, String(grant.generation));
     headers.set(HttpHeader.MechaneWorkId, grant.workId);
 
-    return { computer: grant, headers };
+    return { computer: grant, headers, verifyDispatch };
   }
 
   const scope = await authenticate();
@@ -105,24 +110,21 @@ async function resolveComputer(input: RequestScope & Endpoint) {
     throw new ManagedHttpError(HttpStatusCode.Forbidden, 'This operation requires the session worker');
   }
 
-  if (access === 'repair') {
-    const membership = await store.auth.getMembership({
-      principalId: scope.principalId,
-      workspaceId: scope.workspaceId,
-    });
-
-    if (membership !== 'owner') {
-      throw new ManagedHttpError(HttpStatusCode.Forbidden, 'Computer repair requires a workspace owner');
-    }
-  }
-
   const session = await sessionComputer(store, scope, sessionId);
 
   if (!session.isInstalled) {
     throw new ManagedHttpError(HttpStatusCode.NotFound, 'This session has no installed computer');
   }
 
-  return { computer: session, headers };
+  if (access !== 'repair') {
+    return { computer: session, headers };
+  }
+
+  if (!(await isComputerOwner(store.auth, scope))) {
+    throw new ManagedHttpError(HttpStatusCode.Forbidden, 'Computer repair requires a workspace owner');
+  }
+
+  return { computer: session, headers, owner: { scope, authenticate } };
 }
 
 export async function handleInstalledComputer(input: RequestScope & Endpoint): Promise<Response> {
@@ -146,7 +148,7 @@ type BoundComputer = Awaited<ReturnType<typeof resolveComputer>>;
 
 export async function proxyInstalledComputer(
   input: Omit<RequestScope, 'authenticate'> & Endpoint,
-  { computer, headers: grantedHeaders }: BoundComputer,
+  { computer, headers: grantedHeaders, owner, verifyDispatch }: BoundComputer,
 ): Promise<Response> {
   const { request, resource, configuration } = input;
   const headers = new Headers(grantedHeaders);
@@ -181,6 +183,12 @@ export async function proxyInstalledComputer(
     signal: AbortSignal.any([request.signal, AbortSignal.timeout(REQUEST_TIMEOUT_MS)]),
   };
 
+  async function submit(body: string): Promise<Response> {
+    await verifyDispatch?.();
+
+    return await fetch(destination, { ...options, body });
+  }
+
   async function forward(): Promise<Response> {
     if (request.method !== HttpMethod.Post) {
       return await fetch(destination, options);
@@ -192,33 +200,25 @@ export async function proxyInstalledComputer(
 
     headers.set(HttpHeader.ContentType, MediaType.Json);
 
-    async function submit(body: string): Promise<Response> {
-      return await fetch(destination, { ...options, body });
-    }
-
     if (/^processes\/[^/]+$/u.test(resource)) {
       return await startInstalledProcess({ ...input, submit });
     }
 
-    if (resource.startsWith('workspace/recovery-checkpoints/')) {
-      const submitted = Schema.decodeUnknownResult(InstalledCheckpointRepair, { onExcessProperty: 'error' })(
-        await readJsonBody(request),
-      );
-
-      if (Result.isFailure(submitted)) {
-        throw new ManagedHttpError(
-          HttpStatusCode.BadRequest,
-          'Expected the observed allocation, machine and file generations',
-        );
+    if (resource.startsWith(REPAIR_PREFIX)) {
+      if (owner === undefined) {
+        throw new ManagedHttpError(HttpStatusCode.Forbidden, 'Computer repair requires a workspace owner');
       }
 
-      const allocation = await input.store.managed.worker.allocations.status(computer);
-
-      if (allocation?.state !== 'releasing' || allocation.generation !== submitted.success.generation) {
-        throw new ManagedHttpError(HttpStatusCode.Conflict, 'The original allocation is not waiting for release');
-      }
-
-      return await submit(Schema.encodeSync(Schema.fromJsonString(InstalledCheckpointRepair))(submitted.success));
+      return await submitCheckpointRepair({
+        request,
+        computer,
+        owner,
+        submit,
+        access: input.store.auth,
+        sessions: input.store.managed.sessions,
+        allocations: input.store.managed.worker.allocations,
+        readWorkspace: () => readInstalledInspection({ configuration, computer, request, headers: grantedHeaders }),
+      });
     }
 
     if (resource === INSTALLED_TOOL_CHECKPOINT && 'workId' in computer) {
@@ -230,16 +230,17 @@ export async function proxyInstalledComputer(
     return await submit(await readTextBody(request));
   }
 
-  const reply = await forward();
+  return await computerReply(await forward(), resource);
+}
 
+async function computerReply(reply: Response, resource: string): Promise<Response> {
   if (reply.status === HttpStatusCode.Unauthorized || reply.status >= HttpStatusCode.InternalServerError) {
     await reply.body?.cancel();
 
     throw new ManagedHttpError(HttpStatusCode.Unavailable, 'The session computer is unavailable');
   }
 
-  const isRepairRefusal =
-    resource.startsWith('workspace/recovery-checkpoints/') && reply.status === HttpStatusCode.Conflict;
+  const isRepairRefusal = resource.startsWith(REPAIR_PREFIX) && reply.status === HttpStatusCode.Conflict;
 
   if (!reply.ok && !isRepairRefusal && reply.status !== HttpStatusCode.RangeNotSatisfiable) {
     await reply.body?.cancel();

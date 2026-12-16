@@ -10,6 +10,7 @@ import {
   exoWakeRequestMigrationSql,
   immutableEnvironmentMigrationSql,
   installedAllocationMigrationSql,
+  installedDispatchMigrationSql,
   installedEnvironmentMigrationSql,
   managedOidcMigrationSql,
   mcpConnectionMigrationSql,
@@ -444,12 +445,7 @@ CREATE TABLE mechane.control_changes (
 CREATE INDEX control_changes_pending ON mechane.control_changes(next_attempt_at,source_sequence) WHERE delivered_at IS NULL;
 `,
   },
-  {
-    version: 7,
-    sql: `
-ALTER TABLE mechane.oauth_states ADD COLUMN session_token_hash text;
-`,
-  },
+  { version: 7, sql: `\nALTER TABLE mechane.oauth_states ADD COLUMN session_token_hash text;\n` },
   {
     version: 8,
     sql: `
@@ -543,4 +539,5 @@ $policy$;
   { version: 33, rollout: 'rolling', sql: exoWakeRenewalMigrationSql },
   { version: 34, rollout: 'rolling', sql: mcpConnectionMigrationSql },
   { version: 35, rollout: 'rolling', sql: exoImportSessionMigrationSql },
+  { version: 36, rollout: 'rolling', sql: installedDispatchMigrationSql },
 ] as const;

@@ -14,6 +14,10 @@ const managedSessionPattern = Schema.isPattern(MANAGED_SESSION_ID_PATTERN);
 export const ManagedSessionId = Schema.String.check(managedSessionPattern).pipe(Schema.brand('ManagedSessionId'));
 export type ManagedSessionId = typeof ManagedSessionId.Type;
 
+const managedThreadPattern = Schema.isPattern(/^sthr_[A-Za-z0-9_-]{1,128}$/u);
+export const ManagedThreadId = Schema.String.check(managedThreadPattern).pipe(Schema.brand('ManagedThreadId'));
+export type ManagedThreadId = typeof ManagedThreadId.Type;
+
 export const RoutineId = RandomId.pipe(Schema.brand('RoutineId'));
 export type RoutineId = typeof RoutineId.Type;
 export const RoutineOccurrenceId = RandomId.pipe(Schema.brand('RoutineOccurrenceId'));

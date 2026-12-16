@@ -44,3 +44,45 @@ export function openSandboxStore({ storage }: SandboxStoreInput): SandboxStore {
     ...workspaceRecords({ sql }),
   };
 }
+
+export type InstalledLedger = Pick<
+  SandboxStore,
+  | 'capacity'
+  | 'workspace'
+  | 'liveMachine'
+  | 'latestMachine'
+  | 'latestSandboxStop'
+  | 'latestStartup'
+  | 'latestStartupFailure'
+  | 'latestExecutionTiming'
+  | 'runningProcesses'
+  | 'recentTerminalProcesses'
+  | 'processesObservedAt'
+  | 'portableMaintenance'
+  | 'machineDrain'
+  | 'installedMachineRecovery'
+  | 'readFileCheckpoint'
+  | 'fileCheckpointWork'
+  | 'pendingRecoveryCheckpoint'
+  | 'recoveryCheckpointResult'
+  | 'latestRepair'
+  | 'savedCalls'
+>;
+
+/** A private read can see an older or missing ledger. It must never bootstrap or upgrade it. */
+export function readInstalledLedger({ storage }: SandboxStoreInput): InstalledLedger {
+  const { sql } = storage;
+  const maintenance = portableMaintenanceRecords({ sql, atomic: ({ run }) => storage.transactionSync(run) });
+
+  return {
+    ...capacityRecords({ sql }),
+    ...workspaceRecords({ sql }),
+    ...machineRecords({ sql }),
+    ...machineDrains({ sql }),
+    ...stopRecords({ sql }),
+    ...startupRecords({ sql }),
+    ...processRecords({ sql }),
+    ...executionRecords({ sql }),
+    ...maintenance,
+  };
+}

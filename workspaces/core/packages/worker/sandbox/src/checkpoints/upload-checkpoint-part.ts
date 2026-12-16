@@ -1,11 +1,11 @@
 import { HttpMethod } from '@mechane/records';
 import { FileCheckpointResult } from '@mechane/sandbox-store';
-import { checkpointArchiveSegment, WorkspaceStep } from '@mechane/sandbox-wire';
+import { checkpointArchiveSegment, WorkspaceStep, WorkspaceTransferPhase } from '@mechane/sandbox-wire';
 import { capturePromise } from '@mechane/utilities';
 import { DateTime, Duration, Option, Result } from 'effect';
 import { Hex } from 'effect/encoding';
 import { ANSWER_SLACK } from '../constants.ts';
-import { WorkspaceTransferFailed, WorkspaceTransferPhase } from '../errors.ts';
+import { WorkspaceTransferFailed } from '../errors.ts';
 import { readArchivePart } from '../files/read-archive-part.ts';
 import type { GuestConnection } from '../types.ts';
 import { isInterruptedWorkspaceRequest } from '../workspace/is-interrupted-workspace-request.ts';

@@ -1,10 +1,11 @@
-import { BYTES_PER_MEBIBYTE, ModelToolCallId, RecordId } from '@mechane/records';
-import { Schema } from 'effect';
-import { ManagedWorkerClaim } from './managed-work.ts';
+import { BYTES_PER_MEBIBYTE, ModelToolCallId, RecordId, SHA256_PATTERN } from '@mechane/records';
+import { Equal, Schema } from 'effect';
+import { ManagedWorkerAllocation, ManagedWorkerClaim } from './managed-work.ts';
 
 export const INSTALLED_TOOL_CHECKPOINT = 'workspace/tool-checkpoint';
-export const INSTALLED_TOOL_DELIVERY = 'workspace/tool-delivery';
-export const INSTALLED_TOOL_RECOVERY = 'workspace/tool-recovery';
+// An older delivery endpoint accepts a tool ID alone and would discard a conflicting saved result.
+export const INSTALLED_TOOL_DELIVERY = 'workspace/tool-delivery-v2';
+export const INSTALLED_TOOL_RECOVERY = 'workspace/tool-recovery-v2';
 const MANAGED_EXECUTION_REQUEST_MEBIBYTES = 32;
 export const MANAGED_EXECUTION_REQUEST_MAX_BYTES = MANAGED_EXECUTION_REQUEST_MEBIBYTES * BYTES_PER_MEBIBYTE;
 
@@ -30,14 +31,24 @@ export const InstalledToolResultKind = Schema.Union([
 
 export type InstalledToolResult = typeof InstalledToolResult.Type;
 
-export const InstalledToolDelivery = Schema.Struct({ toolId: ModelToolCallId });
+export const InstalledToolResultJson = Schema.fromJsonString(InstalledToolResult);
 
 export const InstalledToolSubmission = Schema.Union([
   Schema.Struct({ event: InstalledToolResult }),
-  InstalledToolDelivery,
+  Schema.Struct({ toolId: ModelToolCallId }),
 ]);
 
-export const InstalledToolRecovery = Schema.Struct({ workId: ManagedWorkerClaim.fields.workId });
+export const InstalledToolRecovery = Schema.Struct({
+  workId: ManagedWorkerClaim.fields.workId,
+  generation: ManagedWorkerAllocation.fields.generation,
+});
+
+export const InstalledToolDelivery = Schema.Struct({
+  workId: ManagedWorkerClaim.fields.workId,
+  toolId: ModelToolCallId,
+  resultDigest: Schema.String.check(Schema.isPattern(SHA256_PATTERN)),
+  isAccepted: Schema.Boolean,
+});
 
 export const InstalledToolReceipt = Schema.Struct({
   toolId: ModelToolCallId,
@@ -46,6 +57,21 @@ export const InstalledToolReceipt = Schema.Struct({
 });
 
 type ToolResultInput = { readonly event: typeof InstalledToolResultKind.Type };
+
+type ToolResultComparison = {
+  readonly submitted: Readonly<Record<string, unknown>>;
+  readonly accepted: Readonly<Record<string, unknown>>;
+};
+
+export function matchesToolResult({ submitted, accepted }: ToolResultComparison): boolean {
+  const { id, processed_at: processedAt, ...result } = accepted;
+
+  if (typeof id !== 'string' || id.length === 0 || typeof processedAt !== 'string' || processedAt.length === 0) {
+    return false;
+  }
+
+  return Equal.equals(submitted, result);
+}
 
 export function installedToolResultId({ event }: ToolResultInput): ModelToolCallId {
   if (event.type === ToolResultType.Standard) {

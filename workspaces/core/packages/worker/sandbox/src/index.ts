@@ -7,4 +7,4 @@ export { SandboxObject } from './sandbox-object.ts';
 /** Physical containers use their own replaceable namespace. @public */
 export { MachineObject } from './providers/machine-object.ts';
 export { serveSandbox } from './service/serve-sandbox.ts';
-export type { SandboxServiceEnvironment } from './service/settings.ts';
+export type { SandboxServiceEnvironment } from './service/managed-sandbox.ts';

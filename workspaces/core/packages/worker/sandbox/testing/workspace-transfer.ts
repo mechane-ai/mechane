@@ -5,6 +5,7 @@ import {
   SANDBOX_ARCHIVE_PART_BYTES,
   WorkspaceRestoreSource,
   WorkspaceStep,
+  WorkspaceTransferPhase,
 } from '@mechane/sandbox-wire';
 import { DateTime, Duration, Option, Schema } from 'effect';
 import assert from 'node:assert/strict';
@@ -14,7 +15,6 @@ import type { TestContext } from 'node:test';
 import { advanceCheckpoint } from '../src/checkpoints/advance-checkpoint.ts';
 import { runRecoveryCheckpoint } from '../src/checkpoints/run-recovery-checkpoint.ts';
 import { uploadCheckpointPart } from '../src/checkpoints/upload-checkpoint-part.ts';
-import { WorkspaceTransferPhase } from '../src/errors.ts';
 import type { GuestConnection, GuestTransport, MachineProvider } from '../src/types.ts';
 import { advanceWorkspace } from '../src/workspace/advance-workspace.ts';
 import { observeWorkspaceTransfer } from '../src/workspace/observe-workspace-transfer.ts';

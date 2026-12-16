@@ -3,8 +3,10 @@ locals {
   origin                   = "https://${var.domain.hostname}"
   use_cloudflare_sandboxes = var.sandboxes.provider == "cloudflare"
 
+  machine_application_name = coalesce(var.sandboxes.application_name, "${var.name}-machines")
   sandbox_variables = local.use_cloudflare_sandboxes ? {
-    MECHANE_SANDBOX_PROVIDER = "container"
+    MECHANE_CONTAINER_APPLICATION_NAME = local.machine_application_name
+    MECHANE_SANDBOX_PROVIDER           = "container"
     MECHANE_CONTAINER_IMAGE = format(
       "registry.cloudflare.com/%s/%s@%s",
       mechane_cloudflare_container_image.guest[0].account_id,
@@ -163,7 +165,7 @@ moved {
 resource "mechane_cloudflare_machine_application" "machines" {
   count                       = local.use_cloudflare_sandboxes ? 1 : 0
   account_id                  = var.account_id
-  name                        = coalesce(var.sandboxes.application_name, "${var.name}-machines")
+  name                        = local.machine_application_name
   durable_object_namespace_id = mechane_cloudflare_worker_release.release.durable_object_namespaces["MachineObject"]
   delete_protection           = true
   logs_enabled                = true

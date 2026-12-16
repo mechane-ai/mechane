@@ -31,7 +31,7 @@ import { useArchiveAction } from './archive-managed-resource.tsx';
 import { ExoWakeApproval } from './exo-wake-approval.tsx';
 import { ExoWakeCredentials } from './exo-wake-credentials.tsx';
 import { ManagedSessionEvidence } from './managed-evidence.tsx';
-import { SessionComputerDialog } from './session-computer.tsx';
+import { SessionComputer, useComputerLink } from './session-computer.tsx';
 import { WakeReviewPair } from './wake-review-pair.tsx';
 
 const interruptibleStatuses: ReadonlySet<ManagedSession['status']> = new Set(['running', 'rescheduling']);
@@ -52,6 +52,10 @@ function conversationLocation({ data, agentId, sessionId, location }: SessionScr
 }
 
 export function ManagedSessionScreen(props: SessionScreenProps): ReactNode {
+  return props.location.view === 'computer' ? <SessionComputer {...props} /> : <SessionContent {...props} />;
+}
+
+function SessionContent(props: SessionScreenProps): ReactNode {
   const { data, agentId, sessionId } = props;
   const request = useMemo(() => data.reads.session(agentId, sessionId), [data, agentId, sessionId]);
   const read = useManagedSession(data, request);
@@ -130,7 +134,7 @@ function SessionReader(
   },
 ): ReactNode {
   const { data, agentId, sessionId, session, location, navigate } = props;
-  const [isComputerOpen, setComputerOpen] = useState(false);
+  const computerLink = useComputerLink(data.workspace.id, agentId, location);
   const router = useRouter();
   const workspace = data.workspace.id;
   const conversation = conversationLocation(props);
@@ -152,7 +156,7 @@ function SessionReader(
   const canManageAccess = isCurrentSession && isOwner;
   const isLive = !isArchived && session.status !== 'terminated';
   const actions: PageActions = [
-    { kind: 'local', label: 'Computer', onAction: () => setComputerOpen(true) },
+    { kind: 'navigation', label: 'Computer', ...computerLink(sessionId) },
     {
       kind: 'navigation',
       label: 'Evidence',
@@ -242,24 +246,19 @@ function SessionReader(
   const read = sessionPageRead(props.sessionRead, activity.read);
 
   return (
-    <>
-      <WorkbenchPage
-        read={read}
-        retryLabel={read.data === undefined ? 'Try again' : 'Retry refresh'}
-        title={read.data === undefined ? 'Session' : (session.title ?? session.agentName)}
-        back={props.back}
-        status={status}
-        actions={actions}
-        body={{
-          kind: 'single',
-          surface:
-            read.data === undefined ? pendingConversationSurface() : workbenchSurface({ surface: activity.surface }),
-        }}
-      />
-      {isComputerOpen && (
-        <SessionComputerDialog data={data} agentId={agentId} sessionId={sessionId} onOpenChange={setComputerOpen} />
-      )}
-    </>
+    <WorkbenchPage
+      read={read}
+      retryLabel={read.data === undefined ? 'Try again' : 'Retry refresh'}
+      title={read.data === undefined ? 'Session' : (session.title ?? session.agentName)}
+      back={props.back}
+      status={status}
+      actions={actions}
+      body={{
+        kind: 'single',
+        surface:
+          read.data === undefined ? pendingConversationSurface() : workbenchSurface({ surface: activity.surface }),
+      }}
+    />
   );
 }
 

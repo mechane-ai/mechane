@@ -137,7 +137,6 @@ export async function resumeInstalledStartup(
   const { workspaceId, environmentId, sessionId, generation } = scope;
 
   if (backend.kind === 'adapter') {
-    const existing = await store.managed.worker.allocations.status(scope);
     const derivedImage = deriveRuntimeImage({
       installationImage: Option.some(configuration.sandbox.image),
       runtime: Option.fromNullishOr(grant.runtimeSpec),
@@ -153,8 +152,8 @@ export async function resumeInstalledStartup(
       workSecret: grant.workSecret,
       apiOrigin,
       image,
-      existingSandboxId: existing?.providerSandboxId ?? null,
-      snapshotId: existing?.snapshotId ?? null,
+      existingSandboxId: grant.providerSandboxId,
+      snapshotId: grant.snapshotId,
     });
 
     await store.managed.worker.allocations.recordProviderHandle({

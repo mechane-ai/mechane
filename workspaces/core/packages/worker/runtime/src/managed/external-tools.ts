@@ -1,14 +1,14 @@
-import type { Context } from '@earendil-works/chord/context';
-import type { Harness, ToolExecutionResult } from '@earendil-works/pi-durable';
+import type { ToolExecutionResult, Tx } from '@earendil-works/pi-durable';
 import { sessionEvents } from './event-log/payload-storage.ts';
 import { appendManagedEvent } from './event-log/write.ts';
-import type { ExclusiveEffect } from './execution-gate.ts';
 import { nativeResultContent } from './large-native-content.ts';
 import { transition } from './lifecycle.ts';
+import { waitForNativeDispatch } from './native-dispatch.ts';
+import type { NativeDispatch } from './native-dispatch.ts';
 import { waitForOwner } from './ownership.ts';
 import type { ManagedToolCall } from './pi-tools.ts';
 import { CallReceipts, release, sessionState, Slot } from './scheduler.ts';
-import type { ManagedToolEvaluator } from './tools/auto-policy.ts';
+import type { ManagedToolEvaluation } from './tools/auto-policy.ts';
 
 function deniedMessage(message: unknown): string {
   if (typeof message === 'string') {
@@ -18,117 +18,147 @@ function deniedMessage(message: unknown): string {
   return 'Permission denied';
 }
 
-type ExternalToolRequest = {
-  readonly harness: Harness;
-  readonly call: ManagedToolCall;
-  readonly context: Context;
-  readonly wake: () => void;
-  readonly exclusive: ExclusiveEffect;
-  readonly evaluate: ManagedToolEvaluator;
-};
+async function denyTool(transaction: Tx, call: ManagedToolCall, useId: string) {
+  const result = await appendManagedEvent(
+    transaction,
+    { sessionId: call.sessionId, stableKey: `denied:${call.nativeId}` },
+    {
+      type: 'agent.tool_result',
+      tool_use_id: useId,
+      is_error: true,
+      content: [{ type: 'text', text: `Permission to use ${call.name} has been denied.` }],
+    },
+  );
 
-export async function waitManagedTool({
-  harness,
-  call,
-  context,
-  wake,
-  exclusive,
-  evaluate,
-}: ExternalToolRequest): Promise<ToolExecutionResult> {
+  return result.id;
+}
+
+async function registerTool(
+  transaction: Tx,
+  call: ManagedToolCall,
+  useId: string,
+  evaluation: ManagedToolEvaluation | null,
+): Promise<void> {
+  const receipt = await transaction.doc(CallReceipts, JSON.stringify([call.sessionId, useId]), null);
+  receipt.eventId = useId;
+  receipt.nativeId = call.nativeId;
+  receipt.nativeKind = call.kind;
+
+  if (evaluation?.evaluated_permission === 'deny') {
+    receipt.resultId = await denyTool(transaction, call, useId);
+    receipt.stage = 'complete';
+
+    return;
+  }
+
+  const state = await sessionState(transaction, call.sessionId);
+  state.waiting = useId;
+  receipt.stage = 'result';
+
+  if (evaluation?.evaluated_permission === 'ask') {
+    receipt.stage = 'approval';
+  }
+
+  if (receipt.stage === 'approval' || call.kind === 'custom') {
+    await transition(transaction, {
+      sessionId: state.id,
+      status: 'idle',
+      reason: { type: 'requires_action', event_ids: [useId] },
+    });
+  }
+
+  await release(transaction, state.id);
+}
+
+async function commitTool(
+  transaction: Tx,
+  call: ManagedToolCall,
+  pointerKey: string,
+  evaluation: ManagedToolEvaluation | null,
+): Promise<string> {
+  const state = await sessionState(transaction, call.sessionId);
+
+  if (state.activeEvent === null || state.isArchived || state.interrupt !== null) {
+    throw new Error('The tool execution has ended');
+  }
+
+  const pointer = await transaction.doc(CallReceipts, pointerKey, null);
+
+  if (pointer.eventId !== '') {
+    return pointer.eventId;
+  }
+
+  const slot = await transaction.doc(Slot);
+
+  if (slot.owner !== state.id) {
+    throw new Error('The session has no execution slot');
+  }
+
+  const fields = { type: 'agent.tool_use', name: call.name, input: call.input, ...evaluation };
+
+  if (call.kind === 'custom') {
+    fields.type = 'agent.custom_tool_use';
+  }
+
+  const event = await appendManagedEvent(
+    transaction,
+    { sessionId: state.id, stableKey: `tool:${call.nativeId}` },
+    fields,
+  );
+
+  pointer.eventId = event.id;
+
+  await registerTool(transaction, call, event.id, evaluation);
+
+  return event.id;
+}
+
+async function resolveToolUseId(request: NativeDispatch): Promise<string> {
+  const { harness, call, context, evaluate, withDispatchAdmission } = request;
+  const pointerKey = JSON.stringify([call.sessionId, 'native', call.nativeId]);
+  const existing = await harness.snapshot(CallReceipts, pointerKey, context);
+
+  if (existing !== undefined && existing.eventId !== '') {
+    return existing.eventId;
+  }
+
+  return await waitForNativeDispatch(request, async (signal) => {
+    const evaluation = await evaluate(call, context);
+
+    async function publish() {
+      return await harness.commit((transaction) => {
+        signal.throwIfAborted();
+
+        return commitTool(transaction, call, pointerKey, evaluation);
+      }, context);
+    }
+
+    if (call.kind === 'worker') {
+      return await publish();
+    }
+
+    try {
+      return await withDispatchAdmission(publish);
+    } catch (failure) {
+      const published = await harness.snapshot(CallReceipts, pointerKey, context);
+
+      if (published === undefined || published.eventId === '') {
+        throw failure;
+      }
+
+      return published.eventId;
+    }
+  });
+}
+
+export async function waitManagedTool(request: NativeDispatch): Promise<ToolExecutionResult> {
+  const { harness, call, context, wake } = request;
+
   if (call.kind === 'mcp') {
     throw new Error('MCP tools must use the configured server.');
   }
 
-  const pointerKey = JSON.stringify([call.sessionId, 'native', call.nativeId]);
-  const existing = await harness.snapshot(CallReceipts, pointerKey, context);
-
-  async function resolveToolUseId(): Promise<string> {
-    if (existing !== undefined && existing.eventId !== '') {
-      return existing.eventId;
-    }
-
-    return await exclusive(context.abortSignal, async () => {
-      const evaluation = await evaluate(call, context);
-
-      return await harness.commit(async (transaction) => {
-        const state = await sessionState(transaction, call.sessionId);
-
-        if (state.activeEvent === null || state.isArchived || state.interrupt !== null) {
-          throw new Error('The tool execution has ended');
-        }
-
-        const pointer = await transaction.doc(CallReceipts, pointerKey, null);
-
-        if (pointer.eventId !== '') {
-          return pointer.eventId;
-        }
-
-        const slot = await transaction.doc(Slot);
-
-        if (slot.owner !== state.id) {
-          throw new Error('The session has no execution slot');
-        }
-
-        const fields = { type: 'agent.tool_use', name: call.name, input: call.input, ...evaluation };
-
-        if (call.kind === 'custom') {
-          fields.type = 'agent.custom_tool_use';
-        }
-
-        const event = await appendManagedEvent(
-          transaction,
-          { sessionId: state.id, stableKey: `tool:${call.nativeId}` },
-          fields,
-        );
-
-        const receipt = await transaction.doc(CallReceipts, JSON.stringify([state.id, event.id]), null);
-        pointer.eventId = event.id;
-        receipt.eventId = event.id;
-        receipt.nativeId = call.nativeId;
-        receipt.nativeKind = call.kind;
-
-        if (evaluation?.evaluated_permission === 'deny') {
-          const result = await appendManagedEvent(
-            transaction,
-            { sessionId: state.id, stableKey: `denied:${call.nativeId}` },
-            {
-              type: 'agent.tool_result',
-              tool_use_id: event.id,
-              is_error: true,
-              content: [{ type: 'text', text: `Permission to use ${call.name} has been denied.` }],
-            },
-          );
-
-          receipt.stage = 'complete';
-          receipt.resultId = result.id;
-
-          return event.id;
-        }
-
-        receipt.stage = 'result';
-
-        if (evaluation?.evaluated_permission === 'ask') {
-          receipt.stage = 'approval';
-        }
-
-        state.waiting = event.id;
-
-        if (receipt.stage === 'approval' || call.kind === 'custom') {
-          await transition(transaction, {
-            sessionId: state.id,
-            status: 'idle',
-            reason: { type: 'requires_action', event_ids: [event.id] },
-          });
-        }
-
-        await release(transaction, state.id);
-
-        return event.id;
-      }, context);
-    });
-  }
-
-  const useId = await resolveToolUseId();
+  const useId = await resolveToolUseId(request);
 
   wake();
   await waitForOwner(harness, call.sessionId, context);

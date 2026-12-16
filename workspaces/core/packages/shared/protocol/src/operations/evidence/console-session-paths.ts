@@ -1,4 +1,10 @@
-import { EvidenceArtifactId, ManagedAgentId, ManagedSessionId, WorkspaceId } from '@mechane/records';
+import {
+  EvidenceArtifactId,
+  ManagedAgentId,
+  ManagedSessionId,
+  SandboxOperationId,
+  WorkspaceId,
+} from '@mechane/records';
 import type { InstalledActionOrigin } from '@mechane/sandbox-wire';
 import { Option, Schema } from 'effect';
 
@@ -8,9 +14,11 @@ type Session = Pick<typeof InstalledActionOrigin.Encoded, 'workspaceId' | 'sessi
 
 type Artifact = Session & { readonly artifactId: typeof EvidenceArtifactId.Encoded };
 type Content = Artifact & { readonly includeContent: boolean };
+type Repair = Session & { readonly operationId: typeof SandboxOperationId.Encoded };
 
 export type ConsoleSessionRoute = Session & {
   readonly resource: string;
+  readonly operationId?: SandboxOperationId;
   readonly artifactId?: EvidenceArtifactId;
   readonly hasContent: boolean;
 };
@@ -21,6 +29,7 @@ const PATH = {
   agents: 'agents',
   sessions: 'sessions',
   computer: 'computer',
+  repairs: 'repairs',
   evidence: 'evidence',
   content: 'content',
 } as const;
@@ -38,6 +47,19 @@ function sessionSegments({ workspaceId, agentId, sessionId }: Session): Readonly
 
 export function consoleSessionComputerPath(session: Session): string {
   return ['', PATH.api, ...sessionSegments(session), PATH.computer].join('/');
+}
+
+export function consoleSessionRepairPath({ operationId, ...session }: Repair): string {
+  const parts = [
+    '',
+    PATH.api,
+    ...sessionSegments(session),
+    PATH.computer,
+    PATH.repairs,
+    encodeURIComponent(operationId),
+  ];
+
+  return parts.join('/');
 }
 
 function evidenceResource({ ...input }: Session | Artifact | Content): string {
@@ -76,6 +98,14 @@ export function matchConsoleSession({ pathname }: Pick<URL, 'pathname'>): Option
 
   if (pathname === consoleSessionComputerPath(session)) {
     return Option.some({ ...session, resource: PATH.computer, hasContent: false });
+  }
+
+  if (artifactId === PATH.repairs && Schema.is(SandboxOperationId)(content)) {
+    const repair = { ...session, operationId: content };
+
+    if (pathname === consoleSessionRepairPath(repair)) {
+      return Option.some({ ...repair, resource: PATH.repairs, hasContent: false });
+    }
   }
 
   if (pathname === consoleSessionEvidencePath(session)) {

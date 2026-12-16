@@ -95,16 +95,30 @@ type Invocation = {
   readonly serverName: string;
   readonly name: string;
   readonly input: Readonly<Record<string, unknown>>;
-  readonly beforeDispatch: () => Promise<void>;
+  readonly claimDispatch: () => Promise<boolean>;
 };
 
-export async function callManagedMcpTool({
-  context,
-  serverName,
-  name,
-  input,
-  beforeDispatch,
-}: Invocation): Promise<ManagedMcpResult> {
+type DispatchStatus = 'pending' | 'started' | 'held';
+
+function unconfirmedCall(state: DispatchStatus, isTruncated: boolean): ManagedMcpResult | null {
+  switch (state) {
+    case 'held':
+      return null;
+    case 'pending':
+      return managedMcpFailure('The MCP call was not authorized for dispatch.');
+    case 'started':
+      if (isTruncated) {
+        return managedMcpFailure(MCP_ENVELOPE_TRUNCATED);
+      }
+
+      return managedMcpFailure(
+        'The MCP service did not confirm the outcome. Check its state before repeating this operation.',
+      );
+  }
+}
+
+export async function callManagedMcpTool(invocation: Invocation): Promise<ManagedMcpResult | null> {
+  const { context, serverName, name, input, claimDispatch } = invocation;
   const server = context.servers.find((candidate) => candidate['name'] === serverName);
 
   if (server === undefined) {
@@ -112,12 +126,20 @@ export async function callManagedMcpTool({
   }
 
   try {
-    const dispatch = { isStarted: false };
+    let status: DispatchStatus = 'pending';
 
     const connection = await connectManagedMcp(context, server, async () => {
-      await beforeDispatch();
+      if (status !== 'pending') {
+        throw new Error('Repeated MCP dispatch');
+      }
 
-      dispatch.isStarted = true;
+      if (!(await claimDispatch())) {
+        status = 'held';
+
+        throw new Error('MCP dispatch is on hold');
+      }
+
+      status = 'started';
     });
 
     try {
@@ -136,17 +158,7 @@ export async function callManagedMcpTool({
 
         return managedMcpResult(raw, [...connection.secrets], context.settings.maxResultBytes);
       } catch {
-        if (dispatch.isStarted && connection.isResponseTruncated) {
-          return managedMcpFailure(MCP_ENVELOPE_TRUNCATED);
-        }
-
-        if (dispatch.isStarted) {
-          return managedMcpFailure(
-            'The MCP service did not confirm the outcome. Check its state before repeating this operation.',
-          );
-        }
-
-        return managedMcpFailure('The MCP call was not authorized for dispatch.');
+        return unconfirmedCall(status, connection.isResponseTruncated);
       }
     } finally {
       await closeManagedMcp(connection.client);

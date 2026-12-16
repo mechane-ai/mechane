@@ -22,7 +22,7 @@ type AllocationState = ProviderState & {
 
 type Generation = { readonly generation: number };
 type AllocationCheck = InstalledAllocation & ProviderState & { readonly action: 'start' | 'touch' | 'release' };
-type StartingWork = {
+type StartingWork = Pick<ProviderState, 'providerSandboxId' | 'snapshotId'> & {
   readonly workId: string;
   readonly leaseId: string;
   readonly tokenHash: string;
@@ -61,6 +61,24 @@ export async function reserveInstalledAllocation(context: StoreContext, input: R
   }
 
   return row.generation;
+}
+
+function startupGrant(input: InstalledAllocation & InstalledSigning, row: StartingWork) {
+  const credential = installedWorkCredential({ ...input, leaseId: row.leaseId });
+
+  if (credential.digest !== row.tokenHash) {
+    return null;
+  }
+
+  let runtimeSpec: ManagedRuntimeSpec | null = null;
+
+  if (row.runtimeSpec !== null && row.runtimeDigest !== null) {
+    runtimeSpec = decodeManagedRuntimeSpec({ spec: row.runtimeSpec, digest: row.runtimeDigest });
+  }
+
+  const { workId, providerSandboxId, snapshotId } = row;
+
+  return { workId, workSecret: credential.secret, runtimeSpec, providerSandboxId, snapshotId };
 }
 
 export function createInstalledAllocationStore(context: StoreContext) {
@@ -152,6 +170,7 @@ export function createInstalledAllocationStore(context: StoreContext) {
     async resumeStartup(input: InstalledAllocation & InstalledSigning) {
       const result = await context.client.query<StartingWork>(
         `SELECT w.id AS "workId",w.lease_id AS "leaseId",w.token_hash AS "tokenHash",
+                a.provider_sandbox_id AS "providerSandboxId",a.snapshot_id AS "snapshotId",
                 e.runtime_spec AS "runtimeSpec",e.runtime_digest AS "runtimeDigest"
          FROM mechane.managed_installed_allocations a JOIN mechane.managed_work w
            ON a.work_id=w.id AND a.lease_id=w.lease_id
@@ -159,6 +178,7 @@ export function createInstalledAllocationStore(context: StoreContext) {
          JOIN mechane.managed_sessions s ON s.workspace_id=a.workspace_id AND s.id=a.session_id
            AND s.environment_id=a.environment_id AND s.status<>'terminated' AND s.archived_at IS NULL
          WHERE a.workspace_id=$1 AND a.environment_id=$2 AND a.session_id=$3 AND a.generation=$4
+           AND mechane.workspace_allows_worker_effect(a.workspace_id,true,a.session_id)
            AND a.release_started_at IS NULL AND a.released_at IS NULL
            AND w.state='starting' AND w.lease_until>clock_timestamp() AND NOT w.effects_exposed`,
         [input.workspaceId, input.environmentId, input.sessionId, input.generation],
@@ -170,19 +190,7 @@ export function createInstalledAllocationStore(context: StoreContext) {
         return null;
       }
 
-      const credential = installedWorkCredential({ ...input, leaseId: row.leaseId });
-
-      if (credential.digest !== row.tokenHash) {
-        return null;
-      }
-
-      let runtimeSpec: ManagedRuntimeSpec | null = null;
-
-      if (row.runtimeSpec !== null && row.runtimeDigest !== null) {
-        runtimeSpec = decodeManagedRuntimeSpec({ spec: row.runtimeSpec, digest: row.runtimeDigest });
-      }
-
-      return { workId: row.workId, workSecret: credential.secret, runtimeSpec };
+      return startupGrant(input, row);
     },
     async expireLost(input: InstalledAllocation): Promise<void> {
       await context.client.query(

@@ -30,6 +30,7 @@ import { AgentRoutines } from './agent-routines.tsx';
 import { useArchiveAction } from './archive-managed-resource.tsx';
 import { AgentDeployments } from './managed-deployments.tsx';
 import { ManagedSessionScreen } from './managed-session.tsx';
+import { useComputerLink } from './session-computer.tsx';
 
 type ManagedProps = ConsoleNavigation & { readonly data: ConsoleData };
 
@@ -180,20 +181,17 @@ function AgentScreen({ data, agentId, location, navigate }: ManagedProps & { rea
 
 type AgentProps = AgentRoute & { readonly data: ConsoleData };
 
-function AgentSessions({
-  data,
-  agentId,
-  agentRead,
-  navigate,
-  location,
-  sessionHref,
-}: ManagedProps & AgentProps & { readonly sessionHref: (session: string) => string }): ReactNode {
+function AgentSessions(
+  props: ManagedProps & AgentProps & { readonly sessionHref: (session: string) => string },
+): ReactNode {
+  const { data, agentId, agentRead, navigate, location, sessionHref } = props;
   const workspace = data.workspace.id;
   const agent = agentRead.data;
   const request = useMemo(
     () => data.reads.sessions(agentId, location.page ?? null, location),
     [data, agentId, location],
   );
+  const computerLink = useComputerLink(workspace, agentId, location);
   const sessions = useManagedSessions(data, request);
   const attention = useAgentAttention(data, agentId);
   const paging = useManagedPaging(location, workspace);
@@ -249,6 +247,7 @@ function AgentSessions({
           activeSessionId: attention?.sessionId,
           queuedSessionIds: attention?.queuedSessionIds,
           href: sessionHref,
+          computerLink,
           onOpen: (session) => navigate({ workspace, agent: agentId, session }),
           ...collectionPagination(paging.previous, paging.next(read.data?.next ?? null)),
         }),

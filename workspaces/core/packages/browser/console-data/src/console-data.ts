@@ -9,7 +9,7 @@ import {
 } from '@mechane/console-cache';
 import type { ConsoleStorageHealth } from '@mechane/console-cache';
 import { MembershipRole } from '@mechane/protocol';
-import type { ConsoleSessionComputer, ExoSourceId, Workspace } from '@mechane/protocol';
+import type { ExoSourceId, Workspace } from '@mechane/protocol';
 import { PrincipalId, WorkspaceId } from '@mechane/records';
 import { DbClient } from '@tanstack/db';
 import { QueryClient, QueryObserver } from '@tanstack/query-core';
@@ -53,6 +53,8 @@ import {
   ScopeInvalidation,
 } from './scope-invalidation.ts';
 import type { InvalidationTarget } from './scope-invalidation.ts';
+import { createComputerRepair } from './session-computer.ts';
+import type { ComputerReport } from './session-computer.ts';
 import type { ViewerSession } from './session.ts';
 import { createSharingCommands } from './sharing-commands.ts';
 import { createTabReader } from './tab-reader.ts';
@@ -119,7 +121,7 @@ function readQueryKey(scope: string, request: ReadRequest): QueryKey {
 
 type TabValues = {
   readonly exoImports: Output<'reviewExoImports'>;
-  readonly sessionComputer: ConsoleSessionComputer;
+  readonly sessionComputer: ComputerReport;
   readonly mcpConnections: Output<'listMcpConnections'>;
   readonly sharingPreview: Output<'previewSharingRequest'>;
   readonly sharingGrants: Output<'listSharingGrants'>;
@@ -262,12 +264,7 @@ async function createData(options: CreateConsoleData, workspaceOwner: WorkspaceO
     defaultOptions: { queries: { retry: false, staleTime: REFRESH_MS, gcTime: CACHE_MS } },
   });
 
-  queryClient.setQueryDefaults([scope, 'read', 'sessionComputer'], {
-    refetchOnWindowFocus: false,
-    refetchOnReconnect: false,
-    staleTime: 0,
-    gcTime: 0,
-  });
+  queryClient.setQueryDefaults([scope, 'read', 'sessionComputer'], { staleTime: 0, gcTime: 0 });
 
   const listeners = new Set<() => void>();
   const readListeners = new Set<() => void>();
@@ -470,14 +467,15 @@ async function createData(options: CreateConsoleData, workspaceOwner: WorkspaceO
   const api = createApi(origin, signal, endSession);
   const workspaceId = WorkspaceId.make(workspace.id);
 
-  const managedClient = createConsoleManagedClient({
-    origin,
-    workspaceId: workspace.id,
-    signal,
-    onSessionEnded: endSession,
-  });
-
-  const readTabPage = createTabReader({ api, managedClient, workspaceId });
+  const managedClient = createConsoleManagedClient({ origin, workspaceId, signal, onSessionEnded: endSession });
+  const readTabPage = createTabReader({ api, managedClient, workspaceId, scope });
+  const commands = {
+    client: managedClient,
+    signalForRead,
+    refresh: refreshActive,
+    onFailure: (request: ReadRequest, error: unknown, failureSignal: AbortSignal) =>
+      handleFailure({ request, error, signal: failureSignal }),
+  };
 
   async function loadReceipt(context: QueryFunctionContext) {
     const id = context.queryKey[4];
@@ -1206,6 +1204,7 @@ async function createData(options: CreateConsoleData, workspaceOwner: WorkspaceO
     createCredential: createCredentialCommand(api, workspaceId, signal),
     reads: readRequests,
     sessionComputer: tabValue<'sessionComputer'>,
+    repairComputer: createComputerRepair({ ...commands, scope, workspaceId }),
     mcp: {
       list: tabValue<'mcpConnections'>,
       authorize: (id: string, allowedTools: readonly [string, ...ReadonlyArray<string>]) =>
@@ -1243,14 +1242,11 @@ async function createData(options: CreateConsoleData, workspaceOwner: WorkspaceO
     },
     routines: { ...createRoutineCommands({ api, workspaceId, refreshKind }), wakeRequest: tabValue<'exoWakeRequest'> },
     managed: createManagedCommands({
-      client: managedClient,
+      ...commands,
       signal,
       attention: tabValue<'attention'>,
       history: tabValue<'sessionEvents'>,
-      signalForRead,
       refreshKind,
-      refresh: refreshActive,
-      onFailure: (request, error, failureSignal) => handleFailure({ request, error, signal: failureSignal }),
     }),
     readStatus(request: ReadRequest) {
       return queryClient.getQueryState<number | TabValues[TabReadKind]>(readQueryKey(scope, request));
@@ -1276,7 +1272,7 @@ async function createData(options: CreateConsoleData, workspaceOwner: WorkspaceO
     async refresh(request: ReadRequest): Promise<void> {
       signal.throwIfAborted();
 
-      if ('agentId' in request) {
+      if ('agentId' in request && request.kind !== 'sessionComputer') {
         const parents = [
           readRequests.agent(request.agentId),
           ...('sessionId' in request ? [readRequests.session(request.agentId, request.sessionId)] : []),

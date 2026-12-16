@@ -6,7 +6,7 @@ import { ManagedHttpError } from './http-error.ts';
 type AuthenticateWorker = {
   readonly request: Request;
   readonly store: { readonly managed: { readonly worker: Pick<ControlStore['managed']['worker'], 'tokenScope'> } };
-  readonly isToolResult: boolean;
+  readonly operation?: string;
 };
 
 export function requireWorkerWorkspace(request: Request, workspaceId: string): void {
@@ -32,22 +32,30 @@ export function workerBearer(request: Request): string {
   return authorization.slice('Bearer '.length);
 }
 
-function workerPurpose(isToolResult: boolean) {
-  if (isToolResult) {
-    return 'result';
+function workerPurpose(operation: string) {
+  switch (operation) {
+    case 'BetaSendEvents':
+      return 'result';
+    // The guest flushes dirty mounts on exit and uploads outputs before settling an admitted tool.
+    case 'BetaCreateMemory':
+    case 'BetaGetMemory':
+    case 'BetaListMemories':
+    case 'BetaUpdateMemory':
+    case 'beta_upload_file_v1_files_post':
+      return 'preserve';
+    default:
+      return 'access';
   }
-
-  return 'access';
 }
 
-export async function authenticateManagedResourceWorker({ store, request, isToolResult }: AuthenticateWorker) {
+export async function authenticateManagedResourceWorker({ store, request, operation = '' }: AuthenticateWorker) {
   const token = workerBearer(request);
 
   if (!token.startsWith('sk-ant-req-')) {
     return null;
   }
 
-  const purpose = workerPurpose(isToolResult);
+  const purpose = workerPurpose(operation);
   const caller = await store.managed.worker.tokenScope({ token, purpose });
 
   if (caller === null) {

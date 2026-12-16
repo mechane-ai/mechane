@@ -13,13 +13,9 @@ import {
   BrowserRequestId,
   ExecutionEnvironment,
   INSTALLED_TOOL_CHECKPOINT,
-  INSTALLED_TOOL_DELIVERY,
-  INSTALLED_TOOL_RECOVERY,
   InstalledCheckpointRepair,
   installedComputerAccess,
   InstalledProcessSubmission,
-  InstalledToolDelivery,
-  InstalledToolRecovery,
   InstalledToolSubmission,
   MANAGED_EXECUTION_REQUEST_MAX_BYTES,
   ManagedWorkerAllocation,
@@ -59,23 +55,6 @@ export async function serveInstalledComputer({
   session,
   resource,
 }: ComputerRequest): Promise<Response | null> {
-  if (request.method === HttpMethod.Post && resource === INSTALLED_TOOL_RECOVERY) {
-    const identity = Schema.decodeUnknownSync(InstalledToolRecovery)(await readBody(request));
-
-    return Response.json(await stub.nextInstalledToolResult(identity));
-  }
-
-  if (request.method === HttpMethod.Post && resource === INSTALLED_TOOL_DELIVERY) {
-    const body = await readBody(request);
-    const { workId } = Schema.decodeUnknownSync(InstalledToolRecovery)(body);
-    const { toolId } = Schema.decodeUnknownSync(InstalledToolDelivery)(body);
-    const delivery = Schema.encodeSync(InstalledToolDelivery)({ toolId });
-
-    await stub.deliverInstalledToolResult({ workId, ...delivery });
-
-    return new Response(null, { status: HttpStatusCode.NoContent });
-  }
-
   const classification = installedComputerAccess({ method: request.method, resource });
 
   if (Option.isNone(classification)) {

@@ -1,20 +1,26 @@
+import type { ControlStore } from '@mechane/control-store';
 import { ConsoleSessionComputer } from '@mechane/protocol';
-import { SandboxReport } from '@mechane/sandbox-wire';
-import { Option, Schema } from 'effect';
+import type { InstalledCallDiagnostic } from '@mechane/protocol';
+import type { InstalledWorkspaceInspection } from '@mechane/sandbox-wire';
+import { DateTime, Option, Schema } from 'effect';
+import { eligibleRepair } from './installed-inspection.ts';
 
-type Reservation = {
-  readonly state: NonNullable<(typeof ConsoleSessionComputer.Encoded)['allocation']>;
-  readonly generation: number;
-};
+type Allocation = Awaited<ReturnType<ControlStore['managed']['installed']['allocationLease']>>;
+type Inspection = typeof InstalledWorkspaceInspection.Type;
+type Saved = { readonly toolUseIds: ReadonlyArray<string>; readonly hasMore: boolean };
 type Read = {
   readonly isInstalled: boolean;
   readonly readQueue: () => Promise<NonNullable<(typeof ConsoleSessionComputer.Encoded)['queue']>>;
-  readonly readAllocation: () => Promise<Reservation | null>;
-  readonly readWorkspace: () => Promise<Response | null>;
+  readonly readAllocation: () => Promise<Allocation>;
+  readonly readWorkspace: () => Promise<Inspection | null>;
+  readonly readOwnerCalls:
+    | ((leaseId: string | null, saved: Saved | undefined) => Promise<ReadonlyArray<InstalledCallDiagnostic>>)
+    | null;
 };
 
 const encode = Schema.encodeSync(ConsoleSessionComputer);
 const unobserved = {
+  diagnostics: Option.none(),
   allocation: Option.none(),
   queue: Option.none(),
   generation: Option.none(),
@@ -26,40 +32,84 @@ const unobserved = {
   hasSaveFailure: false,
 } as const;
 
-export async function readConsoleComputer({ isInstalled, readAllocation, readQueue, readWorkspace }: Read) {
+function savedCalls(allocation: Allocation, inspection: Inspection | null): Saved | undefined {
+  if (allocation === null || inspection?.observation.generation !== allocation.generation) {
+    return;
+  }
+
+  const saved = inspection.saved;
+  const matching = saved.pairs.filter((pair) => pair.workId === allocation.workId);
+
+  return { toolUseIds: matching.map((pair) => pair.toolUseId), hasMore: saved.hasMore };
+}
+
+function observedTime(value: string | null | undefined) {
+  return Option.map(Option.fromNullishOr(value), (instant) => DateTime.makeUnsafe(instant));
+}
+
+async function ownerDiagnostics(
+  readCalls: Read['readOwnerCalls'],
+  allocation: Allocation,
+  inspection: Inspection | null,
+): Promise<ConsoleSessionComputer['diagnostics']> {
+  if (readCalls === null) {
+    return Option.none();
+  }
+
+  const calls = await readCalls(allocation?.leaseId ?? null, savedCalls(allocation, inspection));
+  const observation = Option.fromNullishOr(inspection?.observation);
+
+  return Option.some({
+    provider: Option.fromNullishOr(allocation?.provider),
+    calls,
+    releaseStartedAt: observedTime(allocation?.releaseStartedAt),
+    nextCheckAt: observedTime(allocation?.nextCheckAt),
+    releasedAt: observedTime(allocation?.releasedAt),
+    hasExposedEffects: Option.fromNullishOr(allocation?.hasExposedEffects),
+    inspection: Option.map(observation, (report) => ({ ...report, repair: eligibleRepair(allocation, report) })),
+  });
+}
+
+export async function readConsoleComputer({
+  isInstalled,
+  readAllocation,
+  readQueue,
+  readWorkspace,
+  readOwnerCalls,
+}: Read) {
   if (!isInstalled) {
     return encode({ ...unobserved, status: 'external' });
   }
 
   const allocation = await readAllocation();
   const queue = allocation === null || allocation.state === 'released' ? Option.some(await readQueue()) : Option.none();
+  const inspection = allocation?.provider === 'cloudflare' ? await readWorkspace() : null;
+  const diagnostics = await ownerDiagnostics(readOwnerCalls, allocation, inspection);
 
-  // Work may still be queued. Avoid creating a sandbox owner just to inspect it.
   if (allocation === null) {
-    return encode({ ...unobserved, queue, status: 'empty' });
+    return encode({ ...unobserved, diagnostics, queue, status: 'empty' });
   }
 
-  const reserved = { queue, allocation: Option.some(allocation.state), generation: Option.some(allocation.generation) };
+  const reserved = {
+    diagnostics,
+    queue,
+    allocation: Option.some(allocation.state),
+    generation: Option.some(allocation.generation),
+  };
+  const report = inspection?.observation;
 
-  const response = await readWorkspace();
-
-  if (response === null) {
+  if (report?.generation !== allocation.generation) {
     return encode({ ...unobserved, ...reserved, status: 'unavailable' });
   }
 
-  const payload: unknown = await response.json();
-  const report = Schema.decodeUnknownSync(SandboxReport)(payload);
-  const { environment: workspace, phase, status } = report;
-  const lastError = workspace.durability?.lastError ?? Option.none();
-
   return encode({
     ...reserved,
-    phase: Option.some(phase),
-    status: Schema.decodeUnknownSync(ConsoleSessionComputer.to.fields.status)(status),
-    startupPhase: Option.map(workspace.startup, (startup) => startup.progress.phase),
-    lastStartupFailure: Option.map(workspace.lastStartupFailure, (failure) => failure.code),
-    stopPhase: Option.map(workspace.stop, (stop) => stop.phase),
-    isCheckpointing: Option.isSome(workspace.checkpoint),
-    hasSaveFailure: Option.isSome(lastError),
+    phase: Option.some(report.phase),
+    status: report.status,
+    startupPhase: report.startupPhase,
+    lastStartupFailure: report.lastStartupFailure,
+    stopPhase: report.stopPhase,
+    isCheckpointing: report.isCheckpointing,
+    hasSaveFailure: report.hasSaveFailure,
   });
 }

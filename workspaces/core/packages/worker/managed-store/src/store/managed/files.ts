@@ -267,18 +267,17 @@ export function createManagedFileStore(context: StoreContext) {
       return await insertFileRecord(context, input);
     },
     async createSessionOutput(input: SessionOutputCreate): Promise<ManagedFileMetadata> {
+      const { token, sessionId } = input;
+      const workspaceId = input.scope.workspaceId;
+
       return await context.atomic(async (transaction) => {
-        await lockManagedResourceWork(transaction, {
-          workspaceId: input.scope.workspaceId,
-          sessionId: input.sessionId,
-          token: input.token,
-        });
+        await lockManagedResourceWork(transaction, { workspaceId, sessionId, token, canPreserve: true });
 
         const session = await transaction.client.query<{ readonly id: string }>(
           `SELECT id FROM mechane.managed_sessions
             WHERE workspace_id=$1 AND id=$2 AND archived_at IS NULL AND status<>'terminated'
             FOR SHARE`,
-          [input.scope.workspaceId, input.sessionId],
+          [workspaceId, sessionId],
         );
 
         if (session.rowCount !== 1) {
@@ -288,7 +287,7 @@ export function createManagedFileStore(context: StoreContext) {
         const existing = await transaction.client.query<{ readonly count: number }>(
           `SELECT count(*)::int AS count FROM mechane.managed_files
             WHERE workspace_id=$1 AND scope_id=$2 AND deleted_at IS NULL`,
-          [input.scope.workspaceId, input.sessionId],
+          [workspaceId, sessionId],
         );
 
         const count = existing.rows[0]?.count ?? 0;
@@ -297,7 +296,7 @@ export function createManagedFileStore(context: StoreContext) {
           throw new ManagedStoreError(HttpStatusCode.BadRequest, 'Session output file limit reached');
         }
 
-        return await insertFileRecord(transaction, { ...input, scopeId: input.sessionId });
+        return await insertFileRecord(transaction, { ...input, scopeId: sessionId });
       });
     },
     async get({ scope, fileId }: FileTarget): Promise<ManagedFileMetadata> {

@@ -43,6 +43,7 @@ export {
   MechId,
   ManagedAgentId,
   ManagedSessionId,
+  ManagedThreadId,
   RoutineId,
   RoutineOccurrenceId,
   MachineId,

@@ -1,13 +1,23 @@
-import { Bytes, MachineId, MechId, RecordId, SandboxOperationId, WorkspaceId } from '@mechane/records';
+import { Bytes, MachineId, MechId, ModelToolCallId, RecordId, SandboxOperationId, WorkspaceId } from '@mechane/records';
 import { evidenceOwnerKey, ExecutionStatus, FileCheckpointPurpose } from '@mechane/sandbox-store';
 import type { WorkspaceSnapshot } from '@mechane/sandbox-store';
-import { ExecutionId, ReceiptStatus, SandboxAction, SandboxPhase } from '@mechane/sandbox-wire';
+import {
+  ExecutionId,
+  ReceiptStatus,
+  SandboxAction,
+  SandboxCheckpointResult,
+  SandboxPhase,
+} from '@mechane/sandbox-wire';
 import { capturePromise } from '@mechane/utilities';
 import { DateTime, Deferred, Duration, Effect, Option, Result } from 'effect';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { checkpointInactiveEnvironment } from '../src/checkpoints/checkpoint-inactive-environment.ts';
 import { commitCheckpoint } from '../src/checkpoints/commit-checkpoint.ts';
+import {
+  reconcileInstalledTool,
+  prepareInstalledToolCheckpoint,
+} from '../src/checkpoints/installed-tool-checkpoint.ts';
 import { managePortable } from '../src/maintenance/manage-portable.ts';
 import type { MachineProvider, WorkspaceFiles } from '../src/types.ts';
 import { destroyInstalledWorkspace } from '../src/workspace/installed-session-workspace.ts';
@@ -459,4 +469,48 @@ void test('confirmed legacy loss and an explicit empty installed baseline have d
       fixture.close();
     }
   }
+});
+
+void test('a conflicting delivery cannot discard a committed tool result', { timeout: 5000 }, async (context) => {
+  const fixture = retirementFixture();
+  const { store, workspace, objects } = fixture;
+  context.after(fixture.close);
+
+  const guest = {
+    fetch: async () => new Response(),
+    startup: async () => Option.none(),
+    health: async () => true,
+    execute: async () => assert.fail('A checkpoint cannot execute the tool'),
+  };
+  const provider = { ...fixture.provider, connect: async () => Option.some(guest) };
+  const workId = 'work_test';
+  const toolId = ModelToolCallId.make('sevt_result');
+  const event = { type: 'user.tool_result', tool_use_id: toolId, content: [{ type: 'text', text: 'saved' }] } as const;
+  const original = new Set(objects);
+
+  await prepareInstalledToolCheckpoint({ provider, store, workspace, workId, event });
+
+  const checkpoint = Option.getOrThrow(store.workspace().checkpoint);
+  const result = SandboxCheckpointResult.cases.Committed.make({ generation: checkpoint.generation });
+
+  store.finishFileCheckpoint({ purpose: checkpoint.purpose, result });
+
+  const pending = Option.getOrThrow(store.nextInstalledToolResult({ workId }));
+  const delivery = { store, workspace, workId, toolId, isAccepted: true };
+  const saved = new Set(objects);
+
+  assert.notDeepEqual(saved, original);
+  await assert.rejects(reconcileInstalledTool({ ...delivery, resultDigest: 'b'.repeat(64) }), {
+    _tag: 'InstalledToolReceiptInvalid',
+  });
+  assert.deepEqual(objects, saved);
+  assert.ok(Option.isSome(store.nextInstalledToolResult({ workId })));
+
+  const resultDigest = pending.purpose.resultDigest;
+
+  await reconcileInstalledTool({ ...delivery, resultDigest, isAccepted: false });
+  assert.deepEqual(objects, saved);
+  await reconcileInstalledTool({ ...delivery, resultDigest });
+  assert.ok(Option.isNone(store.nextInstalledToolResult({ workId })));
+  assert.deepEqual(objects, original);
 });

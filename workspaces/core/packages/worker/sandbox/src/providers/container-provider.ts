@@ -22,7 +22,7 @@ import { observeContainerStartup } from './observe-container-startup.ts';
 import { startContainer } from './start-container.ts';
 import type { ContainerProviderInput } from './types.ts';
 
-/** Reinstalls the per-instance inactivity lease before a running container's Durable Object accepts requests. */
+/** Only starting or connecting to a machine may renew its lease. Inspection can instantiate its owner. */
 export function containerProvider({
   container,
   state,
@@ -83,12 +83,6 @@ export function containerProvider({
   const browserCertificateFile = Option.some<typeof GATEWAY_CERTIFICATE>(GATEWAY_CERTIFICATE).pipe(
     Option.filter(() => containerNetwork === SandboxContainerNetwork.Gateway),
   );
-
-  if (container.running) {
-    const restoreTimeout: () => Promise<void> = () => container.setInactivityTimeout(timeout);
-
-    void state.blockConcurrencyWhile(restoreTimeout);
-  }
 
   function resolveTools(runtime?: Option.Option<ManagedRuntimeSpec>): SandboxTools {
     return Option.match(runtime ?? Option.none(), {

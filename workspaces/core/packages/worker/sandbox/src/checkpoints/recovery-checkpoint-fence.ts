@@ -6,7 +6,13 @@ import { maintenanceActive } from '../maintenance/maintenance-active.ts';
 import { refuseRecoveryCheckpoint } from './refuse-recovery-checkpoint.ts';
 
 export type RecoveryCheckpointPurpose = typeof FileCheckpointPurpose.cases.Recovery.Type;
-type RecoveryFenceInput = { readonly store: SandboxStore; readonly purpose: RecoveryCheckpointPurpose };
+type RecoveryFenceInput = {
+  readonly store: Pick<
+    SandboxStore,
+    'liveMachine' | 'workspace' | 'capacity' | 'portableMaintenance' | 'machineDrain' | 'fileCheckpointWork'
+  >;
+  readonly purpose: Pick<RecoveryCheckpointPurpose, 'machineId' | 'recoveryGeneration' | 'committedGeneration'>;
+};
 
 /** A file repair never changes which guest or committed generation the operator observed. */
 export function assertRecoveryCheckpointFence({ store, purpose }: RecoveryFenceInput): void {

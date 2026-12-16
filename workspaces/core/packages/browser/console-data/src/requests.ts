@@ -136,8 +136,8 @@ export function readInterval(target: ReadRequest): number | false {
     case 'agents':
     case 'managedEnvironments':
     case 'exoImports':
-    case 'sessionComputer':
       return false;
+    case 'sessionComputer':
     case 'exoWakeRequest':
     case 'sharingPreview':
     case 'mcpConnections':

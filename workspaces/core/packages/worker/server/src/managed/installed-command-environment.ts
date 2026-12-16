@@ -18,7 +18,7 @@ type EnvironmentRequest = Pick<ManagedRequest, 'store' | 'sessions' | 'configura
 async function claimWake(input: EnvironmentRequest, toolUseId: string) {
   const { request, store, sessionId } = input;
 
-  const worker = await authenticateManagedResourceWorker({ store, request, isToolResult: false });
+  const worker = await authenticateManagedResourceWorker({ store, request });
 
   if (worker === null || !worker.isInstalled || worker.sessionId !== sessionId) {
     throw new ManagedHttpError(HttpStatusCode.Forbidden, 'Only the installed session worker can claim this command');

@@ -3,10 +3,12 @@ import { failManagedRequest } from '@mechane/model-gateway';
 import { HttpStatusCode } from '@mechane/records';
 import { hasDedicatedBash, INSTALLED_WAKE_COMMAND } from '@mechane/sandbox-wire';
 import type { ManagedInputEvent } from './event-log/inputs.ts';
-import { appendManagedEvent, readManagedEvent } from './event-log/write.ts';
+import { appendManagedEvent } from './event-log/write.ts';
 import type { AdmissionSession } from './input-turns.ts';
 import { transition } from './lifecycle.ts';
 import type { ManagedWakeClaim, ManagedWakeCommand } from './protocol.ts';
+import { replayToolReply } from './result-replay.ts';
+import type { ResultSource } from './result-replay.ts';
 import { ActiveNativeSessions, CallReceipts, sessionState } from './scheduler.ts';
 import { finishManagedTurn } from './turn-settlement.ts';
 import { assertWorkerCallExposure } from './worker-exposure.ts';
@@ -99,14 +101,11 @@ export async function claimWakeCommand(transaction: Tx, claim: ManagedWakeClaim)
 type WakeResult = {
   readonly state: AdmissionSession;
   readonly event: Extract<ManagedInputEvent, { readonly type: 'user.tool_result' }>;
-  readonly hasWorkerAuthority: boolean;
+  readonly source: ResultSource;
   readonly isBudgetReached: boolean;
 };
 
-export async function settleWakeCommand(
-  transaction: Tx,
-  { state, event, hasWorkerAuthority, isBudgetReached }: WakeResult,
-) {
+export async function settleWakeCommand(transaction: Tx, { state, event, source, isBudgetReached }: WakeResult) {
   const sessionId = state.id;
   const id = event.tool_use_id;
   const receipt = await transaction.doc(CallReceipts, JSON.stringify([sessionId, id]), null);
@@ -115,18 +114,15 @@ export async function settleWakeCommand(
     return null;
   }
 
-  if (!hasWorkerAuthority) {
+  if (source.workerLeaseId === undefined && !source.isWorkerRecovery) {
     return failManagedRequest(HttpStatusCode.Forbidden, 'Only the installed worker can return a wake result');
   }
 
   if (receipt.stage === 'complete') {
-    const prior = await readManagedEvent(transaction, sessionId, receipt.resultId);
+    const { resultId, resultLeaseId } = receipt;
+    const { workerLeaseId } = source;
 
-    if (prior === undefined) {
-      throw new Error('Missing wake command result');
-    }
-
-    return prior;
+    return await replayToolReply({ transaction, sessionId, resultId, resultLeaseId, workerLeaseId, submitted: event });
   }
 
   if (state.waiting !== id || receipt.stage !== 'result') {
@@ -140,6 +136,11 @@ export async function settleWakeCommand(
   const result = await appendManagedEvent(transaction, { sessionId }, event);
   receipt.resultId = result.id;
   receipt.stage = 'complete';
+
+  if (source.workerLeaseId !== undefined) {
+    receipt.resultLeaseId = source.workerLeaseId;
+  }
+
   const session = await sessionState(transaction, sessionId);
   session.isBudgetReached = isBudgetReached;
 

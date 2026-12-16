@@ -19,7 +19,34 @@ type EventView = ReaderOwner & {
 
 type ChangesInput = ManagedEventScope & Pick<ManagedEventPageInput, 'limit'> & { readonly offset: number };
 
-export function createManagedEventView({ session, workspaceId, withControl, flushUsage }: EventView) {
+async function deliverWorkerPage(
+  { session, workspaceId, withControl }: EventView,
+  scope: ManagedEventScope,
+  rows: ReadonlyArray<ManagedEvent>,
+) {
+  if (scope.workerLeaseId === undefined) {
+    return false;
+  }
+
+  const lease = { sessionId: scope.sessionId, leaseId: scope.workerLeaseId };
+
+  const isActive = await withControl(
+    async (store) =>
+      await store.managed.worker.withWorkerDispatch({ workspaceId, ...lease }, () =>
+        admitWorkerExposure(session, lease, rows),
+      ),
+  );
+
+  if (!isActive) {
+    failManagedRequest(HttpStatusCode.Forbidden, 'The worker lease cannot receive events');
+  }
+
+  return true;
+}
+
+export function createManagedEventView(view: EventView) {
+  const { session, flushUsage } = view;
+
   async function eventScope<T extends ManagedEventScope>(input: T) {
     const { threadId, ...scope } = input;
 
@@ -36,31 +63,11 @@ export function createManagedEventView({ session, workspaceId, withControl, flus
     }, BACKGROUND_CONTEXT);
   }
 
-  async function deliverWorkerPage(scope: ManagedEventScope, rows: ReadonlyArray<ManagedEvent>) {
-    if (scope.workerLeaseId === undefined) {
-      return false;
-    }
-
-    const lease = { sessionId: scope.sessionId, leaseId: scope.workerLeaseId };
-
-    const isActive = await withControl(
-      async (store) => await store.managed.worker.isLeaseActive({ workspaceId, ...lease }),
-    );
-
-    if (!isActive) {
-      failManagedRequest(HttpStatusCode.Forbidden, 'The worker lease has ended');
-    }
-
-    await admitWorkerExposure(session, lease, rows);
-
-    return true;
-  }
-
   async function events(input: ManagedEventPageInput) {
     const scope = await eventScope(input);
     const page = await listManagedEvents(session, scope);
 
-    if (await deliverWorkerPage(input, page.data)) {
+    if (await deliverWorkerPage(view, input, page.data)) {
       return page;
     }
 
@@ -77,7 +84,7 @@ export function createManagedEventView({ session, workspaceId, withControl, flus
     const scope = await eventScope(input);
     const page = await readManagedEventTail(session, scope, alreadyMirrored);
 
-    if (await deliverWorkerPage(input, page.data)) {
+    if (await deliverWorkerPage(view, input, page.data)) {
       return page;
     }
 

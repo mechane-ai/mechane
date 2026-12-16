@@ -3,10 +3,23 @@ import type {
   BetaManagedAgentsUserCustomToolResultEvent,
   BetaManagedAgentsUserCustomToolResultEventParams,
 } from '@anthropic-ai/sdk/resources/beta/sessions/events';
+import { HttpStatusCode } from '@mechane/records';
 import { requireFixtures, waitFor } from '@mechane/testing';
 import type { ManagedContext } from '@mechane/testing';
 import assert from 'node:assert/strict';
 import { createHash, randomUUID } from 'node:crypto';
+
+function checkReceipt(event: BetaManagedAgentsUserCustomToolResultEvent | undefined, callId: string, expected: string) {
+  assert.ok(event !== undefined);
+  assert.equal(event.custom_tool_use_id, callId);
+
+  const block = event.content?.[0];
+
+  assert.ok(block?.type === 'text');
+  assert.equal(createHash('sha256').update(block.text).digest('hex'), expected);
+
+  return event.id;
+}
 
 export async function postLargeChildResult(context: ManagedContext, payload: string) {
   const { model } = requireFixtures(context.stack);
@@ -94,15 +107,7 @@ export async function postLargeChildResult(context: ManagedContext, payload: str
   );
 
   function checkResult(event: BetaManagedAgentsUserCustomToolResultEvent | undefined) {
-    assert.ok(event !== undefined);
-    assert.equal(event.custom_tool_use_id, callId);
-
-    const block = event.content?.[0];
-
-    assert.ok(block?.type === 'text');
-    assert.equal(createHash('sha256').update(block.text).digest('hex'), expected);
-
-    return event.id;
+    return checkReceipt(event, callId, expected);
   }
 
   return async function verifyAfterRestart() {
@@ -112,6 +117,11 @@ export async function postLargeChildResult(context: ManagedContext, payload: str
     assert.ok(first?.type === 'user.custom_tool_result');
 
     const wanted = checkResult(first);
+    const conflict = { ...result, content: [{ type: 'text' as const, text: 'different receipt' }] };
+
+    await assert.rejects(sessions.events.send(session.id, { events: [conflict] }, { maxRetries: 0 }), {
+      status: HttpStatusCode.Conflict,
+    });
 
     await waitFor({
       name: 'the coordinator to receive the completed child report',

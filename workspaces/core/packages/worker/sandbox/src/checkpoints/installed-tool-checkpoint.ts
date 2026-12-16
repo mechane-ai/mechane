@@ -1,8 +1,13 @@
 import { MachineId, RecordId, recordIdFromDigest, SandboxOperationId } from '@mechane/records';
 import type { ModelToolCallId } from '@mechane/records';
 import { FileCheckpointPurpose, FileCheckpointResult, MachineStatus } from '@mechane/sandbox-store';
-import { InstalledToolResult, installedToolResultId } from '@mechane/sandbox-wire';
-import type { InstalledToolReceipt, ManagedWorkerClaim } from '@mechane/sandbox-wire';
+import { installedToolResultId, InstalledToolResultJson } from '@mechane/sandbox-wire';
+import type {
+  InstalledToolDelivery,
+  InstalledToolReceipt,
+  InstalledToolResult,
+  ManagedWorkerClaim,
+} from '@mechane/sandbox-wire';
 import { DateTime, Option, Result, Schema } from 'effect';
 import { createHash } from 'node:crypto';
 import { maintenanceActive } from '../maintenance/maintenance-active.ts';
@@ -15,7 +20,7 @@ type ToolIdentity = ToolWork & { readonly toolId: ModelToolCallId };
 type ToolCheckpointInput = WorkspaceProviderStepInput & ToolWork & { readonly event: InstalledToolResult };
 type ReceiptScope = Pick<WorkspaceProviderStepInput, 'store' | 'workspace'>;
 type ReceiptInput = ReceiptScope & ToolWork;
-type DeliveryInput = ReceiptScope & ToolIdentity;
+type DeliveryInput = ReceiptScope & typeof InstalledToolDelivery.Type;
 type ReadInput = Pick<ReceiptScope, 'store'> & ToolIdentity;
 type ReceiptPrefix = ToolWork & { readonly owner: string };
 type ReceiptKey = ReceiptPrefix & { readonly operationId: SandboxOperationId };
@@ -24,9 +29,6 @@ class InstalledToolReceiptInvalid extends Schema.TaggedError<InstalledToolReceip
   'InstalledToolReceiptInvalid',
   { reason: Schema.NonEmptyString },
 ) {}
-
-const ResultJson = Schema.fromJsonString(InstalledToolResult);
-const RECEIPT_CLEANUP_PAGE = 64;
 
 function operation({ workId, toolId }: ToolIdentity): SandboxOperationId {
   const coordinates = JSON.stringify([workId, toolId]);
@@ -58,7 +60,7 @@ export async function prepareInstalledToolCheckpoint({
 }: ToolCheckpointInput): Promise<FileCheckpointResult> {
   const toolId = installedToolResultId({ event });
   const operationId = operation({ workId, toolId });
-  const encoded = Schema.encodeSync(ResultJson)(event);
+  const encoded = Schema.encodeSync(InstalledToolResultJson)(event);
   const resultDigest = createHash('sha256').update(encoded).digest('hex');
   const purpose = FileCheckpointPurpose.cases.InstalledTool.make({ operationId, toolId, workId, resultDigest });
   const now = DateTime.nowUnsafe();
@@ -139,7 +141,7 @@ export async function nextInstalledToolReceipt({
   const pending = store.nextInstalledToolResult({ workId });
 
   if (Option.isNone(pending)) {
-    await pruneLostToolReceipts({ store, workspace, workId });
+    assertNoPendingCheckpoint({ store, workId });
 
     return null;
   }
@@ -160,7 +162,7 @@ export async function nextInstalledToolReceipt({
     return invalidReceipt({ reason: 'The installed tool result digest changed' });
   }
 
-  const event = await Schema.decodeUnknownPromise(ResultJson)(encoded);
+  const event = await Schema.decodeUnknownPromise(InstalledToolResultJson)(encoded);
 
   return { toolId: purpose.toolId, generation: result.generation, event };
 }
@@ -181,7 +183,7 @@ export function readInstalledToolCheckpoint({ store, ...identity }: ReadInput): 
   return Option.getOrElse(result, () => FileCheckpointResult.cases.Unallocated.make({}));
 }
 
-async function pruneLostToolReceipts({ store, workspace, workId }: ReceiptInput): Promise<void> {
+function assertNoPendingCheckpoint({ store, workId }: Pick<ReceiptInput, 'store' | 'workId'>): void {
   const current = store.workspace().checkpoint;
 
   const active = Option.exists(current, (checkpoint) => {
@@ -193,26 +195,35 @@ async function pruneLostToolReceipts({ store, workspace, workId }: ReceiptInput)
   if (active) {
     return invalidReceipt({ reason: 'The lost work has a checkpoint still in progress' });
   }
-
-  const { owner, bucket } = workspace;
-  const prefix = receiptPrefix({ owner, workId });
-  const page = await bucket.list({ prefix, limit: RECEIPT_CLEANUP_PAGE });
-  const keys = page.objects.map((object) => object.key);
-
-  if (keys.length > 0) {
-    await bucket.delete(keys);
-  }
-
-  if (page.truncated) {
-    return invalidReceipt({ reason: 'The lost work has more checkpoint data to clean up' });
-  }
 }
 
-export async function acknowledgeInstalledTool({ store, workspace, ...identity }: DeliveryInput): Promise<void> {
+export async function reconcileInstalledTool({
+  store,
+  workspace,
+  isAccepted,
+  ...identity
+}: DeliveryInput): Promise<void> {
   const operationId = operation(identity);
-  const receipt = store.installedToolCheckpointResult({ operationId });
+  const expected = FileCheckpointPurpose.cases.InstalledTool.make({ operationId, ...identity });
+  const receipt = store.readFileCheckpoint({ purpose: expected });
 
-  if (!Option.exists(receipt, FileCheckpointResult.guards.Committed)) {
+  if (Option.isNone(receipt)) {
+    return;
+  }
+
+  const purpose = Option.getOrUndefined(receipt.value.purpose);
+
+  if (
+    !FileCheckpointResult.guards.Committed(receipt.value.result) ||
+    purpose?._tag !== 'InstalledTool' ||
+    purpose.workId !== identity.workId ||
+    purpose.toolId !== identity.toolId ||
+    purpose.resultDigest !== identity.resultDigest
+  ) {
+    return invalidReceipt({ reason: 'The accepted result does not match the saved tool result' });
+  }
+
+  if (!isAccepted) {
     return;
   }
 

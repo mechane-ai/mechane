@@ -1,10 +1,8 @@
-import { Bytes, HttpHeader, HttpMethod, HttpStatusCode, MediaType } from '@mechane/records';
+import { Bytes, HttpMethod, HttpStatusCode } from '@mechane/records';
 import { evidenceOwnerKey, FileCheckpointResult, MachineStatus } from '@mechane/sandbox-store';
 import {
   GuestCapabilities,
   GuestSegment,
-  MANAGED_WORK_DURABILITY_HEADER,
-  MANAGED_WORK_DURABILITY_VERSION,
   MANAGED_WORK_FINGERPRINT_HEADER,
   SandboxStopOrigin,
   SandboxStopPhase,
@@ -19,17 +17,16 @@ import { boundGuestResponse } from '../files/bound-guest-response.ts';
 import { prepareInteractiveMachine } from '../machines/ready-interactive-machine.ts';
 import type { GuestConnection, MachineIdInput, ProviderStepInput, WorkspaceProviderStepInput } from '../types.ts';
 import { advanceSandboxStop } from './advance-sandbox-stop.ts';
+import { handoffWorker, requestWorker } from './installed-worker.ts';
+import type { ConnectedMachine, TransportMode } from './installed-worker.ts';
 import { observeInstalledMachineLoss } from './observe-installed-machine-loss.ts';
 import { requestSandboxStop } from './request-sandbox-stop.ts';
 import { workspaceOwnerKey } from './workspace-part-key.ts';
 
 type ClaimInput = WorkspaceProviderStepInput & { readonly claim: ManagedWorkerClaimWire };
-type TransportMode = { readonly isToolDurabilityEnforced: boolean };
 type ObserveInput = ClaimInput & TransportMode & { readonly canRetryHandoff: boolean };
 type LaunchInput = ClaimInput & TransportMode & { readonly beforeHandoff: () => Promise<void> };
 
-type ConnectedMachine = MachineIdInput & { readonly guest: GuestConnection };
-type GuestWorkInput = ConnectedMachine & { readonly init: RequestInit };
 type StopPhysicalInput = MachineIdInput & Pick<ProviderStepInput, 'provider'>;
 type DestroyInput = WorkspaceProviderStepInput & { readonly owner: SandboxOwner };
 
@@ -42,30 +39,14 @@ const DELETE_MAX_KEYS = 1000;
 const DELETE_MAX_PAGES = 8;
 type PrefixInput = Pick<WorkspaceProviderStepInput, 'workspace'> & { readonly prefix: string };
 
-function guestWorkPath({ machineId }: MachineIdInput): string {
-  return `/${GuestSegment.Machines}/${machineId}/${GuestSegment.ManagedWork}`;
-}
-
-async function requestWorker({ guest, machineId, init }: GuestWorkInput): Promise<number> {
-  const path = guestWorkPath({ machineId });
-  const response = await guest.fetch({ path, init });
-  const body = Option.fromNullOr(response.body);
-
-  if (Option.isSome(body)) {
-    await body.value.cancel();
-  }
-
-  return response.status;
-}
-
 export async function startInstalledWorkspace({
   claim,
+  canHandoff,
   beforeHandoff,
   isToolDurabilityEnforced,
   ...input
 }: LaunchInput): Promise<number> {
-  const started = DateTime.nowUnsafe();
-  const deadline = DateTime.addDuration(started, START_SLICE);
+  const deadline = DateTime.addDuration(DateTime.nowUnsafe(), START_SLICE);
   const admission = { ...input, canOpenInstalledMachine: true };
   let machine = await prepareInteractiveMachine(admission);
 
@@ -113,23 +94,7 @@ export async function startInstalledWorkspace({
 
   await beforeHandoff();
 
-  return await handoffWorker({ guest: guest.value, machineId, claim, isToolDurabilityEnforced });
-}
-
-async function handoffWorker({
-  guest,
-  machineId,
-  claim,
-  isToolDurabilityEnforced,
-}: ConnectedMachine & Pick<ClaimInput, 'claim'> & TransportMode): Promise<number> {
-  const body = JSON.stringify(claim);
-  const headers = new Headers({ [HttpHeader.ContentType]: MediaType.Json });
-
-  if (isToolDurabilityEnforced) {
-    headers.set(MANAGED_WORK_DURABILITY_HEADER, MANAGED_WORK_DURABILITY_VERSION);
-  }
-
-  return await requestWorker({ guest, machineId, init: { method: HttpMethod.Post, headers, body } });
+  return await handoffWorker({ guest: guest.value, machineId, claim, isToolDurabilityEnforced, canHandoff });
 }
 
 function guestCapabilitiesPath({ machineId }: MachineIdInput): string {
@@ -175,6 +140,7 @@ async function liveInstalledGuest({ store, provider }: ProviderStepInput): Promi
 
 export async function observeInstalledWorkspace({
   claim,
+  canHandoff,
   canRetryHandoff,
   isToolDurabilityEnforced,
   ...input
@@ -202,7 +168,7 @@ export async function observeInstalledWorkspace({
 
   if (canRetryHandoff && status === HttpStatusCode.NotFound) {
     // The original physical guest deduplicates this fingerprint, even after its worker exits.
-    return await handoffWorker({ ...live.value, claim, isToolDurabilityEnforced });
+    return await handoffWorker({ ...live.value, claim, isToolDurabilityEnforced, canHandoff });
   }
 
   return HttpStatusCode.Unavailable;

@@ -24,14 +24,14 @@ export type WorkerMemoryRequest = WorkerMemoryOperation & {
 
 export function workerMemory(context: StoreContext) {
   return async (input: WorkerMemoryRequest) => {
-    const { session, scope, storeId } = input;
+    const { session, scope, storeId, token } = input;
 
     if (session.workspaceId !== scope.workspaceId) {
       throw new ManagedStoreError(HttpStatusCode.NotFound, 'Unknown memory store');
     }
 
     return await context.atomic(async (transaction) => {
-      await lockManagedResourceWork(transaction, { ...session, token: input.token });
+      await lockManagedResourceWork(transaction, { ...session, token, canPreserve: input.operation !== 'delete' });
 
       const resources = await readWorkerSessionResources(transaction, session);
 

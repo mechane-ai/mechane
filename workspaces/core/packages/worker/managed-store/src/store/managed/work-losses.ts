@@ -1,4 +1,5 @@
 import type { StoreContext } from '@mechane/authority-store';
+import type { PluggableSandboxProvider } from '@mechane/sandbox-provider';
 import type { WorkEnvironment } from './work-records.ts';
 
 type LossLookup = WorkEnvironment & { readonly sessionId?: string; readonly maxRows: number };
@@ -9,6 +10,8 @@ type LostLease = WorkEnvironment & {
   readonly isInstalled: boolean;
   readonly workId: string;
   readonly leaseId: string;
+  readonly generation: number | null;
+  readonly provider: PluggableSandboxProvider | null;
 };
 
 export function createWorkLossStore(context: StoreContext) {
@@ -16,15 +19,17 @@ export function createWorkLossStore(context: StoreContext) {
     async pending(input: LossLookup) {
       const result = await context.client.query<LostLease>(
         `SELECT w.id AS "workId",w.workspace_id AS "workspaceId",w.environment_id AS "environmentId",
-             w.session_id AS "sessionId",s.agent_id AS "agentId",e.is_installed AS "isInstalled",w.lease_id AS "leaseId"
+             w.session_id AS "sessionId",s.agent_id AS "agentId",e.is_installed AS "isInstalled",
+             w.lease_id AS "leaseId",a.generation::float8 AS generation,a.provider
          FROM mechane.managed_work w
          JOIN mechane.managed_sessions s ON s.id=w.session_id AND s.workspace_id=w.workspace_id
          JOIN mechane.managed_environments e ON (e.workspace_id,e.id)=(w.workspace_id,w.environment_id)
+         LEFT JOIN mechane.managed_installed_allocations a
+           ON (a.workspace_id,a.environment_id,a.session_id,a.work_id,a.lease_id)
+            = (w.workspace_id,w.environment_id,w.session_id,w.id,w.lease_id)
          WHERE w.workspace_id=$1 AND w.environment_id=$2 AND ($3::text IS NULL OR w.session_id=$3)
            AND w.effects_exposed AND w.lease_id IS NOT NULL AND (w.stopped_at IS NOT NULL OR w.lease_until<=clock_timestamp())
-           AND NOT EXISTS (
-             SELECT 1 FROM mechane.managed_installed_allocations a
-              WHERE (a.work_id,a.lease_id)=(w.id,w.lease_id) AND a.released_at IS NULL)
+           AND (a.session_id IS NULL OR a.released_at IS NOT NULL)
          ORDER BY w.lease_until,w.id LIMIT $4`,
         [input.workspaceId, input.environmentId, input.sessionId ?? null, input.maxRows],
       );

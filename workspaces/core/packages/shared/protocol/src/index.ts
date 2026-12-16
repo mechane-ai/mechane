@@ -170,18 +170,26 @@ export { MembershipRole } from './operations/workspaces/constants.ts';
 
 export { ServerFailure } from './errors/server-failure.errors.ts';
 export { WorkspacePolicy } from './operations/workspaces/policy.schemas.ts';
+export { WorkspaceDispatch } from './operations/workspaces/dispatch.ts';
 
 export { canonicalExecutionAccess } from './operations/execution-access/canonical-execution-access.ts';
 export { ExecutionAccess, ExecutionAccessState, RestrictedCommand } from './operations/execution-access/schemas.ts';
 
-export { EvidenceQuery, EvidenceStatus } from '@mechane/sandbox-wire';
+export {
+  EvidenceQuery,
+  EvidenceStatus,
+  InstalledCheckpointRepair,
+  InstalledRepairReceipt as ConsoleSessionRepairReceipt,
+} from '@mechane/sandbox-wire';
 export { ConsoleSessionComputer } from './operations/evidence/console-session-computer.ts';
+export { InstalledCallDiagnostic } from './operations/evidence/installed-call-diagnostic.ts';
 export {
   ConsoleSessionEvidenceArtifact,
   ConsoleSessionEvidencePage,
 } from './operations/evidence/console-session-evidence.ts';
 export {
   consoleSessionComputerPath,
+  consoleSessionRepairPath,
   consoleSessionEvidencePath,
   consoleSessionEvidenceViewerPath,
   matchConsoleSession,

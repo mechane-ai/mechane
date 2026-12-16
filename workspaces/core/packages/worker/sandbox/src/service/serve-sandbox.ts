@@ -1,7 +1,6 @@
 import { HttpMethod, HttpStatusCode, SandboxOperationId } from '@mechane/records';
 import {
   MANAGED_WORK_PATH,
-  SandboxAction,
   SandboxCheckpointIdentity,
   SandboxCompletionIdentity,
   SandboxCompletionReceipt,
@@ -21,11 +20,11 @@ import { authenticate } from './authenticate.ts';
 import { serveEvidence } from './evidence-route.ts';
 import { serveInstalledComputer } from './installed-computer.ts';
 import { serveInteractive } from './interactive-route.ts';
-import { boundManagedSandbox, InstalledSession } from './managed-sandbox.ts';
+import { accessExistingWorkspace, boundManagedSandbox, InstalledSession } from './managed-sandbox.ts';
+import type { SandboxServiceEnvironment } from './managed-sandbox.ts';
 import { serveManagedWork } from './managed-work.ts';
 import { InvalidSandboxRequestError, readBody } from './read-body.ts';
 import { recoveryCheckpointResponse } from './recovery-checkpoint-response.ts';
-import type { SandboxServiceEnvironment } from './settings.ts';
 
 type ServeInput = { readonly request: Request; readonly environment: SandboxServiceEnvironment };
 type Stub = DurableObjectStub<SandboxObject>;
@@ -78,6 +77,12 @@ async function routeSandbox({ request, environment }: ServeInput): Promise<Respo
       .split('/');
 
     const session = Schema.decodeUnknownSync(InstalledSession)({ workspaceId, environmentId, sessionId });
+    const inspection = await accessExistingWorkspace({ request, environment, session, segments });
+
+    if (inspection !== null) {
+      return inspection;
+    }
+
     const { stub, owner } = await boundManagedSandbox({ environment, session });
     const installed = await serveInstalledComputer({ request, session, stub, resource: segments.join('/') });
 
@@ -177,17 +182,6 @@ async function routeResources({ request, url, identity, stub, segments }: BoundR
     return Response.json(result);
   }
 
-  if (isRecoveryCheckpoint && action !== undefined && request.method === HttpMethod.Get) {
-    const operationId = Schema.decodeUnknownSync(SandboxOperationId)(decodeURIComponent(action));
-    const result = await stub.readRecoveryCheckpoint({ operationId });
-
-    if (result === null) {
-      return Response.json({ error: 'NotFound' }, { status: HttpStatusCode.NotFound });
-    }
-
-    return Response.json(result);
-  }
-
   if (isRecoveryCheckpoint && action !== undefined && request.method === HttpMethod.Post) {
     const operationId = Schema.decodeUnknownSync(SandboxOperationId)(decodeURIComponent(action));
     const decoded = Schema.decodeUnknownSync(SandboxRecoveryCheckpointRequest)(await readBody(request));
@@ -239,12 +233,6 @@ async function routeResources({ request, url, identity, stub, segments }: BoundR
   }
 
   if (resource === 'workspace') {
-    if (request.method === HttpMethod.Get) {
-      const report = await stub.manage({ request: { action: SandboxAction.Show, operation_id: null } });
-
-      return Response.json(report);
-    }
-
     if (request.method === HttpMethod.Post) {
       const input = Schema.decodeUnknownSync(SandboxRequest)(await readBody(request));
 

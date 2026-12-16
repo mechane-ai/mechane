@@ -55,7 +55,16 @@ export function sqliteStore() {
     }
   };
 
-  const native: unknown = { sql, transactionSync };
+  const entries = new Map<string, unknown>();
+  const native: unknown = {
+    sql,
+    transactionSync,
+    getAlarm: async () => null,
+    get: async (key: string) => entries.get(key),
+    put: async (key: string, value: unknown) => {
+      entries.set(key, value);
+    },
+  };
 
   // Cloudflare's storage interface includes platform methods the SQLite fixture never calls.
   // oxlint-disable-next-line typescript/consistent-type-assertions -- CF SDK shape
@@ -63,5 +72,9 @@ export function sqliteStore() {
 
   const store = openSandboxStore({ storage });
 
-  return { store, close: () => database.close() };
+  function usingStorage<T>(run: (storage: DurableObjectStorage) => T): T {
+    return run(storage);
+  }
+
+  return { usingStorage, store, readOnly: () => database.exec('PRAGMA query_only = 1'), close: () => database.close() };
 }

@@ -1,5 +1,6 @@
+import { WorkspaceTransferPhase } from '@mechane/sandbox-wire';
 import { Option, Schema } from 'effect';
-import { WorkspaceTransferFailed, WorkspaceTransferPhase } from '../errors.ts';
+import { WorkspaceTransferFailed } from '../errors.ts';
 
 type WorkspaceRequestFailureInput = { readonly cause: unknown };
 

@@ -3,12 +3,13 @@ import type { ManagedScope, StoreContext } from '@mechane/authority-store';
 import { claimInstalledWork } from './claim-installed-work.ts';
 import { createManagedEnvironmentStore } from './environments.ts';
 import { createInstalledAllocationStore } from './installed-allocations.ts';
+import { workerDispatch } from './work-authorization.ts';
 import { createWorkClaims } from './work-claims.ts';
 import { createWorkLossStore } from './work-losses.ts';
 import { digestWorkToken, presentWork, registerManagedSessionWork } from './work-records.ts';
 import type { SessionWork, WorkCredential, WorkEnvironment, WorkMetadata, WorkPage, WorkRow } from './work-records.ts';
 
-type TokenLocator = { readonly token: string; readonly purpose?: 'access' | 'result' | 'lifecycle' };
+type TokenLocator = { readonly token: string; readonly purpose?: 'access' | 'preserve' | 'result' | 'lifecycle' };
 type ViewWork = { readonly scope: ManagedScope; readonly environmentId: string; readonly workId: string };
 
 export function createManagedWorkerStore(context: StoreContext) {
@@ -19,26 +20,21 @@ export function createManagedWorkerStore(context: StoreContext) {
     async ensureSessionWork(input: SessionWork & { readonly isCustomTool: boolean }) {
       return await context.atomic(async (transaction) => await registerManagedSessionWork(transaction, input));
     },
-    async isLeaseActive(input: SessionWork & { readonly leaseId: string }): Promise<boolean> {
-      const result = await context.client.query(
-        `SELECT id FROM mechane.managed_work w WHERE workspace_id=$1 AND session_id=$2 AND lease_id=$3
-         AND state IN ('starting','active') AND lease_until>clock_timestamp() AND mechane.workspace_allows_worker_effect(w.workspace_id,w.installation_owned)`,
-        [input.workspaceId, input.sessionId, input.leaseId],
-      );
-
-      return result.rowCount === 1;
-    },
+    withWorkerDispatch: workerDispatch(context),
     losses: createWorkLossStore(context),
     claimInstalledWork: (input: Parameters<typeof claimInstalledWork>[1]) => claimInstalledWork(context, input),
     async tokenScope({ token, purpose = 'access' }: TokenLocator): Promise<WorkCredential | null> {
       const digest = digestWorkToken(token);
 
       const result = await context.client.query<WorkCredential>(
-        `UPDATE mechane.managed_work w SET effects_exposed=(w.effects_exposed OR $2='access')
+        `UPDATE mechane.managed_work w SET effects_exposed=(w.effects_exposed OR $2 IN ('access','preserve'))
          FROM mechane.managed_sessions s, mechane.managed_environments e
          WHERE s.workspace_id=w.workspace_id AND s.id=w.session_id
            AND e.workspace_id=w.workspace_id AND e.id=w.environment_id
-           AND w.token_hash=$1 AND w.lease_until>clock_timestamp() AND ($2<>'access' OR mechane.workspace_allows_worker_effect(w.workspace_id,w.installation_owned))
+           AND w.token_hash=$1 AND w.lease_until>clock_timestamp()
+           AND CASE WHEN $2='preserve' AND w.effects_exposed THEN mechane.workspace_allows_worker_effect(w.workspace_id,w.installation_owned)
+               WHEN $2 IN ('access','preserve') THEN mechane.workspace_allows_worker_effect(w.workspace_id,w.installation_owned,w.session_id)
+               ELSE true END
            AND ($2='lifecycle' OR (s.archived_at IS NULL
              AND s.status<>'terminated' AND w.state IN ('starting','active','stopping')))
          RETURNING w.id AS "workId",w.lease_id AS "leaseId",w.workspace_id AS "workspaceId",w.environment_id AS "environmentId",

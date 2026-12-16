@@ -70,7 +70,7 @@ async function verifyCheckpointReply(reply: Response): Promise<Response> {
 async function stopRejectedWorker({ request, worker, grant }: Omit<Checkpoint, 'submit'>): Promise<void> {
   const token = workerBearer(request);
   const { sessionId, workspaceId, environmentId, workId, generation } = grant;
-  const current = await worker.allocations.authorizeComputer({ token, sessionId, access: 'tool' });
+  const current = await worker.allocations.authorizeComputer({ token, sessionId, access: 'checkpoint' });
 
   if (
     current === null ||

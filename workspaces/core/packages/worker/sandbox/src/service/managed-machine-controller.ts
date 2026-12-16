@@ -9,8 +9,8 @@ type Generation = { readonly generation: number };
 type ScopedEffect<T> = Generation & { readonly run: () => Promise<T> };
 type WorkerClaim = { readonly claim: ManagedWorkerClaimWire; readonly isToolDurabilityEnforced: boolean };
 type StartClaim = Generation & WorkerClaim;
-type WorkerObservation = WorkerClaim & { readonly canRetryHandoff: boolean };
-type GuestHandoff = WorkerClaim & { readonly beforeHandoff: () => Promise<void> };
+type WorkerObservation = StartClaim & { readonly canRetryHandoff: boolean };
+type GuestHandoff = StartClaim & { readonly beforeHandoff: () => Promise<void> };
 
 type MachineLifecycle = {
   readonly storage: Pick<DurableObjectStorage, 'get' | 'put'>;
@@ -67,11 +67,12 @@ export function createManagedMachineController(lifecycle: MachineLifecycle) {
     },
     withActive: async <T>(effect: ScopedEffect<T>): Promise<T> => await withState(AllocationPhase.Active, effect),
     withRelease: async <T>(effect: ScopedEffect<T>): Promise<T> => await withState(AllocationPhase.Releasing, effect),
-    async start({ generation, claim, isToolDurabilityEnforced }: StartClaim): Promise<number> {
-      const fingerprint = createHash('sha256').update(claim.workSecret).digest('hex');
+    async start(input: StartClaim): Promise<number> {
+      const { generation } = input;
+      const fingerprint = createHash('sha256').update(input.claim.workSecret).digest('hex');
 
       return await changeAllocation(async (current) => {
-        let isDurabilityNegotiated = isToolDurabilityEnforced;
+        let isDurabilityNegotiated = input.isToolDurabilityEnforced;
 
         if (Option.isSome(current)) {
           const held = current.value;
@@ -82,7 +83,7 @@ export function createManagedMachineController(lifecycle: MachineLifecycle) {
             }
 
             return await lifecycle.observed({
-              claim,
+              ...input,
               canRetryHandoff: held.fingerprint === fingerprint,
               isToolDurabilityEnforced: held.isToolDurabilityEnforced === true,
             });
@@ -105,14 +106,13 @@ export function createManagedMachineController(lifecycle: MachineLifecycle) {
         }
 
         const reservation = { generation, fingerprint, isToolDurabilityEnforced: isDurabilityNegotiated };
-
         await allocation.save({ ...reservation, state: AllocationPhase.Preparing });
 
         async function beforeHandoff(): Promise<void> {
           await allocation.save({ ...reservation, state: AllocationPhase.Active });
         }
 
-        return await lifecycle.start({ claim, beforeHandoff, isToolDurabilityEnforced: isDurabilityNegotiated });
+        return await lifecycle.start({ ...input, beforeHandoff, isToolDurabilityEnforced: isDurabilityNegotiated });
       });
     },
     async touch({ generation }: Generation): Promise<number> {

@@ -9,13 +9,13 @@ import {
 import { EvidenceArtifactId, HttpStatusCode, MachineId, SandboxOperationId } from '@mechane/records';
 import type { BrowserCall, SandboxAlarm, SandboxStore } from '@mechane/sandbox-store';
 import {
+  AllocationPhase,
   BackgroundWork,
   BrowserRequestReused,
   FileCheckpointIdentityReused,
   FileCheckpointPurpose,
   FileCheckpointResult,
   MachineStatus,
-  openSandboxStore,
   ProcessIdentityReused,
   ReservationPhase,
   sandboxAlarm,
@@ -70,7 +70,6 @@ import {
   SandboxStopOrigin,
   SandboxStopPhase,
   SandboxStopReceipt,
-  StartupFailure,
 } from '@mechane/sandbox-wire';
 import type {
   InstalledProcessCompletion,
@@ -86,11 +85,11 @@ import { browserProgress } from './browser/browser-progress.ts';
 import { observeBrowser } from './browser/observe-browser.ts';
 import { readBrowserArtifact } from './browser/read-browser-artifact.ts';
 import { runBrowser } from './browser/run-browser.ts';
-import { CapacityRefused, machineCapacity } from './capacity/machine-capacity.ts';
+import { CapacityRefused } from './capacity/machine-capacity.ts';
 import { advanceCheckpoint } from './checkpoints/advance-checkpoint.ts';
 import { prepareAutomaticCheckpoint } from './checkpoints/automatic-checkpoint.ts';
 import {
-  acknowledgeInstalledTool,
+  reconcileInstalledTool,
   nextInstalledToolReceipt,
   prepareInstalledToolCheckpoint,
   readInstalledToolCheckpoint,
@@ -106,7 +105,7 @@ import {
   SANDBOX_IDLE,
   STOP_RETRY,
 } from './constants.ts';
-import type { SandboxEnvironment } from './environment.ts';
+import type { SandboxRuntimeEnvironment } from './environment.ts';
 import { RecoveryCheckpointRefused } from './errors.ts';
 import { runBrowserWithEvidence } from './evidence/browser-evidence.ts';
 import { encodeBrowserReceipt, encodeEvidencePage, encodeEvidenceReceipt } from './evidence/browser-origin.ts';
@@ -129,29 +128,28 @@ import { writeBackgroundObservationFailure } from './output/write-sandbox-diagno
 import { claimProcess } from './processes/claim-process.ts';
 import { listManagedProcesses } from './processes/list-managed-processes.ts';
 import { observeManagedProcess, startManagedProcess } from './processes/managed-processes.ts';
-import { machineProvider } from './providers/machine-provider.ts';
-import { sandboxSettings } from './providers/sandbox-settings.ts';
 import { sandboxCalls } from './sandbox-calls.ts';
+import {
+  inspectManagedWorkspace,
+  installedBinding,
+  readManagedRepair,
+  readManagedReport,
+} from './service/inspect-managed-workspace.ts';
 import { machineStub } from './service/machine-settings.ts';
-import { createManagedMachineController, ManagedAllocationInactive } from './service/managed-machine-controller.ts';
+import { ManagedAllocationInactive } from './service/managed-machine-controller.ts';
+import { openSandboxRuntime } from './service/sandbox-runtime.ts';
 import { serveEvidenceContent } from './service/serve-evidence-content.ts';
-import type { MachineIdInput, MachineProvider, WorkspaceFiles } from './types.ts';
+import type { MachineIdInput } from './types.ts';
 import { advanceSandboxStop, failSandboxStop } from './workspace/advance-sandbox-stop.ts';
 import { backfillSandboxStop } from './workspace/backfill-sandbox-stop.ts';
 import { installedActionOriginMatches } from './workspace/installed-session-identity.ts';
-import {
-  destroyInstalledWorkspace,
-  observeInstalledWorkspace,
-  releaseInstalledWorkspace,
-  startInstalledWorkspace,
-  touchInstalledWorkspace,
-} from './workspace/installed-session-workspace.ts';
 import { observeInstalledMachineLoss } from './workspace/observe-installed-machine-loss.ts';
 import { releaseWorkspaceGeneration } from './workspace/release-workspace.ts';
 import { requestSandboxStop } from './workspace/request-sandbox-stop.ts';
 import { recordFailedDrain, resumeIdleWorkspace } from './workspace/resume-idle-workspace.ts';
 import { retireWorkspace } from './workspace/retire-workspace.ts';
 
+type SandboxRuntime = ReturnType<typeof openSandboxRuntime>;
 type OwnerMode = { readonly isInstalled: boolean };
 type ManagedGeneration = { readonly generation: number };
 type ManagedReplaceInput = { readonly input: typeof ManagedGuestReplacement.Encoded };
@@ -159,8 +157,9 @@ type ManagedReplaceInput = { readonly input: typeof ManagedGuestReplacement.Enco
 type ScopedInput = Partial<ManagedGeneration>;
 type ScopedCall<T> = { readonly generation: ScopedInput['generation']; readonly run: () => Promise<T> };
 
-type ManagedToolCheckpointInput = ManagedGeneration &
-  typeof InstalledToolRecovery.Encoded & { readonly submission: typeof InstalledToolSubmission.Encoded };
+type ManagedToolCheckpointInput = typeof InstalledToolRecovery.Encoded & {
+  readonly submission: typeof InstalledToolSubmission.Encoded;
+};
 
 type ManagedStartInput = ManagedGeneration & {
   readonly claim: ManagedWorkerClaimWire;
@@ -228,115 +227,57 @@ function processStartResult({ result }: ProcessStartResultInput): SandboxProcess
 }
 
 /** One authenticated mech's persistent files and command receipts, independent of its agent executor. */
-export class SandboxObject extends DurableObject<SandboxEnvironment> {
-  readonly #store: SandboxStore;
+export class SandboxObject extends DurableObject<SandboxRuntimeEnvironment> {
   readonly #alarm: SandboxAlarm;
-  readonly #provider: MachineProvider;
-  readonly #capacity: ReturnType<typeof machineCapacity>;
-  readonly #providerName: string;
-  readonly #managed: ReturnType<typeof createManagedMachineController>;
-  readonly #workspace: WorkspaceFiles;
   readonly #calls = sandboxCalls();
   readonly #stops = new Set<Promise<void>>();
   readonly #files = { pending: Option.none<Promise<void>>() };
+  #previousDeadline = Option.none<DateTime.Utc>();
+  #active?: SandboxRuntime;
 
-  constructor(state: DurableObjectState, environment: SandboxEnvironment) {
+  constructor(state: DurableObjectState, environment: SandboxRuntimeEnvironment) {
     super(state, environment);
 
-    this.#store = openSandboxStore({ storage: state.storage });
     this.#alarm = sandboxAlarm({ storage: state.storage });
 
-    const settings = sandboxSettings({ store: this.#store, environment });
-
-    const provider = machineProvider({
-      settings: settings.variables,
-      state,
-      environment,
-      onStartupExit: ({ machineId }) => {
-        const machine = this.#store.liveMachine();
-
-        if (Option.exists(machine, (value) => value.id === machineId && value.status === MachineStatus.Starting)) {
-          const now = DateTime.nowUnsafe();
-
-          this.#store.failStartup({ machineId, failure: StartupFailure.GuestLost, now });
-        }
-      },
-    });
-
-    this.#workspace = { bucket: settings.workspaceBucket, owner: state.id.toString() };
-    this.#providerName = settings.variables.provider;
-
-    const admission = { isActive: false };
-
-    this.#capacity = machineCapacity({ store: this.#store, provider, isAdmittingInstalled: () => admission.isActive });
-
-    this.#provider = this.#capacity.provider;
-    const resources = { store: this.#store, provider: this.#provider, workspace: this.#workspace };
-
-    this.#managed = createManagedMachineController({
-      storage: state.storage,
-      observed: (input) => this.#calls.run({ run: () => observeInstalledWorkspace({ ...resources, ...input }) }),
-      start: ({ claim, beforeHandoff, isToolDurabilityEnforced }) =>
-        this.#calls.run({
-          run: async () => {
-            this.#requireOwnerMode({ isInstalled: true });
-
-            admission.isActive = true;
-            const promise = startInstalledWorkspace({ ...resources, claim, beforeHandoff, isToolDurabilityEnforced });
-
-            return await afterSettling({
-              promise,
-              run: () => {
-                admission.isActive = false;
-              },
-            });
-          },
-        }),
-      touch: () => this.#calls.run({ run: () => touchInstalledWorkspace(resources) }),
-      release: () =>
-        this.#calls.run({
-          run: async () => {
-            const released = await releaseInstalledWorkspace(resources);
-
-            if (!released) {
-              await this.#armBackground();
-            }
-
-            return released;
-          },
-        }),
-      destroy: () =>
-        this.#calls.run({
-          run: async () => {
-            if (Option.isSome(this.#files.pending)) {
-              await this.#files.pending.value;
-            }
-
-            const owner = this.#owner();
-
-            return await destroyInstalledWorkspace({ ...resources, owner });
-          },
-        }),
-    });
-
     void state.blockConcurrencyWhile(async () => {
-      if (this.#capacity.isInstalled()) {
-        return;
-      }
-
-      const machine = this.#store.liveMachine();
-      const idleAt = this.#store.sandboxIdleAt();
-      const hadMachine = Option.isSome(machine);
-      const hadDeadline = Option.isSome(idleAt);
-
-      if (hadMachine && !hadDeadline) {
-        const previousDeadline = await this.#alarm.scheduledAt();
-
-        if (Option.isSome(previousDeadline)) {
-          this.#store.setSandboxIdleAt({ at: previousDeadline.value });
-        }
-      }
+      this.#previousDeadline = await this.#alarm.scheduledAt();
     });
+  }
+
+  get #runtime(): SandboxRuntime {
+    return (this.#active ??= openSandboxRuntime({
+      state: this.ctx,
+      environment: this.env,
+      previousDeadline: this.#previousDeadline,
+      calls: this.#calls,
+      armBackground: () => this.#armBackground(),
+      pendingFiles: () => this.#files.pending,
+    }));
+  }
+
+  get #store(): SandboxRuntime['store'] {
+    return this.#runtime.store;
+  }
+
+  get #provider(): SandboxRuntime['provider'] {
+    return this.#runtime.provider;
+  }
+
+  get #workspace(): SandboxRuntime['workspace'] {
+    return this.#runtime.workspace;
+  }
+
+  get #capacity(): SandboxRuntime['capacity'] {
+    return this.#runtime.capacity;
+  }
+
+  get #providerName(): SandboxRuntime['providerName'] {
+    return this.#runtime.providerName;
+  }
+
+  get #managed(): SandboxRuntime['managed'] {
+    return this.#runtime.managed;
   }
 
   async bindManagedOwner({ owner }: BindOwnerInput): Promise<void> {
@@ -564,7 +505,7 @@ export class SandboxObject extends DurableObject<SandboxEnvironment> {
     submission,
   }: ManagedToolCheckpointInput): Promise<typeof SandboxCheckpointResult.Encoded> {
     const action = Schema.decodeUnknownSync(InstalledToolSubmission)(submission);
-    const identity = Schema.decodeUnknownSync(InstalledToolRecovery)({ workId });
+    const identity = Schema.decodeUnknownSync(InstalledToolRecovery)({ generation, workId });
 
     const promise = this.#runScoped({
       generation,
@@ -598,38 +539,40 @@ export class SandboxObject extends DurableObject<SandboxEnvironment> {
     return Schema.encodeSync(SandboxCheckpointResult)(result);
   }
 
-  async nextInstalledToolResult({
-    workId,
-  }: typeof InstalledToolRecovery.Encoded): Promise<typeof InstalledToolReceipt.Encoded | null> {
-    const identity = Schema.decodeUnknownSync(InstalledToolRecovery)({ workId });
+  async recoverInstalledToolResult(
+    input: BindOwnerInput & typeof InstalledToolRecovery.Encoded,
+  ): Promise<typeof InstalledToolReceipt.Encoded | null> {
+    const { generation, workId } = Schema.decodeUnknownSync(InstalledToolRecovery)(input);
 
     const receipt = await this.#calls.run({
       run: async () => {
-        this.#requireOwnerMode({ isInstalled: true });
+        const binding = await installedBinding({ storage: this.ctx.storage, owner: input.owner });
 
-        return await nextInstalledToolReceipt({ store: this.#store, workspace: this.#workspace, ...identity });
+        if (
+          binding?.allocation.state !== AllocationPhase.Released ||
+          binding.allocation.generation !== generation ||
+          Option.isNone(binding.machineId)
+        ) {
+          throw new ManagedAllocationInactive();
+        }
+
+        return await nextInstalledToolReceipt({ store: this.#store, workspace: this.#workspace, workId });
       },
     });
 
-    const result = Option.fromNullOr(receipt);
     const encode = Schema.encodeSync(InstalledToolReceipt);
-    const encoded = Option.map(result, encode);
 
-    return Option.getOrNull(encoded);
+    return Option.getOrNull(Option.map(Option.fromNullOr(receipt), encode));
   }
 
-  async deliverInstalledToolResult({
-    workId,
-    toolId,
-  }: typeof InstalledToolRecovery.Encoded & typeof InstalledToolDelivery.Encoded): Promise<void> {
-    const identity = Schema.decodeUnknownSync(InstalledToolRecovery)({ workId });
-    const delivery = Schema.decodeUnknownSync(InstalledToolDelivery)({ toolId });
+  async reconcileInstalledToolResult(input: typeof InstalledToolDelivery.Encoded): Promise<void> {
+    const delivery = Schema.decodeUnknownSync(InstalledToolDelivery)(input);
 
     await this.#calls.run({
       run: async () => {
         this.#requireOwnerMode({ isInstalled: true });
 
-        await acknowledgeInstalledTool({ store: this.#store, workspace: this.#workspace, ...identity, ...delivery });
+        await reconcileInstalledTool({ store: this.#store, workspace: this.#workspace, ...delivery });
       },
     });
   }
@@ -1414,13 +1357,21 @@ export class SandboxObject extends DurableObject<SandboxEnvironment> {
     return Schema.encodeSync(SandboxCheckpointObservation)(result);
   }
 
-  readRecoveryCheckpoint({ operationId }: CheckpointInput): typeof SandboxCheckpointObservation.Encoded {
-    this.#capacity.requireOwner();
+  async inspectManagedWorkspace({ owner }: BindOwnerInput): ReturnType<typeof inspectManagedWorkspace> {
+    const name = this.ctx.id.toString();
 
-    const identity = Schema.decodeUnknownSync(SandboxOperationId)(operationId);
-    const result = this.#store.recoveryCheckpointResult({ operationId: identity });
+    return await inspectManagedWorkspace({ owner, name, storage: this.ctx.storage, environment: this.env });
+  }
 
-    return Schema.encodeSync(SandboxCheckpointObservation)(result);
+  async readManagedReport({ owner }: BindOwnerInput): ReturnType<typeof readManagedReport> {
+    return await readManagedReport({ owner, storage: this.ctx.storage });
+  }
+
+  async readRecoveryCheckpoint({
+    owner,
+    operationId,
+  }: BindOwnerInput & CheckpointInput): ReturnType<typeof readManagedRepair> {
+    return await readManagedRepair({ owner, operationId, storage: this.ctx.storage });
   }
 
   async cancelExecution({ executionId }: CancelInput): Promise<void> {

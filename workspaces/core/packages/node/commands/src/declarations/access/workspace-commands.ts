@@ -1,5 +1,5 @@
 import { MembershipRole, NoFields } from '@mechane/protocol';
-import { PrincipalId, RecordName, renamedWireStruct, WorkspaceId } from '@mechane/records';
+import { ManagedSessionId, PrincipalId, RecordName, renamedWireStruct, WorkspaceId } from '@mechane/records';
 import { Schema } from 'effect';
 import { CommandShape, FlagKind } from '../../constants.ts';
 import type { CommandDeclaration } from '../../types.ts';
@@ -11,6 +11,11 @@ const PRINCIPAL_ARGUMENT = {
 
 const OptionalWorkspaceId = Schema.optionalKey(WorkspaceId);
 const MemberRole = Schema.Enum(MembershipRole);
+const dispatchChange = {
+  shape: CommandShape.Document,
+  operations: ['listWorkspaces', 'setWorkspaceDispatch'],
+  arguments: [],
+} as const;
 
 /** Shared-workspace administration targets existing principals with explicit roles. */
 export const WORKSPACE_COMMANDS = {
@@ -46,6 +51,31 @@ export const WORKSPACE_COMMANDS = {
     operations: ['listWorkspaces', 'listWorkspaceMembers'],
     flags: {},
     arguments: [],
+    input: NoFields,
+  },
+  'workspace dispatch show': {
+    summary: 'show the selected workspace’s hold on installed session dispatch as an owner',
+    shape: CommandShape.Document,
+    operations: ['listWorkspaces', 'showWorkspaceDispatch'],
+    flags: {},
+    arguments: [],
+    input: NoFields,
+  },
+  'workspace dispatch hold': {
+    ...dispatchChange,
+    summary: 'hold installed session starts and tool calls, including MCP, in the selected workspace as an owner',
+    flags: {
+      'allow-session': { kind: FlagKind.Text, summary: 'allow only this installed session to run under the hold' },
+    },
+    input: renamedWireStruct({
+      fields: { allowedSessionId: Schema.optionalKey(ManagedSessionId) },
+      renames: { allowedSessionId: 'allow-session' },
+    }),
+  },
+  'workspace dispatch resume': {
+    ...dispatchChange,
+    summary: 'clear the selected workspace’s hold and resume all eligible installed sessions as an owner',
+    flags: {},
     input: NoFields,
   },
   'workspace member set': {

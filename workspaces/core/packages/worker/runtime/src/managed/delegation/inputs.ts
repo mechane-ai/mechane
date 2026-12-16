@@ -7,6 +7,8 @@ import type { ManagedInputEvent } from '../event-log/inputs.ts';
 import { sessionEvents } from '../event-log/payload-storage.ts';
 import { appendManagedEvent, processManagedEvent, readManagedEvent } from '../event-log/write.ts';
 import type { ManagedEvent, ManagedSessionThreadReference } from '../protocol.ts';
+import { replayToolReply, replyUseId } from '../result-replay.ts';
+import type { ToolReply } from '../result-replay.ts';
 import { liveThreadIds, requiredThread } from '../thread-records.ts';
 import type { ThreadRecord } from '../thread-records.ts';
 import { observeFollowup } from './followup-fence.ts';
@@ -15,10 +17,7 @@ import { ActiveChildren, Children, pendingInputs } from './records.ts';
 
 type ChildDelivery = { readonly threadId: string; readonly deliveryId: string };
 
-type Reply = Extract<
-  ManagedInputEvent,
-  { readonly type: 'user.tool_result' | 'user.custom_tool_result' | 'user.tool_confirmation' }
->;
+type ReplyScope = { readonly sessionId: string; readonly workerLeaseId: string | undefined };
 
 const userResultEvents: ReadonlySet<string> = new Set(['user.custom_tool_result', 'user.tool_result']);
 
@@ -26,9 +25,10 @@ const Call = Schema.Struct({
   isComplete: Schema.Boolean,
   confirmation: Schema.NullOr(Schema.String),
   result: Schema.NullOr(Schema.String),
+  resultLeaseId: Schema.optionalKey(Schema.NullOr(Schema.NonEmptyString)),
 });
 
-function calls(sessionId: string) {
+export function delegatedCalls(sessionId: string) {
   return actorRecordCollection(`managed.delegated-calls:${sessionId}`, Call);
 }
 
@@ -49,7 +49,7 @@ export async function observeChildCall(
   { sessionId, threadId }: ManagedSessionThreadReference,
   event: ManagedEvent,
 ) {
-  const receipts = calls(sessionId);
+  const receipts = delegatedCalls(sessionId);
 
   if ((await receipts.read(transaction, event.id)) !== undefined) {
     return;
@@ -81,7 +81,7 @@ export async function observeChildResult(
     return;
   }
 
-  const receipts = calls(sessionId);
+  const receipts = delegatedCalls(sessionId);
   const call = await receipts.read(transaction, id);
 
   if (call !== undefined) {
@@ -153,7 +153,7 @@ async function deliverInterrupt(transaction: Tx, thread: ThreadRecord, input: Pe
   const callId = await pending.read(transaction, thread.id);
 
   if (callId !== undefined) {
-    const call = await calls(sessionId).read(transaction, callId);
+    const call = await delegatedCalls(sessionId).read(transaction, callId);
     const use = await readManagedEvent(transaction, sessionId, callId);
 
     const isAwaitingWorker =
@@ -162,7 +162,7 @@ async function deliverInterrupt(transaction: Tx, thread: ThreadRecord, input: Pe
 
     if (!isAwaitingWorker) {
       if (call !== undefined) {
-        await calls(sessionId).put(transaction, callId, { ...call, isComplete: true });
+        await delegatedCalls(sessionId).put(transaction, callId, { ...call, isComplete: true });
       }
 
       await pending.remove(transaction, thread.id);
@@ -172,15 +172,8 @@ async function deliverInterrupt(transaction: Tx, thread: ThreadRecord, input: Pe
   await queueChildDelivery(transaction, thread.id, input);
 }
 
-function replyUseId(event: Reply) {
-  if (event.type === 'user.custom_tool_result') {
-    return event.custom_tool_use_id;
-  }
-
-  return event.tool_use_id;
-}
-
-async function acceptChildReply(transaction: Tx, sessionId: string, event: Reply): Promise<ManagedEvent | null> {
+async function acceptChildReply(transaction: Tx, scope: ReplyScope, event: ToolReply): Promise<ManagedEvent | null> {
+  const { sessionId, workerLeaseId } = scope;
   const id = replyUseId(event);
   const row = await sessionEvents(sessionId).describe(transaction, id);
 
@@ -191,11 +184,7 @@ async function acceptChildReply(transaction: Tx, sessionId: string, event: Reply
   const threadId = row.threadId;
   const thread = await requiredThread(transaction, sessionId, threadId);
 
-  if (thread.archivedAt !== null || thread.status === 'terminated') {
-    invalid('The delegated thread has ended');
-  }
-
-  const receipts = calls(sessionId);
+  const receipts = delegatedCalls(sessionId);
   const call = await receipts.read(transaction, id);
 
   if (call === undefined) {
@@ -213,20 +202,20 @@ async function acceptChildReply(transaction: Tx, sessionId: string, event: Reply
   }
 
   const isConfirmation = event.type === 'user.tool_confirmation';
-  let priorId = call.result;
+  const resultId = isConfirmation ? call.confirmation : call.result;
 
-  if (isConfirmation) {
-    priorId = call.confirmation;
+  if (resultId !== null) {
+    return await replayToolReply({
+      transaction,
+      ...scope,
+      resultId,
+      resultLeaseId: call.resultLeaseId,
+      submitted: event,
+    });
   }
 
-  if (priorId !== null) {
-    const prior = await readManagedEvent(transaction, sessionId, priorId);
-
-    if (prior?.type === event.type && (!isConfirmation || event.result === prior['result'])) {
-      return prior;
-    }
-
-    invalid('This delegated call has already been resolved');
+  if (thread.archivedAt !== null || thread.status === 'terminated') {
+    invalid('The delegated thread has ended');
   }
 
   if (call.isComplete || (await pendingChildCalls(sessionId).read(transaction, threadId)) !== id) {
@@ -245,7 +234,9 @@ async function acceptChildReply(transaction: Tx, sessionId: string, event: Reply
   if (isConfirmation) {
     await receipts.put(transaction, id, { ...call, isComplete, confirmation: admitted.id });
   } else {
-    await receipts.put(transaction, id, { ...call, isComplete, result: admitted.id });
+    const resultLeaseId = workerLeaseId ?? null;
+
+    await receipts.put(transaction, id, { ...call, isComplete, result: admitted.id, resultLeaseId });
   }
 
   if (isComplete) {
@@ -261,6 +252,7 @@ export async function admitChildInput(
   transaction: Tx,
   sessionId: string,
   event: ManagedInputEvent,
+  workerLeaseId: string | undefined,
 ): Promise<ManagedEvent | null> {
   switch (event.type) {
     case 'user.interrupt':
@@ -280,7 +272,7 @@ export async function admitChildInput(
     case 'user.tool_confirmation':
     case 'user.custom_tool_result':
     case 'user.tool_result':
-      return await acceptChildReply(transaction, sessionId, event);
+      return await acceptChildReply(transaction, { sessionId, workerLeaseId }, event);
     case 'user.message':
     case 'system.message':
     case 'user.define_outcome':
@@ -356,7 +348,7 @@ export async function processChildEcho(
 }
 
 export async function eraseChildInputReceipts(transaction: Tx, sessionId: string): Promise<void> {
-  await calls(sessionId).retire(transaction);
+  await delegatedCalls(sessionId).retire(transaction);
   await pendingChildCalls(sessionId).retire(transaction);
   await echoes(sessionId).retire(transaction);
 }

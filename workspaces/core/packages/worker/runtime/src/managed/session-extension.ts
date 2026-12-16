@@ -3,6 +3,7 @@ import type { Extension, Harness } from '@earendil-works/pi-durable';
 import { Schema } from 'effect';
 import type { WithControl } from '../actor/types.ts';
 import type { RuntimeConfiguration } from '../config.ts';
+import { writeActorOperationFailure } from '../output/write-actor-diagnostic.ts';
 import { coordinatorTools } from './delegation/coordinator.ts';
 import type { createExecutionGate } from './execution-gate.ts';
 import { waitManagedTool } from './external-tools.ts';
@@ -65,6 +66,45 @@ function generationHook(owner: ExtensionOwner, id: string) {
   });
 }
 
+function dispatchControl({ withControl, scope }: ExtensionOwner, sessionId: string) {
+  const target = { workspaceId: scope.workspaceId, sessionId };
+
+  async function withDispatchAdmission<T>(commit: () => Promise<T>): Promise<T | null> {
+    const local = { hasStarted: false };
+
+    try {
+      return await withControl((store) =>
+        store.managed.installed.dispatch.withAdmission(target, async () => {
+          local.hasStarted = true;
+
+          return await commit();
+        }),
+      );
+    } catch (failure) {
+      if (local.hasStarted) {
+        throw failure;
+      }
+
+      writeActorOperationFailure(failure);
+
+      return null;
+    }
+  }
+
+  return {
+    withDispatchAdmission,
+    async isDispatchHeld() {
+      try {
+        return await withControl((store) => store.managed.installed.dispatch.isHeld(target));
+      } catch (failure) {
+        writeActorOperationFailure(failure);
+
+        return true;
+      }
+    },
+  };
+}
+
 export function createSessionExtensions(owner: ExtensionOwner) {
   const registry = createRegistry();
   const installed = new Map<string, { readonly key: string; readonly extension: Extension }>();
@@ -90,11 +130,9 @@ export function createSessionExtensions(owner: ExtensionOwner) {
 
     const harness = owner.harness();
     const runtime = mcpContext(projection);
-    const tools = Schema.decodeUnknownSync(Schema.Array(ManagedWireObject))(JSON.parse(session.tools));
-
     const toolset = managedToolExtension({
       sessionId: session.id,
-      tools,
+      tools: Schema.decodeUnknownSync(Schema.Array(ManagedWireObject))(JSON.parse(session.tools)),
       discovered: toolDescriptors(projection),
       web: owner.configuration.managedWeb,
       async dispatch(call, context) {
@@ -105,6 +143,7 @@ export function createSessionExtensions(owner: ExtensionOwner) {
           wake: owner.wake,
           exclusive: owner.identity.run,
           evaluate: owner.evaluate,
+          ...dispatchControl(owner, projection.publicSessionId),
         };
 
         if (call.kind === 'mcp') {

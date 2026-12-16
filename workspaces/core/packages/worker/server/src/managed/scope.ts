@@ -26,7 +26,7 @@ export async function scopedManagedRequest({ base, route, authenticate }: Scoped
 
   if (!browser) {
     const access = managedWorkerAccess({ operation });
-    const worker = await authenticateManagedResourceWorker({ store, request, isToolResult: access === 'tool_result' });
+    const worker = await authenticateManagedResourceWorker({ store, request, operation });
 
     if (worker !== null) {
       switch (access) {

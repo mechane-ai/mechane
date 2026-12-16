@@ -8,6 +8,7 @@ import { createExoWakeRequestStore } from './exo-wake-requests.ts';
 import { createExoWakeStore } from './exo-wakes.ts';
 import { createManagedFileStore } from './files.ts';
 import { createInstalledCommandAccess } from './installed-command-access.ts';
+import { createInstalledDispatchStore } from './installed-dispatch.ts';
 import { createInstalledEnvironmentStore } from './installed-environment.ts';
 import { createMcpConnectionStore } from './mcp-connections.ts';
 import { createManagedMemoryStore } from './memory.ts';
@@ -23,6 +24,7 @@ export function createManagedCatalog(context: StoreContext, keyring: CredentialK
   return {
     installed: {
       ...createInstalledEnvironmentStore(context),
+      dispatch: createInstalledDispatchStore(context),
       commandAccess: createInstalledCommandAccess(context, keyring),
     },
     agents: createManagedAgentStore(context),

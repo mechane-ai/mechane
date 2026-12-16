@@ -1,10 +1,10 @@
 import { HttpHeader, HttpStatusCode } from '@mechane/records';
 import type { RecordId } from '@mechane/records';
-import { guestWorkspacePath } from '@mechane/sandbox-wire';
+import { guestWorkspacePath, WorkspaceTransferPhase } from '@mechane/sandbox-wire';
 import type { WorkspaceStep } from '@mechane/sandbox-wire';
 import { Duration, Option, Result } from 'effect';
 import { ANSWER_SLACK } from '../constants.ts';
-import { WorkspaceTransferFailed, WorkspaceTransferPhase } from '../errors.ts';
+import { WorkspaceTransferFailed } from '../errors.ts';
 import type { GuestConnection, MachineIdInput } from '../types.ts';
 import { observeWorkspaceTransfer } from './observe-workspace-transfer.ts';
 

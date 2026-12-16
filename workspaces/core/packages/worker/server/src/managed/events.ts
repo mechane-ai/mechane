@@ -5,11 +5,9 @@ import {
   ManagedStreamRequest,
   ManagedThreadPageInput,
 } from '@mechane/runtime';
-import { InstalledToolResult, installedToolResultId } from '@mechane/sandbox-wire';
-import { capturePromise } from '@mechane/utilities';
-import { Result, Schema } from 'effect';
+import { Schema } from 'effect';
 import { ManagedHttpError } from './http-error.ts';
-import { deliverInstalledToolResult } from './installed-tool-receipts.ts';
+import { sendInstalledToolResults } from './installed-tool-receipts.ts';
 import { managedPageQuery } from './page-query.ts';
 import { getSessionRuntime } from './session-runtime.ts';
 import type { ManagedRequest } from './types.ts';
@@ -67,23 +65,15 @@ export async function handleEvents(input: ManagedRequest): Promise<unknown> {
         'Invalid event batch',
       );
 
-      const accepted = await runtime.send(batch);
       const { workerSession, configuration } = input;
 
       if (workerSession !== undefined && workerSession.isInstalled && configuration.sandbox.provider === 'cloudflare') {
-        for (const value of batch.events) {
-          const decoded = Schema.decodeUnknownResult(InstalledToolResult)(value);
+        const accepted = await sendInstalledToolResults({ ...workerSession, configuration, send: runtime.send, batch });
 
-          if (Result.isSuccess(decoded)) {
-            const toolId = installedToolResultId({ event: decoded.success });
-            const promise = deliverInstalledToolResult({ ...workerSession, configuration, toolId });
-
-            await capturePromise({ promise });
-          }
-        }
+        return { data: accepted };
       }
 
-      return { data: accepted };
+      return { data: await runtime.send(batch) };
     }
     case 'BetaListEvents':
     case 'BetaListSessionThreadEvents': {

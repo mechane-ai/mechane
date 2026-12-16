@@ -7,12 +7,14 @@ import {
   RecordId,
   SHA256_DIGEST_PATTERN,
   SHA256_PATTERN,
+  WorkspaceId,
 } from '@mechane/records';
 import { Duration, Schema } from 'effect';
 import { ManagedRuntimeSpec } from './managed-runtime.ts';
 import { SANDBOX_SERVICE_PREFIX } from './service.ts';
 
 export const MANAGED_WORK_PATH = [SANDBOX_SERVICE_PREFIX, 'managed-work'].join('/');
+export const SANDBOX_INSTALLED_HANDOFF_PATH = '/internal/sandbox-owners/authorize-handoff';
 export const MANAGED_WORK_DURABILITY_HEADER = 'x-mechane-work-durability';
 export const MANAGED_WORK_DURABILITY_VERSION = 'v1';
 export const MANAGED_WORK_FINGERPRINT_HEADER = 'x-mechane-work-fingerprint';
@@ -58,6 +60,13 @@ export const ManagedGuestReplacement = Schema.Struct({
   machineId: MachineId,
   workspaceGeneration: RecordId,
   imageDigest: Schema.String.check(Schema.isPattern(SHA256_DIGEST_PATTERN)),
+});
+
+export const InstalledHandoff = Schema.Struct({
+  ...ManagedWorkerAllocation.fields,
+  workspaceId: WorkspaceId,
+  workId: WorkId,
+  fingerprint: Schema.String.check(Schema.isPattern(SHA256_PATTERN)),
 });
 
 const machineObjectIdPattern = Schema.isPattern(SHA256_PATTERN);

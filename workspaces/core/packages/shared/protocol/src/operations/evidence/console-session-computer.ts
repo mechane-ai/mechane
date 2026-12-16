@@ -1,5 +1,6 @@
-import { wireStruct } from '@mechane/records';
+import { RecordName, wireStruct } from '@mechane/records';
 import {
+  InstalledWorkspaceObservation,
   ManagedWorkerAllocation,
   SandboxPhase,
   SandboxStopPhase,
@@ -7,6 +8,7 @@ import {
   StartupPhase,
 } from '@mechane/sandbox-wire';
 import { Schema } from 'effect';
+import { InstalledCallDiagnostic } from './installed-call-diagnostic.ts';
 
 const Allocation = { Active: 'active', Releasing: 'releasing', Released: 'released' } as const;
 
@@ -29,9 +31,21 @@ const Status = {
   Unavailable: 'unavailable',
 } as const;
 
-/** The operator report can contain private process details. Only bounded status fields reach the Console. */
+const OwnerDiagnostics = wireStruct({
+  fields: {
+    provider: Schema.OptionFromNullOr(RecordName),
+    releaseStartedAt: Schema.OptionFromNullOr(Schema.DateTimeUtcFromString),
+    nextCheckAt: Schema.OptionFromNullOr(Schema.DateTimeUtcFromString),
+    releasedAt: Schema.OptionFromNullOr(Schema.DateTimeUtcFromString),
+    hasExposedEffects: Schema.OptionFromNullOr(Schema.Boolean),
+    calls: Schema.Array(InstalledCallDiagnostic),
+    inspection: Schema.OptionFromNullOr(InstalledWorkspaceObservation),
+  },
+});
+
 export const ConsoleSessionComputer = wireStruct({
   fields: {
+    diagnostics: Schema.OptionFromNullOr(OwnerDiagnostics),
     queue: Schema.OptionFromNullOr(Schema.Enum(Queue)),
     allocation: Schema.OptionFromNullOr(Schema.Enum(Allocation)),
     generation: Schema.OptionFromNullOr(ManagedWorkerAllocation.fields.generation),

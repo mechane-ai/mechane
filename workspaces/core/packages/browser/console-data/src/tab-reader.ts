@@ -1,16 +1,20 @@
-import { ConsoleSessionComputer, consoleSessionComputerPath } from '@mechane/protocol';
 import type { WorkspaceId } from '@mechane/records';
-import { Schema } from 'effect';
 import type { ConsoleApi } from './api.ts';
 import { exoImportTicket } from './exo-imports.ts';
 import { ManagedResourceMismatch } from './managed-errors.ts';
 import { loadManagedAttention, loadManagedHistory } from './managed-reads.ts';
 import type { ManagedClient } from './managed-reads.ts';
 import type { ReadRequest, TabReadKind } from './requests.ts';
+import { loadSessionComputer } from './session-computer.ts';
 
-type TabReader = { readonly api: ConsoleApi; readonly managedClient: ManagedClient; readonly workspaceId: WorkspaceId };
+type TabReader = {
+  readonly api: ConsoleApi;
+  readonly managedClient: ManagedClient;
+  readonly workspaceId: WorkspaceId;
+  readonly scope: string;
+};
 
-export function createTabReader({ api, managedClient, workspaceId }: TabReader) {
+export function createTabReader({ api, managedClient, workspaceId, scope }: TabReader) {
   return async function readTabPage(request: ReadRequest<TabReadKind>, requestSignal: AbortSignal) {
     switch (request.kind) {
       case 'exoWakeRequest': {
@@ -39,13 +43,8 @@ export function createTabReader({ api, managedClient, workspaceId }: TabReader) 
         return await api('listSharingGrants', { workspaceId }, requestSignal);
       case 'attention':
         return await loadManagedAttention(managedClient, request, requestSignal);
-      case 'sessionComputer': {
-        const path = consoleSessionComputerPath({ workspaceId, ...request });
-        const url = new URL(path, managedClient.baseURL);
-        const wire = await managedClient.get<unknown>(url.href, { signal: requestSignal });
-
-        return await Schema.decodeUnknownPromise(ConsoleSessionComputer, { onExcessProperty: 'error' })(wire);
-      }
+      case 'sessionComputer':
+        return await loadSessionComputer({ client: managedClient, workspaceId, scope }, request, requestSignal);
       case 'sessionEvents':
         return await loadManagedHistory(managedClient, request, requestSignal);
     }

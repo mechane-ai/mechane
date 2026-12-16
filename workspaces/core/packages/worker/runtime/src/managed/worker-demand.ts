@@ -19,6 +19,12 @@ type ReconcileInput = {
   readonly workspaceId: string;
 };
 
+type WorkerCall = ReturnType<typeof CallReceipts.definition.initial>;
+
+export function isWorkerCallReady({ nativeKind, stage, nextWorkerCheckAt }: WorkerCall): boolean {
+  return (nativeKind === 'worker' || nativeKind === 'custom') && stage === 'result' && nextWorkerCheckAt !== null;
+}
+
 async function workerDemand(transaction: Tx): Promise<ReadonlyArray<Demand>> {
   const demand: Array<Demand> = [];
 
@@ -29,16 +35,11 @@ async function workerDemand(transaction: Tx): Promise<ReadonlyArray<Demand>> {
       const receiptKey = JSON.stringify([localId, state.waiting]);
       const call = await transaction.doc(CallReceipts, receiptKey, null);
 
-      const isCustomTool = call.nativeKind === 'custom';
-      if (
-        (call.nativeKind === 'worker' || isCustomTool) &&
-        call.stage === 'result' &&
-        call.nextWorkerCheckAt !== null
-      ) {
+      if (isWorkerCallReady(call)) {
         demand.push({
           publicSessionId: state.publicSessionId,
           receiptKey,
-          isCustomTool,
+          isCustomTool: call.nativeKind === 'custom',
           nextCheckAt: call.nextWorkerCheckAt ?? 0,
         });
       }

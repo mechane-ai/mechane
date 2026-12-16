@@ -1,11 +1,11 @@
-import { Outlet, useMatch, useNavigate, useParams, useRouterState } from '@tanstack/react-router';
+import { Outlet, useMatch, useNavigate, useParams, useRouterState, useSearch } from '@tanstack/react-router';
 import type { ReactNode } from 'react';
 import { ConsoleApplication } from './application.tsx';
 import { managedDestination, managedSearch, sessionSearch } from './managed-navigation.ts';
 import type { ConsoleLocation } from './types.ts';
 
 export function ConsoleRoute(): ReactNode {
-  const route = useRouterState({ select: (state) => state.location });
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
   const navigate = useNavigate();
 
   const evidenceRoute = useMatch({
@@ -13,18 +13,18 @@ export function ConsoleRoute(): ReactNode {
     shouldThrow: false,
   });
 
+  // A pending URL can drop the computer view before its session unmounts. Keep both on the same route match.
   const params = useParams({ strict: false });
+  const search = useSearch({ strict: false });
 
-  if (route.pathname === '/welcome') {
+  if (pathname === '/welcome') {
     return <Outlet />;
   }
 
   function selectedLocation(): ConsoleLocation {
     if (params.workspaceId !== undefined && params.agentId !== undefined) {
       const query =
-        params.sessionId !== undefined && evidenceRoute === undefined
-          ? sessionSearch(route.search)
-          : managedSearch(route.search);
+        params.sessionId !== undefined && evidenceRoute === undefined ? sessionSearch(search) : managedSearch(search);
 
       return {
         ...query,
@@ -36,7 +36,7 @@ export function ConsoleRoute(): ReactNode {
       };
     }
 
-    return route.search;
+    return search;
   }
 
   const location = selectedLocation();

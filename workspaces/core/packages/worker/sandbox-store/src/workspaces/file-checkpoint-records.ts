@@ -1,4 +1,4 @@
-import { decodeFirst } from '@mechane/store';
+import { decodeFirst, decodeRows } from '@mechane/store';
 import type { RecordsInput } from '@mechane/store';
 import { DateTime, Option, Result, Schema } from 'effect';
 import { BackgroundWork } from '../completions/completion-records.ts';
@@ -23,6 +23,12 @@ const ToolReceiptRow = Schema.Struct({
 
 const RecoveryPurposeJson = Schema.fromJsonString(FileCheckpointPurpose.cases.Recovery);
 const RecoveryPurposeRow = Schema.Struct({ purpose: RecoveryPurposeJson });
+const RepairRow = Schema.Struct({ purpose: RecoveryPurposeJson, result: ResultJson });
+const SAVED_CALL_LIMIT = 64;
+const SavedCall = Schema.Struct({
+  workId: FileCheckpointPurpose.cases.InstalledTool.fields.workId,
+  toolUseId: FileCheckpointPurpose.cases.InstalledTool.fields.toolId,
+});
 
 const ResultRow = Schema.Struct({
   startedAt: Schema.DateTimeUtcFromMillis,
@@ -157,18 +163,6 @@ export function fileCheckpointRecords({ sql }: RecordsInput) {
     return BackgroundWork.cases.Idle.make({});
   }
 
-  function nextInstalledToolResult({ workId }: ToolWork): Option.Option<typeof ToolReceiptRow.Type> {
-    const cursor = sql.exec(
-      `SELECT purpose, result FROM file_checkpoint_results
-       WHERE json_extract(purpose, '$._tag') = 'InstalledTool' AND json_extract(purpose, '$.workId') = ?
-         AND json_extract(result, '$._tag') = 'Committed' AND json_extract(result, '$.delivered') IS NULL
-       ORDER BY rowid LIMIT 1`,
-      workId,
-    );
-
-    return decodeFirst({ cursor, schema: ToolReceiptRow });
-  }
-
   function installedToolCheckpointResult({ operationId }: ToolOperation): Option.Option<FileCheckpointResult> {
     const key = `${OPERATION_PREFIX.InstalledTool}-${operationId}`;
     const checkpoint = readOperation({ key });
@@ -188,7 +182,7 @@ export function fileCheckpointRecords({ sql }: RecordsInput) {
 
   return {
     installedToolCheckpointResult,
-    nextInstalledToolResult,
+    ...checkpointReceipts({ sql }),
     markInstalledToolDelivered,
     readFileCheckpoint,
     fileCheckpointResult,
@@ -198,6 +192,52 @@ export function fileCheckpointRecords({ sql }: RecordsInput) {
     finishFileCheckpoint,
     fileCheckpointWork,
   };
+}
+
+type SavedCalls = { readonly pairs: ReadonlyArray<typeof SavedCall.Type>; readonly hasMore: boolean };
+type CheckpointReceipts = {
+  readonly savedCalls: () => SavedCalls;
+  readonly latestRepair: () => Option.Option<typeof RepairRow.Type>;
+  readonly nextInstalledToolResult: (input: ToolWork) => Option.Option<typeof ToolReceiptRow.Type>;
+};
+
+function checkpointReceipts({ sql }: RecordsInput): CheckpointReceipts {
+  function savedCalls(): SavedCalls {
+    const cursor = sql.exec(
+      `SELECT json_extract(purpose, '$.workId') AS workId, json_extract(purpose, '$.toolId') AS toolUseId
+       FROM file_checkpoint_results
+       WHERE json_extract(purpose, '$._tag') = 'InstalledTool' AND json_extract(result, '$._tag') = 'Committed'
+         AND json_extract(result, '$.delivered') IS NULL
+       ORDER BY rowid DESC LIMIT ?`,
+      SAVED_CALL_LIMIT + 1,
+    );
+
+    const rows = decodeRows({ cursor, schema: SavedCall });
+
+    return { pairs: rows.slice(0, SAVED_CALL_LIMIT), hasMore: rows.length > SAVED_CALL_LIMIT };
+  }
+
+  function latestRepair(): Option.Option<typeof RepairRow.Type> {
+    const cursor = sql.exec(
+      "SELECT purpose, result FROM file_checkpoint_results WHERE json_extract(purpose, '$._tag') = 'Recovery' ORDER BY rowid DESC LIMIT 1",
+    );
+
+    return decodeFirst({ cursor, schema: RepairRow });
+  }
+
+  function nextInstalledToolResult({ workId }: ToolWork): Option.Option<typeof ToolReceiptRow.Type> {
+    const cursor = sql.exec(
+      `SELECT purpose, result FROM file_checkpoint_results
+       WHERE json_extract(purpose, '$._tag') = 'InstalledTool' AND json_extract(purpose, '$.workId') = ?
+         AND json_extract(result, '$._tag') = 'Committed' AND json_extract(result, '$.delivered') IS NULL
+       ORDER BY rowid LIMIT 1`,
+      workId,
+    );
+
+    return decodeFirst({ cursor, schema: ToolReceiptRow });
+  }
+
+  return { nextInstalledToolResult, latestRepair, savedCalls };
 }
 
 function operationKey({ purpose }: CheckpointOperationInput): string {

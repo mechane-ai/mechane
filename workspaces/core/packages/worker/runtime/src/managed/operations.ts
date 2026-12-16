@@ -19,6 +19,7 @@ import { receiveDelegateWorkerLeaseLoss } from './delegation/worker-loss.ts';
 import type { ManagedAgentEngine } from './engine.ts';
 import type { ManagedAgentScope } from './protocol.ts';
 import {
+  admissionMethod,
   ManagedExoWake,
   ManagedSessionMutation,
   ManagedSessionOpen,
@@ -36,9 +37,10 @@ type Operation = {
   readonly engine: ManagedAgentEngine;
 };
 
-export const managedWriteOperations: ReadonlySet<string> = new Set<keyof ManagedAgentRuntime>([
+export const managedWriteOperations: ReadonlySet<string> = new Set<keyof ManagedAgentRuntime | 'sendWorkerResults'>([
   'open',
   'send',
+  'sendWorkerResults',
   'exoWake',
   'claimWakeCommand',
   'mutateSession',
@@ -51,6 +53,16 @@ export const managedWriteOperations: ReadonlySet<string> = new Set<keyof Managed
   'loseWorkerLease',
   'delegateLoseWorkerLease',
 ]);
+
+async function admitBatch({ method, input, engine }: Operation): Promise<Response> {
+  const batch = decodeManagedInput(ManagedSessionSend, input);
+
+  if (method !== admissionMethod(batch)) {
+    return failManagedRequest(HttpStatusCode.Conflict, 'The caller does not support worker result reconciliation');
+  }
+
+  return Response.json(await engine.send(batch));
+}
 
 export async function runManagedOperation({ method, input, engine, scope }: Operation): Promise<Response> {
   switch (method) {
@@ -87,7 +99,8 @@ export async function runManagedOperation({ method, input, engine, scope }: Oper
     case 'open':
       return Response.json(await engine.open(decodeManagedInput(ManagedSessionOpen, input)));
     case 'send':
-      return Response.json(await engine.send(decodeManagedInput(ManagedSessionSend, input)));
+    case 'sendWorkerResults':
+      return await admitBatch({ method, input, engine, scope });
     case 'exoWake':
       return Response.json(await engine.exoWake(decodeManagedInput(ManagedExoWake, input)));
     case 'archiveThread':

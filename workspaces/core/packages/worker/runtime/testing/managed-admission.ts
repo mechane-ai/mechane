@@ -1,18 +1,30 @@
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context';
 import { createSession, MemoryStorage } from '@earendil-works/pi-durable';
 import { HttpStatusCode } from '@mechane/records';
-import { Deferred, Effect, Exit, Option } from 'effect';
+import { Deferred, Effect, Exit, Option, Schema } from 'effect';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { resolveRuntimeEnvironment } from '../src/config.ts';
 import { acceptInputs, preflightManagedEvents } from '../src/managed/admission.ts';
+import { CallSnapshot } from '../src/managed/call-diagnostic-protocol.ts';
+import { inspectManagedCalls } from '../src/managed/call-diagnostics.ts';
 import { exoWakeEventId } from '../src/managed/event-log/exo-wake.ts';
 import { listManagedEvents } from '../src/managed/event-log/read.ts';
+import { appendManagedEvent } from '../src/managed/event-log/write.ts';
 import { claimWakeCommand } from '../src/managed/exo-command.ts';
 import { transition } from '../src/managed/lifecycle.ts';
 import { recoverLocalWorkerLease } from '../src/managed/local-worker-loss.ts';
-import { CallReceipts, choose, enqueue, inputKey, Sessions, Slot, ThreadInputs } from '../src/managed/scheduler.ts';
-import { registerManagedPrimary } from '../src/managed/thread-registration.ts';
+import {
+  ActiveNativeSessions,
+  CallReceipts,
+  choose,
+  enqueue,
+  inputKey,
+  Sessions,
+  Slot,
+  ThreadInputs,
+} from '../src/managed/scheduler.ts';
+import { registerManagedChild, registerManagedPrimary } from '../src/managed/thread-registration.ts';
 import { finishManagedTurn } from '../src/managed/turn-settlement.ts';
 import { managedUsageProjector, queueSessionUsage, queueThreadUsage } from '../src/managed/usage-projection.ts';
 import { admitWorkerExposure } from '../src/managed/worker-exposure.ts';
@@ -91,6 +103,60 @@ function userMessage(text: string) {
 function systemMessage(text: string) {
   return preflightManagedEvents([{ type: 'system.message', content: [{ type: 'text', text }] }]);
 }
+
+void test(
+  'a worker retry must match the accepted lease and complete result after the turn ends',
+  { timeout: TEST_TIMEOUT_MS },
+  async () => {
+    const session = await openWaitingSession({ nativeKind: 'worker', stage: 'result' });
+    const sessionId = SESSION_ID;
+    const use = await session.commit(async (transaction) => {
+      const event = await appendManagedEvent(
+        transaction,
+        { sessionId },
+        { type: 'agent.tool_use', evaluated_permission: 'allow' },
+      );
+      const state = await transaction.doc(Sessions, sessionId, null);
+      state.waiting = event.id;
+      const call = await transaction.doc(CallReceipts, JSON.stringify([sessionId, event.id]), null);
+      call.eventId = event.id;
+      call.nativeKind = 'worker';
+
+      return event;
+    }, BACKGROUND_CONTEXT);
+    const first = { sessionId, leaseId: crypto.randomUUID() };
+    const other = { sessionId, leaseId: crypto.randomUUID() };
+
+    await admitWorkerExposure(session, first, [use]);
+    await admitWorkerExposure(session, other, [use]);
+
+    const result = {
+      type: 'user.tool_result',
+      tool_use_id: use.id,
+      is_error: false,
+      content: [{ type: 'text', text: 'saved' }],
+    };
+
+    async function send(workerLeaseId: string, event: typeof result) {
+      const events = preflightManagedEvents([event]);
+
+      return await session.commit(
+        (transaction) => acceptInputs(transaction, { sessionId, workerLeaseId }, events),
+        BACKGROUND_CONTEXT,
+      );
+    }
+
+    const accepted = await send(first.leaseId, result);
+
+    await session.commit((transaction) => finishManagedTurn(transaction, sessionId), BACKGROUND_CONTEXT);
+    assert.deepEqual(await send(first.leaseId, result), accepted);
+    await assert.rejects(send(other.leaseId, result), { status: HttpStatusCode.Conflict });
+    await assert.rejects(send(first.leaseId, { ...result, is_error: true }), { status: HttpStatusCode.Conflict });
+    await assert.rejects(send(first.leaseId, { ...result, content: [{ type: 'text', text: 'changed' }] }), {
+      status: HttpStatusCode.Conflict,
+    });
+  },
+);
 
 void test(
   'user.message queues during in-flight worker and mcp tool calls and drains when the turn settles',
@@ -570,6 +636,14 @@ void test('a direct wake survives restart without a model turn', { timeout: TEST
 
   const next = { sessionId, exoWake: { ...exoWake, occurrenceId: crypto.randomUUID() } };
   const commands = await cold.commit((transaction) => acceptInputs(transaction, next, []), BACKGROUND_CONTEXT);
+  const conflict = preflightManagedEvents([{ type: 'user.tool_result', tool_use_id: event.id, is_error: true }]);
+  await assert.rejects(
+    cold.commit(
+      (transaction) => acceptInputs(transaction, { sessionId, workerLeaseId: worker.leaseId }, conflict),
+      BACKGROUND_CONTEXT,
+    ),
+    { status: HttpStatusCode.Conflict },
+  );
   const [pending] = commands;
   assert.ok(pending);
   await admitWorkerExposure(cold, worker, commands);
@@ -698,5 +772,64 @@ void test(
     const resumed = await send(afterClaim, next);
 
     assert.equal(resumed.length, 1);
+  },
+);
+
+void test(
+  'passive inspection keeps approval and missing threads out of computer demand',
+  { timeout: 5000 },
+  async () => {
+    const session = await openWaitingSession({ nativeKind: 'worker', stage: 'approval' });
+    const sessionId = SESSION_ID;
+    const threadId = 'sthr_unopened';
+    const scope = { workspaceId: WORKSPACE_ID, agentId: 'agent_1' };
+    const meta = {
+      id: sessionId,
+      publicId: sessionId,
+      scope,
+      state: 'live',
+      origin: null,
+      receipt: null,
+      revision: 1,
+      at: null,
+    } as const;
+
+    await session.commit(async (transaction) => {
+      await ActiveNativeSessions.put(transaction, sessionId, sessionId);
+      await registerManagedChild(transaction, { ...primarySessionOpen(), parentThreadId: THREAD_ID, threadId });
+    }, BACKGROUND_CONTEXT);
+
+    async function inspect() {
+      const contacts: Array<string> = [];
+      const response = await inspectManagedCalls({
+        reader: session,
+        meta,
+        input: { sessionId, leaseId: null },
+        delegate: (agentId) => {
+          contacts.push(agentId);
+
+          return assert.fail('An unopened delegate cannot be contacted');
+        },
+      });
+
+      assert.deepEqual(contacts, []);
+
+      return Schema.decodeUnknownSync(Schema.Array(CallSnapshot), { onExcessProperty: 'error' })(await response.json());
+    }
+
+    const [waiting, missing] = await inspect();
+
+    assert.equal(waiting?.needsComputer, false);
+    assert.equal(missing?.needsComputer, null);
+
+    const confirmation = preflightManagedEvents([
+      { type: 'user.tool_confirmation', tool_use_id: TOOL_EVENT_ID, result: 'allow' },
+    ]);
+
+    await session.commit((transaction) => acceptInputs(transaction, { sessionId }, confirmation), BACKGROUND_CONTEXT);
+
+    const [ready] = await inspect();
+
+    assert.equal(ready?.needsComputer, true);
   },
 );

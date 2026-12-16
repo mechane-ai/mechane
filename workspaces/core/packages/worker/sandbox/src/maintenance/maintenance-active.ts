@@ -2,7 +2,7 @@ import type { SandboxStore } from '@mechane/sandbox-store';
 import { SandboxAction, SandboxPhase } from '@mechane/sandbox-wire';
 import { Option } from 'effect';
 
-type MaintenanceActiveInput = { readonly store: SandboxStore };
+type MaintenanceActiveInput = { readonly store: Pick<SandboxStore, 'portableMaintenance'> };
 const TERMINAL_PHASES: ReadonlySet<SandboxPhase> = new Set([SandboxPhase.Done, SandboxPhase.Failed]);
 
 export function maintenanceActive({ store }: MaintenanceActiveInput): boolean {

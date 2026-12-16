@@ -146,11 +146,38 @@ can reuse its verified restored change if every path, file content and tracked a
 one compressed part for reuse and gives the optional startup scan two seconds. If either bound is exceeded, or the
 restored workspace changes, the next installed save establishes a full baseline.
 
-For an installed session, read `GET /internal/managed/sessions/{sessionId}/computer/allocation` and the adjacent
-`workspace` resource. A workspace owner can retry a failed final save while the allocation is releasing. POST its
-observed `generation`, `machineId`, `recoveryGeneration`, and `committedGeneration` to
-`…/computer/workspace/recovery-checkpoints/{operationId}`. Use GET on that same URL to follow the file repair. A changed
-generation or a different guest returns HTTP 409. Normal session release resumes shutdown after the save.
+### Hold installed sessions during recovery
+
+Before freeing a computer, a workspace owner can pause new dispatch in that workspace. Record the current hold first.
+Each update replaces it. Leave other workspaces and their limits unchanged.
+
+```sh
+mechane --workspace "$WORKSPACE" workspace dispatch show
+mechane --workspace "$WORKSPACE" workspace dispatch hold
+mechane --workspace "$WORKSPACE" workspace dispatch show
+```
+
+The hold blocks new starts, resumed handoffs and new installed tool dispatch, including MCP. Intake, heartbeats, file
+preservation, result reconciliation and retirement can continue. A hold cannot recall a request that has already reached
+a guest, client or external service. Check the original action and result before admitting more work. Keep a compatible
+Worker and Durable Objects throughout recovery. Older versions ignore the hold.
+
+Open **Computer** in Console to inspect the original session. An owner can see the pending calls, last committed files
+and the failed save when the records are available. A missing observation leaves the outcome unknown. Correct the cause
+before requesting repair. Follow the same repair receipt after a timeout. If the target changed, refresh the evidence.
+After a repair commits, wait for a new frozen final save and confirmed physical release.
+
+To try one installed session, run `mechane --workspace "$WORKSPACE" workspace dispatch hold --allow-session "$SESSION"`.
+This permits that session's eligible actions. Verify its results, files and shutdown. Restore the recorded hold when
+finished. Use `mechane --workspace "$WORKSPACE" workspace dispatch resume` only when the original state was open and all
+pending work can safely resume.
+
+For an installed session with installation API access, read
+`GET /internal/managed/sessions/{sessionId}/computer/allocation` and the adjacent `workspace` resource. A workspace
+owner can retry a failed final save while the allocation is releasing. POST its observed `generation`, `machineId`,
+`recoveryGeneration`, and `committedGeneration` to `…/computer/workspace/recovery-checkpoints/{operationId}`. Use GET on
+that same URL to follow the file repair. A changed generation or a different guest returns HTTP 409. Normal session
+release resumes shutdown after the save.
 
 A lost start acknowledgement rejoins the positively identified guest. A conflicting identity is refused. Application
 restarts preserve the separate environment owner and its guest. If the environment host itself loses a guest during

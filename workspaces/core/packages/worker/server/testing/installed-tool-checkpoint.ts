@@ -1,8 +1,18 @@
+import { failManagedRequest } from '@mechane/model-gateway';
 import { HttpHeader, HttpMethod, HttpStatusCode, RecordId } from '@mechane/records';
-import { INSTALLED_TOOL_CHECKPOINT, installedComputerPath, SandboxCheckpointResult } from '@mechane/sandbox-wire';
+import {
+  INSTALLED_TOOL_CHECKPOINT,
+  INSTALLED_TOOL_RECOVERY,
+  INSTALLED_TOOL_DELIVERY,
+  installedComputerPath,
+  InstalledToolDelivery,
+  SandboxCheckpointResult,
+} from '@mechane/sandbox-wire';
+import { Redacted, Schema } from 'effect';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { submitInstalledToolCheckpoint } from '../src/managed/installed-tool-checkpoint.ts';
+import { replayInstalledToolResults, sendInstalledToolResults } from '../src/managed/installed-tool-receipts.ts';
 
 type Checkpoint = Parameters<typeof submitInstalledToolCheckpoint>[0];
 type Stop = Parameters<Checkpoint['worker']['stop']>[0];
@@ -38,7 +48,7 @@ async function sendCheckpoint(reply: Response, current: Checkpoint['grant']): Pr
     worker: {
       allocations: {
         authorizeComputer: async ({ token, sessionId, access }) =>
-          token === 'fixture' && sessionId === grant.sessionId && access === 'tool' ? current : null,
+          token === 'fixture' && sessionId === grant.sessionId && access === 'checkpoint' ? current : null,
       },
       digestWorkToken: (token) => `digest-${token}`,
       stop: async (command) => {
@@ -97,4 +107,93 @@ void test('only a verified generation permits tool result publication', { timeou
   assert.equal(response.status, HttpStatusCode.Ok);
   assert.deepEqual(await response.json(), committed);
   assert.deepEqual(stops, []);
+});
+
+void test(
+  'lost work keeps the saved result until the original lease receives exact acceptance',
+  { timeout: 5000 },
+  async (context) => {
+    const sandbox = { origin: 'https://sandbox.example.test', bearer: Redacted.make('fixture') };
+    const scope = { ...grant, leaseId: 'lease_original', configuration: { sandbox } };
+    const toolId = 'sevt_test';
+    const event = { type: 'user.tool_result', tool_use_id: toolId, content: [{ type: 'text', text: 'saved' }] };
+    const accepted = { ...event, id: 'sevt_result', processed_at: '2026-01-01T00:00:00Z' };
+    const saved = { pending: true };
+
+    context.mock.method(globalThis, 'fetch', async (address: URL, request: RequestInit) => {
+      if (address.pathname.endsWith(INSTALLED_TOOL_RECOVERY)) {
+        assert.equal(request.body, JSON.stringify({ workId: grant.workId, generation: grant.generation }));
+
+        return Response.json(saved.pending ? { generation, toolId, event } : null);
+      }
+
+      assert.ok(address.pathname.endsWith(INSTALLED_TOOL_DELIVERY));
+      saved.pending = false;
+
+      return new Response(null, { status: HttpStatusCode.NoContent });
+    });
+
+    for (const status of [HttpStatusCode.BadRequest, HttpStatusCode.Forbidden]) {
+      async function send(): Promise<never> {
+        return failManagedRequest(status, 'Refused');
+      }
+
+      await assert.rejects(replayInstalledToolResults({ ...scope, send }), { status });
+      assert.ok(saved.pending);
+    }
+
+    const uncertain = { ...accepted, is_error: true };
+
+    await assert.rejects(replayInstalledToolResults({ ...scope, send: async () => [uncertain] }), {
+      status: HttpStatusCode.BadGateway,
+    });
+    assert.ok(saved.pending);
+
+    await replayInstalledToolResults({
+      ...scope,
+      send: async (batch) => {
+        assert.deepEqual(batch, { sessionId: scope.sessionId, workerLeaseId: scope.leaseId, events: [event] });
+
+        return [accepted];
+      },
+    });
+    assert.equal(saved.pending, false);
+  },
+);
+
+void test('a live result must agree with storage before admission and with Pi before deletion', async (context) => {
+  const sandbox = { origin: 'https://sandbox.example.test', bearer: Redacted.make('fixture') };
+  const event = { type: 'user.tool_result', tool_use_id: 'sevt_result', content: [{ type: 'text', text: 'saved' }] };
+  const batch = { sessionId: grant.sessionId, workerLeaseId: 'lease_original', events: [event] };
+  const scope = { ...grant, configuration: { sandbox }, batch };
+  const accepted = { ...event, id: 'sevt_accepted', processed_at: '2026-01-01T00:00:00Z' };
+  const storage = { matches: false, delivered: false };
+
+  context.mock.method(globalThis, 'fetch', async (address: URL, request: RequestInit) => {
+    assert.ok(address.pathname.endsWith(INSTALLED_TOOL_DELIVERY));
+
+    if (!storage.matches) {
+      return new Response(null, { status: HttpStatusCode.Conflict });
+    }
+
+    const delivery = await Schema.decodeUnknownPromise(Schema.fromJsonString(InstalledToolDelivery))(request.body);
+
+    storage.delivered = delivery.isAccepted;
+
+    return new Response(null, { status: HttpStatusCode.NoContent });
+  });
+
+  const send = context.mock.fn(async () => [accepted]);
+
+  await assert.rejects(sendInstalledToolResults({ ...scope, send }), { status: HttpStatusCode.Unavailable });
+  assert.equal(send.mock.callCount(), 0);
+  storage.matches = true;
+  const wrong = { ...accepted, content: [{ type: 'text', text: 'other' }] };
+
+  await assert.rejects(sendInstalledToolResults({ ...scope, send: async () => [wrong] }), {
+    status: HttpStatusCode.BadGateway,
+  });
+  assert.equal(storage.delivered, false);
+  assert.deepEqual(await sendInstalledToolResults({ ...scope, send }), [accepted]);
+  assert.equal(storage.delivered, true);
 });

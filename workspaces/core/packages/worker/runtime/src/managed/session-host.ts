@@ -2,43 +2,40 @@ import { SessionFailed } from '@earendil-works/pi-durable';
 import { createAgentSlotClient, managedSessionName, SESSION_SLOT_WAKE_URL } from '@mechane/agent-slot';
 import { openControlStore } from '@mechane/control-store';
 import type { ControlStore } from '@mechane/control-store';
-import { failManagedRequest, ManagedRuntimeError, ManagedRuntimeFailureWire } from '@mechane/model-gateway';
 import { HttpMethod, HttpStatusCode } from '@mechane/records';
 import { capturePromise, serialCalls } from '@mechane/utilities';
-import { Redacted, Schema } from 'effect';
-import { ownsSessionAddress } from '../actor/identity.ts';
+import { Redacted } from 'effect';
 import { fingerprint } from '../actor/state.ts';
 import type { InstalledWorkerScheduler, RuntimeBindings } from '../actor/types.ts';
 import { loadRuntimeConfiguration, resolveRuntimeEnvironment } from '../config.ts';
-import { writeActorOperationFailure } from '../output/write-actor-diagnostic.ts';
+import { inspectManagedCalls } from './call-diagnostics.ts';
 import { createManagedAgentRuntime } from './client.ts';
 import { startManagedSessionEngine } from './engine.ts';
 import type { ManagedAgentEngine } from './engine.ts';
-import { managedActorUrl } from './identity.ts';
+import { managedActorUrl, managedInspectionUrl } from './identity.ts';
 import { runManagedOperation } from './operations.ts';
-import { ManagedAgentScope } from './protocol.ts';
-import type { ManagedEvent, ManagedSessionMutation } from './protocol.ts';
+import type { ManagedAgentScope, ManagedEvent, ManagedSessionMutation } from './protocol.ts';
 import { runManagedReadOperation } from './read-operations.ts';
 import { createSessionObserver } from './session-observer.ts';
 import { openManagedSessionReader } from './session-reader.ts';
 import type { ManagedSessionReader } from './session-reader.ts';
-import { managedSessionRoute } from './session-route.ts';
+import { resolveSessionRequest, sessionRequestFailure } from './session-route.ts';
 import { openManagedSessionMeta, sessionMissing } from './store/session-meta.ts';
 import type { SessionMeta } from './store/session-meta.ts';
 
-const INTERNAL_FAILURE_MESSAGE = 'The managed agent operation could not finish';
-
-const ManagedEnvelope = Schema.Struct({
-  scope: ManagedAgentScope,
-  method: Schema.NonEmptyString,
-  input: Schema.Unknown,
-});
+type SessionRequest = Awaited<ReturnType<typeof resolveSessionRequest>>;
 
 type RuntimeServices = {
   readonly configuration: ReturnType<typeof loadRuntimeConfiguration>;
   readonly withControl: <T>(operation: (store: ControlStore) => Promise<T>) => Promise<T>;
   readonly wakeInstalledSession: ReturnType<InstalledWorkerScheduler>;
 };
+
+function scopedDelegate(bindings: RuntimeBindings, scope: ManagedAgentScope) {
+  return function delegate(agentId: string) {
+    return createManagedAgentRuntime(bindings.SESSIONS, { workspaceId: scope.workspaceId, agentId });
+  };
+}
 
 /** Single-session Durable Object host owning one unprefixed native `pi-durable` Harness. */
 export function openManagedSessionHost(
@@ -84,12 +81,6 @@ export function openManagedSessionHost(
 
   function slotClient(scope: ManagedAgentScope) {
     return createAgentSlotClient({ namespace: bindings.AGENT_SLOTS, scope });
-  }
-
-  function scopedDelegate(scope: ManagedAgentScope) {
-    return function delegate(agentId: string) {
-      return createManagedAgentRuntime(bindings.SESSIONS, { workspaceId: scope.workspaceId, agentId });
-    };
   }
 
   async function initializeServices(): Promise<RuntimeServices> {
@@ -185,7 +176,7 @@ export function openManagedSessionHost(
           await metaStore.seal(await fingerprint(mutation));
         },
         onSessionDeleted: notifyDeleted,
-        delegate: scopedDelegate(meta.scope),
+        delegate: scopedDelegate(bindings, meta.scope),
       });
 
       await observer.open(cached.engine);
@@ -206,13 +197,13 @@ export function openManagedSessionHost(
     }
   }
 
-  async function serialize<T>(operation: () => Promise<T>): Promise<T> {
+  async function serialize<T>(operation: () => Promise<T>, isPassive = false): Promise<T> {
     const pending = calls.run({
       run: async () => {
         try {
           return await operation();
         } catch (failure) {
-          if (failure instanceof SessionFailed && cached.engine !== undefined) {
+          if (!isPassive && failure instanceof SessionFailed && cached.engine !== undefined) {
             await metaStore.wake();
             await closeEngine();
           }
@@ -227,7 +218,11 @@ export function openManagedSessionHost(
     return await pending;
   }
 
-  async function withReader<T>(meta: SessionMeta, operation: (reader: ManagedSessionReader) => Promise<T>): Promise<T> {
+  async function withReader<T>(
+    meta: SessionMeta,
+    operation: (reader: ManagedSessionReader) => Promise<T>,
+    isPassive = false,
+  ): Promise<T> {
     if (retired.signal.aborted) {
       return sessionMissing();
     }
@@ -236,12 +231,14 @@ export function openManagedSessionHost(
       return await operation(cached.engine);
     }
 
-    const services = await loadServices();
-
     const reader = openManagedSessionReader({
-      storage: await metaStore.openStorage(),
+      storage: await metaStore.openStorage(isPassive),
       workspaceId: meta.scope.workspaceId,
-      withControl: services.withControl,
+      withControl: async (access) => {
+        const services = await loadServices();
+
+        return await services.withControl(access);
+      },
     });
 
     try {
@@ -341,6 +338,45 @@ export function openManagedSessionHost(
     };
   }
 
+  async function serveLive(row: SessionMeta, { route, ...operation }: SessionRequest, signal: AbortSignal) {
+    const onStreamClose = holdStream(route.isStream === true);
+
+    try {
+      if (route.isWrite) {
+        const engine = await openEngine(row);
+
+        return await runManagedOperation({ ...operation, engine });
+      }
+
+      return await withReader(
+        row,
+        async (reader) =>
+          await runManagedReadOperation({
+            ...operation,
+            delegate: scopedDelegate(bindings, operation.scope),
+            reader,
+            observe: observer.observe,
+            source,
+            signal: AbortSignal.any([signal, retired.signal]),
+            subscribeDeleted,
+            onStreamClose,
+          }),
+      );
+    } catch (failure) {
+      onStreamClose();
+
+      throw failure;
+    } finally {
+      const after = await metaStore.read();
+
+      if (after?.state === 'sealed') {
+        await retire(after);
+      } else if (route.isWrite) {
+        schedulePump();
+      }
+    }
+  }
+
   async function fetch(request: Request): Promise<Response> {
     if (request.url === SESSION_SLOT_WAKE_URL && request.method === HttpMethod.Post) {
       slotWakes.dispatchEvent(new Event('wake'));
@@ -352,27 +388,32 @@ export function openManagedSessionHost(
       return new Response(null, { status: HttpStatusCode.NoContent });
     }
 
-    if (request.url !== managedActorUrl || request.method !== HttpMethod.Post) {
+    const isPassive = request.url === managedInspectionUrl;
+
+    if (request.method !== HttpMethod.Post || (!isPassive && request.url !== managedActorUrl)) {
       return new Response(null, { status: HttpStatusCode.NotFound });
     }
 
     try {
-      const decoded = Schema.decodeUnknownResult(ManagedEnvelope)(await request.json());
-
-      if (decoded._tag === 'Failure') {
-        return failManagedRequest(HttpStatusCode.BadRequest, 'Invalid managed agent operation');
-      }
-
-      const { scope, method, input } = decoded.success;
-      const route = await managedSessionRoute(scope, method, input);
-      const addressName = managedSessionName({ workspaceId: scope.workspaceId, id: route.id });
-
-      if (!ownsSessionAddress({ state, bindings, name: addressName })) {
-        return sessionMissing();
-      }
+      const resolved = await resolveSessionRequest({ state, bindings, request });
+      const { scope, input, route } = resolved;
 
       return await serialize(async () => {
         const { row, isCreated } = await metaStore.admit({ scope, route });
+
+        if (isPassive) {
+          if (row.state !== 'live') {
+            return sessionMissing();
+          }
+
+          const delegate = scopedDelegate(bindings, scope);
+
+          return await withReader(
+            row,
+            (reader) => inspectManagedCalls({ reader: reader.harness, meta: row, delegate, input }),
+            isPassive,
+          );
+        }
 
         if (isCreated) {
           cached.hasRecoveredSlot = true;
@@ -390,58 +431,10 @@ export function openManagedSessionHost(
           return sessionMissing();
         }
 
-        const onStreamClose = holdStream(route.isStream === true);
-
-        try {
-          if (route.isWrite) {
-            const engine = await openEngine(row);
-
-            return await runManagedOperation({ scope, method, input, engine });
-          }
-
-          return await withReader(
-            row,
-            async (reader) =>
-              await runManagedReadOperation({
-                scope,
-                method,
-                input,
-                delegate: scopedDelegate(scope),
-                reader,
-                observe: observer.observe,
-                source,
-                signal: AbortSignal.any([request.signal, retired.signal]),
-                subscribeDeleted,
-                onStreamClose,
-              }),
-          );
-        } catch (failure) {
-          onStreamClose();
-
-          throw failure;
-        } finally {
-          const after = await metaStore.read();
-
-          if (after?.state === 'sealed') {
-            await retire(after);
-          } else if (route.isWrite) {
-            schedulePump();
-          }
-        }
-      });
+        return await serveLive(row, resolved, request.signal);
+      }, isPassive);
     } catch (failure) {
-      if (failure instanceof ManagedRuntimeError) {
-        return Response.json(Schema.encodeSync(ManagedRuntimeFailureWire)(failure), { status: failure.status });
-      }
-
-      writeActorOperationFailure(failure);
-
-      const safe = new ManagedRuntimeError({
-        status: HttpStatusCode.InternalServerError,
-        reason: INTERNAL_FAILURE_MESSAGE,
-      });
-
-      return Response.json(Schema.encodeSync(ManagedRuntimeFailureWire)(safe), { status: safe.status });
+      return sessionRequestFailure(failure);
     }
   }
 

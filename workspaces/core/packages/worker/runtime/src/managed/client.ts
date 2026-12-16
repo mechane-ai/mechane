@@ -1,8 +1,12 @@
 import { managedSessionName } from '@mechane/agent-slot';
-import type { SlotNamespace } from '@mechane/agent-slot';
 import { ManagedRuntimeError, ManagedRuntimeFailureWire } from '@mechane/model-gateway';
 import { HttpHeader, HttpMethod, MediaType } from '@mechane/records';
-import { Schema } from 'effect';
+import { captureBefore } from '@mechane/utilities';
+import { Duration, Option, Result, Schema } from 'effect';
+import { inspectionStub } from '../actor/identity.ts';
+import type { SessionNamespace } from '../actor/identity.ts';
+import { CallSnapshot, unknownCall } from './call-diagnostic-protocol.ts';
+import type { CallInspection } from './call-diagnostic-protocol.ts';
 import type {
   ManagedDelegationBudgetUpdate,
   ManagedDelegationLeaseLoss,
@@ -12,9 +16,10 @@ import type {
   ManagedDelegationSend,
 } from './delegation/protocol.ts';
 import { ManagedDelegationPage } from './delegation/protocol.ts';
-import { managedActorUrl } from './identity.ts';
+import { isInspection, managedActorUrl, managedInspectionUrl } from './identity.ts';
 import type { ManagedDelegationPreview } from './preview-coordinates.ts';
 import {
+  admissionMethod,
   ManagedAgentScope,
   ManagedEvent,
   ManagedEventPage,
@@ -47,22 +52,24 @@ type FetchMethodInput = {
   readonly signal?: AbortSignal | undefined;
 };
 
-type CallMethodInput<T> = {
-  readonly targetId: string;
-  readonly method: string;
-  readonly input: unknown;
-  readonly output: Schema.Codec<T, unknown>;
-};
+type CallMethodInput<T> = FetchMethodInput & { readonly output: Schema.Codec<T, unknown> };
 
+type DiagnosticInput<T> = CallMethodInput<T> & { readonly span: Duration.Duration; readonly unavailable: T };
+
+const INSPECTION_TIMEOUT = Duration.seconds(3);
+// Leave the public session time to return its other threads when a child is unreachable.
+const CHILD_INSPECTION_TIMEOUT = Duration.seconds(2);
 const Acknowledged = Schema.Boolean;
 
-export function createManagedAgentRuntime(sessions: Pick<SlotNamespace, 'getByName'>, scope: ManagedAgentScope) {
+function actorClient(sessions: SessionNamespace, scope: ManagedAgentScope) {
   const validated = Schema.decodeUnknownSync(ManagedAgentScope)(scope);
 
   async function fetchMethod({ targetId, method, input, signal }: FetchMethodInput): Promise<Response> {
-    const stub = sessions.getByName(managedSessionName({ workspaceId: validated.workspaceId, id: targetId }));
+    const name = managedSessionName({ workspaceId: validated.workspaceId, id: targetId });
+    const isPassive = isInspection(method);
+    const stub = isPassive ? inspectionStub({ sessions, name }) : sessions.getByName(name);
 
-    const request = new Request(managedActorUrl, {
+    const request = new Request(isPassive ? managedInspectionUrl : managedActorUrl, {
       method: HttpMethod.Post,
       headers: { [HttpHeader.ContentType]: MediaType.Json },
       body: JSON.stringify({ scope: validated, method, input }),
@@ -84,13 +91,57 @@ export function createManagedAgentRuntime(sessions: Pick<SlotNamespace, 'getByNa
     return response;
   }
 
-  async function call<T>({ targetId, method, input, output }: CallMethodInput<T>): Promise<T> {
-    const response = await fetchMethod({ targetId, method, input });
+  async function call<T>({ output, ...request }: CallMethodInput<T>): Promise<T> {
+    const response = await fetchMethod(request);
 
     return Schema.decodeUnknownSync(output)(await response.json());
   }
 
+  return { fetchMethod, call };
+}
+
+function diagnosticClient(call: ReturnType<typeof actorClient>['call']) {
+  async function inspect<T>({ span, unavailable, ...request }: DiagnosticInput<T>): Promise<T> {
+    const stop = new AbortController();
+    const promise = call({ ...request, signal: stop.signal });
+    const outcome = await captureBefore({ promise, span });
+
+    if (Option.isNone(outcome)) {
+      stop.abort();
+
+      return unavailable;
+    }
+
+    return Result.getOrElse(outcome.value, () => unavailable);
+  }
+
   return {
+    callDiagnostics: (input: CallInspection) =>
+      inspect({
+        targetId: input.sessionId,
+        method: 'callDiagnostics',
+        input,
+        output: Schema.NonEmptyArray(CallSnapshot),
+        span: INSPECTION_TIMEOUT,
+        unavailable: [unknownCall({ thread: 'primary', threadId: null })],
+      }),
+    delegateCallDiagnostic: (input: ManagedDelegationOrigin) =>
+      inspect({
+        targetId: input.threadId,
+        method: 'delegateCallDiagnostic',
+        input,
+        output: CallSnapshot,
+        span: CHILD_INSPECTION_TIMEOUT,
+        unavailable: unknownCall({ thread: 'delegated', threadId: input.threadId }),
+      }),
+  };
+}
+
+export function createManagedAgentRuntime(sessions: SessionNamespace, scope: ManagedAgentScope) {
+  const { call, fetchMethod } = actorClient(sessions, scope);
+
+  return {
+    ...diagnosticClient(call),
     claimWakeCommand: (input: ManagedWakeClaim) =>
       call({ targetId: input.sessionId, method: 'claimWakeCommand', input, output: ManagedWakeCommand }),
     loseWorkerLease: async (input: ManagedWorkerLease): Promise<void> => {
@@ -120,7 +171,7 @@ export function createManagedAgentRuntime(sessions: Pick<SlotNamespace, 'getByNa
     open: (input: ManagedSessionOpen) =>
       call({ targetId: input.sessionId, method: 'open', input, output: ManagedSessionState }),
     send: (input: ManagedSessionSend) =>
-      call({ targetId: input.sessionId, method: 'send', input, output: Schema.Array(ManagedEvent) }),
+      call({ targetId: input.sessionId, method: admissionMethod(input), input, output: Schema.Array(ManagedEvent) }),
     exoWake: (input: ManagedExoWake) =>
       call({ targetId: input.sessionId, method: 'exoWake', input, output: Schema.Array(ManagedEvent) }),
     read: (input: ManagedSessionReference) =>

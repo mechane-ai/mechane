@@ -7,7 +7,7 @@ import { Option } from 'effect';
 import { handleAgents } from './agents.ts';
 import { agentAttention } from './attention.ts';
 import { managedAuthentication } from './auth.ts';
-import { readConsoleSession } from './console-session.ts';
+import { handleConsoleSession } from './console-session.ts';
 import { handleDeployments } from './deployments.ts';
 import { handleEnvironmentOperation, handleManagedEnvironmentKeys } from './environment-routes.ts';
 import { handleEvents } from './events.ts';
@@ -107,13 +107,8 @@ export function createManagedHandler(dependencies: Dependencies) {
 
   return async (request: Request, peerAddress: string | null = null): Promise<Response | null> => {
     const url = new URL(request.url);
-    let path = url.pathname;
-
-    const isConsole = path.startsWith('/console-api/v1/');
-
-    if (isConsole) {
-      path = path.slice('/console-api'.length);
-    }
+    const isConsole = url.pathname.startsWith('/console-api/v1/');
+    const path = isConsole ? url.pathname.slice('/console-api'.length) : url.pathname;
 
     const computer = matchInstalledComputer(path);
     const directEvidence = matchDirectEvidenceUpload(path);
@@ -141,11 +136,12 @@ export function createManagedHandler(dependencies: Dependencies) {
       }
 
       if (consoleSession !== null) {
-        const response = await readConsoleSession({
+        const response = await handleConsoleSession({
           route: consoleSession,
           request,
           configuration,
           store,
+          sessions,
           workspaceFiles,
           authenticate: (selected) => authenticate(selected, peerAddress),
         });

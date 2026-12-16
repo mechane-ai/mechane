@@ -38,6 +38,7 @@ type SessionState = {
   readonly activation: string | null;
   readonly submission: SubmissionId | null;
   readonly waiting: string | null;
+  readonly nextDispatchCheckAt?: number | null;
   readonly interrupt: string | null;
 };
 
@@ -98,6 +99,7 @@ export const CallReceipts = defineDocFamily<
   {
     readonly eventId: string;
     readonly resultId: string;
+    readonly resultLeaseId?: string | null;
     readonly stage: 'approval' | 'result' | 'complete';
     readonly nativeId: string;
     readonly nativeKind: string;
@@ -175,6 +177,7 @@ export async function choose(transaction: Tx): Promise<string | null> {
     }
 
     if (state.status === 'running' && !state.isArchived && state.mutationId === null) {
+      state.nextDispatchCheckAt = null;
       slot.owner = id;
       slot.epoch += 1;
     }
