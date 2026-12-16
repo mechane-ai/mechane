@@ -16,6 +16,7 @@ import {
 } from '@mechane/sandbox-wire';
 import { Option, Result, Schema } from 'effect';
 import { WorkspaceTransferFailed } from '../errors.ts';
+import { writeArchiveCapture } from '../output/write-sandbox-diagnostic.ts';
 import type { GuestConnection } from '../types.ts';
 import { observeWorkspaceTransfer } from '../workspace/observe-workspace-transfer.ts';
 import { workspaceRequest } from '../workspace/workspace-request.ts';
@@ -76,9 +77,8 @@ export async function archiveCheckpoint({ store, checkpoint, guest }: ArchiveChe
     return;
   }
 
-  const storedArchive = Option.some(archive);
-
-  store.saveCheckpoint({ ...checkpoint, archive: storedArchive });
+  store.saveCheckpoint({ ...checkpoint, archive: Option.some(archive) });
+  writeArchiveCapture({ checkpoint, archive, response });
 }
 
 type ArchiveModeInput = Pick<ArchiveCheckpointInput, 'store' | 'checkpoint'>;

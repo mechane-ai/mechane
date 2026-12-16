@@ -1,6 +1,6 @@
-import { HttpHeader, MachineId, RecordId } from '@mechane/records';
+import { Bytes, HttpHeader, MachineId, RecordId } from '@mechane/records';
 import type { WorkspaceCheckpoint } from '@mechane/sandbox-store';
-import { checkpointSaveSummary } from '@mechane/sandbox-wire';
+import { checkpointSaveSummary, WORKSPACE_ARCHIVE_MAX_BYTES, WORKSPACE_MAX_BYTES } from '@mechane/sandbox-wire';
 import type {
   CheckpointFailureClass,
   CheckpointFailureMetadata,
@@ -184,6 +184,39 @@ export function writeRestoreAdmissionTiming({
   console.log(line);
 }
 
+export const RecoveryAlarmStatus = {
+  OwnershipUnverified: 'ownership_unverified',
+  RenewalUnknown: 'renewal_unknown',
+  GuestUnavailable: 'guest_unavailable',
+  ProviderConnected: 'provider_connected',
+} as const;
+
+type RecoveryAlarmInput = {
+  readonly machineId: MachineId;
+  readonly status: (typeof RecoveryAlarmStatus)[keyof typeof RecoveryAlarmStatus];
+};
+
+/** A container connection refreshes inactivity without checking guest health or saved files. */
+export function writeRecoveryAlarm({ machineId, status }: RecoveryAlarmInput): void {
+  const written = Result.try(() => {
+    if (!Schema.is(MachineId)(machineId)) {
+      return;
+    }
+
+    const line = JSON.stringify({ event: 'sandbox.recovery_alarm', machineId, status });
+
+    if (status === RecoveryAlarmStatus.ProviderConnected) {
+      console.log(line);
+
+      return;
+    }
+
+    console.warn(line);
+  });
+
+  Result.getOrElse(written, () => undefined);
+}
+
 /** Background observation failure remains visible while idle retirement and durable callback retries continue. */
 export function writeBackgroundObservationFailure(): void {
   console.error('Sandbox background observation failed');
@@ -194,4 +227,60 @@ export function writeSandboxFailure({ cause }: FailureInput): void {
   const location = safeFailureLocation({ cause, allowedNames: FAILURE_NAMES, allowedFiles: FAILURE_FILES });
 
   console.error('Sandbox operation failed', location);
+}
+
+type CaptureInput = CheckpointCommittedInput & { readonly response: Response };
+
+const DECIMAL_BYTES = /^(?:0|[1-9][0-9]{0,9})$/u;
+
+function measuredBytes(response: Response, name: HttpHeader): Option.Option<Bytes> {
+  const value = response.headers.get(name);
+
+  if (value === null || !DECIMAL_BYTES.test(value)) {
+    return Option.none();
+  }
+
+  const count = Number(value);
+
+  if (Schema.is(Bytes)(count) && count <= WORKSPACE_MAX_BYTES) {
+    return Option.some(count);
+  }
+
+  return Option.none();
+}
+
+/** Report the guest capture separately from its later commit. A differential's inventory estimates the whole home. */
+export function writeArchiveCapture({ checkpoint, archive, response }: CaptureInput): void {
+  const written = Result.try(() => {
+    const tar = measuredBytes(response, HttpHeader.MechaneCheckpointTarBytes);
+    const inventory =
+      'baseline' in archive ? measuredBytes(response, HttpHeader.MechaneCheckpointInventoryBytes) : Option.none();
+
+    if (Option.isNone(tar) && Option.isNone(inventory)) {
+      return;
+    }
+
+    const { machineId, generation, purpose } = checkpoint;
+    if (!Schema.is(MachineId)(machineId) || !Schema.is(RecordId)(generation)) {
+      return;
+    }
+
+    const { mode, bytes } = checkpointSaveSummary({ archive });
+    const line = JSON.stringify({
+      event: 'sandbox.checkpoint_captured',
+      machineId,
+      generation,
+      purpose: purpose._tag,
+      mode,
+      tarBytes: Option.getOrUndefined(tar),
+      tarLimitBytes: WORKSPACE_MAX_BYTES,
+      gzipBytes: bytes,
+      gzipLimitBytes: WORKSPACE_ARCHIVE_MAX_BYTES,
+      inventoryBytes: Option.getOrUndefined(inventory),
+    });
+
+    console.log(line);
+  });
+
+  Result.getOrElse(written, () => undefined);
 }

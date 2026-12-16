@@ -17,6 +17,7 @@ const Queue = {
   Queued: 'queued',
   WorkspaceFull: 'workspace_full',
   InstallationFull: 'installation_full',
+  DispatchHeld: 'dispatch_held',
   Disabled: 'disabled',
   Recovering: 'recovering',
 } as const;

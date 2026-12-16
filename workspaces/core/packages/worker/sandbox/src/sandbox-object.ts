@@ -97,7 +97,6 @@ import {
   AUTOMATIC_CHECKPOINT_QUIET,
   BACKGROUND_OBSERVE_INTERVAL,
   MAINTENANCE_RETRY,
-  RECOVERY_OBSERVE_INTERVAL,
   SANDBOX_IDLE,
   STOP_RETRY,
 } from './constants.ts';
@@ -134,6 +133,7 @@ import { openSandboxRuntime } from './service/sandbox-runtime.ts';
 import { serveEvidenceContent } from './service/serve-evidence-content.ts';
 import type { MachineIdInput } from './types.ts';
 import { advanceSandboxStop, failSandboxStop } from './workspace/advance-sandbox-stop.ts';
+import { armRetainedRecovery, armUnverifiedRecovery } from './workspace/arm-retained-recovery.ts';
 import { backfillSandboxStop } from './workspace/backfill-sandbox-stop.ts';
 import { installedActionOriginMatches } from './workspace/installed-session-identity.ts';
 import { observeInstalledMachineLoss } from './workspace/observe-installed-machine-loss.ts';
@@ -176,6 +176,7 @@ type ResumeInput = ObserveInput & { readonly environment: RunExecutionInput['env
 type CancelInput = { readonly executionId: ExecutionId };
 type AcknowledgeCompletionInput = { readonly input: typeof SandboxCompletionReceipt.Encoded };
 type StopCallInput = { readonly promise: Promise<void> };
+type BackgroundInput = { readonly isScheduledAlarm?: boolean };
 
 type ProcessIdentityInput = { readonly processId: ProcessId };
 type ProcessHandleInput = { readonly handle: typeof ProcessHandle.Encoded };
@@ -1384,10 +1385,7 @@ export class SandboxObject extends DurableObject<SandboxRuntimeEnvironment> {
       const checked = await capturePromise({ promise: observation });
 
       if (Result.isFailure(checked) || !checked.success) {
-        const now = DateTime.nowUnsafe();
-        const at = DateTime.addDuration(now, RECOVERY_OBSERVE_INTERVAL);
-
-        await this.#alarm.arm({ at });
+        await armUnverifiedRecovery({ store: this.#store, alarm: this.#alarm });
 
         return;
       }
@@ -1396,7 +1394,7 @@ export class SandboxObject extends DurableObject<SandboxRuntimeEnvironment> {
     const promise = this.#advanceAlarm();
     const result = await capturePromise({ promise });
 
-    await this.#armBackground();
+    await this.#armBackground({ isScheduledAlarm: true });
     Result.getOrThrow(result);
   }
 
@@ -1668,7 +1666,7 @@ export class SandboxObject extends DurableObject<SandboxRuntimeEnvironment> {
     await this.#armBackground();
   }
 
-  async #armBackground(): Promise<void> {
+  async #armBackground({ isScheduledAlarm = false }: BackgroundInput = {}): Promise<void> {
     const now = DateTime.nowUnsafe();
     const nextCompletion = this.#store.nextCompletionAt();
     const idleAt = this.#store.sandboxIdleAt();
@@ -1695,29 +1693,20 @@ export class SandboxObject extends DurableObject<SandboxRuntimeEnvironment> {
     const work = this.#store.backgroundWork();
 
     const live = this.#store.liveMachine();
-    const latest = this.#store.latestMachine();
     const active = this.#store.activeExecution();
     const isMaintenanceActive = maintenanceActive({ store: this.#store });
 
-    const retainedRecovery = Option.filter(workspace.recovery, (recovery) =>
-      Option.exists(latest, (machine) => machine.id === recovery.machineId),
-    );
+    if (hasRecovery && !isMaintenanceActive) {
+      const hasLiveMachine = Option.isSome(live);
 
-    if (Option.isSome(retainedRecovery) && !isMaintenanceActive) {
-      const promise = this.#provider.connect({ machineId: retainedRecovery.value.machineId });
-      const connected = await capturePromise({ promise });
-
-      const shouldObserveRecovery = Result.match(connected, {
-        onFailure: () => true,
-        onSuccess: (guest) => Option.isSome(guest) || Option.isSome(live),
+      await armRetainedRecovery({
+        store: this.#store,
+        alarm: this.#alarm,
+        provider: this.#provider,
+        machineId: workspace.recovery.value.machineId,
+        hasLiveMachine,
+        isScheduledAlarm,
       });
-
-      if (shouldObserveRecovery) {
-        const observedAt = DateTime.nowUnsafe();
-        const at = DateTime.addDuration(observedAt, RECOVERY_OBSERVE_INTERVAL);
-
-        await this.#alarm.arm({ at });
-      }
     }
 
     const usesAutomaticCheckpoints = !this.#capacity.isInstalled() && Option.isNone(this.#files.pending);

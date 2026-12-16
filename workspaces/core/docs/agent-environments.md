@@ -139,6 +139,12 @@ Worker cannot raise a limit compiled into an already-running guest. Older compon
 their lower admission limit, even though archive and part formats are unchanged. Preserve unsaved live files before
 replacing an older guest. Move only identified, reproducible data when recovery requires reducing its home first.
 
+When Console reports a tar or gzip limit, the recorded bytes include the first chunk that crossed the limit. That count
+is a lower bound. The guest stops before it can publish a complete archive. A failed capture releases its writer freeze,
+so even an idle session can have a changing home. Preserve the original machine and reservation. Check the entire home,
+including ignored files, before planning a correction with the owner. Directory names alone cannot establish that files
+are reproducible. An earlier checkpoint cannot establish what changed since that save.
+
 Checkpoint uploads and restoration use bounded parallel batches with separate limits. Each batch waits for every started
 transfer to settle before advancing its fenced cursor or handling failure. Both paths validate part sizes and archive
 metadata; restoration verifies the complete archive checksum. After capture, a background upload can proceed beside new
@@ -157,6 +163,16 @@ The workspace report's `environment.durability.lastSave` shows the committed arc
 the full baseline generation for a differential. A read keeps a sleeping guest asleep. In Worker logs, filter
 `sandbox.checkpoint_committed` by machine or generation. Compare `purpose` (`Drain` or `InstalledTool`) and `elapsedMs`
 with `sandbox.restore_stage` to separate final-save time from replacement startup and transfer.
+
+For guests that report capture measurements, `sandbox.checkpoint_captured` shows the local archive before upload.
+Compare `tarBytes` and `gzipBytes` with their respective limits. On a differential these describe the change only.
+`inventoryBytes` estimates the whole home from file metadata and does not include tar framing. A reused archive has no
+new tar measurement. A capture alone cannot confirm a commit. Check the committed generation separately.
+
+While a recovery guest is retained, check `sandbox.recovery_alarm` by machine. `provider_connected` records a successful
+provider connection. Guest health and file recovery require separate checks. Investigate `ownership_unverified`,
+`renewal_unknown`, `guest_unavailable` or a missing expected alarm promptly. None establish that a guest has been
+retired.
 
 Installed shutdown can upload a cumulative change against the last full archive while writers stay frozen. A replacement
 can reuse its verified restored change if every path, file content and tracked attribute still matches. It keeps at most
@@ -183,6 +199,12 @@ Open **Computer** in Console to inspect the original session. An owner can see t
 and the failed save when the records are available. A missing observation leaves the outcome unknown. Correct the cause
 before requesting repair. Follow the same repair receipt after a timeout. If the target changed, refresh the evidence.
 After a repair commits, wait for a new frozen final save and confirmed physical release.
+
+The `managed.installed.progress` event separates observed waiting calls that policy permits (`runnableCount`) from those
+that a hold or policy blocks (`blockedDemandCount`). `unverifiedDemandCount` counts due candidates whose last
+observation is missing or inconclusive, including blocked candidates. `oldestDemandAtMs` covers both groups of observed
+waiters. A complete runnable scan with zero runnable calls can therefore coexist with a paused backlog. Recheck each
+intended session before lifting a hold.
 
 To try one installed session, run `mechane --workspace "$WORKSPACE" workspace dispatch hold --allow-session "$SESSION"`.
 This permits that session's eligible actions. Verify its results, files and shutdown. Restore the recorded hold when

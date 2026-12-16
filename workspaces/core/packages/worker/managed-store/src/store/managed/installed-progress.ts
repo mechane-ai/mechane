@@ -9,6 +9,8 @@ const Progress = Schema.Struct({
   repairScanComplete: Schema.Boolean,
   runnableCount: Schema.Number,
   runnableScanComplete: Schema.Boolean,
+  blockedDemandCount: Schema.Number,
+  unverifiedDemandCount: Schema.Number,
   lastAllocatedAtMs: Schema.Number,
   lastTransitionAtMs: Schema.Number,
   oldestDemandAtMs: Schema.Number,
@@ -34,11 +36,13 @@ export async function observeInstalledProgress(context: StoreContext, input: Swe
                 release_blocked_at,released_at)))*1000),0)::float8 AS transitioned
        FROM mechane.managed_installed_allocations
      ), demand AS (
-       SELECT count(*) FILTER (WHERE installed_observation='waiting') AS runnable,
-              count(*) FILTER (WHERE installed_observation IS NULL OR installed_observation='unknown')=0 AS demand_complete,
+       SELECT count(*) FILTER (WHERE is_allowed AND installed_observation='waiting') AS runnable,
+              count(*) FILTER (WHERE NOT is_allowed AND installed_observation='waiting') AS blocked,
+              count(*) FILTER (WHERE coalesce(installed_observation,'unknown')='unknown') AS unverified,
+              count(*) FILTER (WHERE is_allowed AND coalesce(installed_observation,'unknown')='unknown')=0 AS demand_complete,
               coalesce(floor(extract(epoch FROM min(demanded_at)
                 FILTER (WHERE installed_observation='waiting'))*1000),0)::float8 AS oldest
-       FROM mechane.installed_admission WHERE is_allowed AND eligible_at<=now()
+       FROM mechane.installed_admission WHERE eligible_at<=now()
      ), sample AS (
        SELECT *, ($2::int>0 AND held >= $2 AND runnable>0) AS waiting,
               allocated>last_allocated_at_ms AS advanced
@@ -56,6 +60,7 @@ export async function observeInstalledProgress(context: StoreContext, input: Swe
      FROM sample s WHERE p.singleton
      RETURNING s.held::float8 AS "heldCount", s.repairs::float8 AS "repairRequiredCount",
        s.repair_complete AS "repairScanComplete", s.runnable::float8 AS "runnableCount",
+       s.blocked::float8 AS "blockedDemandCount", s.unverified::float8 AS "unverifiedDemandCount",
        s.demand_complete AS "runnableScanComplete", s.allocated AS "lastAllocatedAtMs",
        s.transitioned AS "lastTransitionAtMs", s.oldest AS "oldestDemandAtMs",
        coalesce(p.repair_since_ms,0)::float8 AS "repairSinceMs",

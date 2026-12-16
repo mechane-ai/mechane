@@ -1,3 +1,5 @@
+import type { Bytes } from '@mechane/records';
+import type { SandboxArchive } from '@mechane/sandbox-wire';
 import type { Deferred, Option } from 'effect';
 import type { ChildProcessByStdio } from 'node:child_process';
 import type { Readable } from 'node:stream';
@@ -11,3 +13,10 @@ export type ArchiveProcess = {
 };
 
 export type ArchiveWriteOptions = { readonly snapshotFile: Option.Option<string> };
+
+/** Measurements travel with this capture only. Reusing a restored gzip does not produce a new tar stream. */
+export type ArchiveCapture<T extends SandboxArchive = SandboxArchive> = {
+  readonly archive: T;
+  readonly tarBytes?: Bytes;
+  readonly inventoryBytes?: Bytes;
+};

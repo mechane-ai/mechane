@@ -6,7 +6,7 @@ import {
   WORKSPACE_MAX_BYTES,
   WorkspaceStep,
 } from '@mechane/sandbox-wire';
-import { Effect } from 'effect';
+import { Effect, Schema } from 'effect';
 import { pipeline } from 'node:stream/promises';
 import { createGzip } from 'node:zlib';
 import { WorkspaceFailed } from '../errors.ts';
@@ -15,7 +15,7 @@ import { archiveFileFailure } from './archive-file-failure.ts';
 import { boundedArchive } from './bounded-archive.ts';
 import { WORKSPACE_TRANSFER_TIMEOUT } from './constants.ts';
 import { splitArchive } from './split-archive.ts';
-import type { ArchiveProcess } from './types.ts';
+import type { ArchiveCapture, ArchiveProcess } from './types.ts';
 
 const GZIP_CHUNK_BYTES = 256 * BYTES_PER_KIBIBYTE;
 const GZIP_MEMORY_LEVEL = 9;
@@ -26,7 +26,7 @@ export const compressWorkspaceArchive = Effect.fn('compressWorkspaceArchive')(fu
   generation,
   folder,
   child,
-}: CompressWorkspaceArchiveInput): Effect.fn.Return<WorkspaceArchiveSegment, WorkspaceFailed> {
+}: CompressWorkspaceArchiveInput): Effect.fn.Return<ArchiveCapture<WorkspaceArchiveSegment>, WorkspaceFailed> {
   const rawBytes = Bytes.make(WORKSPACE_MAX_BYTES);
   const compressedBytes = Bytes.make(WORKSPACE_ARCHIVE_MAX_BYTES);
   const raw = boundedArchive({ generation, maximumBytes: rawBytes, failureClass: CheckpointFailureClass.TarLimit });
@@ -46,7 +46,7 @@ export const compressWorkspaceArchive = Effect.fn('compressWorkspaceArchive')(fu
     return pipeline(child.stdout, raw, gzip, compressed, sink, { signal });
   };
 
-  return yield* Effect.tryPromise({
+  const archive = yield* Effect.tryPromise({
     try: (signal) => write(signal),
     catch: (cause) => new WorkspaceFailed(archiveFileFailure({ generation, cause })),
   }).pipe(
@@ -61,4 +61,13 @@ export const compressWorkspaceArchive = Effect.fn('compressWorkspaceArchive')(fu
         }),
     }),
   );
+
+  // After the pipeline finishes, zlib's input count includes the complete tar stream and its padding.
+  const tarBytes = gzip.bytesWritten;
+
+  if (Schema.is(Bytes)(tarBytes) && tarBytes <= rawBytes) {
+    return { archive, tarBytes };
+  }
+
+  return { archive };
 });

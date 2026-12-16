@@ -1,4 +1,4 @@
-import { BYTES_PER_KIBIBYTE, BYTES_PER_MEBIBYTE } from '@mechane/records';
+import { Bytes, BYTES_PER_KIBIBYTE, BYTES_PER_MEBIBYTE } from '@mechane/records';
 import { WORKSPACE_MAX_BYTES } from '@mechane/sandbox-wire';
 import { Array, Option } from 'effect';
 import { createHash } from 'node:crypto';
@@ -19,9 +19,16 @@ const CURSOR_HEADER_MAX_BYTES = 100;
 const SEPARATOR = Buffer.from('/');
 const ROOT = Buffer.from('.');
 
-export type WorkspaceInventory = ReadonlyMap<string, string>;
+export type WorkspaceInventory = {
+  readonly fingerprints: ReadonlyMap<string, string>;
+  /** Sum of lstat sizes from the current walk. Headers, padding and hard links differ in a tar stream. */
+  readonly payloadBytes: Bytes;
+};
 
-type IncrementalCheck = { readonly inventory: WorkspaceInventory; readonly cutoff: Option.Option<bigint> };
+type IncrementalCheck = {
+  readonly inventory: WorkspaceInventory['fingerprints'];
+  readonly cutoff: Option.Option<bigint>;
+};
 
 type InventoryInput = {
   readonly home: string;
@@ -88,7 +95,7 @@ export async function inventoryWorkspace({
     return Option.none();
   }
 
-  return Option.some(inventory);
+  return Option.some({ fingerprints: inventory, payloadBytes: Bytes.make(Number(state.payloadBytes)) });
 }
 
 type WalkInput = Pick<InventoryInput, 'signal'> & { readonly base: Buffer; readonly relative: Buffer };

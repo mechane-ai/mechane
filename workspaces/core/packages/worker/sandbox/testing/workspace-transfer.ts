@@ -7,6 +7,8 @@ import {
   SANDBOX_ARCHIVE_PART_BYTES,
   SandboxRecoveryAction,
   SandboxStopPhase,
+  WORKSPACE_ARCHIVE_MAX_BYTES,
+  WORKSPACE_MAX_BYTES,
   WorkspaceRestoreSource,
   WorkspaceStep,
   WorkspaceTransferPhase,
@@ -17,6 +19,7 @@ import { createHash } from 'node:crypto';
 import { test } from 'node:test';
 import type { TestContext } from 'node:test';
 import { advanceCheckpoint } from '../src/checkpoints/advance-checkpoint.ts';
+import { archiveCheckpoint } from '../src/checkpoints/archive-checkpoint.ts';
 import { runRecoveryCheckpoint } from '../src/checkpoints/run-recovery-checkpoint.ts';
 import { uploadCheckpointPart } from '../src/checkpoints/upload-checkpoint-part.ts';
 import { installedWorkspaceEvidence } from '../src/inspection/installed-workspace.ts';
@@ -257,6 +260,52 @@ function checkpointPartFixture({ fetch, purpose = drain, uploadedParts = 0 }: Ch
 
   return { store, close, workspace, checkpoint, guest, part, archive, contents, objects };
 }
+
+void test('archive capture reports only bounded counts and never stores guest telemetry', async (context) => {
+  const lines: Array<unknown> = [];
+  const log = context.mock.method(console, 'log', (line: unknown) => lines.push(line));
+  const archive = { bytes: 1, parts: 1, sha256: 'a'.repeat(64) };
+  const headers = new Headers({ [HttpHeader.Authorization]: PRIVATE_TEXT });
+  const fetch = context.mock.fn<GuestTransport['fetch']>(async () => Response.json(archive, { headers }));
+  fetch.mock.mockImplementationOnce(async () => new Response(null, { status: HttpStatusCode.NoContent }));
+  const fixture = checkpointPartFixture({ fetch });
+  context.after(fixture.close);
+  const { store } = fixture;
+
+  async function capture(): Promise<void> {
+    store.saveCheckpoint({ ...fixture.checkpoint, archive: Option.none() });
+    const checkpoint = Option.getOrThrow(store.workspace().checkpoint);
+    await archiveCheckpoint({ ...fixture, checkpoint, provider: checkpointProvider(fixture) });
+  }
+
+  await capture();
+  assert.ok(Option.isNone(Option.getOrThrow(store.workspace().checkpoint).archive));
+  await capture();
+  headers.set(HttpHeader.MechaneCheckpointTarBytes, PRIVATE_TEXT);
+  await capture();
+  headers.set(HttpHeader.MechaneCheckpointTarBytes, String(WORKSPACE_MAX_BYTES + 1));
+  await capture();
+  assert.deepEqual(lines, []);
+  headers.set(HttpHeader.MechaneCheckpointTarBytes, String(WORKSPACE_MAX_BYTES));
+  await capture();
+  assert.equal(lines.length, 1);
+  assert.deepEqual(JSON.parse(Schema.decodeUnknownSync(Schema.String)(lines[0])), {
+    event: 'sandbox.checkpoint_captured',
+    machineId,
+    generation,
+    purpose: drain._tag,
+    mode: 'full',
+    tarBytes: WORKSPACE_MAX_BYTES,
+    tarLimitBytes: WORKSPACE_MAX_BYTES,
+    gzipBytes: archive.bytes,
+    gzipLimitBytes: WORKSPACE_ARCHIVE_MAX_BYTES,
+  });
+  log.mock.mockImplementationOnce(() => {
+    throw new Error(PRIVATE_TEXT);
+  });
+  await capture();
+  assert.deepEqual(Option.getOrThrow(Option.getOrThrow(store.workspace().checkpoint).archive), archive);
+});
 
 function checkpointProvider({ guest }: { readonly guest: GuestConnection }): MachineProvider {
   return {

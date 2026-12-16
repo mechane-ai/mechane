@@ -7,7 +7,14 @@ import type { InstalledAllocation, InstalledSession } from './installed-session.
 
 type PendingWorkInput = { readonly maxRows: number };
 type QueueInput = InstalledSession & { readonly maximumMachines: number };
-type QueueStatus = 'empty' | 'queued' | 'workspace_full' | 'installation_full' | 'disabled' | 'recovering';
+type QueueStatus =
+  | 'empty'
+  | 'queued'
+  | 'workspace_full'
+  | 'installation_full'
+  | 'dispatch_held'
+  | 'disabled'
+  | 'recovering';
 type SessionWork = { readonly isWaiting: boolean; readonly isRecovering: boolean; readonly isHeld: boolean };
 
 /** Observe the claim conditions without reserving capacity, extending a lease or dispatching work. */
@@ -51,7 +58,7 @@ async function readQueueStatus(context: StoreContext, input: QueueInput): Promis
   }
 
   if (work.isHeld) {
-    return 'disabled';
+    return 'dispatch_held';
   }
 
   return await readQueueCapacity(context, input);

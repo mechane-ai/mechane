@@ -1,5 +1,5 @@
 import { BYTES_PER_MEBIBYTE } from '@mechane/records';
-import type { SandboxArchive, WorkspaceArchiveBaseline, WorkspaceArchiveSegment } from '@mechane/sandbox-wire';
+import type { WorkspaceArchiveBaseline, WorkspaceArchiveSegment } from '@mechane/sandbox-wire';
 import {
   CheckpointFailureClass,
   sameWorkspaceBaseline,
@@ -17,6 +17,7 @@ import { WORKSPACE_TRANSFER_TIMEOUT } from './constants.ts';
 import { incrementalCutoff, inventoryWorkspace } from './incremental-inventory.ts';
 import type { WorkspaceInventory } from './incremental-inventory.ts';
 import { splitArchive } from './split-archive.ts';
+import type { ArchiveCapture } from './types.ts';
 import { writeWorkspaceArchive } from './write-workspace-archive.ts';
 
 const CURSOR_MAX_BYTES = 16 * BYTES_PER_MEBIBYTE;
@@ -59,7 +60,7 @@ type IncrementalArchiveInput = WorkspaceFilesInput & {
 /** Every differential describes the current frozen home relative to the named immutable full archive. */
 export const captureIncrementalArchive = Effect.fn('captureIncrementalArchive')(function* (
   input: IncrementalArchiveInput,
-): Effect.fn.Return<SandboxArchive, WorkspaceFailed> {
+): Effect.fn.Return<ArchiveCapture, WorkspaceFailed> {
   const { generation, folder, baseline, baselineCache } = input;
   const cursorPath = workspaceFilePath({ folder, generation, file: CURSOR_FILE });
   const snapshotFile = Option.some(cursorPath);
@@ -67,10 +68,12 @@ export const captureIncrementalArchive = Effect.fn('captureIncrementalArchive')(
   const verified = yield* verifyBaseline({ input, saved });
 
   if (Option.isSome(baseline) && Option.isSome(verified)) {
-    const differential = yield* captureDifferential({ input, cursorPath, saved: verified.value });
+    const { saved: matching, inventoryBytes } = verified.value;
+    const capture = yield* captureDifferential({ input, cursorPath, saved: matching });
+    const differential = capture.archive;
 
     if (differential.bytes <= WORKSPACE_DIFFERENTIAL_MAX_BYTES) {
-      return { baseline: baseline.value, differential };
+      return { ...capture, inventoryBytes, archive: { baseline: baseline.value, differential } };
     }
 
     // No part is visible to the Worker until this job publishes its final metadata.
@@ -92,11 +95,11 @@ export const captureIncrementalArchive = Effect.fn('captureIncrementalArchive')(
     catch: (cause) => new WorkspaceFailed(archiveFileFailure({ generation, cause })),
   });
 
-  const archive = yield* writeWorkspaceArchive({ ...input, snapshotFile });
+  const capture = yield* writeWorkspaceArchive({ ...input, snapshotFile });
 
-  yield* rememberBaseline({ input, archive, cursorPath });
+  yield* rememberBaseline({ input, archive: capture.archive, cursorPath });
 
-  return archive;
+  return capture;
 });
 
 type RememberBaselineInput = {
@@ -156,16 +159,18 @@ const captureDifferential = Effect.fn('captureDifferential')(function* ({
   input,
   saved,
   cursorPath,
-}: CaptureDifferentialInput): Effect.fn.Return<WorkspaceArchiveSegment, WorkspaceFailed> {
+}: CaptureDifferentialInput): Effect.fn.Return<ArchiveCapture<WorkspaceArchiveSegment>, WorkspaceFailed> {
   const { generation, folder } = input;
 
   if ('differential' in saved) {
     const chunks = [saved.differential];
 
-    return yield* Effect.tryPromise({
+    const archive = yield* Effect.tryPromise({
       try: (signal) => splitArchive({ folder, generation, chunks, signal }),
       catch: (cause) => new WorkspaceFailed(archiveFileFailure({ generation, cause })),
     });
+
+    return { archive };
   }
 
   yield* Effect.tryPromise({
@@ -179,11 +184,15 @@ const captureDifferential = Effect.fn('captureDifferential')(function* ({
 });
 
 type VerifyBaselineInput = { readonly input: IncrementalArchiveInput; readonly saved: Option.Option<ArchivedBaseline> };
+type VerifiedBaseline = {
+  readonly saved: ArchivedBaseline;
+  readonly inventoryBytes: WorkspaceInventory['payloadBytes'];
+};
 
 const verifyBaseline = Effect.fn('verifyBaseline')(function* ({
   input,
   saved,
-}: VerifyBaselineInput): Effect.fn.Return<Option.Option<ArchivedBaseline>, WorkspaceFailed> {
+}: VerifyBaselineInput): Effect.fn.Return<Option.Option<VerifiedBaseline>, WorkspaceFailed> {
   const { baseline } = input;
 
   if (Option.isNone(baseline) || Option.isNone(saved)) {
@@ -203,10 +212,10 @@ const verifyBaseline = Effect.fn('verifyBaseline')(function* ({
     return Option.none();
   }
 
-  const check = Option.some({ inventory, cutoff });
+  const check = Option.some({ inventory: inventory.fingerprints, cutoff });
   const verified = yield* scanInventory({ input, check });
 
-  return Option.map(verified, () => saved.value);
+  return Option.map(verified, ({ payloadBytes }) => ({ saved: saved.value, inventoryBytes: payloadBytes }));
 });
 
 type ScanInventoryInput = {

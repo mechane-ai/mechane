@@ -34,12 +34,15 @@ const statuses = {
 } satisfies Record<Computer['status'], string>;
 
 const presence = { present: 'Present', absent: 'Absent', unknown: 'Unknown' } as const;
+const ARCHIVE_RECOVERY =
+  'Preserve the live home directory. Observed bytes are a lower bound. Retrying the same archive at the same limit will fail again.';
 
 const queueMessages = {
   empty: 'No queued work for this session.',
   queued: 'Waiting for the scheduler to assign a computer.',
   workspace_full: 'Waiting for a computer. This workspace has reached its limit.',
   installation_full: 'Waiting for a computer. All computers in this installation are reserved.',
+  dispatch_held: 'A workspace owner paused computer dispatch for this session.',
   disabled: 'Computer execution is disabled for this workspace or installation.',
   recovering: 'Waiting for the previous worker’s results to be reconciled.',
 } satisfies Record<Option.Option.Value<Computer['queue']>, string>;
@@ -80,6 +83,12 @@ function status({ computer }: Report): StatusSpec {
   return { label: statuses[computer.status], tone: blocked ? 'warning' : 'neutral' };
 }
 
+function reachedArchiveLimit(inspection: Inspection): boolean {
+  const cause = Option.getOrNull(inspection.failureClass);
+
+  return cause === 'tar_limit' || cause === 'gzip_limit';
+}
+
 function ownerSummary(diagnostics: Diagnostics, report: Report): ReadonlyArray<DetailItem> {
   const observation = Option.getOrUndefined(diagnostics.inspection);
   const exposed = Option.getOrNull(diagnostics.hasExposedEffects);
@@ -101,6 +110,9 @@ function ownerSummary(diagnostics: Diagnostics, report: Report): ReadonlyArray<D
     fields.push(detailItems.text('Active work', observation.hasActiveWork ? 'Yes' : 'No'));
     if (Option.isSome(observation.failureClass)) {
       fields.push(detailItems.text('Required save failure', failures[observation.failureClass.value]));
+    }
+    if (reachedArchiveLimit(observation) && observation.presence !== 'absent') {
+      fields.push(detailItems.text('Archive recovery', ARCHIVE_RECOVERY));
     }
   }
 
@@ -178,6 +190,7 @@ function stopAge(inspection: Inspection): string {
 function saveFields(inspection: Inspection): ReadonlyArray<DetailItem> {
   const purpose = Option.getOrNull(inspection.checkpointPurpose);
   const cause = Option.getOrNull(inspection.failureClass);
+  const bytes = reachedArchiveLimit(inspection) ? 'Bytes (lower bound)' : 'Bytes';
   const unavailable = { fallback: 'Not recorded' };
 
   return [
@@ -192,7 +205,7 @@ function saveFields(inspection: Inspection): ReadonlyArray<DetailItem> {
     detailItems.text('Loss recovery', inspection.isLossRecoveryQualified ? 'Qualified' : 'Unverified'),
     detailItems.text('Transfer retries', Option.getOrNull(inspection.failureRetries), unavailable),
     detailItems.text('Transfer part', Option.getOrNull(inspection.failurePart), unavailable),
-    detailItems.text('Bytes', Option.getOrNull(inspection.failureBytes), unavailable),
+    detailItems.text(bytes, Option.getOrNull(inspection.failureBytes), unavailable),
     detailItems.duration('Step duration', Option.getOrNull(inspection.failureElapsedMs), unavailable),
     detailItems.text('Stop action', label(inspection.stopAction)),
     identifier('Stop operation', inspection.stopOperationId),
