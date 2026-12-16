@@ -4,14 +4,20 @@ import { MachineObjectId } from '@mechane/sandbox-wire';
 import type { InstalledWorkspaceObservation } from '@mechane/sandbox-wire';
 import { captureBefore } from '@mechane/utilities';
 import { Duration, Option, Result, Schema } from 'effect';
-import type { InspectionEnvironment } from '../service/machine-settings.ts';
-import { installedProviderScope, passiveMachineStub } from '../service/machine-settings.ts';
 import { hostProvider } from './host-provider.ts';
-import { readSandboxSettings } from './read-sandbox-settings.ts';
+import type { MachineObject } from './machine-object.ts';
+import type { SandboxVariables } from './schemas.ts';
+
+export type MachineInspection = Pick<MachineObject, 'isAbsent' | 'confirmsIdentity'> & { readonly id: DurableObjectId };
+
+export type MachineProbe = {
+  readonly readSettings: () => SandboxVariables;
+  readonly matchesScope: (scope: string) => boolean;
+  readonly getMachine: () => MachineInspection;
+};
 
 type Target = {
-  readonly environment: InspectionEnvironment;
-  readonly name: string;
+  readonly probe: MachineProbe;
   readonly machineId: MachineId;
   readonly provider: InstalledWorkspaceObservation['provider'];
   readonly providerScope: Option.Option<string>;
@@ -29,14 +35,14 @@ export async function inspectInstalledMachine(input: Target): Promise<Physical> 
   return Option.getOrElse(observed, () => UNKNOWN);
 }
 
-async function inspectProvider({ environment, name, provider, providerScope, machineId }: Target): Promise<Physical> {
-  const settings = readSandboxSettings({ variables: environment });
+async function inspectProvider({ probe, provider, providerScope, machineId }: Target): Promise<Physical> {
+  const settings = probe.readSettings();
 
   if (settings.provider !== provider) {
     return UNKNOWN;
   }
 
-  const isOriginalScope = Option.exists(providerScope, (scope) => installedProviderScope({ environment }) === scope);
+  const isOriginalScope = Option.exists(providerScope, probe.matchesScope);
 
   if (Option.isSome(providerScope) && !isOriginalScope) {
     return UNKNOWN;
@@ -52,7 +58,7 @@ async function inspectProvider({ environment, name, provider, providerScope, mac
     return UNKNOWN;
   }
 
-  const machine = passiveMachineStub({ environment, name });
+  const machine = probe.getMachine();
   const id = Schema.decodeUnknownResult(MachineObjectId)(machine.id.toString());
   const machineObjectId = Result.getSuccess(id);
 

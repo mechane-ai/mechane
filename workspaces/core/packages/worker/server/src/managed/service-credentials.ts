@@ -5,7 +5,7 @@ import { hashAuthToken } from '@mechane/runtime';
 import type { AuthenticationConfiguration } from '@mechane/runtime';
 import { Schema } from 'effect';
 import { createHash, timingSafeEqual } from 'node:crypto';
-import { bearerToken } from '../auth/bearer.ts';
+import { bearerToken } from '../http/bearer.ts';
 import { authenticateManagedOidc } from '../oidc/authenticate.ts';
 import { loadManagedIdentitySettings } from '../oidc/settings.ts';
 import type { ManagedIdentitySettings } from '../oidc/settings.ts';

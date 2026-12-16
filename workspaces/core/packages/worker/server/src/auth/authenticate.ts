@@ -1,25 +1,19 @@
-import { KeyMissing, KeyUnrecognized } from '@mechane/protocol';
-import { HttpHeader } from '@mechane/records';
+import { KeyMissing } from '@mechane/protocol';
 import { limitAuthentication, resolveAuthentication } from '@mechane/runtime';
 import type { AuthCaller } from '@mechane/runtime';
+import { readBearerToken } from '../http/bearer.ts';
 import { READ_METHODS } from '../http/methods.ts';
-import { bearerToken } from './bearer.ts';
 import { readCookie, requireBrowserOrigin } from './cookies.ts';
 import type { AuthRequest } from './types.ts';
 
 type RequestCredential = { readonly kind: 'key' | 'session'; readonly token: string };
+type RequestCredentialInput = { readonly request: Request; readonly origin: string };
 
-function requestCredential(request: Request, origin: string): RequestCredential {
-  const authorization = request.headers.get(HttpHeader.Authorization);
+function requestCredential({ request, origin }: RequestCredentialInput): RequestCredential {
+  const bearer = readBearerToken({ request });
 
-  if (authorization !== null) {
-    const token = bearerToken({ authorization });
-
-    if (token === null) {
-      throw new KeyUnrecognized({});
-    }
-
-    return { kind: 'key', token };
+  if (bearer !== null) {
+    return { kind: 'key', token: bearer };
   }
 
   const token = readCookie({ request, origin, name: 'session' });
@@ -37,7 +31,7 @@ function requestCredential(request: Request, origin: string): RequestCredential 
 
 async function authenticatedCaller({ request, store, configuration, peerAddress }: AuthRequest): Promise<AuthCaller> {
   try {
-    const credential = requestCredential(request, configuration.origin);
+    const credential = requestCredential({ request, origin: configuration.origin });
 
     return await resolveAuthentication({ store, configuration, credential });
   } catch (failure) {

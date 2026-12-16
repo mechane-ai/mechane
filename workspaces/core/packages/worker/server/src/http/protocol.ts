@@ -15,7 +15,7 @@ import { HttpHeader, HttpMethod, WorkspaceId } from '@mechane/records';
 import { hashAuthToken } from '@mechane/runtime';
 import type { AuthCaller } from '@mechane/runtime';
 import { Option, Record, Schema } from 'effect';
-import { bearerToken } from '../auth/bearer.ts';
+import { readBearerToken } from './bearer.ts';
 import { readJsonBody } from './body.ts';
 import { respondFailure } from './failure.ts';
 import type { ProtocolHandlerOptions } from './types.ts';
@@ -86,16 +86,10 @@ async function operationCaller({
   const isReviewClient = operation.access === Access.ReviewClient;
 
   if (isExoWake || isReviewClient || sharingAccess.has(operation.access)) {
-    const authorization = request.headers.get(HttpHeader.Authorization);
-
-    if (authorization === null) {
-      throw new KeyMissing({});
-    }
-
-    const token = bearerToken({ authorization });
+    const token = readBearerToken({ request });
 
     if (token === null) {
-      throw new KeyUnrecognized({});
+      throw new KeyMissing({});
     }
 
     const tokenHash = hashAuthToken(token);

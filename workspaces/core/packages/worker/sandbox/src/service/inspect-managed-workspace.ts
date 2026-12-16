@@ -15,7 +15,7 @@ import { environmentReport } from '../inspection/environment-report.ts';
 import { installedWorkspaceEvidence, recordedMachine, recordedProvider } from '../inspection/installed-workspace.ts';
 import { inspectInstalledMachine } from '../providers/inspect-installed-machine.ts';
 import type { InspectionEnvironment } from './machine-settings.ts';
-import { configuredProvider, installedProviderScope } from './machine-settings.ts';
+import { configuredProvider, installedProviderScope, machineProbe } from './machine-settings.ts';
 import { ManagedAllocationInactive } from './managed-machine-controller.ts';
 
 type LedgerInput = { readonly storage: DurableObjectStorage; readonly owner: typeof SandboxOwner.Encoded };
@@ -135,7 +135,9 @@ function repairTarget({ binding, report, presence }: TargetInput): InstalledWork
   return Option.some({ generation: allocation.generation, ...purpose });
 }
 
-async function physicalEvidence(binding: Binding, { environment, name }: InspectionInput): Promise<Physical> {
+type PhysicalEvidenceInput = Pick<InspectionInput, 'environment' | 'name'> & { readonly binding: Binding };
+
+async function physicalEvidence({ binding, environment, name }: PhysicalEvidenceInput): Promise<Physical> {
   const { matches, allocation, machineId, provider } = binding;
 
   if (!matches || Option.isNone(machineId)) {
@@ -143,8 +145,7 @@ async function physicalEvidence(binding: Binding, { environment, name }: Inspect
   }
 
   return await inspectInstalledMachine({
-    environment,
-    name,
+    probe: machineProbe({ environment, name }),
     machineId: machineId.value,
     provider,
     providerScope: Option.fromUndefinedOr(allocation.providerScope),
@@ -190,7 +191,7 @@ export async function inspectManagedWorkspace(
     return null;
   }
 
-  const physical = await physicalEvidence(previous, input);
+  const physical = await physicalEvidence({ binding: previous, environment: input.environment, name: input.name });
   const observedAt = DateTime.nowUnsafe();
   const binding = await installedBinding(input);
 

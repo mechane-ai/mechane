@@ -3,6 +3,7 @@ import { InstalledWorkspaceObservation } from '@mechane/sandbox-wire';
 import { Option, Result, Schema } from 'effect';
 import { createHash } from 'node:crypto';
 import type { SandboxEnvironment, SandboxRuntimeEnvironment } from '../environment.ts';
+import type { MachineInspection, MachineProbe } from '../providers/inspect-installed-machine.ts';
 import type { MachineObject } from '../providers/machine-object.ts';
 import { readSandboxSettings } from '../providers/read-sandbox-settings.ts';
 import { namespaceId, passiveStub } from './settings.ts';
@@ -17,16 +18,10 @@ export function machineStub({ environment, name }: MachineStubInput): DurableObj
   return namespace.getByName(name);
 }
 
-export function passiveMachineStub({ environment, name }: ProviderInput & { readonly name: string }) {
-  return passiveStub(environment.MACHINES, name);
-}
-
 type ConfiguredProvider = Pick<
   InstalledWorkspaceObservation,
   'configuredApplicationName' | 'configuredMachineNamespaceId' | 'configuredSandboxNamespaceId'
 >;
-
-type MachineInspection = Pick<MachineObject, 'isAbsent' | 'confirmsIdentity'> & { readonly id: DurableObjectId };
 
 export type InspectionEnvironment = Pick<
   SandboxRuntimeEnvironment,
@@ -34,7 +29,17 @@ export type InspectionEnvironment = Pick<
 > & { readonly MACHINES: ReadNamespace<MachineInspection> };
 
 type ProviderInput = { readonly environment: InspectionEnvironment };
+type MachineProbeInput = ProviderInput & { readonly name: string };
 const fields = InstalledWorkspaceObservation.fields;
+
+/** Keep binding reads inside the probe so a failed lookup yields unknown presence. */
+export function machineProbe({ environment, name }: MachineProbeInput): MachineProbe {
+  return {
+    readSettings: () => readSandboxSettings({ variables: environment }),
+    matchesScope: (scope) => installedProviderScope({ environment }) === scope,
+    getMachine: () => passiveStub(environment.MACHINES, name),
+  };
+}
 
 /** Namespace fingerprints describe this deployment. They cannot identify a legacy allocation's original owner. */
 export function configuredProvider({ environment }: ProviderInput): ConfiguredProvider {

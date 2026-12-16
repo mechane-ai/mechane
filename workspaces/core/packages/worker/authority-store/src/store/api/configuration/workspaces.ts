@@ -1,19 +1,11 @@
-import {
-  PersonalWorkspaceProtected,
-  PrincipalNotFound,
-  RequestInvalid,
-  WorkspaceCreationConflict,
-  WorkspaceLastOwner,
-  WorkspaceMemberNotFound,
-  WorkspaceNotFound,
-  WorkspacePolicyConflict,
-} from '@mechane/protocol';
-import { PrincipalId, WorkspaceId } from '@mechane/records';
+import { WorkspaceCreationConflict, WorkspaceNotFound, WorkspacePolicyConflict } from '@mechane/protocol';
+import { WorkspaceId } from '@mechane/records';
 import { Record, Schema } from 'effect';
 import type { StoreContext } from '../../context.ts';
-import { revokePrincipalKeys } from '../auth/workspace-services.ts';
+import { revokePrincipalKeys } from '../../revoke-principal-keys.ts';
 import { recordConfigurationAudit } from './audit.ts';
-import { lockWorkspaceAuthority } from './authority.ts';
+import { authorizeMemberChange, lockWorkspaceAuthority } from './authority.ts';
+import type { MemberChange } from './authority.ts';
 import type { MemberRecord, WorkspaceActor, WorkspacePolicy, WorkspaceRecord } from './types.ts';
 
 type WorkspaceRow = {
@@ -40,7 +32,6 @@ type WorkspaceCreation = {
   readonly dailyAllowanceMicros: number;
 };
 
-type MemberChange = WorkspaceActor & { readonly memberPrincipalId: string; readonly role: 'owner' | 'member' | null };
 type PolicyRow = { readonly policy: unknown; readonly daily_cap_micros: number };
 type PolicyChange = WorkspaceActor & { readonly policy: WorkspacePolicy; readonly isCreateOnly: boolean };
 
@@ -127,66 +118,19 @@ export function createWorkspaceRecords(context: StoreContext) {
     },
     async changeWorkspaceMember(input: MemberChange): Promise<MemberRecord | null> {
       return await context.atomic(async (transaction) => {
-        const authority = await lockWorkspaceAuthority({ context: transaction, ...input, isOwnerRequired: true });
-
-        if (authority.personal_owner_id !== null) {
-          throw new PersonalWorkspaceProtected({ workspaceId: WorkspaceId.make(input.workspaceId) });
-        }
-
-        const principal = await transaction.client.query<{ readonly service_workspace_id: string | null }>(
-          `SELECT service.workspace_id AS service_workspace_id FROM mechane.principals principal
-           LEFT JOIN mechane.workspace_service_principals service ON service.principal_id=principal.id WHERE principal.id=$1`,
-          [input.memberPrincipalId],
-        );
-
-        const target = principal.rows[0];
-
-        if (target === undefined) {
-          throw new PrincipalNotFound({ principalId: PrincipalId.make(input.memberPrincipalId) });
-        }
-
-        if (
-          target.service_workspace_id !== null &&
-          (target.service_workspace_id !== input.workspaceId || input.role === 'owner')
-        ) {
-          throw new RequestInvalid({ reason: 'A service principal can only be a member of its issuing workspace' });
-        }
-
-        const current = await transaction.client.query<{ readonly role: 'owner' | 'member' }>(
-          'SELECT role FROM mechane.memberships WHERE workspace_id = $1 AND principal_id = $2',
-          [input.workspaceId, input.memberPrincipalId],
-        );
-
-        if (current.rows.length === 0 && input.role === null) {
-          throw new WorkspaceMemberNotFound({ principalId: PrincipalId.make(input.memberPrincipalId) });
-        }
-
-        if (current.rows[0]?.role === 'owner' && input.role !== 'owner') {
-          const owners = await transaction.client.query(
-            'SELECT principal_id FROM mechane.memberships WHERE workspace_id = $1 AND role = $2',
-            [input.workspaceId, 'owner'],
-          );
-
-          if (owners.rows.length === 1) {
-            throw new WorkspaceLastOwner({ workspaceId: WorkspaceId.make(input.workspaceId) });
-          }
-        }
+        const { isServicePrincipal } = await authorizeMemberChange({ transaction, change: input });
+        const audit = { context: transaction, ...input, targetId: input.memberPrincipalId };
 
         if (input.role === null) {
-          if (target.service_workspace_id !== null) {
-            await revokePrincipalKeys(transaction, input.memberPrincipalId);
+          if (isServicePrincipal) {
+            await revokePrincipalKeys({ transaction, principalId: input.memberPrincipalId });
           }
 
           await transaction.client.query(
             'DELETE FROM mechane.memberships WHERE workspace_id = $1 AND principal_id = $2',
             [input.workspaceId, input.memberPrincipalId],
           );
-          await recordConfigurationAudit({
-            context: transaction,
-            ...input,
-            action: 'workspace.member-removed',
-            targetId: input.memberPrincipalId,
-          });
+          await recordConfigurationAudit({ ...audit, action: 'workspace.member-removed' });
 
           return null;
         }
@@ -196,12 +140,7 @@ export function createWorkspaceRecords(context: StoreContext) {
            ON CONFLICT(workspace_id,principal_id) DO UPDATE SET role = EXCLUDED.role`,
           [input.workspaceId, input.memberPrincipalId, input.role],
         );
-        await recordConfigurationAudit({
-          context: transaction,
-          ...input,
-          action: 'workspace.member-set',
-          targetId: input.memberPrincipalId,
-        });
+        await recordConfigurationAudit({ ...audit, action: 'workspace.member-set' });
 
         const result = await transaction.client.query<MemberRow>(
           `SELECT membership.principal_id, principal.name, membership.role, membership.created_at

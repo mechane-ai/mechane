@@ -2,6 +2,7 @@ import { KeyNotFound, PersonalWorkspaceProtected, RequestInvalid } from '@mechan
 import { KeyId, WorkspaceId } from '@mechane/records';
 import { randomUUID } from 'node:crypto';
 import type { StoreContext } from '../../context.ts';
+import { revokePrincipalKeys } from '../../revoke-principal-keys.ts';
 import { recordConfigurationAudit } from '../configuration/audit.ts';
 import { lockWorkspaceAuthority } from '../configuration/authority.ts';
 import type { WorkspaceActor } from '../configuration/types.ts';
@@ -69,13 +70,6 @@ async function ensurePrincipal(context: StoreContext, service: Service) {
   return principalId;
 }
 
-export async function revokePrincipalKeys(context: StoreContext, principalId: string) {
-  await context.client.query(
-    'UPDATE mechane.api_keys SET revoked_at=now() WHERE principal_id=$1 AND revoked_at IS NULL',
-    [principalId],
-  );
-}
-
 export function createWorkspaceServiceStore(context: StoreContext) {
   return {
     async showWorkspaceServicePrincipal(service: Service) {
@@ -104,7 +98,7 @@ export function createWorkspaceServiceStore(context: StoreContext) {
           "INSERT INTO mechane.memberships(workspace_id,principal_id,role) VALUES($1,$2,'member') ON CONFLICT DO NOTHING",
           [service.workspaceId, principalId],
         );
-        await revokePrincipalKeys(transaction, principalId);
+        await revokePrincipalKeys({ transaction, principalId });
 
         const keyId = randomUUID();
 

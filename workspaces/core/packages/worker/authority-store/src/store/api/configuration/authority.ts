@@ -1,5 +1,13 @@
-import { RequestInvalid, WorkspaceNotFound, WorkspaceOwnerRequired } from '@mechane/protocol';
-import { WorkspaceId } from '@mechane/records';
+import {
+  PersonalWorkspaceProtected,
+  PrincipalNotFound,
+  RequestInvalid,
+  WorkspaceLastOwner,
+  WorkspaceMemberNotFound,
+  WorkspaceNotFound,
+  WorkspaceOwnerRequired,
+} from '@mechane/protocol';
+import { PrincipalId, WorkspaceId } from '@mechane/records';
 import type { StoreContext } from '../../context.ts';
 import { lockWorkspace } from '../../scope-locks.ts';
 import type { WorkspaceActor } from './types.ts';
@@ -35,6 +43,60 @@ export async function lockWorkspaceAuthority({
   }
 
   return authority;
+}
+
+export type MemberChange = WorkspaceActor & {
+  readonly memberPrincipalId: string;
+  readonly role: 'owner' | 'member' | null;
+};
+type AuthorizeMemberChangeInput = { readonly transaction: StoreContext; readonly change: MemberChange };
+
+export async function authorizeMemberChange({ transaction, change }: AuthorizeMemberChangeInput) {
+  const authority = await lockWorkspaceAuthority({ context: transaction, ...change, isOwnerRequired: true });
+
+  if (authority.personal_owner_id !== null) {
+    throw new PersonalWorkspaceProtected({ workspaceId: WorkspaceId.make(change.workspaceId) });
+  }
+
+  const principal = await transaction.client.query<{ readonly service_workspace_id: string | null }>(
+    `SELECT service.workspace_id AS service_workspace_id FROM mechane.principals principal
+     LEFT JOIN mechane.workspace_service_principals service ON service.principal_id=principal.id WHERE principal.id=$1`,
+    [change.memberPrincipalId],
+  );
+
+  const target = principal.rows[0];
+
+  if (target === undefined) {
+    throw new PrincipalNotFound({ principalId: PrincipalId.make(change.memberPrincipalId) });
+  }
+
+  const isServicePrincipal = target.service_workspace_id !== null;
+
+  if (isServicePrincipal && (target.service_workspace_id !== change.workspaceId || change.role === 'owner')) {
+    throw new RequestInvalid({ reason: 'A service principal can only be a member of its issuing workspace' });
+  }
+
+  const current = await transaction.client.query<{ readonly role: 'owner' | 'member' }>(
+    'SELECT role FROM mechane.memberships WHERE workspace_id = $1 AND principal_id = $2',
+    [change.workspaceId, change.memberPrincipalId],
+  );
+
+  if (current.rows.length === 0 && change.role === null) {
+    throw new WorkspaceMemberNotFound({ principalId: PrincipalId.make(change.memberPrincipalId) });
+  }
+
+  if (current.rows[0]?.role === 'owner' && change.role !== 'owner') {
+    const owners = await transaction.client.query(
+      'SELECT principal_id FROM mechane.memberships WHERE workspace_id = $1 AND role = $2',
+      [change.workspaceId, 'owner'],
+    );
+
+    if (owners.rows.length === 1) {
+      throw new WorkspaceLastOwner({ workspaceId: WorkspaceId.make(change.workspaceId) });
+    }
+  }
+
+  return { isServicePrincipal };
 }
 
 type CredentialReferencesInput = {

@@ -38,8 +38,7 @@ export function openSandboxRuntime(input: RuntimeInput) {
 
   const provider = machineProvider({
     settings: settings.variables,
-    state,
-    environment,
+    getMachine: () => machineStub({ environment, name: state.id.toString() }),
     onStartupExit: ({ machineId }) => {
       const machine = store.liveMachine();
 
