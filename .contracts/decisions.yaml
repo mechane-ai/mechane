@@ -3,7 +3,7 @@ ceiling_ratchet:
   id: core-production-size
   owner: mechane
   authority: code-module-file-roles#concept-cohesion
-  from: b3:75693f842ea4be3f0605371ceae1a1753f69bd978a91a66794be95b5ea9b3fd5
+  from: b3:c8110993bbf1d440de3eda1ef25e3a7ee4819bddd41300d18085cd6d70b3ca6a
   seed: 1929a0371dc3b02e95e73131c9d497957a68cdfd
   rules:
     - universal@1#file-ceiling

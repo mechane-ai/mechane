@@ -74,9 +74,9 @@ Each value a tool enforces is held once in the rule registry, in the module of t
 `@mechane/rules` in `workspaces/core/packages/node/rules` gathers those modules from its rule-group members, such as `name-rules`.
 The registry generates every tool's configuration and a block at the end of each contract's local adaptations that states the contract's values and rules; the prose names a value by its key, so no copy can drift.
 `mise run fix` writes the generated files, and `rules:check` in `mise run check` fails on one that differs.
-Use `mise run contracts:assess` from the factory root for a strict offline assessment. Its unverified clauses stay
-visible until verification is available. Model-assisted reviews require explicit operator authorization and stay
-outside `mise run check`.
+Use `mise run contracts:check` for offline validation. With explicit operator authorization, run
+`mise run contracts:assess` for a full model-assisted review outside `mise run check`. Keep unverified clauses
+visible until verification is available.
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 
