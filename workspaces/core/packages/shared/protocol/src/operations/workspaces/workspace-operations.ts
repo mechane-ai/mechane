@@ -1,5 +1,10 @@
 import { createWorkspace } from './create-workspace.ts';
-import { setWorkspaceDispatch, showWorkspaceDispatch } from './dispatch.ts';
+import {
+  finishWorkspaceDispatchRecovery,
+  recoverWorkspaceDispatch,
+  setWorkspaceDispatch,
+  showWorkspaceDispatch,
+} from './dispatch.ts';
 import { listWorkspaceMembers } from './list-workspace-members.ts';
 import { listWorkspaces } from './list-workspaces.ts';
 import { removeWorkspaceMember } from './remove-workspace-member.ts';
@@ -18,6 +23,8 @@ export const WORKSPACE_OPERATIONS = {
   removeWorkspaceMember,
   showWorkspaceDispatch,
   setWorkspaceDispatch,
+  recoverWorkspaceDispatch,
+  finishWorkspaceDispatchRecovery,
   showWorkspacePolicy,
   setWorkspacePolicy,
 } as const;

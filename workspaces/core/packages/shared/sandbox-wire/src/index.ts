@@ -66,7 +66,6 @@ export {
   SandboxArchive,
   WorkspaceArchiveBaseline,
   WorkspaceArchiveSegment,
-  WorkspaceDifferentialArchive,
   SandboxRequest,
   SandboxReport,
   SANDBOX_ARCHIVE_PART_BYTES,
@@ -123,6 +122,9 @@ export { guestProcessPath, guestProcessesPath } from './processes/guest-process-
 export {
   ArchiveMode,
   WorkspaceArchiveRequest,
+  WorkspaceManifest,
+  workspacePartName,
+  workspaceRestorePart,
   checkpointArchiveSegment,
   checkpointSaveSummary,
   fullWorkspaceBaseline,

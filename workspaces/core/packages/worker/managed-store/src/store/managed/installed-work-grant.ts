@@ -34,7 +34,7 @@ export async function authorizeInstalledWork(context: StoreContext, credential: 
         AND CASE $3
           WHEN 'observe' THEN true
           WHEN 'checkpoint' THEN mechane.workspace_allows_worker_effect(w.workspace_id,true)
-          ELSE mechane.workspace_allows_worker_effect(w.workspace_id,true,w.session_id) END
+          ELSE mechane.workspace_allows_session_effect(w.workspace_id,true,w.session_id) END
       RETURNING a.workspace_id AS "workspaceId",a.environment_id AS "environmentId",a.session_id AS "sessionId",
                 a.work_id AS "workId",a.generation::float8 AS generation,s.agent_id AS "agentId"`,
     [digest, credential.sessionId, credential.access],

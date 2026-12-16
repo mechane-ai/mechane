@@ -14,6 +14,7 @@ const VALUES = {
     '@mechane/cli': ['src', 'scripts', 'testing'],
     '@mechane/console': ['src', 'scripts', '.storybook', 'vite.config.ts', 'worker-licenses.ts'],
     '@mechane/distribution': ['src', 'testing'],
+    '@mechane/guest': ['src', 'testing'],
     '@mechane/managed-store': ['src', 'testing'],
     '@mechane/runtime': ['src', 'testing'],
     '@mechane/sandbox': ['src', 'testing'],

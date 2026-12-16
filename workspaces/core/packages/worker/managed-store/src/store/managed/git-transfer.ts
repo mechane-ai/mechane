@@ -40,7 +40,7 @@ function createGitTransferStore(context: StoreContext) {
         `UPDATE mechane.managed_work w SET git_claim_hash=$3,
             git_transferred_bytes=CASE WHEN git_claim_hash=$3 THEN git_transferred_bytes ELSE 0 END
          WHERE id=$1 AND workspace_id=$2 AND token_hash=$3
-           AND state IN ('active','starting') AND lease_until>clock_timestamp() AND mechane.workspace_allows_worker_effect(w.workspace_id,w.installation_owned,w.session_id)
+           AND state IN ('active','starting') AND lease_until>clock_timestamp() AND mechane.workspace_allows_session_effect(w.workspace_id,w.installation_owned,w.session_id)
          RETURNING ($4::bigint>0 AND git_transferred_bytes>=$4::bigint) AS "isExhausted"`,
         [input.workId, input.workspaceId, digest, input.maxSessionBytes],
       );
@@ -84,7 +84,7 @@ function createGitTransferStore(context: StoreContext) {
          SELECT w.id AS work_id,t.maximum_bytes FROM mechane.managed_work w
          JOIN mechane.managed_git_transfers t ON t.work_id=w.id AND t.claim_hash=w.token_hash
          WHERE t.id=$1 AND t.expires_at>clock_timestamp() AND w.lease_until>clock_timestamp()
-           AND w.state IN ('active','starting') AND mechane.workspace_allows_worker_effect(w.workspace_id,w.installation_owned,w.session_id) FOR UPDATE OF w,t
+           AND w.state IN ('active','starting') AND mechane.workspace_allows_session_effect(w.workspace_id,w.installation_owned,w.session_id) FOR UPDATE OF w,t
        ), charged AS (
          UPDATE mechane.managed_work w SET git_transferred_bytes=w.git_transferred_bytes+$2::bigint
          FROM active WHERE w.id=active.work_id AND (active.maximum_bytes=0

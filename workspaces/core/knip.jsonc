@@ -60,7 +60,10 @@
     },
     "packages/node/eval": { "project": ["src/**/*.{ts,tsx}!"] },
     // A program exports nothing: its `src/main.ts`, and the `bin` its manifest names, are its entries.
-    "packages/node/guest": { "entry": ["src/**/main.ts!"], "project": ["src/**/*.{ts,tsx}!"] },
+    "packages/node/guest": {
+      "entry": ["src/**/main.ts!", "testing/*.ts"],
+      "project": ["src/**/*.{ts,tsx}!", "testing/**/*.ts"],
+    },
     "packages/node/locks": { "project": ["src/**/*.{ts,tsx}!"] },
     "packages/node/modules": { "project": ["src/**/*.{ts,tsx}!"] },
     "packages/node/normalizers": { "project": ["src/**/*.{ts,tsx}!"] },

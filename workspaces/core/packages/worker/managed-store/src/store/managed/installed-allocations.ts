@@ -207,7 +207,7 @@ export function createInstalledAllocationStore(context: StoreContext) {
          JOIN mechane.managed_sessions s ON s.workspace_id=a.workspace_id AND s.id=a.session_id
            AND s.environment_id=a.environment_id AND s.status<>'terminated' AND s.archived_at IS NULL
          WHERE a.workspace_id=$1 AND a.environment_id=$2 AND a.session_id=$3 AND a.generation=$4
-           AND mechane.workspace_allows_worker_effect(a.workspace_id,true,a.session_id)
+           AND mechane.workspace_allows_session_effect(a.workspace_id,true,a.session_id)
            AND a.release_started_at IS NULL AND a.released_at IS NULL
            AND w.state='starting' AND w.lease_until>clock_timestamp() AND NOT w.effects_exposed`,
         [input.workspaceId, input.environmentId, input.sessionId, input.generation],

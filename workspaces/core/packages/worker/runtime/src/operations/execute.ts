@@ -11,7 +11,7 @@ import { createSharingOperations } from './sharing/operations.ts';
 import type { NamedOperationContext, OperationHandlers } from './types.ts';
 import { validatedOperation } from './validated-operation.ts';
 
-export type OperationExecutorOptions = Pick<ConfigurationOperationsInput, 'deliverExoWake'> & {
+export type OperationExecutorOptions = Pick<ConfigurationOperationsInput, 'deliverExoWake' | 'isRecoveryIssuer'> & {
   readonly exoImports: Pick<OperationHandlers, 'reviewExoImports' | 'installExoImport'>;
   readonly mcpConnections: Pick<
     OperationHandlers,
@@ -37,6 +37,7 @@ export function createOperationExecutor(options: OperationExecutorOptions) {
     ...createConfigurationOperations({
       deliverRoutine: options.deliverRoutine,
       deliverExoWake: options.deliverExoWake,
+      isRecoveryIssuer: options.isRecoveryIssuer,
       store,
       configuration,
       isInstallationAdministrator: async (principalId) =>

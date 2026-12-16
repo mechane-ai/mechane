@@ -40,6 +40,40 @@ credential. The socket closes when the work lease ends.
 Run `mechane-computer POST "evidence/$id/export"` for an existing artifact and inspect the returned export status. When
 the artifact is ready, use `mechane-computer GET "evidence/$id/content"` to stream its bytes.
 
+## Verify a portable home offline
+
+Keep the [workspace hold](../../../docs/agent-environments.md#hold-installed-sessions-during-recovery) in place. Verify
+the exact frozen save before treating a repair as recoverable. This check cannot recover newer unsaved files, settle
+commands or authorize release of the original computer.
+
+1. Match the workspace, session, allocation and stop receipt to the owner's
+   [computer inspection](../../shared/protocol/src/operations/evidence/console-session-paths.ts). Read
+   `diagnostics.inspection.committedGeneration` and `diagnostics.inspection.portable` together. Use the ledger's
+   `portable.manifestSha256` as the expected digest. Stop if any evidence is missing or stale.
+2. Copy `manifest.json` and the six-digit numbered parts from
+   `sandboxes/<portable.sandboxObjectId>/<committedGeneration>/` in the installation's private bucket. Preserve the
+   generation directory under a private `$COPY` directory. If inspection reports `baselineGeneration`, copy its numbered
+   parts into the neighboring baseline directory too. Keep both directories immutable during verification. Mount only
+   the copies, without credentials or other session data.
+3. Select a local, digest-pinned guest image that supports this command. Run on a private host with room for the
+   compressed segments, extracted files and staging reserve. Adjust the temporary memory limits to that host.
+
+```sh
+docker run --rm --pull=never --network=none --read-only --user=node \
+  --cap-drop=ALL --security-opt=no-new-privileges --pids-limit=64 --memory=8g \
+  --tmpfs /tmp:rw,nosuid,nodev,noexec,uid=1000,gid=1000,mode=0700,size=7g \
+  --mount "type=bind,src=$COPY,dst=/portable,readonly" \
+  "$IMAGE" node /opt/mechane/guest.mjs verify-workspace \
+  "$GENERATION" "$MANIFEST_SHA256" "$RELATIVE_FILE" "$FILE_SHA256"
+```
+
+Supply a regular file path relative to the saved home and its independently recorded SHA-256. The verifier rejects
+symlinks. Compare the returned byte count and octal mode to the original. Omit both file arguments to check only the
+generation, manifest, archive hashes and extraction. The verifier never starts the session or runs restored code.
+
+Require a successful exit and matching JSON result. Recheck the ledger before acting. Keep failed or incomplete results
+unverified and protect the copies under the installation's recovery policy.
+
 ## Never
 
 - Never restart a guest that has accepted an execution: its identity and receipt ledger remain single-use.
@@ -55,6 +89,10 @@ validates part sizes and the whole archive checksum before replacing home conten
 Commands receive `MECHANE_CACHE_HOME` and tool-specific npm, Bun, uv, pip, mise, and Go cache paths in machine scratch.
 Mise installs pinned tools there again after replacement. Home files remain durable, including unknown generated files;
 the archive applies no ignore rules. Size failures identify the tar or gzip representation, observed bytes, and bound.
+
+The container guest writes `/home/.cargo/config.toml` above the durable home. Cargo 1.91 and newer use `build.build-dir`
+to place intermediate files under the guest’s current scratch directory, keyed by workspace path. The user’s home and
+project settings take precedence. Final artifacts and existing `target/` trees keep their paths.
 
 Installation composition may supply a bounded public CA bundle through guest startup. The guest validates it and
 combines it with Node's public roots and Cloudflare's interception CA when present. Each tool or bash child receives the

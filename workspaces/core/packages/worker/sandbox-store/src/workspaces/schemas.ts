@@ -5,20 +5,11 @@ import {
   SandboxArchive,
   SandboxCheckpointResult,
   SandboxRecoveryCheckpointRequest,
+  WorkspaceManifest,
   WorkspaceRestoreSource,
 } from '@mechane/sandbox-wire';
 import { Effect, Schema } from 'effect';
 import { MachineIdRow } from '../schemas.ts';
-
-/** The immutable generation document published after every archive part exists. */
-export const WorkspaceManifest = Schema.Struct({
-  generation: RecordId,
-  /** Absent for the first committed generation. */
-  parent: Schema.OptionFromNullOr(RecordId),
-  archive: Schema.toType(SandboxArchive),
-});
-
-export type WorkspaceManifest = typeof WorkspaceManifest.Type;
 
 /** Published generations reference their manifest; older committed generations retain their inline metadata. */
 export const WorkspaceSnapshot = Schema.Struct({

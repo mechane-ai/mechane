@@ -54,7 +54,7 @@ export type BeginManagedModelSpan = (
   execution: ManagedExecution,
   attemptId: string,
   signal?: AbortSignal,
-) => Promise<ManagedModelSpan>;
+) => Promise<ManagedModelSpan | null>;
 
 export type ManagedRequest = {
   readonly configuration: ModelGatewayConfiguration;
@@ -69,9 +69,9 @@ export type ManagedRequest = {
 };
 
 export type ManagedProviderOwner = Omit<ManagedRequest, 'current'> & {
-  readonly withRequest: <T>(
+  readonly withRequest: (
     sessionId: string,
     signal: AbortSignal | undefined,
-    run: (current: CurrentExecution, requestSignal: AbortSignal) => Promise<T>,
-  ) => Promise<T>;
+    run: (current: CurrentExecution, requestSignal: AbortSignal) => Promise<void | null>,
+  ) => Promise<void>;
 };

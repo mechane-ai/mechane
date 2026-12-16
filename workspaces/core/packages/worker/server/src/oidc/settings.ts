@@ -5,6 +5,7 @@ import type { SettingsEnvironment } from '../settings/environment.ts';
 
 const Role = Schema.Literals(['admin', 'developer', 'user']);
 const Rule = Schema.Struct({ group: Schema.NonEmptyString, role: Role });
+const STABLE_CLAIMS: ReadonlySet<string> = new Set(['sub', 'oid']);
 
 const PublicKey = Schema.StructWithRest(
   Schema.Struct({
@@ -25,6 +26,7 @@ const Issuer = Schema.Struct({
   subject_claim: Schema.optionalKey(Schema.NonEmptyString),
   stable_subject: Schema.optionalKey(Schema.Boolean),
   groups_claim: Schema.optionalKey(Schema.NonEmptyString),
+  trusted_source_group: Schema.optionalKey(Schema.NonEmptyString),
   jwks_uri: Schema.optionalKey(Schema.NonEmptyString),
   jwks: Schema.optionalKey(KeySet),
 });
@@ -32,6 +34,10 @@ const Issuer = Schema.Struct({
 type IssuerInput = typeof Issuer.Type;
 export type ManagedIdentityIssuer = IssuerInput;
 export type ManagedIdentitySettings = ReadonlyArray<ManagedIdentityIssuer>;
+
+export function hasStableSubject(issuer: ManagedIdentityIssuer): boolean {
+  return STABLE_CLAIMS.has(issuer.subject_claim ?? 'sub') || issuer.stable_subject === true;
+}
 
 export function trustedOidcUrl(input: string): URL {
   const url = new URL(input);
@@ -78,6 +84,10 @@ export function loadManagedIdentitySettings(environment: SettingsEnvironment): M
 
     if ((issuer.roles?.length ?? 0) === 0 && issuer.default_role === undefined) {
       throw new Error('An OIDC issuer needs a role mapping or a default role');
+    }
+
+    if (issuer.trusted_source_group !== undefined && !hasStableSubject(issuer)) {
+      throw new Error('An OIDC issuer attesting session origins requires a stable subject');
     }
 
     if (issuer.jwks_uri !== undefined) {

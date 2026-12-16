@@ -1,9 +1,8 @@
 import { Effect } from 'effect';
 import type { Scope } from 'effect';
 import { mkdir, mkdtemp, rm } from 'node:fs/promises';
-import { join } from 'node:path';
 import { GuestMisconfigured } from '../errors.ts';
-import { workspaceScratchPath } from './workspace-scratch-path.ts';
+import { workspaceCachePath, workspaceScratchPath } from './workspace-scratch-path.ts';
 
 /** Keeps archive scratch files outside the workspace home and removes them when the guest scope ends. */
 export const openWorkspaceFolder = Effect.fn('openWorkspaceFolder')(function* (): Effect.fn.Return<
@@ -28,7 +27,7 @@ export const openWorkspaceFolder = Effect.fn('openWorkspaceFolder')(function* ()
   };
 
   const folder = yield* Effect.acquireRelease(opening, release);
-  const cache = join(folder, 'cache');
+  const cache = workspaceCachePath({ scratchDirectory: folder });
 
   yield* Effect.tryPromise({
     try: () => mkdir(cache, { mode: 0o700 }),

@@ -1,5 +1,4 @@
 import type { ManagedIdentitySlot } from '@mechane/agent-slot';
-import type { ManagedExecution } from '@mechane/model-gateway';
 import { serialCalls } from '@mechane/utilities';
 
 export type ExclusiveEffect = <T>(
@@ -7,7 +6,7 @@ export type ExclusiveEffect = <T>(
   effect: (leaseSignal: AbortSignal) => Promise<T>,
 ) => Promise<T>;
 
-export function createExecutionGate(slot: ManagedIdentitySlot, read: () => Promise<ManagedExecution>) {
+export function createExecutionGate(slot: ManagedIdentitySlot) {
   const effects = serialCalls();
   const held: { epoch: number | null } = { epoch: null };
 
@@ -51,37 +50,5 @@ export function createExecutionGate(slot: ManagedIdentitySlot, read: () => Promi
     });
   }
 
-  async function withRequest<T>(
-    providerSessionId: string,
-    signal: AbortSignal | undefined,
-    effect: (current: () => Promise<ManagedExecution>, requestSignal: AbortSignal) => Promise<T>,
-  ): Promise<T> {
-    const start = await read();
-
-    if (providerSessionId !== start.providerSessionId) {
-      throw new Error('The model request belongs to another conversation');
-    }
-
-    return await run(signal, async (requestSignal, epoch) => {
-      async function current(): Promise<ManagedExecution> {
-        requestSignal.throwIfAborted();
-
-        const owner = await read();
-
-        const originChanged = owner.epoch !== start.epoch || owner.activationId !== start.activationId;
-
-        if (originChanged || owner.providerSessionId !== providerSessionId || (await currentEpoch()) !== epoch) {
-          throw new Error('The model request lost its execution slot');
-        }
-
-        return { ...owner, epoch };
-      }
-
-      await current();
-
-      return await effect(current, requestSignal);
-    });
-  }
-
-  return { run, currentEpoch, withRequest };
+  return { run, currentEpoch };
 }

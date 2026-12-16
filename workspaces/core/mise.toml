@@ -134,8 +134,8 @@ description = "Verify OpenID Connect discovery, managed runtime admission, sandb
 run = "node --test --test-isolation=none packages/worker/managed-store/testing/*.ts packages/worker/server/testing/*.ts packages/worker/runtime/testing/*.ts packages/node/cli/testing/*.ts"
 
 [tasks."sandbox:native:check"]
-description = "Check native container safety, transfer diagnostics and Gateway control-plane isolation without cloud credentials"
-run = "node --test --test-isolation=none packages/worker/sandbox/testing/*.ts packages/worker/sandbox-egress/testing/*.ts"
+description = "Check guest archives, native container safety, transfer diagnostics and Gateway isolation without cloud credentials"
+run = "node --test --test-isolation=none packages/node/guest/testing/*.ts packages/worker/sandbox/testing/*.ts packages/worker/sandbox-egress/testing/*.ts"
 
 [tasks.fingerprint]
 description = "Print the fingerprint: the hash of each role's minified bundle, of the inputs besides TypeScript the smoke reads, and of them all"

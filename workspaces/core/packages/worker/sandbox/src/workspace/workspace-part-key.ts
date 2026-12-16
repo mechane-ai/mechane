@@ -1,7 +1,5 @@
+import { workspacePartName } from '@mechane/sandbox-wire';
 import { Option } from 'effect';
-
-/** The fixed width of archive part numbers in object keys. */
-const WORKSPACE_PART_DIGITS = 6;
 
 type WorkspacePartKeyInput = {
   readonly owner: string;
@@ -28,5 +26,5 @@ function workspacePartIndex({ part }: Pick<WorkspacePartKeyInput, 'part'>): stri
     return '';
   }
 
-  return part.value.toString().padStart(WORKSPACE_PART_DIGITS, '0');
+  return workspacePartName({ part: part.value });
 }

@@ -34,8 +34,9 @@ async function readQueueStatus(context: StoreContext, input: QueueInput): Promis
                 AND dirty.effects_exposed AND dirty.lease_id IS NOT NULL
                 AND (dirty.stopped_at IS NOT NULL OR dirty.lease_until<=now())
             )) AS "isRecovering",
-            (space.installed_dispatch_hold IS NOT NULL
-              AND space.installed_dispatch_hold->>'allowed_session_id' IS DISTINCT FROM s.id) AS "isHeld"
+            NOT mechane.installed_dispatch_allowed(
+              space.installed_dispatch_hold,space.installed_dispatch_recovery,s.id,s.installed_recovery_generation
+            ) AS "isHeld"
        FROM mechane.managed_sessions s
        JOIN mechane.workspaces space ON space.id=s.workspace_id
        JOIN mechane.managed_environments e ON (e.workspace_id,e.id)=(s.workspace_id,s.environment_id)

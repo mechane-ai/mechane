@@ -505,6 +505,20 @@ discovery. To pin the key source, set `jwks_uri` to a trusted HTTPS endpoint or 
 issuer entry. Keep the issuer name, URL, and subject claim stable, since they identify the creator. The highest matching
 role wins. Unmatched groups receive 403 unless the issuer defines `default_role`.
 
+To admit fresh work during [recovery](./agent-environments.md#hold-installed-sessions-during-recovery), set
+`trusted_source_group` on the issuer that verifies the original input. Use an exact group name and a stable subject.
+Restrict the group to a producer that controls the signed claims. Deploy this verification to every request handler
+before starting recovery. Keep it in place during a pause.
+
+Open an empty session with a pinned agent version. Sign `mechane_context_id` with the source context UUID and
+`mechane_source_ms` with its original Unix time in whole milliseconds. Keep both values identical on every event batch,
+retry and token refresh. The token's `iat` in whole seconds must be at least the source time rounded down to seconds.
+Future times and incomplete claims fail authentication.
+
+An ordinary token carries no proof of origin, even for the same principal. During recovery, a protected session rejects
+events with a missing or mismatched origin before admission, returning HTTP 422. It also rejects configuration changes,
+routines and exo wakes. Its worker can still return results for its own pending calls.
+
 Administrators can manage every resource in the installation. Developers and users can manage what they create, read
 shared environments, and run sessions there. Only administrators manage environments and their keys. Set
 `MECHANE_REFUSE_SERVER_API_KEY=true` with at least one issuer to require OIDC for Managed Agents API requests. With no

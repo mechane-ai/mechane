@@ -2,7 +2,7 @@ import { COMMAND_OUTPUTS } from '@mechane/cli-kernel';
 import { TYPED_CODE_FIELD, WorkspaceList } from '@mechane/protocol';
 import { HttpStatusCode } from '@mechane/records';
 import { Schema } from 'effect';
-import { mkdtemp, readFile, stat } from 'node:fs/promises';
+import { mkdtemp, readFile, realpath, stat } from 'node:fs/promises';
 import { isAbsolute, join, relative } from 'node:path';
 import { runCli } from '../cli/run-cli.ts';
 import { startCli } from '../cli/start-cli.ts';
@@ -20,7 +20,8 @@ export async function createAccount({ stack, login }: CreateAccountInput): Promi
     throw new Error('Account creation requires a local GitHub identity');
   }
 
-  const configurationRoot = await mkdtemp(join(stack.stateDirectory, 'account-'));
+  const directory = await realpath(stack.stateDirectory);
+  const configurationRoot = await mkdtemp(join(directory, 'account-'));
   const account = { configurationRoot };
   const running = startCli({ stack, account, args: ['auth', 'login'] });
 

@@ -23,6 +23,7 @@ import { archiveCheckpoint } from '../src/checkpoints/archive-checkpoint.ts';
 import { runRecoveryCheckpoint } from '../src/checkpoints/run-recovery-checkpoint.ts';
 import { uploadCheckpointPart } from '../src/checkpoints/upload-checkpoint-part.ts';
 import { installedWorkspaceEvidence } from '../src/inspection/installed-workspace.ts';
+import { archiveCapture } from '../src/output/archive-capture.ts';
 import type { GuestConnection, GuestTransport, MachineProvider } from '../src/types.ts';
 import { advanceWorkspace } from '../src/workspace/advance-workspace.ts';
 import { observeWorkspaceTransfer } from '../src/workspace/observe-workspace-transfer.ts';
@@ -299,12 +300,25 @@ void test('archive capture reports only bounded counts and never stores guest te
     tarLimitBytes: WORKSPACE_MAX_BYTES,
     gzipBytes: archive.bytes,
     gzipLimitBytes: WORKSPACE_ARCHIVE_MAX_BYTES,
+    isUnderPressure: true,
   });
   log.mock.mockImplementationOnce(() => {
     throw new Error(PRIVATE_TEXT);
   });
   await capture();
   assert.deepEqual(Option.getOrThrow(Option.getOrThrow(store.workspace().checkpoint).archive), archive);
+});
+
+void test('a small differential warns when tar overhead puts the next full save at risk', { timeout: 5000 }, () => {
+  const differential = { bytes: 1, parts: 1, sha256: 'a'.repeat(64) };
+  const archive = { baseline: { generation, ...differential }, differential };
+  const response = new Response(null, {
+    headers: { [HttpHeader.MechaneCheckpointTarBytes]: '10240', [HttpHeader.MechaneCheckpointInventoryBytes]: '1' },
+  });
+
+  assert.equal(Option.getOrThrow(archiveCapture({ archive, response })).isUnderPressure, false);
+  response.headers.set(HttpHeader.MechaneCheckpointEstimatedTarBytes, String(WORKSPACE_MAX_BYTES + 1));
+  assert.equal(Option.getOrThrow(archiveCapture({ archive, response })).isUnderPressure, true);
 });
 
 function checkpointProvider({ guest }: { readonly guest: GuestConnection }): MachineProvider {

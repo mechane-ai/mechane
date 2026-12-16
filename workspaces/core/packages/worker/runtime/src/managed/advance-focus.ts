@@ -8,6 +8,7 @@ import type { ExclusiveEffect } from './execution-gate.ts';
 import { pendingExternalEffect } from './input-turns.ts';
 import { nativeInputContent } from './large-native-content.ts';
 import { prepareSessionMcp } from './mcp/registry.ts';
+import { deferDispatch } from './native-dispatch.ts';
 import { managedOutcomeConversation, outcomeInput } from './outcomes.ts';
 import { ActiveNativeSessions, inputKey, release, Sessions, sessionState, Slot, ThreadInputs } from './scheduler.ts';
 import type { createSessionExtensions } from './session-extension.ts';
@@ -18,8 +19,33 @@ type FocusOwner = {
   readonly harness: Harness;
   readonly extensions: ReturnType<typeof createSessionExtensions>;
   readonly exclusive: ExclusiveEffect;
+  readonly isDispatchHeld: () => Promise<boolean>;
   readonly readBudgetScope: (id: string) => Promise<boolean>;
 };
+
+async function prepareFocus(owner: FocusOwner, native: Awaited<ReturnType<typeof sessionState>>) {
+  const isStarting = native.submission === null && native.interrupt === null && native.pendingHead < native.pendingTail;
+
+  if (isStarting && native.mcpServers !== '[]' && (await owner.isDispatchHeld())) {
+    await owner.harness.commit(
+      (transaction) => deferDispatch(transaction, { sessionId: native.id, kind: 'none' }),
+      context,
+    );
+
+    return false;
+  }
+
+  const projection = await prepareSessionMcp({
+    harness: owner.harness,
+    state: native,
+    runtime: owner.extensions.mcpContext(native),
+    exclusive: owner.exclusive,
+  });
+
+  owner.extensions.install(native, projection);
+
+  return true;
+}
 
 export async function advanceManagedFocus(owner: FocusOwner, id: string): Promise<boolean> {
   const native = await owner.harness.snapshot(Sessions, id, context);
@@ -63,14 +89,9 @@ export async function advanceManagedFocus(owner: FocusOwner, id: string): Promis
     throw new Error('Missing native conversation');
   }
 
-  const projection = await prepareSessionMcp({
-    harness: owner.harness,
-    state: native,
-    runtime: owner.extensions.mcpContext(native),
-    exclusive: owner.exclusive,
-  });
-
-  owner.extensions.install(native, projection);
+  if (!(await prepareFocus(owner, native))) {
+    return false;
+  }
 
   if (native.interrupt !== null && native.submission !== null) {
     await conversation.abort(context);

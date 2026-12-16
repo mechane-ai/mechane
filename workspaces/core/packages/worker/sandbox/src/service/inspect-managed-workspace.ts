@@ -164,6 +164,23 @@ function sameTarget(previous: Binding, current: Binding): boolean {
   );
 }
 
+function portableEvidence(binding: Binding, name: string): Pick<InstalledWorkspaceObservation, 'portable'> {
+  const manifest = Option.flatMap(binding.store.workspace().head, (head) => head.manifestSha256);
+
+  if (Option.isNone(manifest)) {
+    return {};
+  }
+
+  const field = InstalledWorkspaceInspection.fields.observation.fields.portable;
+  const decoded = Schema.decodeUnknownResult(field)({ sandboxObjectId: name, manifestSha256: manifest.value });
+
+  if (Result.isFailure(decoded)) {
+    return {};
+  }
+
+  return { portable: decoded.success };
+}
+
 export async function inspectManagedWorkspace(
   input: InspectionInput,
 ): Promise<typeof InstalledWorkspaceInspection.Encoded | null> {
@@ -185,7 +202,15 @@ export async function inspectManagedWorkspace(
   const report = installedWorkspaceEvidence({ store });
   const repair = repairTarget({ binding, report, presence: physical.presence });
   const configured = configuredProvider(input);
-  const observation = { ...report, ...physical, ...configured, observedAt, generation: allocation.generation, repair };
+  const observation = {
+    ...report,
+    ...physical,
+    ...configured,
+    ...portableEvidence(binding, input.name),
+    observedAt,
+    generation: allocation.generation,
+    repair,
+  };
   const saved = store.savedCalls();
 
   return Schema.encodeSync(InstalledWorkspaceInspection)({ observation, saved });

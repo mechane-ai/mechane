@@ -119,7 +119,7 @@ function githubFixtureEnvironment({ github }: GitHubFixtureEnvironmentInput): En
     MECHANE_GITHUB_WEB_ORIGIN: github.origin.origin,
     MECHANE_GITHUB_API_ORIGIN: github.origin.origin,
     MECHANE_ALLOWED_IDENTITIES: JSON.stringify(
-      [github.users.owner, github.users.member].map((user) => ({ provider: 'github', subject: String(user.id) })),
+      github.admittedUsers.map((user) => ({ provider: 'github', subject: String(user.id) })),
     ),
     MECHANE_ADMINISTRATOR_IDENTITIES: JSON.stringify([{ provider: 'github', subject: String(github.users.owner.id) }]),
   };

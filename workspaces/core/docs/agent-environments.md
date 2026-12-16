@@ -56,9 +56,9 @@ If a five-minute startup lease expires without a heartbeat, the first retry wait
 delay doubles after each failure up to 64 minutes. After two failures the request yields to other eligible work. Only
 one such retry can start at a time across the installation. Unconfirmed releases still count against both limits.
 
-A workspace dispatch hold keeps pending calls intact. The dispatcher records which requests still need a computer while
-the hold is in force. Only the named exception can start in that workspace. Receipt reconciliation runs separately and
-can continue even at full capacity.
+A workspace dispatch hold keeps pending calls intact. The dispatcher records which requests still need a computer. An
+owner can admit a single session or [allow fresh work during recovery](#admit-fresh-work-during-recovery). Receipt
+reconciliation runs separately and can continue even at full capacity.
 
 ## Tools and files
 
@@ -120,19 +120,28 @@ original status and any known exit code or timeout. Older receipts that omitted 
 is not evidence of an exit code.
 
 The guest declares `MECHANE_CACHE_HOME` outside the home and supplies tool-specific npm, Bun, uv, pip, mise, and Go
-cache paths there. Pinned mise installs are reconstructed after machine replacement; source, lockfiles, configuration,
-and Git metadata remain in the home. Repository build output needs its own declared scratch setting. Every other home
-file is archived, including `.gitignore` entries and existing caches. Move only identified reproducible files during
-explicit recovery; the runtime does not delete or exclude them. See the tools' directory settings for
-[mise](https://mise.jdx.dev/directories.html), [Bun](https://bun.com/docs/pm/global-cache), and
-[uv](https://docs.astral.sh/uv/concepts/cache/#cache-directory).
+cache paths there. Pinned mise installs are reconstructed after machine replacement. The checkpoint includes every home
+file, including Git metadata, ignored files and existing caches. Move only identified reproducible files during explicit
+recovery. See the tools' directory settings for [mise](https://mise.jdx.dev/directories.html),
+[Bun](https://bun.com/docs/pm/global-cache), and [uv](https://docs.astral.sh/uv/concepts/cache/#cache-directory).
 
-The portable home is bounded to a 2 GiB uncompressed tar stream and a 2 GiB gzip archive. Tar metadata and padding count
-toward the first limit. Compression, splitting, transfer, and restoration buffer bounded parts, but saving and restoring
-stage both the archive and its parts on disk. Allow home size plus twice the compressed size, as well as tools, caches,
-build scratch, and filesystem overhead, when selecting the machine tier. Scratch outside the home still uses that
-machine's disk. These bounds do not promise that every repository or build fits the selected environment. The
+Run Cargo 1.91 or newer from the guest home or a checkout under `/workspace` to keep intermediate builds in scratch. The
+guest sets [`build.build-dir`](https://doc.rust-lang.org/cargo/reference/config.html#buildbuild-dir) using Cargo’s
+workspace path hash, so separate checkouts keep separate caches. Final artifacts still follow Cargo’s target directory
+setting. Existing `target/` trees stay in place and count toward the checkpoint limit.
+
+Set `build.build-dir` in the project or home `.cargo/config.toml` to override this default. If you use a custom
+`CARGO_HOME` outside the checkout’s ancestors, set `CARGO_BUILD_BUILD_DIR` to override the guest setting.
+
+The portable home has separate 2 GiB limits for the uncompressed tar stream and the gzip archive. Tar headers and
+padding count toward the first limit. The guest streams directly into compressed parts. If a differential crosses 32 MiB
+compressed, the guest discards those unpublished parts and captures a full archive under the same freeze. The
 five-minute checkpoint and restore deadlines can also limit a home before it reaches the byte ceilings.
+
+Allow space for the home, tools, caches, build scratch and filesystem overhead. Restoration also needs room for the
+downloaded parts, the joined archives and a private copy of the restored files. Before pausing writers and before
+writing each archive part, the guest checks that the staging filesystem can keep 64 MiB free. Other writes can still
+consume that space. A `staging_disk` refusal can report the pending write size and available space after this reserve.
 
 The guest and Worker share these limits. Roll them out together after committing the existing guest's files; a new
 Worker cannot raise a limit compiled into an already-running guest. Older components may reject a new checkpoint at
@@ -161,13 +170,18 @@ guest available for file repair while it is still alive.
 
 The workspace report's `environment.durability.lastSave` shows the committed archive mode, uploaded bytes and parts, and
 the full baseline generation for a differential. A read keeps a sleeping guest asleep. In Worker logs, filter
-`sandbox.checkpoint_committed` by machine or generation. Compare `purpose` (`Drain` or `InstalledTool`) and `elapsedMs`
-with `sandbox.restore_stage` to separate final-save time from replacement startup and transfer.
+`sandbox.checkpoint_committed` by machine or generation. Use `committedAtMs` to find the latest successful save. Compare
+`purpose` (`Drain` or `InstalledTool`) and `elapsedMs` with `sandbox.restore_stage` to separate final-save time from
+replacement startup and transfer.
 
 For guests that report capture measurements, `sandbox.checkpoint_captured` shows the local archive before upload.
 Compare `tarBytes` and `gzipBytes` with their respective limits. On a differential these describe the change only.
-`inventoryBytes` estimates the whole home from file metadata and does not include tar framing. A reused archive has no
-new tar measurement. A capture alone cannot confirm a commit. Check the committed generation separately.
+`estimatedTarBytes` estimates a full GNU tar archive including headers, file padding, long names and end records. It
+counts hard links once. Directory listings and link order can change the true size.
+
+Investigate `isUnderPressure` when either stream or the estimated full archive reaches 80% of its limit. Without a tar
+estimate, the warning uses `inventoryBytes` when available, which excludes tar framing. A reused archive has no new tar
+measurement. Check the committed generation separately before retiring a machine.
 
 While a recovery guest is retained, check `sandbox.recovery_alarm` by machine. `provider_connected` records a successful
 provider connection. Guest health and file recovery require separate checks. Investigate `ownership_unverified`,
@@ -181,8 +195,9 @@ restored workspace changes, the next installed save establishes a full baseline.
 
 ### Hold installed sessions during recovery
 
-Before freeing a computer, a workspace owner can pause new dispatch in that workspace. Record the current hold first.
-Each update replaces it. Leave other workspaces and their limits unchanged.
+Before freeing a computer, a workspace owner can pause dispatch in that workspace. Record the current state first. Use
+the installation's matching CLI and confirm the workspace ID. A full hold needs no revision and takes effect even during
+recovery.
 
 ```sh
 mechane --workspace "$WORKSPACE" workspace dispatch show
@@ -190,10 +205,15 @@ mechane --workspace "$WORKSPACE" workspace dispatch hold
 mechane --workspace "$WORKSPACE" workspace dispatch show
 ```
 
-The hold blocks new starts, resumed handoffs and new installed tool dispatch, including MCP. Intake, heartbeats, file
-preservation, result reconciliation and retirement can continue. A hold cannot recall a request that has already reached
-a guest, client or external service. Check the original action and result before admitting more work. Keep a compatible
-Worker and Durable Objects throughout recovery. Older versions ignore the hold.
+The hold blocks installed model starts and retries, computer starts, resumed handoffs and new tool calls. This includes
+coordinator publications, custom tools and MCP. Intake, active heartbeats, file preservation, result reconciliation and
+retirement can continue. A hold cannot recall a request that has already reached a guest, client or external service.
+Check the original action and result before admitting more work.
+
+Keep a compatible Worker, Durable Objects and database throughout recovery. Never roll back to a version that ignores
+dispatch holds. Older dispatchers that understand holds see a full hold during recovery, but older event writers can
+still admit unsigned input. Upgrade every event writer before enabling recovery, including during mixed-version
+deployments.
 
 Open **Computer** in Console to inspect the original session. An owner can see the pending calls, last committed files
 and the failed save when the records are available. A missing observation leaves the outcome unknown. Correct the cause
@@ -206,10 +226,71 @@ observation is missing or inconclusive, including blocked candidates. `oldestDem
 waiters. A complete runnable scan with zero runnable calls can therefore coexist with a paused backlog. Recheck each
 intended session before lifting a hold.
 
-To try one installed session, run `mechane --workspace "$WORKSPACE" workspace dispatch hold --allow-session "$SESSION"`.
-This permits that session's eligible actions. Verify its results, files and shutdown. Restore the recorded hold when
-finished. Use `mechane --workspace "$WORKSPACE" workspace dispatch resume` only when the original state was open and all
-pending work can safely resume.
+Compare `oldestRunnableAtMs`, `oldestBlockedAtMs` and `oldestUnverifiedAtMs` to find the longest waits in each group.
+The corresponding `oldestRunnableObservationAtMs`, `oldestBlockedObservationAtMs` and `oldestUnverifiedObservationAtMs`
+date each group's least recent probe. Timestamps are Unix milliseconds. Zero means the group is empty or a probe
+timestamp is missing. The sweep can collect observations after its scheduled `sweepAtMs`.
+
+Investigate a `stalled_runnable` incident when the same oldest eligible job waits across two consecutive minute sweeps.
+Check the workspace limit even when the installation has spare computers. Unrelated allocations cannot clear that wait.
+`lastReleasedAtMs` records the latest completed release, excluding cases that still require file recovery.
+
+External monitors can read `installed_progress` from `GET /api/v1/readiness`. This summary omits counts, times and
+identifiers and does not affect deployment readiness. Treat a missing field in an older response as `unknown`.
+
+- A future sweep time returns `unknown`. No sweep in the past two minutes returns `sweep_missing`.
+- With a recent sweep, `stalled_runnable` takes priority over `repair_required`. Check Worker logs for both incidents.
+- Otherwise, an incomplete scan or a probe at least 20 minutes old returns `unknown`. A fresh complete scan returns
+  `ok`, even when a hold blocks work.
+
+### Admit fresh work during recovery
+
+Use recovery when the installation workspace can accept new requests but older actions still need reconciliation. Start
+from a full hold without a session exception. Configure a
+[trusted OIDC source](./self-hosting.md#managed-agents-client-authentication) that can verify the original input time
+and context. Set `ISSUER` to its exact issuer URL and `AGENT_IDS` to a JSON array of active Managed Agent IDs, such as
+`'["agent_primary","agent_reviewer"]'`.
+
+Read `workspace dispatch show` before changing admission. Set `REVISION` to the revision you reviewed in that workspace.
+After a conflict or timeout, inspect the current state again before retrying.
+
+```sh
+mechane --workspace "$WORKSPACE" workspace dispatch recover \
+  --revision "$REVISION" --trusted-issuer "$ISSUER" --agent-ids "$AGENT_IDS"
+mechane --workspace "$WORKSPACE" --output json workspace dispatch show
+```
+
+Check `result.recovery` for the issuer, agents, server cutoff (`since`) and `paused: false`. The full hold remains in
+`result.hold`. Existing sessions stay held. Both the new session and its original input must be newer than the cutoff.
+The sender must pin the agent version and create an empty session without overrides or a scheduled deployment. Send
+events separately with the same verified creator, context UUID and original input time. A later event cannot make a held
+session eligible.
+
+Use `workspace dispatch hold` to pause immediately. To continue, repeat `recover` with the same issuer and agents and
+the new revision. The original cutoff stays in force. Sessions admitted during the pause can then run. Neither `resume`
+nor `--allow-session` works during active or paused recovery.
+
+Keep every writer on a release that verifies signed origins and gates model and tool starts, even during a pause. Older
+releases may reject `trusted_source_group`, admit unsigned input or start models during a hold. Restore a compatible
+release or fix forward. If any writer admitted unverified input, keep the workspace paused and inspect affected
+sessions. Retire that generation under the full hold. Start a new generation only after every writer is safe.
+
+### Return to ordinary dispatch
+
+Reconcile the original commands, files and external effects with their owners. Keep recovery in place while an outcome
+remains uncertain. Once reconciliation is complete, pause recovery and review the new revision. Running
+`mechane --workspace "$WORKSPACE" workspace dispatch finish-recovery --revision "$REVISION"` permanently removes that
+cutoff and leaves a full hold.
+
+Outside recovery, use the current revision to admit a single session with
+`mechane --workspace "$WORKSPACE" workspace dispatch hold --allow-session "$SESSION" --revision "$REVISION"`. This
+permits all its eligible actions. Verify results, files and shutdown, then restore the full hold.
+
+To reopen the workspace, inspect the hold and review the latest revision again. Run
+`mechane --workspace "$WORKSPACE" workspace dispatch resume --revision "$REVISION"` only when all pending work can
+safely run. This can release older commands immediately.
+
+### Follow a file repair
 
 For an installed session with installation API access, read
 `GET /internal/managed/sessions/{sessionId}/computer/allocation` and the adjacent `workspace` resource. A workspace

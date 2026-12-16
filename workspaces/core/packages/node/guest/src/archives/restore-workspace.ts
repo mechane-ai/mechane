@@ -1,20 +1,18 @@
-import { finishedProcess } from '@mechane/program';
-import type { WorkspaceArchiveSegment } from '@mechane/sandbox-wire';
 import { StartupPhase, WorkspaceStep } from '@mechane/sandbox-wire';
 import { Effect, Option } from 'effect';
-import { readdir, rm } from 'node:fs/promises';
-import { join } from 'node:path';
+import type { Scope } from 'effect';
+import { chmod, readdir, rename, rm, stat, utimes } from 'node:fs/promises';
+import { basename, sep } from 'node:path';
+import { readWorkspacePart } from '../archive-files/read-workspace-part.ts';
+import type { ReadRestorePart } from '../archive-files/validated-workspace-part.ts';
 import type { ObserveStartupPhase } from '../bootstrap/startup-progress.ts';
 import { WorkspaceFailed } from '../errors.ts';
 import type { WorkspaceRestoreInput } from '../types.ts';
 import { prepareHomeCache } from '../workspace/prepare-home-cache.ts';
 import type { ArchiveBaselineCache } from './capture-incremental-archive.ts';
-import { ARCHIVE_FILE, WORKSPACE_TRANSFER_TIMEOUT } from './constants.ts';
-import { joinArchive } from './join-archive.ts';
+import { extractWorkspace } from './extract-workspace.ts';
 import { rememberRestoredBaseline } from './remember-restored-baseline.ts';
-import { restoreDifferential } from './restore-differential.ts';
 
-/** Only a verified archive may replace the new machine's home, before the machine becomes ready. */
 type RestoreWorkspaceInput = WorkspaceRestoreInput & {
   readonly onPhase: ObserveStartupPhase;
   readonly baselineCache: ArchiveBaselineCache;
@@ -22,58 +20,63 @@ type RestoreWorkspaceInput = WorkspaceRestoreInput & {
 
 export const restoreWorkspace = Effect.fn('restoreWorkspace')(function* (
   input: RestoreWorkspaceInput,
-): Effect.fn.Return<void, WorkspaceFailed> {
-  const { settings } = input;
+): Effect.fn.Return<void, WorkspaceFailed, Scope.Scope> {
+  const { settings, generation, folder } = input;
+  const { home, path } = settings;
   const tool = Option.none<string>();
+  const readPart: ReadRestorePart = (part) => readWorkspacePart({ generation, folder, part });
 
   input.baselineCache.clear();
   input.onPhase({ phase: StartupPhase.Verify, tool });
 
-  if ('baseline' in input.archive) {
-    yield* restoreDifferential({ ...input, archive: input.archive });
-  } else {
-    yield* restoreFullArchive({ ...input, archive: input.archive });
-  }
+  const staging = yield* extractWorkspace({ ...input, home, path, readPart });
+
+  yield* Effect.tryPromise({
+    try: () => installHome({ home, staging }),
+    catch: () =>
+      new WorkspaceFailed({ generation, step: WorkspaceStep.Restore, reason: 'workspace installation failed' }),
+  });
 
   yield* rememberRestoredBaseline(input);
   yield* prepareHomeCache(settings);
 
   input.onPhase({ phase: StartupPhase.Ready, tool });
-});
+}, Effect.scoped);
 
-type RestoreFullInput = Omit<RestoreWorkspaceInput, 'archive'> & { readonly archive: WorkspaceArchiveSegment };
+type InstallHomeInput = { readonly home: string; readonly staging: string };
+type EntryInput = { readonly directory: string; readonly entry: Buffer };
 
-const restoreFullArchive = Effect.fn('restoreFullArchive')(function* (
-  input: RestoreFullInput,
-): Effect.fn.Return<void, WorkspaceFailed> {
-  const { generation, settings } = input;
-  const tool = Option.none<string>();
-  const archive = yield* joinArchive({ ...input, archive: input.archive, firstPart: 0, filename: ARCHIVE_FILE });
+/** Top-level filenames can contain bytes that UTF-8 decoding would replace. */
+function workspaceEntryPath({ directory, entry }: EntryInput): Buffer {
+  const prefix = Buffer.from(directory);
+  const separator = Buffer.from(sep);
 
-  input.onPhase({ phase: StartupPhase.Extract, tool });
+  return Buffer.concat([prefix, separator, entry]);
+}
 
-  const files = yield* Effect.tryPromise({
-    try: () => readdir(settings.home),
-    catch: (cause) => new WorkspaceFailed({ generation, step: WorkspaceStep.Restore, reason: String(cause) }),
-  });
+async function installHome({ home, staging }: InstallHomeInput): Promise<void> {
+  const metadata = await stat(staging);
+  const stagingName = basename(staging);
+  const reserved = Buffer.from(stagingName);
+  const previous = await readdir(home, { encoding: 'buffer' });
+  const restored = await readdir(staging, { encoding: 'buffer' });
 
-  for (const file of files) {
-    const path = join(settings.home, file);
+  for (const entry of previous) {
+    if (!entry.equals(reserved)) {
+      const path = workspaceEntryPath({ directory: home, entry });
 
-    yield* Effect.tryPromise({
-      try: () => rm(path, { recursive: true, force: true }),
-      catch: (cause) => new WorkspaceFailed({ generation, step: WorkspaceStep.Restore, reason: String(cause) }),
-    });
+      await rm(path, { force: true, recursive: true });
+    }
   }
 
-  yield* finishedProcess({
-    command: 'tar',
-    args: ['-xzf', archive, '-C', settings.home],
-    environment: { PATH: settings.path },
-    timeout: WORKSPACE_TRANSFER_TIMEOUT,
-  }).pipe(
-    Effect.mapError(
-      (failure) => new WorkspaceFailed({ generation, step: WorkspaceStep.Restore, reason: failure.reason }),
-    ),
-  );
-});
+  for (const entry of restored) {
+    const source = workspaceEntryPath({ directory: staging, entry });
+    const destination = workspaceEntryPath({ directory: home, entry });
+
+    await rename(source, destination);
+  }
+
+  await rm(staging, { recursive: true });
+  await chmod(home, metadata.mode);
+  await utimes(home, metadata.atime, metadata.mtime);
+}

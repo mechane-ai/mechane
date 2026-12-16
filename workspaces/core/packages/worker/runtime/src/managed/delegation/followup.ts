@@ -15,6 +15,7 @@ import { awaitFollowup } from './followup-fence.ts';
 import { enqueueChild } from './inputs.ts';
 import type { ManagedDelegationOrigin } from './protocol.ts';
 import { Children, ToolCalls } from './records.ts';
+import { runCoordinatorTool } from './tool-options.ts';
 import type { CoordinatorToolOptions } from './tool-options.ts';
 
 const Task = Schema.Struct({ thread_id: Schema.NonEmptyString, message: Schema.NonEmptyString });
@@ -70,57 +71,57 @@ export function followupTool(options: CoordinatorToolOptions) {
       const task = Schema.decodeUnknownSync(Task)(args);
       const digest = await fingerprint(task);
 
-      await options.identity(context.abortSignal, () =>
-        options.harness().commit(async (transaction) => {
-          const state = await sessionState(transaction, options.sessionId);
-          const receipt = await transaction.doc(ToolCalls, JSON.stringify([state.id, String(api.taskId)]), null);
+      const nativeId = String(api.taskId);
 
-          if (receipt.threadId !== '') {
-            if (receipt.digest !== digest) {
-              failManagedRequest(HttpStatusCode.Conflict, 'Thread message changed on retry');
-            }
+      await runCoordinatorTool(options, context, nativeId, async (transaction) => {
+        const state = await sessionState(transaction, options.sessionId);
+        const receipt = await transaction.doc(ToolCalls, JSON.stringify([state.id, nativeId]), null);
 
-            return;
+        if (receipt.threadId !== '') {
+          if (receipt.digest !== digest) {
+            failManagedRequest(HttpStatusCode.Conflict, 'Thread message changed on retry');
           }
 
-          await requireCoordinatorTurn(transaction, state);
+          return;
+        }
 
-          const child = await Children.read(transaction, task.thread_id);
+        await requireCoordinatorTurn(transaction, state);
 
-          if (child === undefined) {
-            failManagedRequest(HttpStatusCode.NotFound, 'Delegated thread not found');
-          }
+        const child = await Children.read(transaction, task.thread_id);
 
-          const sameSession = child.origin.sessionId === state.id && child.origin.parentThreadId === state.threadId;
+        if (child === undefined) {
+          failManagedRequest(HttpStatusCode.NotFound, 'Delegated thread not found');
+        }
 
-          const sameOwner =
-            child.origin.workspaceId === options.scope.workspaceId && child.origin.agentId === options.scope.agentId;
+        const sameSession = child.origin.sessionId === state.id && child.origin.parentThreadId === state.threadId;
 
-          if (!sameSession || !sameOwner) {
-            failManagedRequest(HttpStatusCode.NotFound, 'Delegated thread not found');
-          }
+        const sameOwner =
+          child.origin.workspaceId === options.scope.workspaceId && child.origin.agentId === options.scope.agentId;
 
-          const thread = await requiredThread(transaction, state.id, task.thread_id);
+        if (!sameSession || !sameOwner) {
+          failManagedRequest(HttpStatusCode.NotFound, 'Delegated thread not found');
+        }
 
-          if (child.retirement !== 'live' || thread.archivedAt !== null || thread.status === 'terminated') {
-            failManagedRequest(HttpStatusCode.BadRequest, 'The delegated thread has ended');
-          }
+        const thread = await requiredThread(transaction, state.id, task.thread_id);
 
-          const received = await appendThreadDispatch(transaction, {
-            sessionId: state.id,
-            parentThreadId: state.threadId,
-            threadId: thread.id,
-            agentName: child.agentName,
-            message: task.message,
-          });
+        if (child.retirement !== 'live' || thread.archivedAt !== null || thread.status === 'terminated') {
+          failManagedRequest(HttpStatusCode.BadRequest, 'The delegated thread has ended');
+        }
 
-          await awaitFollowup(transaction, thread.id, received.id);
-          await enqueueChild(transaction, thread.id, received);
+        const received = await appendThreadDispatch(transaction, {
+          sessionId: state.id,
+          parentThreadId: state.threadId,
+          threadId: thread.id,
+          agentName: child.agentName,
+          message: task.message,
+        });
 
-          receipt.digest = digest;
-          receipt.threadId = thread.id;
-        }, context),
-      );
+        await awaitFollowup(transaction, thread.id, received.id);
+        await enqueueChild(transaction, thread.id, received);
+
+        receipt.digest = digest;
+        receipt.threadId = thread.id;
+      });
       options.wake();
 
       return { output: [{ type: 'text', text: task.thread_id }] };

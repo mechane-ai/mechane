@@ -66,7 +66,7 @@ async function verifyFileRecovery(waiting: ManagedContext, id: string): Promise<
     stack,
     name: `checkpointed-files-${id}`,
     run: async (context) => {
-      const directory = `.checkpoint-${id}`;
+      const directory = `.checkpoint-${id}/target`;
       const cacheMarker = `cache-${id}`;
 
       const saved = await runInstalledBash(context, { command: createCheckpointFilesCommand(directory, cacheMarker) });
@@ -272,11 +272,19 @@ function recoveryCheckpointPath({ operationId }: { readonly operationId: string 
 }
 
 function createCheckpointFilesCommand(directory: string, cacheMarker: string): string {
+  const verifyCargoScratch = [
+    'import os,tomllib',
+    'from pathlib import Path',
+    'config=tomllib.loads((Path.home().parent/".cargo/config.toml").read_text())',
+    'build=Path(config["build"]["build-dir"])',
+    'assert "{workspace-path-hash}" in build.parts and Path(os.environ["MECHANE_CACHE_HOME"]).resolve() in build.resolve().parents',
+  ].join(';');
+
   const fileSetupSource = [
     'const fs=require("node:fs"),crypto=require("node:crypto"),cache=process.env.MECHANE_CACHE_HOME',
     'if(!cache || cache.startsWith(process.env.HOME+"/"))throw new Error("cache must be outside home")',
     'fs.mkdirSync(cache,{recursive:true})',
-    `fs.mkdirSync("${directory}")`,
+    `fs.mkdirSync("${directory}",{recursive:true})`,
     `fs.writeFileSync(cache+"/${cacheMarker}","reconstructible")`,
     `fs.writeFileSync(process.env.HOME+"/.cache/${cacheMarker}","reconstructible")`,
     'const cipher=crypto.createCipheriv("aes-256-ctr",Buffer.alloc(32),Buffer.alloc(16))',
@@ -285,5 +293,5 @@ function createCheckpointFilesCommand(directory: string, cacheMarker: string): s
     'process.stdout.write(crypto.createHash("sha256").update(multipart).digest("hex"))',
   ].join(';');
 
-  return `node -e '${fileSetupSource}'`;
+  return `python3 -c '${verifyCargoScratch}' && node -e '${fileSetupSource}'`;
 }

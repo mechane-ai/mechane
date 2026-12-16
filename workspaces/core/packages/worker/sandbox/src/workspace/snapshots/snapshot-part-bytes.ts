@@ -1,4 +1,4 @@
-import type { WorkspaceManifest } from '@mechane/sandbox-store';
+import type { WorkspaceManifest } from '@mechane/sandbox-wire';
 import { checkpointArchiveSegment, SANDBOX_ARCHIVE_PART_BYTES } from '@mechane/sandbox-wire';
 
 type SnapshotPartInput = { readonly snapshot: WorkspaceManifest; readonly part: number };

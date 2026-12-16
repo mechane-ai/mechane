@@ -1,7 +1,8 @@
-import { finish, interruptOnSignal, reportExit } from '@mechane/program';
+import { finish, interruptOnSignal, reportExit, writeDiagnostic, writeResult } from '@mechane/program';
 import type { FailureLines } from '@mechane/program';
 import { capturePromise } from '@mechane/utilities';
-import { Deferred, Effect, Match, Result } from 'effect';
+import { Deferred, Effect, Exit, Match, Option, Result } from 'effect';
+import { VERIFY_WORKSPACE_ARGUMENT, verifyPortableWorkspace } from './archives/verify-portable-workspace.ts';
 import { SessionWorkerFailed } from './errors.ts';
 import { guestCommand } from './load-guest-settings.ts';
 import { MANAGED_WORK_ARGUMENT } from './managed-work/launch.ts';
@@ -25,11 +26,39 @@ const FAILURE_LINES: Readonly<FailureLines<ProgramFailure>> = {
   ExecutionUnstarted: ({ executionId, reason }) => `start bash for execution ${executionId}: ${reason}`,
 };
 
+async function runVerification(): Promise<void> {
+  if (process.geteuid === undefined || process.geteuid() === 0) {
+    writeDiagnostic({ program: GUEST_PROGRAM, line: 'Verify the copy as an unprivileged user' });
+
+    return finish({ status: GuestStatus.Failed });
+  }
+
+  const program = verifyPortableWorkspace({ args: guestCommand.args, root: '/portable' });
+  const interrupted = interruptOnSignal({ program });
+  const exit = await Effect.runPromiseExit(interrupted);
+
+  // Even a cleanup error can contain private filenames.
+  if (Exit.isFailure(exit) || Option.isNone(exit.value)) {
+    writeDiagnostic({ program: GUEST_PROGRAM, line: 'Could not verify the supplied workspace and file digests' });
+
+    return finish({ status: GuestStatus.Failed });
+  }
+
+  const line = JSON.stringify(exit.value.value);
+
+  writeResult({ line });
+  finish({ status: GuestStatus.Stopped });
+}
+
 /**
  * Serves the machine's executions until a stop signal arrives, which stops every execution still running and ends the
  * guest stopped. A guest that never restarts is what lets an execution's id run once.
  */
 async function main(): Promise<void> {
+  if (guestCommand.mode === VERIFY_WORKSPACE_ARGUMENT) {
+    return await runVerification();
+  }
+
   const isWorker = guestCommand.mode === MANAGED_WORK_ARGUMENT;
   let program: Effect.Effect<void, ProgramFailure> = serveGuest();
   let operation = 'serve the machine';

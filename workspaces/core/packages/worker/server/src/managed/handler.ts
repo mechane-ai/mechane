@@ -247,7 +247,7 @@ export function createManagedHandler(dependencies: Dependencies) {
 
       const input = await scopedManagedRequest({ base, route, authenticate: () => authenticate(request, peerAddress) });
 
-      const response = await workspaceResponse(route.path, input, requestId);
+      const response = await workspaceResponse(route.path, { ...base, ...input }, requestId);
 
       response.headers.set(HttpHeader.AnthropicWorkspaceId, managedWorkspaceId(input.scope));
 

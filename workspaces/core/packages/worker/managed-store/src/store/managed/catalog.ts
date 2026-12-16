@@ -10,7 +10,7 @@ import { createManagedFileStore } from './files.ts';
 import { createInstalledCommandAccess } from './installed-command-access.ts';
 import { createInstalledDispatchStore } from './installed-dispatch.ts';
 import { createInstalledEnvironmentStore } from './installed-environment.ts';
-import { observeInstalledProgress } from './installed-progress.ts';
+import { installedProgressStatus, observeInstalledProgress } from './installed-progress.ts';
 import { createMcpConnectionStore } from './mcp-connections.ts';
 import { createManagedMemoryStore } from './memory.ts';
 import { createReviewClientPairStore } from './review-client-pairs.ts';
@@ -26,6 +26,7 @@ export function createManagedCatalog(context: StoreContext, keyring: CredentialK
     installed: {
       ...createInstalledEnvironmentStore(context),
       dispatch: createInstalledDispatchStore(context),
+      progressStatus: () => installedProgressStatus(context),
       observeProgress: (input: Parameters<typeof observeInstalledProgress>[1]) =>
         observeInstalledProgress(context, input),
       commandAccess: createInstalledCommandAccess(context, keyring),

@@ -81,12 +81,10 @@ export const WorkspaceArchiveBaseline = Schema.Struct({ generation: RecordId, ..
 export type WorkspaceArchiveBaseline = typeof WorkspaceArchiveBaseline.Type;
 
 /** A differential is cumulative against a single immutable full baseline. */
-export const WorkspaceDifferentialArchive = Schema.Struct({
+const WorkspaceDifferentialArchive = Schema.Struct({
   baseline: WorkspaceArchiveBaseline,
   differential: WorkspaceArchiveSegment,
 });
-
-export type WorkspaceDifferentialArchive = typeof WorkspaceDifferentialArchive.Type;
 
 export const SandboxArchive = Schema.Union([WorkspaceArchiveSegment, WorkspaceDifferentialArchive]);
 export type SandboxArchive = typeof SandboxArchive.Type;

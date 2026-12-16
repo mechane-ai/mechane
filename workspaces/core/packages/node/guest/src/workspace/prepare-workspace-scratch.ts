@@ -47,7 +47,7 @@ export const prepareWorkspaceScratch = Effect.fn('prepareWorkspaceScratch')(func
   scratchDirectory,
   scope,
 }: ScratchInput): Effect.fn.Return<void, GuestMisconfigured> {
-  yield* prepareHomeCache({ home, scope });
+  yield* prepareHomeCache({ home, scope, scratchDirectory });
 
   const homeKey = createHash('sha256').update(home).digest('hex');
   const metadata = Schema.encodeSync(OwnerJson)({ owner: SCRATCH_OWNER, homeKey, machineId, processId: process.pid });

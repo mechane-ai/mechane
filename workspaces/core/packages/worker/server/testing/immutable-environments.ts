@@ -5,7 +5,7 @@ import {
   resolveEnvironmentRuntime,
 } from '@mechane/control-store';
 import type { ControlStore, InstallationRuntimeDefaults, ManagedScope } from '@mechane/control-store';
-import { Readiness } from '@mechane/protocol';
+import { InstalledProgressStatus, Readiness } from '@mechane/protocol';
 import { HttpMethod, HttpStatusCode, SHA256_DIGEST_PATTERN } from '@mechane/records';
 import { Result, Schema } from 'effect';
 import assert from 'node:assert/strict';
@@ -143,7 +143,7 @@ void test(
 );
 
 void test(
-  'Readiness schema encodes optional guest_image_digest and omits it when absent',
+  'Readiness preserves the guest digest and exposes a stalled scheduler to public probes',
   { timeout: TEST_TIMEOUT_MS },
   () => {
     const encodedWithDigest = Schema.encodeSync(Readiness)({
@@ -151,9 +151,11 @@ void test(
       runtimeRevision: 'a'.repeat(REVISION_HEX_LENGTH),
       storageRevision: STORAGE_REVISION,
       guestImageDigest: CURRENT_DIGEST,
+      installedProgress: InstalledProgressStatus.StalledRunnable,
     });
 
     assert.equal(encodedWithDigest.guest_image_digest, CURRENT_DIGEST);
+    assert.equal(encodedWithDigest.installed_progress, 'stalled_runnable');
 
     const encodedWithoutDigest = Schema.encodeSync(Readiness)({
       release: '0.33.131',

@@ -3,11 +3,11 @@ import { sessionEvents } from '../event-log/payload-storage.ts';
 import { appendManagedEvent } from '../event-log/write.ts';
 import { nativeResultContent } from '../large-native-content.ts';
 import { transition } from '../lifecycle.ts';
-import { waitForNativeDispatch } from '../native-dispatch.ts';
+import { resolveToolUseId, waitForNativeDispatch } from '../native-dispatch.ts';
 import type { NativeDispatch } from '../native-dispatch.ts';
 import type { ManagedToolCall } from '../pi-tools.ts';
 import { CallReceipts, release, sessionState, Slot } from '../scheduler.ts';
-import type { ManagedToolEvaluator } from '../tools/auto-policy.ts';
+import type { ManagedToolEvaluation } from '../tools/auto-policy.ts';
 import { callManagedMcpTool } from './client.ts';
 import { currentMcpSetting } from './registry.ts';
 import { managedMcpFailure } from './result.ts';
@@ -18,23 +18,23 @@ type McpDispatch = NativeDispatch & {
   readonly currentEpoch: () => Promise<number>;
 };
 
-type Evaluation = NonNullable<Awaited<ReturnType<ManagedToolEvaluator>>>;
+type StagedCall = {
+  readonly serverName: string;
+  readonly evaluation: ManagedToolEvaluation;
+  readonly pointerKey: string;
+};
 
 function receiptKey(sessionId: string, id: string): string {
   return JSON.stringify([sessionId, id]);
 }
 
-function nativeKey(call: ManagedToolCall): string {
-  return JSON.stringify([call.sessionId, 'native', call.nativeId]);
-}
-
 async function stageCall(
   transaction: Tx,
   call: ManagedToolCall,
-  { serverName, evaluation }: { readonly serverName: string; readonly evaluation: Evaluation },
+  { serverName, evaluation, pointerKey }: StagedCall,
 ): Promise<string> {
   const state = await sessionState(transaction, call.sessionId);
-  const pointer = await transaction.doc(CallReceipts, nativeKey(call), null);
+  const pointer = await transaction.doc(CallReceipts, pointerKey, null);
 
   if (pointer.eventId !== '') {
     return pointer.eventId;
@@ -199,31 +199,19 @@ async function recordResult({ harness, call, context }: McpDispatch, useId: stri
 }
 
 export async function executeManagedMcpCall(request: McpDispatch): Promise<ToolExecutionResult> {
-  const { harness, call, context, wake, exclusive, evaluate } = request;
+  const { call, wake } = request;
   const serverName = call.mcpServerName;
 
   if (serverName === undefined || serverName === '') {
     throw new Error('MCP call is missing its server');
   }
 
-  const useId = await exclusive(context.abortSignal, async () => {
-    const existing = await harness.commit(async (transaction) => {
-      const entry = await transaction.doc(CallReceipts, nativeKey(call), null);
-
-      return entry.eventId;
-    }, context);
-
-    if (existing !== '') {
-      return existing;
-    }
-
-    const evaluation = await evaluate(call, context);
-
+  const useId = await resolveToolUseId(request, (transaction, pointerKey, evaluation) => {
     if (evaluation === null) {
       throw new Error('MCP calls require a permission policy');
     }
 
-    return await harness.commit((transaction) => stageCall(transaction, call, { serverName, evaluation }), context);
+    return stageCall(transaction, call, { serverName, evaluation, pointerKey });
   });
 
   wake();

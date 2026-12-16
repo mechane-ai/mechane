@@ -54,7 +54,7 @@ async function startLease(context: StoreContext, input: InstalledClaim, candidat
             installed_start_attempts=CASE WHEN w.state='starting' AND w.latest_heartbeat_at IS NULL
               THEN greatest(1,w.installed_start_attempts)+1 ELSE 1 END,
             lease_until=clock_timestamp()+$4*interval '1 second'
-      WHERE w.id=$1 AND mechane.workspace_allows_worker_effect(w.workspace_id,true,w.session_id)`,
+      WHERE w.id=$1 AND mechane.workspace_allows_session_effect(w.workspace_id,true,w.session_id)`,
     [workId, secret.digest, leaseId, STARTUP_TTL_SECONDS],
   );
 

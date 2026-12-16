@@ -16,6 +16,8 @@ export const WORKSPACE_OUTPUTS = {
   'workspace members': WorkspaceMemberList,
   'workspace dispatch show': WorkspaceDispatch,
   'workspace dispatch hold': WorkspaceDispatch,
+  'workspace dispatch recover': WorkspaceDispatch,
+  'workspace dispatch finish-recovery': WorkspaceDispatch,
   'workspace dispatch resume': WorkspaceDispatch,
   'workspace member set': WorkspaceMember,
   'workspace member remove': WorkspaceMemberRemoval,

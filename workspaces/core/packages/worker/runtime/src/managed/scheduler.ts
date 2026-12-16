@@ -38,6 +38,7 @@ type SessionState = {
   readonly activation: string | null;
   readonly submission: SubmissionId | null;
   readonly waiting: string | null;
+  readonly heldKind?: 'worker' | 'custom' | 'mcp' | 'none';
   readonly nextDispatchCheckAt?: number | null;
   readonly interrupt: string | null;
 };

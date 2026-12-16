@@ -1,11 +1,12 @@
 import { join } from 'node:path';
 import type { GuestSettings } from '../types.ts';
+import { workspaceCachePath } from '../workspace/workspace-scratch-path.ts';
 
 type CacheEnvironmentInput = Pick<GuestSettings, 'scratchDirectory'>;
 
 /** Declared reconstructible downloads and tool installs stay outside the durable home. */
 export function cacheEnvironment({ scratchDirectory }: CacheEnvironmentInput): Readonly<Record<string, string>> {
-  const cache = join(scratchDirectory, 'cache');
+  const cache = workspaceCachePath({ scratchDirectory });
 
   return {
     MECHANE_CACHE_HOME: cache,

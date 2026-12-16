@@ -1,7 +1,7 @@
 {
   "schema_version": 4,
   "program": "mechane",
-  "release": "0.33.167",
+  "release": "0.33.168",
   "flags": [
     {
       "name": "origin",
@@ -656,7 +656,7 @@
     },
     {
       "name": "workspace dispatch show",
-      "summary": "show the selected workspace’s hold on installed session dispatch as an owner",
+      "summary": "show the installed session hold, recovery scope and current revision as a workspace owner",
       "shape": "document",
       "operations": [
         "listWorkspaces",
@@ -667,7 +667,7 @@
     },
     {
       "name": "workspace dispatch hold",
-      "summary": "hold installed session starts and tool calls, including MCP, in the selected workspace as an owner",
+      "summary": "pause installed session starts and tool calls, including MCP, and preserve any recovery boundary",
       "shape": "document",
       "operations": [
         "listWorkspaces",
@@ -677,21 +677,82 @@
         {
           "name": "allow-session",
           "kind": "text",
-          "summary": "allow only this installed session to run under the hold",
+          "summary": "allow only this installed session outside recovery, with --revision",
+          "required": false
+        },
+        {
+          "name": "revision",
+          "kind": "text",
+          "summary": "the current revision from workspace dispatch show",
           "required": false
         }
       ],
       "arguments": []
     },
     {
+      "name": "workspace dispatch recover",
+      "summary": "under a full hold, admit only fresh installed sessions from the selected issuer and agents",
+      "shape": "document",
+      "operations": [
+        "listWorkspaces",
+        "recoverWorkspaceDispatch"
+      ],
+      "flags": [
+        {
+          "name": "revision",
+          "kind": "text",
+          "summary": "the current revision from workspace dispatch show",
+          "required": true
+        },
+        {
+          "name": "trusted-issuer",
+          "kind": "text",
+          "summary": "the exact configured HTTPS OpenID Connect issuer URL",
+          "required": true
+        },
+        {
+          "name": "agent-ids",
+          "kind": "text",
+          "summary": "a nonempty JSON array of distinct Managed Agent IDs",
+          "required": true
+        }
+      ],
+      "arguments": []
+    },
+    {
+      "name": "workspace dispatch finish-recovery",
+      "summary": "after reconciliation, permanently remove the paused recovery boundary and keep the full hold",
+      "shape": "document",
+      "operations": [
+        "listWorkspaces",
+        "finishWorkspaceDispatchRecovery"
+      ],
+      "flags": [
+        {
+          "name": "revision",
+          "kind": "text",
+          "summary": "the current revision from workspace dispatch show",
+          "required": true
+        }
+      ],
+      "arguments": []
+    },
+    {
       "name": "workspace dispatch resume",
-      "summary": "clear the selected workspace’s hold and resume all eligible installed sessions as an owner",
+      "summary": "outside recovery, clear the hold and allow all eligible sessions, including older pending calls",
       "shape": "document",
       "operations": [
         "listWorkspaces",
         "setWorkspaceDispatch"
       ],
-      "flags": [],
+      "flags": [
+        {
+          "name": "revision",
+          "kind": "text",
+          "summary": "the current revision from workspace dispatch show",
+          "required": true
+        }
+      ],
       "arguments": []
     },
     {

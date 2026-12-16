@@ -47,33 +47,45 @@ function assessedPermission(message: AssistantMessage): Assessment {
   return 'ask';
 }
 
+function createAssessmentModels(owner: ManagedRequest, expected: string) {
+  let wasHeld = false;
+  const models = createManagedModels({
+    ...owner,
+    withRequest: async (providerSessionId, requestSignal, run) => {
+      requestSignal?.throwIfAborted();
+
+      if (providerSessionId !== expected) {
+        throw new Error('The tool assessment belongs to another conversation');
+      }
+
+      const result = await run(
+        async () => ({ ...(await owner.current()), webTools: [] }),
+        requestSignal ?? new AbortController().signal,
+      );
+
+      if (result === null) {
+        wasHeld = true;
+
+        throw new Error('The tool assessment is on hold');
+      }
+    },
+  });
+
+  return { models, wasHeld: () => wasHeld };
+}
+
 export async function assessManagedTool(
   owner: ManagedRequest,
   assessment: AutoAssessmentInput,
   signal: AbortSignal | undefined,
-): Promise<Assessment> {
+): Promise<Assessment | 'held'> {
   try {
     signal?.throwIfAborted();
 
     const evidence = JSON.stringify(assessment);
     const execution = await owner.current();
 
-    const models = createManagedModels({
-      ...owner,
-      withRequest: async (providerSessionId, requestSignal, run) => {
-        requestSignal?.throwIfAborted();
-
-        if (providerSessionId !== execution.providerSessionId) {
-          throw new Error('The tool assessment belongs to another conversation');
-        }
-
-        return await run(
-          async () => ({ ...(await owner.current()), webTools: [] }),
-          requestSignal ?? new AbortController().signal,
-        );
-      },
-    });
-
+    const { models, wasHeld } = createAssessmentModels(owner, execution.providerSessionId);
     const model = models.getModel('mechane', execution.model);
 
     if (model === undefined) {
@@ -95,6 +107,10 @@ export async function assessManagedTool(
     );
 
     signal?.throwIfAborted();
+
+    if (wasHeld()) {
+      return 'held';
+    }
 
     return assessedPermission(result);
   } catch {

@@ -10,6 +10,7 @@ type ManagedErrorCode = (typeof HttpStatusCode)[
   | 'NotFound'
   | 'PreconditionFailed'
   | 'Conflict'
+  | 'UnprocessableEntity'
   | 'TooManyRequests'];
 
 export class ManagedStoreError extends Error {

@@ -1,8 +1,9 @@
 import { initialManagedSessionUsage, managedBudgetCents, managedId, ManagedStoreError } from '@mechane/authority-store';
 import type { CredentialKeyring, ManagedDocument, ManagedScope, StoreContext } from '@mechane/authority-store';
 import { HttpStatusCode } from '@mechane/records';
-import { Schema } from 'effect';
+import { Record, Schema } from 'effect';
 import { pinManagedAgent } from './agent-pins.ts';
+import { requireOrigin } from './installed-origin.ts';
 import { sessionAgent, sessionTitle } from './session-configuration.ts';
 import { readSession, renderSession } from './session-records.ts';
 import { describeSkillMounts } from './skill-mounts.ts';
@@ -83,8 +84,38 @@ async function isInstalledEnvironment(transaction: StoreContext, { scope, enviro
   return row.is_installed;
 }
 
-export async function createSession(transaction: StoreContext, keyring: CredentialKeyring, input: SessionCreate) {
-  const { scope, agentId, environmentId, configuration } = input;
+// Only the creating transaction can bind a source. A later event must never upgrade a held session.
+async function bindInstalledOrigin(transaction: StoreContext, input: SessionCreate, sessionId: string) {
+  const { scope, version, overrides } = input;
+  const { origin, actorIdentity } = scope;
+
+  if (origin === undefined) {
+    return;
+  }
+
+  const isPinned = version !== undefined && Record.keys(overrides ?? {}).length === 0;
+
+  if (isPinned && actorIdentity?.issuer === origin.issuer) {
+    await transaction.client.query(
+      `WITH policy AS (
+         SELECT installed_dispatch_recovery AS recovery FROM mechane.workspaces WHERE id=$1 FOR SHARE
+       )
+       UPDATE mechane.managed_sessions s SET installed_recovery_generation=(policy.recovery->>'generation')::integer,
+         installed_recovery_context_id=$3,installed_recovery_source_ms=$4
+       FROM policy WHERE s.workspace_id=$1 AND s.id=$2 AND s.deployment_id IS NULL AND s.initial_events='[]'::jsonb
+         AND policy.recovery->'agent_ids' ? s.agent_id
+         AND extract(epoch FROM s.created_at)*1000>(policy.recovery->>'since_ms')::bigint
+         AND mechane.matches_installed_origin(policy.recovery,s.oidc_issuer,$4)`,
+      [scope.workspaceId, sessionId, origin.contextId, origin.sourceMs],
+    );
+  }
+
+  // A fresh delivery that failed to bind must roll back before its initial events can enter the backlog.
+  await requireOrigin(transaction, { scope, sessionId });
+}
+
+async function pinSessionAgent(transaction: StoreContext, input: SessionCreate) {
+  const { scope, agentId, configuration } = input;
 
   const pinned = await pinManagedAgent({
     context: transaction,
@@ -106,6 +137,12 @@ export async function createSession(transaction: StoreContext, keyring: Credenti
     await requireBudgetable(agent, input.validateBudgetModels);
   }
 
+  return { pinned, agent, budget };
+}
+
+export async function createSession(transaction: StoreContext, keyring: CredentialKeyring, input: SessionCreate) {
+  const { scope, agentId, environmentId, configuration } = input;
+  const { pinned, agent, budget } = await pinSessionAgent(transaction, input);
   const isInstalled = await isInstalledEnvironment(transaction, input);
   const vaults = await validateSessionVaults(transaction, scope, configuration['vault_ids']);
   const id = managedId('sesn');
@@ -157,7 +194,9 @@ export async function createSession(transaction: StoreContext, keyring: Credenti
     );
   }
 
-  if (!isInstalled) {
+  if (isInstalled) {
+    await bindInstalledOrigin(transaction, input, id);
+  } else {
     await registerManagedSessionWork(transaction, { workspaceId: scope.workspaceId, sessionId: id });
   }
 

@@ -471,7 +471,7 @@ export async function startLocalStack(options: StackOptions): Promise<LocalStack
 
     resources.postgres = await startPostgres({ state, environment });
 
-    resources.fixtures = await startFixtures({ origin, providers });
+    resources.fixtures = await startFixtures({ origin, providers, mode: options.mode });
 
     const configured = serverEnvironment({
       inherited: { ...environment, ...resources.postgres.clientEnvironment },

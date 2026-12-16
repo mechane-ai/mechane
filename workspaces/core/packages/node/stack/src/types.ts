@@ -109,6 +109,8 @@ export type GitHubFixture = {
   readonly clientId: string;
   readonly clientSecret: string;
   readonly users: { readonly owner: GitHubUser; readonly member: GitHubUser; readonly outsider: GitHubUser };
+  readonly rateLimitUsers: { readonly member: GitHubUser; readonly peer: GitHubUser } | undefined;
+  readonly admittedUsers: ReadonlyArray<GitHubUser>;
 };
 
 export type LocalFixtures = {

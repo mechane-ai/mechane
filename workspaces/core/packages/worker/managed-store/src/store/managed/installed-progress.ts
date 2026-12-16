@@ -1,9 +1,13 @@
 import type { StoreContext } from '@mechane/authority-store';
-import { Schema } from 'effect';
+import { InstalledProgressStatus } from '@mechane/protocol';
+import { Duration, Schema, Struct } from 'effect';
 
 type Sweep = { readonly sweepAtMs: number; readonly limitCount: number };
+const SWEEP_INTERVAL = Duration.minutes(1);
+const STALE_SWEEP = Duration.minutes(2);
+const STALE_OBSERVATION = Duration.minutes(20);
 
-const Progress = Schema.Struct({
+const Sample = Schema.Struct({
   heldCount: Schema.Number,
   repairRequiredCount: Schema.Number,
   repairScanComplete: Schema.Boolean,
@@ -12,63 +16,196 @@ const Progress = Schema.Struct({
   blockedDemandCount: Schema.Number,
   unverifiedDemandCount: Schema.Number,
   lastAllocatedAtMs: Schema.Number,
+  lastReleasedAtMs: Schema.Number,
   lastTransitionAtMs: Schema.Number,
   oldestDemandAtMs: Schema.Number,
-  repairSinceMs: Schema.Number,
-  stalledSinceMs: Schema.Number,
+  oldestRunnableAtMs: Schema.Number,
+  oldestBlockedAtMs: Schema.Number,
+  oldestUnverifiedAtMs: Schema.Number,
+  oldestRunnableObservationAtMs: Schema.Number,
+  oldestBlockedObservationAtMs: Schema.Number,
+  oldestUnverifiedObservationAtMs: Schema.Number,
   previousRepairSinceMs: Schema.Number,
   previousStalledSinceMs: Schema.Number,
+  previousSweepAtMs: Schema.Number,
+  previousWorkId: Schema.NullOr(Schema.String),
+  firstWorkId: Schema.NullOr(Schema.String),
 });
+type Sample = typeof Sample.Type;
+type IncidentInput = { readonly sweepAtMs: number; readonly sample: Sample };
 
-// Duplicate cron deliveries must not advance the stall counter. Incomplete observations
-// cannot close an open incident.
-export async function observeInstalledProgress(context: StoreContext, input: Sweep) {
+async function sampleQueues(context: StoreContext, input: Sweep): Promise<Sample | null> {
   const result = await context.client.query(
     `WITH previous AS MATERIALIZED (
        SELECT * FROM mechane.installed_progress WHERE sweep_at_ms < $1 FOR UPDATE
      ), inventory AS (
-       SELECT count(*) FILTER (WHERE released_at IS NULL) AS held,
-              count(*) FILTER (WHERE released_at IS NULL AND release_outcome='repair_required') AS repairs,
+       SELECT count(*) FILTER (WHERE released_at IS NULL) AS "heldCount",
+              count(*) FILTER (WHERE released_at IS NULL AND release_outcome='repair_required') AS "repairRequiredCount",
               count(*) FILTER (WHERE released_at IS NULL AND release_started_at IS NOT NULL AND
-                (release_outcome IS NULL OR release_outcome IN ('retryable','conflict')))=0 AS repair_complete,
-              coalesce(floor(extract(epoch FROM max(allocated_at))*1000),0)::float8 AS allocated,
+                (release_outcome IS NULL OR release_outcome IN ('retryable','conflict')))=0 AS "repairScanComplete",
+              coalesce(floor(extract(epoch FROM max(allocated_at))*1000),0)::float8 AS "lastAllocatedAtMs",
+              floor(extract(epoch FROM max(released_at) FILTER (WHERE release_outcome='completed'))*1000) AS released,
               coalesce(floor(extract(epoch FROM max(greatest(allocated_at,release_started_at,
-                release_blocked_at,released_at)))*1000),0)::float8 AS transitioned
+                release_blocked_at,released_at)))*1000),0)::float8 AS "lastTransitionAtMs"
        FROM mechane.managed_installed_allocations
+     ), due AS (
+       SELECT work_id,demanded_at,is_allowed AND $2::int>0 AS allowed,
+              installed_observation IS NOT DISTINCT FROM 'waiting' AS waiting,
+              floor(extract(epoch FROM demanded_at)*1000)::float8 AS demand_ms,
+              coalesce(floor(extract(epoch FROM installed_observed_at)*1000),0)::float8 AS observed_ms
+       FROM mechane.installed_dispatch_admission WHERE eligible_at<=now() AND installed_observation IS DISTINCT FROM 'idle'
      ), demand AS (
-       SELECT count(*) FILTER (WHERE is_allowed AND installed_observation='waiting') AS runnable,
-              count(*) FILTER (WHERE NOT is_allowed AND installed_observation='waiting') AS blocked,
-              count(*) FILTER (WHERE coalesce(installed_observation,'unknown')='unknown') AS unverified,
-              count(*) FILTER (WHERE is_allowed AND coalesce(installed_observation,'unknown')='unknown')=0 AS demand_complete,
-              coalesce(floor(extract(epoch FROM min(demanded_at)
-                FILTER (WHERE installed_observation='waiting'))*1000),0)::float8 AS oldest
-       FROM mechane.installed_admission WHERE eligible_at<=now()
-     ), sample AS (
-       SELECT *, ($2::int>0 AND held >= $2 AND runnable>0) AS waiting,
-              allocated>last_allocated_at_ms AS advanced
-       FROM previous CROSS JOIN inventory CROSS JOIN demand
+       SELECT count(*) FILTER (WHERE allowed AND waiting) AS "runnableCount",
+              count(*) FILTER (WHERE NOT allowed AND waiting) AS "blockedDemandCount",
+              count(*) FILTER (WHERE NOT waiting) AS "unverifiedDemandCount",
+              count(*) FILTER (WHERE allowed AND NOT waiting)=0 AS "runnableScanComplete",
+              coalesce(min(demand_ms) FILTER (WHERE waiting),0) AS "oldestDemandAtMs",
+              coalesce(min(demand_ms) FILTER (WHERE allowed AND waiting),0) AS "oldestRunnableAtMs",
+              coalesce(min(demand_ms) FILTER (WHERE NOT allowed AND waiting),0) AS "oldestBlockedAtMs",
+              coalesce(min(demand_ms) FILTER (WHERE NOT waiting),0) AS "oldestUnverifiedAtMs",
+              coalesce(min(observed_ms) FILTER (WHERE allowed AND waiting),0) AS "oldestRunnableObservationAtMs",
+              coalesce(min(observed_ms) FILTER (WHERE NOT allowed AND waiting),0) AS "oldestBlockedObservationAtMs",
+              coalesce(min(observed_ms) FILTER (WHERE NOT waiting),0) AS "oldestUnverifiedObservationAtMs",
+              (SELECT work_id FROM due WHERE allowed AND waiting ORDER BY demanded_at,work_id LIMIT 1) AS "firstWorkId"
+       FROM due
      )
-     UPDATE mechane.installed_progress p SET
-       sweep_at_ms=$1, last_allocated_at_ms=s.allocated,
-       was_waiting=s.waiting,
-       repair_since_ms=CASE WHEN s.repairs>0 THEN coalesce(s.repair_since_ms,$1)
-                            WHEN NOT s.repair_complete THEN s.repair_since_ms END,
-       stalled_since_ms=CASE
-         WHEN s.advanced OR s.held<$2 OR $2=0 OR (s.demand_complete AND s.runnable=0) THEN NULL
-         WHEN s.stalled_since_ms IS NOT NULL THEN s.stalled_since_ms
-         WHEN s.waiting AND s.was_waiting AND $1-s.sweep_at_ms=60000 THEN s.sweep_at_ms END
-     FROM sample s WHERE p.singleton
-     RETURNING s.held::float8 AS "heldCount", s.repairs::float8 AS "repairRequiredCount",
-       s.repair_complete AS "repairScanComplete", s.runnable::float8 AS "runnableCount",
-       s.blocked::float8 AS "blockedDemandCount", s.unverified::float8 AS "unverifiedDemandCount",
-       s.demand_complete AS "runnableScanComplete", s.allocated AS "lastAllocatedAtMs",
-       s.transitioned AS "lastTransitionAtMs", s.oldest AS "oldestDemandAtMs",
-       coalesce(p.repair_since_ms,0)::float8 AS "repairSinceMs",
-       coalesce(p.stalled_since_ms,0)::float8 AS "stalledSinceMs",
-       coalesce(s.repair_since_ms,0)::float8 AS "previousRepairSinceMs",
-       coalesce(s.stalled_since_ms,0)::float8 AS "previousStalledSinceMs"`,
+     SELECT inventory.*,demand.*,sweep_at_ms AS "previousSweepAtMs",oldest_runnable_work_id AS "previousWorkId",
+            greatest(last_released_at_ms,released)::float8 AS "lastReleasedAtMs",
+            coalesce(repair_since_ms,0) AS "previousRepairSinceMs",coalesce(stalled_since_ms,0) AS "previousStalledSinceMs"
+       FROM previous CROSS JOIN inventory CROSS JOIN demand`,
     [input.sweepAtMs, input.limitCount],
   );
 
-  return result.rows.length === 0 ? null : { ...input, ...Schema.decodeUnknownSync(Progress)(result.rows[0]) };
+  if (result.rows.length === 0) {
+    return null;
+  }
+
+  return Schema.decodeUnknownSync(Sample)(result.rows[0]);
+}
+
+// A grant to a different session cannot resolve starvation. Keep the original incident
+// through an incomplete scan, even when the oldest waiter cannot be probed.
+function stalledQueue({ sweepAtMs, sample }: IncidentInput) {
+  const { previousStalledSinceMs, previousSweepAtMs, firstWorkId, previousWorkId } = sample;
+  const sameWait =
+    firstWorkId !== null && firstWorkId === previousWorkId && sample.oldestRunnableAtMs <= previousSweepAtMs;
+
+  if (previousStalledSinceMs > 0 && !sample.runnableScanComplete) {
+    return { workId: previousWorkId, stalledSinceMs: previousStalledSinceMs };
+  }
+
+  if (sameWait && previousStalledSinceMs > 0) {
+    return { workId: firstWorkId, stalledSinceMs: previousStalledSinceMs };
+  }
+
+  if (sameWait && sweepAtMs - previousSweepAtMs === Duration.toMillis(SWEEP_INTERVAL)) {
+    return { workId: firstWorkId, stalledSinceMs: previousSweepAtMs };
+  }
+
+  return { workId: firstWorkId, stalledSinceMs: 0 };
+}
+
+function repairStartedAt({ sweepAtMs, sample }: IncidentInput): number {
+  if (sample.repairRequiredCount > 0 && sample.previousRepairSinceMs === 0) {
+    return sweepAtMs;
+  }
+
+  if (sample.repairRequiredCount === 0 && sample.repairScanComplete) {
+    return 0;
+  }
+
+  return sample.previousRepairSinceMs;
+}
+
+function hasCompleteScan({ sweepAtMs, sample }: IncidentInput): boolean {
+  if (!sample.repairScanComplete || sample.unverifiedDemandCount > 0) {
+    return false;
+  }
+
+  const cutoffMs = sweepAtMs - Duration.toMillis(STALE_OBSERVATION);
+
+  if (sample.runnableCount > 0 && sample.oldestRunnableObservationAtMs <= cutoffMs) {
+    return false;
+  }
+
+  return sample.blockedDemandCount === 0 || sample.oldestBlockedObservationAtMs > cutoffMs;
+}
+
+export async function observeInstalledProgress(context: StoreContext, input: Sweep) {
+  return await context.atomic(async (transaction) => {
+    const sample = await sampleQueues(transaction, input);
+
+    if (sample === null) {
+      return null;
+    }
+
+    const incident = { sweepAtMs: input.sweepAtMs, sample };
+    const { workId, stalledSinceMs } = stalledQueue(incident);
+    const repairSinceMs = repairStartedAt(incident);
+    const isComplete = hasCompleteScan(incident);
+    const progress = Struct.omit(sample, ['firstWorkId', 'previousWorkId', 'previousSweepAtMs']);
+
+    await transaction.client.query(
+      `UPDATE mechane.installed_progress SET sweep_at_ms=$1,last_allocated_at_ms=$2,last_released_at_ms=$3,
+         oldest_runnable_work_id=$4,was_waiting=$4::text IS NOT NULL,
+         stalled_since_ms=nullif($5::bigint,0),repair_since_ms=nullif($6::bigint,0),
+         complete_sweep_at_ms=CASE WHEN $7 THEN $1::bigint END
+       WHERE singleton`,
+      [
+        input.sweepAtMs,
+        sample.lastAllocatedAtMs,
+        sample.lastReleasedAtMs,
+        workId,
+        stalledSinceMs,
+        repairSinceMs,
+        isComplete,
+      ],
+    );
+
+    return { ...input, ...progress, stalledSinceMs, repairSinceMs };
+  });
+}
+
+const Health = Schema.Struct({
+  sweepAgeMs: Schema.Int,
+  hasStalled: Schema.Boolean,
+  needsRepair: Schema.Boolean,
+  isComplete: Schema.Boolean,
+});
+
+export async function installedProgressStatus(context: StoreContext): Promise<InstalledProgressStatus> {
+  const result = await context.client.query(
+    `SELECT floor(extract(epoch FROM now())*1000)::bigint-sweep_at_ms AS "sweepAgeMs",
+            stalled_since_ms IS NOT NULL AS "hasStalled", repair_since_ms IS NOT NULL AS "needsRepair",
+            complete_sweep_at_ms IS NOT DISTINCT FROM sweep_at_ms AS "isComplete"
+       FROM mechane.installed_progress WHERE singleton`,
+  );
+
+  if (result.rows.length === 0) {
+    return InstalledProgressStatus.Unknown;
+  }
+
+  const health = Schema.decodeUnknownSync(Health)(result.rows[0]);
+
+  if (health.sweepAgeMs < 0) {
+    return InstalledProgressStatus.Unknown;
+  }
+
+  if (health.sweepAgeMs >= Duration.toMillis(STALE_SWEEP)) {
+    return InstalledProgressStatus.SweepMissing;
+  }
+
+  if (health.hasStalled) {
+    return InstalledProgressStatus.StalledRunnable;
+  }
+
+  if (health.needsRepair) {
+    return InstalledProgressStatus.RepairRequired;
+  }
+
+  if (!health.isComplete) {
+    return InstalledProgressStatus.Unknown;
+  }
+
+  return InstalledProgressStatus.Ok;
 }

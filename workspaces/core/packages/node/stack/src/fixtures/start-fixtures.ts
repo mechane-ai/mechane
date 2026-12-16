@@ -1,22 +1,22 @@
-import type { LocalFixtures, LocalProviders } from '../types.ts';
+import type { LocalFixtures, LocalProviders, StackOptions } from '../types.ts';
 import { startGitHubFixture } from './github.ts';
 import { startModelFixture } from './model.ts';
 
-type StartFixturesInput = { readonly origin: URL; readonly providers?: LocalProviders };
+type StartFixturesInput = Pick<StackOptions, 'mode'> & { readonly origin: URL; readonly providers: LocalProviders };
 
 type StartSelectedFixtureInput<StartedFixture> = {
   readonly provider: LocalProviders['model'];
   readonly start: () => Promise<StartedFixture>;
 };
 
-export async function startFixtures({
-  origin,
-  providers = { model: 'fixture', github: 'fixture' },
-}: StartFixturesInput): Promise<LocalFixtures> {
+export async function startFixtures({ origin, providers, mode }: StartFixturesInput): Promise<LocalFixtures> {
   const cleanup: Array<() => Promise<void>> = [];
 
   try {
-    const github = await startSelectedFixture({ provider: providers.github, start: () => startGitHubFixture(origin) });
+    const github = await startSelectedFixture({
+      provider: providers.github,
+      start: () => startGitHubFixture(origin, mode),
+    });
 
     if (github !== undefined) {
       cleanup.push(github.close);

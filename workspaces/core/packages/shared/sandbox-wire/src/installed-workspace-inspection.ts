@@ -14,6 +14,7 @@ const Operation = Schema.OptionFromNullOr(SandboxOperationId);
 const Timestamp = Schema.OptionFromNullOr(Schema.DateTimeUtcFromString);
 const Amount = Schema.OptionFromNullOr(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)));
 const Namespace = Schema.OptionFromNullOr(Schema.String.check(Schema.isPattern(SHA256_PATTERN)));
+const SandboxObjectId = Schema.String.check(Schema.isPattern(SHA256_PATTERN)).pipe(Schema.brand('SandboxObjectId'));
 
 const RepairStatus = { Pending: 'pending', Committed: 'committed', Failed: 'failed' } as const;
 const Status = {
@@ -85,6 +86,12 @@ export const InstalledWorkspaceObservation = Schema.Struct({
   isLossRecoveryQualified: Schema.Boolean,
   baselineGeneration: Generation,
   committedGeneration: Generation,
+  portable: Schema.optionalKey(
+    Schema.Struct({
+      sandboxObjectId: SandboxObjectId,
+      manifestSha256: Schema.String.check(Schema.isPattern(SHA256_PATTERN)),
+    }),
+  ),
   capturedAt: Timestamp,
   failedGeneration: Generation,
   failedOperationId: Operation,

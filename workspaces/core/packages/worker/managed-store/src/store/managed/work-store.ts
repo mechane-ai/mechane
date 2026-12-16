@@ -33,7 +33,7 @@ export function createManagedWorkerStore(context: StoreContext) {
            AND e.workspace_id=w.workspace_id AND e.id=w.environment_id
            AND w.token_hash=$1 AND w.lease_until>clock_timestamp()
            AND CASE WHEN $2='preserve' AND w.effects_exposed THEN mechane.workspace_allows_worker_effect(w.workspace_id,w.installation_owned)
-               WHEN $2 IN ('access','preserve') THEN mechane.workspace_allows_worker_effect(w.workspace_id,w.installation_owned,w.session_id)
+               WHEN $2 IN ('access','preserve') THEN mechane.workspace_allows_session_effect(w.workspace_id,w.installation_owned,w.session_id)
                ELSE true END
            AND ($2='lifecycle' OR (s.archived_at IS NULL
              AND s.status<>'terminated' AND w.state IN ('starting','active','stopping')))

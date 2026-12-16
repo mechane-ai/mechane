@@ -11,10 +11,9 @@ import {
 import type { ManagedContext } from '@mechane/testing';
 import { Option, Schema } from 'effect';
 import assert from 'node:assert/strict';
-import { execFile } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { posix } from 'node:path';
-import { promisify } from 'node:util';
+import { verifyGuestImage } from './verify-guest-image.ts';
 
 type BusyGuestInput = {
   readonly directory: string;
@@ -282,10 +281,9 @@ async function verifyReplacement({
 
       assert.ok(machine !== undefined);
 
-      const image = await promisify(execFile)('docker', ['inspect', '--format', '{{.Image}}', machine.containerId]);
       const installation = await stack.inspect();
 
-      assert.equal(image.stdout.trim(), installation.guestImage);
+      await verifyGuestImage({ containerId: machine.containerId, guestImage: installation.guestImage });
 
       const ownership = await readInstalledComputer(context, InstalledAllocationStatus, { path: '/allocation' });
 

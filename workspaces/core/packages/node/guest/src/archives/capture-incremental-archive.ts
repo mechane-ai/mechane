@@ -3,25 +3,28 @@ import type { WorkspaceArchiveBaseline, WorkspaceArchiveSegment } from '@mechane
 import {
   CheckpointFailureClass,
   sameWorkspaceBaseline,
+  SANDBOX_ARCHIVE_PART_BYTES,
   WORKSPACE_DIFFERENTIAL_MAX_BYTES,
   WorkspaceStep,
 } from '@mechane/sandbox-wire';
-import { Array, Effect, Option } from 'effect';
+import { Array, Duration, Effect, Option } from 'effect';
 import { readFile, rm, stat, writeFile } from 'node:fs/promises';
 import { archivePartName } from '../archive-files/archive-part-name.ts';
 import { WorkspaceFailed } from '../errors.ts';
 import type { WorkspaceFilesInput } from '../types.ts';
 import { workspaceFilePath } from '../workspace/workspace-file-path.ts';
 import { archiveFileFailure } from './archive-file-failure.ts';
-import { WORKSPACE_TRANSFER_TIMEOUT } from './constants.ts';
 import { incrementalCutoff, inventoryWorkspace } from './incremental-inventory.ts';
 import type { WorkspaceInventory } from './incremental-inventory.ts';
 import { splitArchive } from './split-archive.ts';
+import { requireStagingSpace } from './staging-space.ts';
 import type { ArchiveCapture } from './types.ts';
 import { writeWorkspaceArchive } from './write-workspace-archive.ts';
 
 const CURSOR_MAX_BYTES = 16 * BYTES_PER_MEBIBYTE;
 const CURSOR_FILE = 'tar.snapshot';
+const INVENTORY_BUDGET = Duration.seconds(30);
+const DIFFERENTIAL_PARTS = Math.ceil(WORKSPACE_DIFFERENTIAL_MAX_BYTES / SANDBOX_ARCHIVE_PART_BYTES);
 
 type ArchivedBaseline = { readonly identity: WorkspaceArchiveBaseline; readonly inventory: WorkspaceInventory } & (
   | CapturedBaseline
@@ -68,23 +71,26 @@ export const captureIncrementalArchive = Effect.fn('captureIncrementalArchive')(
   const verified = yield* verifyBaseline({ input, saved });
 
   if (Option.isSome(baseline) && Option.isSome(verified)) {
-    const { saved: matching, inventoryBytes } = verified.value;
-    const capture = yield* captureDifferential({ input, cursorPath, saved: matching });
-    const differential = capture.archive;
+    const { saved: matching, inventoryBytes, estimatedTarBytes } = verified.value;
+    const capture = yield* captureDifferential({ input, cursorPath, saved: matching }).pipe(
+      Effect.catchTags({ WorkspaceFailed: fallbackOnDifferentialLimit }),
+    );
 
-    if (differential.bytes <= WORKSPACE_DIFFERENTIAL_MAX_BYTES) {
-      return { ...capture, inventoryBytes, archive: { baseline: baseline.value, differential } };
+    if (capture !== undefined) {
+      const differential = capture.archive;
+
+      return { ...capture, inventoryBytes, estimatedTarBytes, archive: { baseline: baseline.value, differential } };
     }
 
     // No part is visible to the Worker until this job publishes its final metadata.
-    const parts = Array.range(0, differential.parts - 1);
+    const parts = Array.range(0, DIFFERENTIAL_PARTS - 1);
 
     for (const part of parts) {
       const file = archivePartName({ part });
       const path = workspaceFilePath({ folder, generation, file });
 
       yield* Effect.tryPromise({
-        try: () => rm(path),
+        try: () => rm(path, { force: true }),
         catch: (cause) => new WorkspaceFailed(archiveFileFailure({ generation, cause })),
       });
     }
@@ -97,9 +103,27 @@ export const captureIncrementalArchive = Effect.fn('captureIncrementalArchive')(
 
   const capture = yield* writeWorkspaceArchive({ ...input, snapshotFile });
 
-  yield* rememberBaseline({ input, archive: capture.archive, cursorPath });
+  // Once tar and every part are complete, an unavailable cursor can only cost the next save a full capture.
+  yield* rememberBaseline({ input, archive: capture.archive, cursorPath }).pipe(
+    Effect.catchTags({ WorkspaceFailed: () => Effect.sync(baselineCache.clear) }),
+  );
 
   return capture;
+});
+
+const fallbackOnDifferentialLimit = Effect.fn('fallbackOnDifferentialLimit')(function* (
+  failure: WorkspaceFailed,
+): Effect.fn.Return<void, WorkspaceFailed> {
+  const { evidence } = failure;
+
+  if (
+    evidence?.failureClass === CheckpointFailureClass.GzipLimit &&
+    evidence.limitBytes === WORKSPACE_DIFFERENTIAL_MAX_BYTES
+  ) {
+    return;
+  }
+
+  return yield* failure;
 });
 
 type RememberBaselineInput = {
@@ -173,6 +197,13 @@ const captureDifferential = Effect.fn('captureDifferential')(function* ({
     return { archive };
   }
 
+  const directory = workspaceFilePath({ folder, generation, file: '' });
+
+  yield* Effect.tryPromise({
+    try: () => requireStagingSpace({ generation, step: WorkspaceStep.Archive, directory, bytes: saved.cursor.length }),
+    catch: (cause) => new WorkspaceFailed(archiveFileFailure({ generation, cause })),
+  });
+
   yield* Effect.tryPromise({
     try: () => writeFile(cursorPath, saved.cursor),
     catch: (cause) => new WorkspaceFailed(archiveFileFailure({ generation, cause })),
@@ -180,19 +211,20 @@ const captureDifferential = Effect.fn('captureDifferential')(function* ({
 
   const snapshotFile = Option.some(cursorPath);
 
-  return yield* writeWorkspaceArchive({ ...input, snapshotFile });
+  return yield* writeWorkspaceArchive({ ...input, snapshotFile, isDifferential: true });
 });
 
 type VerifyBaselineInput = { readonly input: IncrementalArchiveInput; readonly saved: Option.Option<ArchivedBaseline> };
 type VerifiedBaseline = {
   readonly saved: ArchivedBaseline;
   readonly inventoryBytes: WorkspaceInventory['payloadBytes'];
+  readonly estimatedTarBytes: WorkspaceInventory['estimatedTarBytes'];
 };
 
 const verifyBaseline = Effect.fn('verifyBaseline')(function* ({
   input,
   saved,
-}: VerifyBaselineInput): Effect.fn.Return<Option.Option<VerifiedBaseline>, WorkspaceFailed> {
+}: VerifyBaselineInput): Effect.fn.Return<Option.Option<VerifiedBaseline>> {
   const { baseline } = input;
 
   if (Option.isNone(baseline) || Option.isNone(saved)) {
@@ -215,7 +247,11 @@ const verifyBaseline = Effect.fn('verifyBaseline')(function* ({
   const check = Option.some({ inventory: inventory.fingerprints, cutoff });
   const verified = yield* scanInventory({ input, check });
 
-  return Option.map(verified, ({ payloadBytes }) => ({ saved: saved.value, inventoryBytes: payloadBytes }));
+  return Option.map(verified, ({ payloadBytes, estimatedTarBytes }) => ({
+    saved: saved.value,
+    inventoryBytes: payloadBytes,
+    estimatedTarBytes,
+  }));
 });
 
 type ScanInventoryInput = {
@@ -223,25 +259,18 @@ type ScanInventoryInput = {
   readonly check: Parameters<typeof inventoryWorkspace>[0]['check'];
 };
 
+// An incomplete scan cannot establish reuse. Leave time for a full save under the same writer freeze.
 const scanInventory = Effect.fn('scanInventory')(function* ({
   input,
   check,
-}: ScanInventoryInput): Effect.fn.Return<Option.Option<WorkspaceInventory>, WorkspaceFailed> {
+}: ScanInventoryInput): Effect.fn.Return<Option.Option<WorkspaceInventory>> {
   const { generation, settings } = input;
 
   return yield* Effect.tryPromise({
     try: (signal) => inventoryWorkspace({ home: settings.home, check, signal }),
     catch: (cause) => new WorkspaceFailed(archiveFileFailure({ generation, cause })),
   }).pipe(
-    Effect.timeoutOrElse({
-      duration: WORKSPACE_TRANSFER_TIMEOUT,
-      orElse: () =>
-        new WorkspaceFailed({
-          generation,
-          step: WorkspaceStep.Archive,
-          evidence: { failureClass: CheckpointFailureClass.Timeout },
-          reason: 'workspace inventory exceeded its deadline',
-        }),
-    }),
+    Effect.catchTags({ WorkspaceFailed: () => Effect.succeedNone }),
+    Effect.timeoutOrElse({ duration: INVENTORY_BUDGET, orElse: () => Effect.succeedNone }),
   );
 });

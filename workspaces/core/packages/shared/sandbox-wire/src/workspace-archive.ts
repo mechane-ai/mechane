@@ -1,10 +1,25 @@
-import type { RecordId } from '@mechane/records';
-import { wireStruct } from '@mechane/records';
+import { RecordId, wireStruct } from '@mechane/records';
 import { Option, Schema } from 'effect';
 import { CheckpointSaveMode } from './environment-state.ts';
 import type { CheckpointSave } from './environment-state.ts';
-import type { SandboxArchive, WorkspaceArchiveSegment } from './internal-maintenance.ts';
-import { WorkspaceArchiveBaseline } from './internal-maintenance.ts';
+import type { WorkspaceArchiveSegment } from './internal-maintenance.ts';
+import { SandboxArchive, WorkspaceArchiveBaseline } from './internal-maintenance.ts';
+
+/** The immutable generation document published after every archive part exists. */
+export const WorkspaceManifest = Schema.Struct({
+  generation: RecordId,
+  parent: Schema.OptionFromNullOr(RecordId),
+  archive: Schema.toType(SandboxArchive),
+});
+
+export type WorkspaceManifest = typeof WorkspaceManifest.Type;
+
+const WORKSPACE_PART_DIGITS = 6;
+type RestorePart = { readonly part: number };
+
+export function workspacePartName({ part }: RestorePart): string {
+  return part.toString().padStart(WORKSPACE_PART_DIGITS, '0');
+}
 
 /** A snapshot resumes writers after copying; a drain keeps them frozen until machine shutdown. */
 export const ArchiveMode = { Snapshot: 'snapshot', InstalledTool: 'installed-tool', Drain: 'drain' } as const;
@@ -35,6 +50,27 @@ export function checkpointArchiveSegment({ archive }: ArchiveInput): WorkspaceAr
 }
 
 type GenerationArchive = ArchiveInput & { readonly generation: RecordId };
+
+type RestorePartInput = RestorePart & { readonly snapshot: WorkspaceManifest };
+
+/** Restore transfers concatenate the baseline and differential without moving either stored segment. */
+export function workspaceRestorePart({ snapshot, part }: RestorePartInput): RestorePartInput {
+  const { archive } = snapshot;
+
+  if (!('baseline' in archive)) {
+    return { snapshot, part };
+  }
+
+  const { baseline } = archive;
+
+  if (part < baseline.parts) {
+    const source = { generation: baseline.generation, parent: Option.none(), archive: baseline };
+
+    return { snapshot: source, part };
+  }
+
+  return { snapshot, part: part - baseline.parts };
+}
 
 /** Every cumulative change names the immutable full archive it must be applied to. */
 export function fullWorkspaceBaseline({ archive, generation }: GenerationArchive): WorkspaceArchiveBaseline {

@@ -14,6 +14,7 @@ import type { ManagedDelegationOrigin } from './protocol.ts';
 import { ActiveChildren, Children, ToolCalls } from './records.ts';
 import { decodeCoordinatorRoster } from './roster.ts';
 import type { CoordinatorRoster } from './roster.ts';
+import { runCoordinatorTool } from './tool-options.ts';
 import type { CoordinatorToolOptions } from './tool-options.ts';
 
 const Task = Schema.Struct({ agent_id: Schema.NonEmptyString, message: Schema.NonEmptyString });
@@ -140,20 +141,9 @@ export function coordinatorTools(options: CoordinatorToolOptions): ReadonlyArray
       execute: async (args, api, context: Context) => {
         const task = Schema.decodeUnknownSync(Task)(args);
 
-        const threadId = await options.identity(context.abortSignal, () =>
-          options
-            .harness()
-            .commit(
-              (transaction) =>
-                delegate(transaction, {
-                  scope: options.scope,
-                  sessionId: options.sessionId,
-                  nativeId: String(api.taskId),
-                  roster,
-                  task,
-                }),
-              context,
-            ),
+        const nativeId = String(api.taskId);
+        const threadId = await runCoordinatorTool(options, context, nativeId, (transaction) =>
+          delegate(transaction, { scope: options.scope, sessionId: options.sessionId, nativeId, roster, task }),
         );
 
         options.wake();

@@ -12,11 +12,12 @@ export type ArchiveProcess = {
   readonly exited: Deferred.Deferred<void, WorkspaceFailed>;
 };
 
-export type ArchiveWriteOptions = { readonly snapshotFile: Option.Option<string> };
+export type ArchiveWriteOptions = { readonly snapshotFile: Option.Option<string>; readonly isDifferential?: boolean };
 
 /** Measurements travel with this capture only. Reusing a restored gzip does not produce a new tar stream. */
 export type ArchiveCapture<T extends SandboxArchive = SandboxArchive> = {
   readonly archive: T;
   readonly tarBytes?: Bytes;
   readonly inventoryBytes?: Bytes;
+  readonly estimatedTarBytes?: Bytes;
 };

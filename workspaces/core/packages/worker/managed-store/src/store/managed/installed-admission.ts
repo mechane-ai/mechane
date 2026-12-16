@@ -32,7 +32,7 @@ export async function installedCandidates(context: StoreContext, input: Candidat
               (q.is_allowed AND coalesce(c.held,0)<q.machine_limit
                AND (SELECT count(*) FROM occupied WHERE released_at IS NULL)<$1
                AND (NOT q.is_repeat OR NOT EXISTS (SELECT 1 FROM occupied WHERE retrying))) AS can_start
-         FROM mechane.installed_admission q LEFT JOIN capacity c USING(workspace_id)
+         FROM mechane.installed_dispatch_admission q LEFT JOIN capacity c USING(workspace_id)
         WHERE q.eligible_at<=now() AND q.installed_observation IS DISTINCT FROM 'idle'
           AND NOT EXISTS (
             SELECT 1 FROM mechane.managed_installed_allocations a

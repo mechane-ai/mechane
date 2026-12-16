@@ -15,17 +15,16 @@ import type { AssistantMessageEventStream } from '@earendil-works/pi-ai/utils/ev
 import { isContextOverflow } from '@earendil-works/pi-ai/utils/overflow';
 import { isRetryableAssistantError } from '@earendil-works/pi-ai/utils/retry';
 import { HttpStatusCode } from '@mechane/records';
-import { Struct } from 'effect';
 import { failManagedRequest, ManagedRuntimeError } from './failure.ts';
 import { gatewayModelRegistry, MODEL_GATEWAY_AUTH_MARKER } from './gateway.ts';
 import { managedModelDefinitions, resolveManagedModel } from './managed-offers.ts';
-import { assertManagedModelOptions } from './managed-options.ts';
 import { supportsManagedSystemMessages } from './managed-system-message.ts';
 import type { ManagedModelOptions } from './model-effort.ts';
 import type { ModelOffer } from './offers.ts';
 import { streamManagedAnthropic } from './provider-anthropic.ts';
 import { MANAGED_MODEL_TIMEOUT_MS, managedAttempt } from './provider-attempt.ts';
 import { prepareManagedDocuments, UnsupportedManagedImages } from './provider-documents.ts';
+import { selectOffer } from './provider-request.ts';
 import type { ManagedProviderOwner, ManagedRequest } from './provider-types.ts';
 
 type Invocation = {
@@ -66,17 +65,6 @@ type NativeStream = {
   readonly modelOptions: ManagedModelOptions;
   readonly webTools?: ReadonlyArray<Readonly<Record<string, unknown>>> | undefined;
 };
-
-function selectOffer(offer: ModelOffer, options: ManagedModelOptions): ModelOffer {
-  assertManagedModelOptions(offer, options);
-
-  if (options.speed !== 'fast' || offer.fastPricing === undefined) {
-    return offer;
-  }
-
-  // Fast pricing is independent of standard pricing, including absence of a known list price.
-  return { ...Struct.omit(offer, ['listPrice', 'cacheWriteOneHourMicrosPerMillionTokens']), ...offer.fastPricing };
-}
 
 function nativeStream({
   input,
@@ -125,7 +113,7 @@ type RunInput = {
   readonly requestSignal: AbortSignal;
 };
 
-async function run({ owner, input, publish, requestSignal }: RunInput): Promise<void> {
+async function run({ owner, input, publish, requestSignal }: RunInput): Promise<void | null> {
   const execution = await owner.current();
   const entry = resolveManagedModel(owner.configuration.model.offers, execution.model);
 
@@ -174,10 +162,24 @@ async function run({ owner, input, publish, requestSignal }: RunInput): Promise<
     webTools: execution.webTools,
   });
 
+  return await forwardCompletion({ upstream, attempt, input, offer, publish });
+}
+
+type Completion = Pick<RunInput, 'input' | 'publish'> & {
+  readonly upstream: AssistantMessageEventStream;
+  readonly attempt: ReturnType<typeof managedAttempt>;
+  readonly offer: ModelOffer;
+};
+
+async function forwardCompletion({ upstream, attempt, input, offer, publish }: Completion): Promise<void | null> {
   try {
     for await (const event of upstream) {
       if (event.type === 'error') {
         await attempt.finish();
+
+        if (attempt.isHeld()) {
+          return null;
+        }
 
         const message = {
           ...failure(input.model, safeFailureReason(attempt.reason(), event.error, offer.contextWindowTokens)),

@@ -21,8 +21,10 @@ const generation = RecordId.make('b069f632-7b10-4e16-8fca-126dd5b229ff');
 const head = RecordId.make('10286748-5ffb-46f9-8d37-cf9739da9cda');
 const owner = { workspaceId: WorkspaceId.make(head), mechId: MechId.make(generation) } as const;
 const digest = 'e'.repeat(64);
+const sandboxObjectId = 'a'.repeat(64);
+const manifestSha256 = 'b'.repeat(64);
 
-function failedDrain(store: SandboxStore, recorded: RecordId) {
+function failedDrain(store: SandboxStore, recorded: RecordId, manifest: Option.Option<string> = Option.none()) {
   const now = DateTime.nowUnsafe();
   const reservation = Option.some({ reservationId: 1, machineId, phase: ReservationPhase.Held });
   store.bindCapacity({ owner: { ...owner, isInstalled: true }, reservation });
@@ -33,7 +35,7 @@ function failedDrain(store: SandboxStore, recorded: RecordId) {
     generation: head,
     parent: Option.none(),
     archive: { bytes: 1, parts: 1, sha256: digest },
-    manifestSha256: Option.none(),
+    manifestSha256: manifest,
     capturedAt: Option.some(now),
     capturedMachineId: Option.some(machineId),
     capturedSequence: Option.none(),
@@ -96,12 +98,12 @@ void test('installed inspection reads the original failed drain without writes a
   const { store } = db;
   await db.usingStorage(async (storage) => {
     const { environment, observed } = provider();
-    const input = { owner, storage, environment, name: 'ledger' };
+    const input = { owner, storage, environment, name: sandboxObjectId };
     assert.equal(await inspectManagedWorkspace(input), null);
     const allocation = managedAllocationStore({ storage });
     const held = { generation: 1, state: AllocationPhase.Releasing } as const;
     await allocation.save(held);
-    const operationId = failedDrain(store, generation);
+    const operationId = failedDrain(store, generation, Option.some(manifestSha256));
     db.readOnly();
     const neighbor = { ...owner, mechId: MechId.make(head) };
     assert.equal(await inspectManagedWorkspace({ ...input, owner: neighbor }), null);
@@ -115,6 +117,7 @@ void test('installed inspection reads the original failed drain without writes a
     });
     assert.equal(report?.observation.failureClass, 'permission');
     assert.equal(report?.observation.failedOperationId, operationId);
+    assert.deepEqual(report?.observation.portable, { sandboxObjectId, manifestSha256 });
     assert.doesNotMatch(JSON.stringify(report), /private/u);
     observed.isAbsent = true;
     const legacy = await inspectManagedWorkspace(input);
@@ -138,8 +141,9 @@ void test('a conflicting failed generation cannot authorize a repair', async (co
     await managedAllocationStore({ storage }).save({ generation: 1, state: AllocationPhase.Releasing });
     failedDrain(store, head);
     db.readOnly();
-    const report = await inspectManagedWorkspace({ owner, storage, environment, name: 'ledger' });
+    const report = await inspectManagedWorkspace({ owner, storage, environment, name: sandboxObjectId });
     assert.equal(report?.observation.presence, 'present');
+    assert.equal(report?.observation.portable, undefined);
     assert.equal(report?.observation.failedOperationId, null);
     assert.equal(report?.observation.repair, null);
   });

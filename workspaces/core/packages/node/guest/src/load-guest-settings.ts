@@ -6,8 +6,8 @@ import { GuestMisconfigured } from './errors.ts';
 import { GuestEnvironment } from './schemas.ts';
 import type { GuestSettings } from './types.ts';
 
-const [, entry, mode] = process.argv;
-export const guestCommand = { entry: Option.fromNullishOr(entry), mode } as const;
+const [, entry, mode, ...args] = process.argv;
+export const guestCommand = { entry: Option.fromNullishOr(entry), mode, args } as const;
 
 type LoadGuestSettingsInput = { readonly scratchDirectory: string };
 

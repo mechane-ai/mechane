@@ -1,10 +1,9 @@
 import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context';
 import type { Context } from '@earendil-works/chord/context';
-import { configure, Harness, ProviderDoc } from '@earendil-works/pi-durable';
+import { configure, Harness } from '@earendil-works/pi-durable';
 import type { Storage, Tx } from '@earendil-works/pi-durable';
 import type { ManagedIdentitySlot } from '@mechane/agent-slot';
 import { createManagedModels, failManagedRequest, pinnedModelSettings } from '@mechane/model-gateway';
-import type { ManagedExecution } from '@mechane/model-gateway';
 import { KeyUnrecognized } from '@mechane/protocol';
 import { HttpStatusCode } from '@mechane/records';
 import { serialCalls } from '@mechane/utilities';
@@ -24,9 +23,10 @@ import { managedWakeDeadline } from './engine-wake.ts';
 import { createExecutionGate } from './execution-gate.ts';
 import { claimWakeCommand } from './exo-command.ts';
 import { transition } from './lifecycle.ts';
+import { admittedModelSpan, currentExecution, dispatchModel } from './model-dispatch.ts';
 import { managedModelSpans } from './model-spans.ts';
 import { hydrateNativeCompaction } from './native-compaction.ts';
-import { managedOutcomeConversation } from './outcomes.ts';
+import { dispatchControl } from './native-dispatch.ts';
 import type { ManagedToolCall } from './pi-tools.ts';
 import { createGenerationRegistry } from './preview-output.ts';
 import type {
@@ -39,7 +39,7 @@ import type {
   ManagedSessionThreadReference,
   ManagedWireObject,
 } from './protocol.ts';
-import { ActiveNativeSessions, choose, Sessions, sessionState, Slot } from './scheduler.ts';
+import { ActiveNativeSessions, choose, Sessions, sessionState } from './scheduler.ts';
 import { createSessionExtensions } from './session-extension.ts';
 import { createManagedSessionLifecycle } from './session-lifecycle.ts';
 import { createManagedSessionView } from './session-view.ts';
@@ -47,12 +47,13 @@ import { registerManagedPrimary } from './thread-registration.ts';
 import { abortRetiredFocus } from './thread-retirement.ts';
 import { archiveManagedSessionThreads, archiveManagedThread } from './threads.ts';
 import { managedToolPermission } from './tools/auto-policy.ts';
-import { resolveManagedWebServerTools } from './tools/web-server-tools.ts';
 import { managedUsageProjector } from './usage-projection.ts';
 import { reconcileWorkerDemand } from './worker-demand.ts';
 
 type StartOptions = {
   readonly storage: Storage;
+  readonly localId: string;
+  readonly publicSessionId: string;
   readonly scope: ManagedAgentScope;
   readonly configuration: RuntimeConfiguration;
   readonly identitySlot: ManagedIdentitySlot;
@@ -70,7 +71,11 @@ const PUMP_MAX_STEP_COUNT = 32;
 export async function startManagedSessionEngine(options: StartOptions) {
   const pumps = serialCalls();
   const unbudgetedSessions = new Set<string>();
-  const identity = createExecutionGate(options.identitySlot, currentExecution);
+  const identity = createExecutionGate(options.identitySlot);
+  const dispatch = dispatchControl(options.withControl, {
+    workspaceId: options.scope.workspaceId,
+    sessionId: options.publicSessionId,
+  });
 
   const generations = createGenerationRegistry();
 
@@ -82,6 +87,7 @@ export async function startManagedSessionEngine(options: StartOptions) {
     wake: options.wake,
     harness: (): Harness => harness,
     identity,
+    dispatch,
     evaluate: evaluatePermission,
   });
 
@@ -92,13 +98,26 @@ export async function startManagedSessionEngine(options: StartOptions) {
     workspaceId: options.scope.workspaceId,
   });
 
+  const beginModelSpan = admittedModelSpan(dispatch, modelSpans.begin);
+
   const models = createManagedModels({
     configuration: options.configuration,
     workspaceId: options.scope.workspaceId,
     withControl: options.withControl,
-    beginModelSpan: modelSpans.begin,
+    beginModelSpan,
     hydrateCompaction: (input) => hydrateNativeCompaction(harness, input, context),
-    withRequest: identity.withRequest,
+    withRequest: (providerSessionId, signal, run) =>
+      dispatchModel({
+        harness,
+        web: options.configuration.managedWeb,
+        localId: options.localId,
+        wake: options.wake,
+        isDispatchHeld: dispatch.isDispatchHeld,
+        identity,
+        providerSessionId,
+        signal,
+        run,
+      }),
   });
 
   const harness: Harness = await Harness.open(
@@ -175,9 +194,9 @@ export async function startManagedSessionEngine(options: StartOptions) {
         configuration: options.configuration,
         workspaceId: options.scope.workspaceId,
         withControl: options.withControl,
-        beginModelSpan: modelSpans.begin,
+        beginModelSpan,
         current: async () => {
-          const execution = await currentExecution();
+          const execution = await currentExecution(harness, options.configuration.managedWeb);
 
           if (execution.sessionId !== call.sessionId && execution.threadId !== call.sessionId) {
             throw new Error('The active conversation no longer owns this tool.');
@@ -187,48 +206,6 @@ export async function startManagedSessionEngine(options: StartOptions) {
         },
       },
     });
-  }
-
-  async function currentExecution(): Promise<ManagedExecution> {
-    return await harness.commit(async (transaction) => {
-      const slot = await transaction.doc(Slot);
-
-      if (slot.owner === null) {
-        throw new Error('No session owns the execution slot');
-      }
-
-      const state = await sessionState(transaction, slot.owner);
-
-      if (state.activeEvent === null || state.activation === null || state.conversation === null) {
-        throw new Error('No active execution owns the conversation');
-      }
-
-      if (state.interrupt !== null || state.waiting !== null || state.isArchived) {
-        throw new Error('The active session cannot dispatch');
-      }
-
-      const conversationId = await managedOutcomeConversation(transaction, state);
-      const native = await transaction.doc(ProviderDoc, conversationId);
-      let webTools: ReadonlyArray<Readonly<Record<string, unknown>>> = [];
-
-      if (conversationId === state.conversation) {
-        webTools = resolveManagedWebServerTools(state.tools, options.configuration.managedWeb);
-      }
-
-      return {
-        runtimeMechId: state.runtimeMechId,
-        sessionId: state.publicSessionId,
-        threadId: state.threadId,
-        eventId: state.activeEvent,
-        epoch: slot.epoch,
-        model: state.model,
-        speed: state.speed,
-        effort: state.effort ?? undefined,
-        activationId: state.activation,
-        providerSessionId: native.sessionId,
-        webTools,
-      };
-    }, context);
   }
 
   async function open(
@@ -479,6 +456,7 @@ export async function startManagedSessionEngine(options: StartOptions) {
                 harness,
                 extensions,
                 exclusive: identity.run,
+                isDispatchHeld: dispatch.isDispatchHeld,
                 readBudgetScope: (sessionId) => readBudgetScope(sessionId),
               },
               id,
@@ -515,11 +493,21 @@ export async function startManagedSessionEngine(options: StartOptions) {
       identity.run(undefined, async (signal) => {
         await identity.currentEpoch();
 
-        return await harness.commit((transaction) => {
-          signal.throwIfAborted();
+        const claim = await options.withControl((store) =>
+          store.managed.worker.withWorkerDispatch({ ...options.scope, ...input }, () =>
+            harness.commit((transaction) => {
+              signal.throwIfAborted();
 
-          return claimWakeCommand(transaction, input);
-        }, context);
+              return claimWakeCommand(transaction, input);
+            }, context),
+          ),
+        );
+
+        if (claim === null) {
+          failManagedRequest(HttpStatusCode.Forbidden, 'The worker lease cannot claim this command');
+        }
+
+        return claim;
       }),
     readBudgetScope,
     archiveThread,

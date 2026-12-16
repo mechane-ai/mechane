@@ -3,7 +3,7 @@ import { sessionEvents } from './event-log/payload-storage.ts';
 import { appendManagedEvent } from './event-log/write.ts';
 import { nativeResultContent } from './large-native-content.ts';
 import { transition } from './lifecycle.ts';
-import { waitForNativeDispatch } from './native-dispatch.ts';
+import { resolveToolUseId } from './native-dispatch.ts';
 import type { NativeDispatch } from './native-dispatch.ts';
 import { waitForOwner } from './ownership.ts';
 import type { ManagedToolCall } from './pi-tools.ts';
@@ -113,44 +113,6 @@ async function commitTool(
   return event.id;
 }
 
-async function resolveToolUseId(request: NativeDispatch): Promise<string> {
-  const { harness, call, context, evaluate, withDispatchAdmission } = request;
-  const pointerKey = JSON.stringify([call.sessionId, 'native', call.nativeId]);
-  const existing = await harness.snapshot(CallReceipts, pointerKey, context);
-
-  if (existing !== undefined && existing.eventId !== '') {
-    return existing.eventId;
-  }
-
-  return await waitForNativeDispatch(request, async (signal) => {
-    const evaluation = await evaluate(call, context);
-
-    async function publish() {
-      return await harness.commit((transaction) => {
-        signal.throwIfAborted();
-
-        return commitTool(transaction, call, pointerKey, evaluation);
-      }, context);
-    }
-
-    if (call.kind === 'worker') {
-      return await publish();
-    }
-
-    try {
-      return await withDispatchAdmission(publish);
-    } catch (failure) {
-      const published = await harness.snapshot(CallReceipts, pointerKey, context);
-
-      if (published === undefined || published.eventId === '') {
-        throw failure;
-      }
-
-      return published.eventId;
-    }
-  });
-}
-
 export async function waitManagedTool(request: NativeDispatch): Promise<ToolExecutionResult> {
   const { harness, call, context, wake } = request;
 
@@ -158,7 +120,9 @@ export async function waitManagedTool(request: NativeDispatch): Promise<ToolExec
     throw new Error('MCP tools must use the configured server.');
   }
 
-  const useId = await resolveToolUseId(request);
+  const useId = await resolveToolUseId(request, (transaction, pointerKey, evaluation) =>
+    commitTool(transaction, call, pointerKey, evaluation),
+  );
 
   wake();
   await waitForOwner(harness, call.sessionId, context);

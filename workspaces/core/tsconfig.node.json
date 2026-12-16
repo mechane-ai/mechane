@@ -18,6 +18,7 @@
     "packages/node/distribution/testing",
     "packages/node/eval/src",
     "packages/node/guest/src",
+    "packages/node/guest/testing",
     "packages/node/locks/src",
     "packages/node/modules/src",
     "packages/node/normalizers/src",

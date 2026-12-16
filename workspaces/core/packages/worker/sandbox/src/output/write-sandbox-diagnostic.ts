@@ -1,4 +1,4 @@
-import { Bytes, HttpHeader, MachineId, RecordId } from '@mechane/records';
+import { HttpHeader, MachineId, RecordId } from '@mechane/records';
 import type { WorkspaceCheckpoint } from '@mechane/sandbox-store';
 import { checkpointSaveSummary, WORKSPACE_ARCHIVE_MAX_BYTES, WORKSPACE_MAX_BYTES } from '@mechane/sandbox-wire';
 import type {
@@ -11,6 +11,7 @@ import type {
 } from '@mechane/sandbox-wire';
 import { safeCloudflareRay, safeFailureLocation } from '@mechane/utilities';
 import { DateTime, Duration, Option, Result, Schema } from 'effect';
+import { archiveCapture } from './archive-capture.ts';
 
 type FailureInput = { readonly cause: unknown };
 const FAILURE_NAMES: ReadonlySet<string> = new Set(['Error', 'TypeError', 'RangeError', 'SyntaxError']);
@@ -109,26 +110,32 @@ export function writeCheckpointFailure({ machineId, details }: CheckpointFailure
 }
 
 export function writeCheckpointCommitted({ checkpoint, archive }: CheckpointCommittedInput): void {
-  const { machineId, generation, startedAt, purpose } = checkpoint;
-  const { mode, bytes, parts, baselineGeneration } = checkpointSaveSummary({ archive });
-  const now = DateTime.nowUnsafe();
-  const elapsed = DateTime.distance(startedAt, now);
-  const elapsedMs = Duration.toMillis(elapsed);
-  const baseline = Option.getOrNull(baselineGeneration);
+  const written = Result.try(() => {
+    const { machineId, generation, startedAt, purpose } = checkpoint;
+    const { mode, bytes, parts, baselineGeneration } = checkpointSaveSummary({ archive });
+    const now = DateTime.nowUnsafe();
+    const committedAtMs = DateTime.toEpochMillis(now);
+    const elapsed = DateTime.distance(startedAt, now);
+    const elapsedMs = Duration.toMillis(elapsed);
+    const baseline = Option.getOrNull(baselineGeneration);
 
-  const line = JSON.stringify({
-    event: 'sandbox.checkpoint_committed',
-    machineId,
-    generation,
-    purpose: purpose._tag,
-    mode,
-    bytes,
-    parts,
-    baselineGeneration: baseline,
-    elapsedMs,
+    const line = JSON.stringify({
+      event: 'sandbox.checkpoint_committed',
+      committedAtMs,
+      machineId,
+      generation,
+      purpose: purpose._tag,
+      mode,
+      bytes,
+      parts,
+      baselineGeneration: baseline,
+      elapsedMs,
+    });
+
+    console.log(line);
   });
 
-  console.log(line);
+  Result.getOrElse(written, () => undefined);
 }
 
 export function writeWorkspaceCacheSaved({ machineId, bytes, elapsed }: CacheSavedInput): void {
@@ -231,32 +238,12 @@ export function writeSandboxFailure({ cause }: FailureInput): void {
 
 type CaptureInput = CheckpointCommittedInput & { readonly response: Response };
 
-const DECIMAL_BYTES = /^(?:0|[1-9][0-9]{0,9})$/u;
-
-function measuredBytes(response: Response, name: HttpHeader): Option.Option<Bytes> {
-  const value = response.headers.get(name);
-
-  if (value === null || !DECIMAL_BYTES.test(value)) {
-    return Option.none();
-  }
-
-  const count = Number(value);
-
-  if (Schema.is(Bytes)(count) && count <= WORKSPACE_MAX_BYTES) {
-    return Option.some(count);
-  }
-
-  return Option.none();
-}
-
 /** Report the guest capture separately from its later commit. A differential's inventory estimates the whole home. */
 export function writeArchiveCapture({ checkpoint, archive, response }: CaptureInput): void {
   const written = Result.try(() => {
-    const tar = measuredBytes(response, HttpHeader.MechaneCheckpointTarBytes);
-    const inventory =
-      'baseline' in archive ? measuredBytes(response, HttpHeader.MechaneCheckpointInventoryBytes) : Option.none();
+    const measurement = archiveCapture({ archive, response });
 
-    if (Option.isNone(tar) && Option.isNone(inventory)) {
+    if (Option.isNone(measurement)) {
       return;
     }
 
@@ -265,18 +252,19 @@ export function writeArchiveCapture({ checkpoint, archive, response }: CaptureIn
       return;
     }
 
-    const { mode, bytes } = checkpointSaveSummary({ archive });
     const line = JSON.stringify({
       event: 'sandbox.checkpoint_captured',
       machineId,
       generation,
       purpose: purpose._tag,
-      mode,
-      tarBytes: Option.getOrUndefined(tar),
+      mode: measurement.value.mode,
+      tarBytes: Option.getOrUndefined(measurement.value.tar),
       tarLimitBytes: WORKSPACE_MAX_BYTES,
-      gzipBytes: bytes,
+      gzipBytes: measurement.value.bytes,
       gzipLimitBytes: WORKSPACE_ARCHIVE_MAX_BYTES,
-      inventoryBytes: Option.getOrUndefined(inventory),
+      inventoryBytes: Option.getOrUndefined(measurement.value.inventory),
+      estimatedTarBytes: Option.getOrUndefined(measurement.value.estimatedTar),
+      isUnderPressure: measurement.value.isUnderPressure,
     });
 
     console.log(line);

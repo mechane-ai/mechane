@@ -14,6 +14,7 @@ import {
   installedAllocationMigrationSql,
   installedDispatchMigrationSql,
   installedEnvironmentMigrationSql,
+  installedRecoveryMigrationSql,
   managedOidcMigrationSql,
   mcpConnectionMigrationSql,
   memoryMigrationSql,
@@ -470,12 +471,10 @@ ALTER TABLE mechane.mech_revisions ADD COLUMN native_tools text[];\n`,
   { version: 10, sql: installedAllocationMigrationSql },
   {
     version: 11,
-    sql: `
-CREATE TABLE mechane.managed_installations (
+    sql: `\nCREATE TABLE mechane.managed_installations (
   workspace_id uuid PRIMARY KEY REFERENCES mechane.workspaces(id),
   principal_id uuid NOT NULL UNIQUE REFERENCES mechane.principals(id)
-);
-`,
+);\n`,
   },
   {
     version: 12,
@@ -540,4 +539,5 @@ $policy$;
   { version: 36, rollout: 'rolling', sql: installedDispatchMigrationSql },
   { version: 37, rollout: 'rolling', sql: installedAdmissionMigrationSql },
   { version: 38, rollout: 'rolling', sql: exoImportBatchMigrationSql },
+  { version: 39, rollout: 'rolling', sql: installedRecoveryMigrationSql },
 ] as const;

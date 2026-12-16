@@ -1,9 +1,9 @@
 import { lockWorkspaceAuthority } from '@mechane/authority-store';
 import type { StoreContext, WorkspaceActor } from '@mechane/authority-store';
-import { RequestConflict, RequestInvalid, WorkspaceSuspended } from '@mechane/protocol';
+import { RequestConflict, WorkspaceSuspended } from '@mechane/protocol';
 import type { ExoWakeGrantDays } from '@mechane/protocol';
 import { WorkspaceId } from '@mechane/records';
-import { findSession } from './session-records.ts';
+import { lockScheduleSession } from './installed-origin.ts';
 
 const ACTIVE_WAKE_GRANT_MAX_ROWS = 20;
 
@@ -30,13 +30,8 @@ export async function lockWakeOwnerSession(context: StoreContext, input: WakeOwn
   }
 
   const scope = { workspaceId: input.workspaceId, principalId: input.principalId, isAdmin: true };
-  const session = await findSession(context, { id: input.sessionId, scope }, true);
 
-  if (session === undefined || session.archived_at !== null || session.status === 'terminated') {
-    throw new RequestInvalid({ reason: 'Choose a live managed session' });
-  }
-
-  return session;
+  return await lockScheduleSession(context, { scope, sessionId: input.sessionId });
 }
 
 type GrantRenewal = Grant & { readonly revision: string | null; readonly requestId: string };

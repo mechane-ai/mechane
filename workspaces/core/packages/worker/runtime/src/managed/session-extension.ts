@@ -3,7 +3,6 @@ import type { Extension, Harness } from '@earendil-works/pi-durable';
 import { Schema } from 'effect';
 import type { WithControl } from '../actor/types.ts';
 import type { RuntimeConfiguration } from '../config.ts';
-import { writeActorOperationFailure } from '../output/write-actor-diagnostic.ts';
 import { coordinatorTools } from './delegation/coordinator.ts';
 import type { createExecutionGate } from './execution-gate.ts';
 import { waitManagedTool } from './external-tools.ts';
@@ -12,6 +11,7 @@ import { sessionMcpContext, toolDescriptors } from './mcp/registry.ts';
 import type { McpProjection } from './mcp/registry.ts';
 import { recordManagedRetry } from './model-retries.ts';
 import { nativeContentHooks } from './native-compaction.ts';
+import type { DispatchControl } from './native-dispatch.ts';
 import { waitForOwner } from './ownership.ts';
 import { managedToolExtension } from './pi-tools.ts';
 import type { GenerationRegistry } from './preview-output.ts';
@@ -31,6 +31,7 @@ type ExtensionOwner = {
   readonly identity: ReturnType<typeof createExecutionGate>;
   readonly wake: () => void;
   readonly evaluate: ManagedToolEvaluator;
+  readonly dispatch: DispatchControl;
 };
 
 function generationHook(owner: ExtensionOwner, id: string) {
@@ -66,45 +67,6 @@ function generationHook(owner: ExtensionOwner, id: string) {
   });
 }
 
-function dispatchControl({ withControl, scope }: ExtensionOwner, sessionId: string) {
-  const target = { workspaceId: scope.workspaceId, sessionId };
-
-  async function withDispatchAdmission<T>(commit: () => Promise<T>): Promise<T | null> {
-    const local = { hasStarted: false };
-
-    try {
-      return await withControl((store) =>
-        store.managed.installed.dispatch.withAdmission(target, async () => {
-          local.hasStarted = true;
-
-          return await commit();
-        }),
-      );
-    } catch (failure) {
-      if (local.hasStarted) {
-        throw failure;
-      }
-
-      writeActorOperationFailure(failure);
-
-      return null;
-    }
-  }
-
-  return {
-    withDispatchAdmission,
-    async isDispatchHeld() {
-      try {
-        return await withControl((store) => store.managed.installed.dispatch.isHeld(target));
-      } catch (failure) {
-        writeActorOperationFailure(failure);
-
-        return true;
-      }
-    },
-  };
-}
-
 export function createSessionExtensions(owner: ExtensionOwner) {
   const registry = createRegistry();
   const installed = new Map<string, { readonly key: string; readonly extension: Extension }>();
@@ -130,27 +92,20 @@ export function createSessionExtensions(owner: ExtensionOwner) {
 
     const harness = owner.harness();
     const runtime = mcpContext(projection);
+    const execution = { wake: owner.wake, exclusive: owner.identity.run, ...owner.dispatch };
     const toolset = managedToolExtension({
       sessionId: session.id,
       tools: Schema.decodeUnknownSync(Schema.Array(ManagedWireObject))(JSON.parse(session.tools)),
       discovered: toolDescriptors(projection),
       web: owner.configuration.managedWeb,
       async dispatch(call, context) {
-        const execution = {
-          call,
-          context,
-          harness,
-          wake: owner.wake,
-          exclusive: owner.identity.run,
-          evaluate: owner.evaluate,
-          ...dispatchControl(owner, projection.publicSessionId),
-        };
+        const request = { ...execution, call, context, harness, evaluate: owner.evaluate };
 
         if (call.kind === 'mcp') {
-          return await executeManagedMcpCall({ ...execution, runtime, currentEpoch: owner.identity.currentEpoch });
+          return await executeManagedMcpCall({ ...request, runtime, currentEpoch: owner.identity.currentEpoch });
         }
 
-        return await waitManagedTool(execution);
+        return await waitManagedTool(request);
       },
     });
 
@@ -159,8 +114,7 @@ export function createSessionExtensions(owner: ExtensionOwner) {
       scope: owner.scope,
       roster: session.coordinator,
       harness: owner.harness,
-      wake: owner.wake,
-      identity: owner.identity.run,
+      ...execution,
     });
 
     const extension = defineExtension({

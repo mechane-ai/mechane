@@ -1,8 +1,7 @@
 import type { AssistantMessage } from '@earendil-works/pi-ai';
 import { ProviderDispatchRefused } from '@mechane/authority-store';
-import { HttpHeader, HttpMethod } from '@mechane/records';
+import { HttpMethod } from '@mechane/records';
 import { Schema } from 'effect';
-import { createHash } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { observeAnthropicGateway } from './anthropic-gateway.ts';
 import { gatewayEndpoint } from './gateway-address.ts';
@@ -13,33 +12,10 @@ import { rejectRedirect } from './http.ts';
 import { matchesGatewayModel } from './managed-offers.ts';
 import { encodeModelRefusal, modelHttpFailures, modelStreamFailure } from './model-error.ts';
 import type { ModelOffer } from './offers.ts';
+import { matchesRequest, modelRequestFingerprint, requestHeaders, resourceUrl } from './provider-request.ts';
 import type { ManagedExecution, ManagedRequest } from './provider-types.ts';
 
-function modelRequestFingerprint(model: string, body: string): string {
-  return createHash('sha256')
-    .update('{"body":')
-    .update(JSON.stringify(body))
-    .update(',"model":')
-    .update(JSON.stringify(model))
-    .update('}')
-    .digest('hex');
-}
-
-const WireEffort = Schema.optionalKey(Schema.NullOr(Schema.String));
-const EffortConfiguration = Schema.optionalKey(Schema.NullOr(Schema.Struct({ effort: WireEffort })));
-
-const ModelRequest = Schema.fromJsonString(
-  Schema.Struct({
-    model: Schema.NonEmptyString,
-    speed: Schema.optionalKey(Schema.NullOr(Schema.String)),
-    reasoning_effort: WireEffort,
-    reasoning: EffortConfiguration,
-    output_config: EffortConfiguration,
-  }),
-);
-
 const RECEIPT_GRACE_MS = 60_000;
-const decodeRequest = Schema.decodeUnknownSync(ModelRequest);
 export const MANAGED_MODEL_TIMEOUT_MS = 180_000;
 
 type AttemptInput = {
@@ -53,34 +29,6 @@ function requireOwner(expected: ManagedExecution, actual: ManagedExecution): voi
   if (!isDeepStrictEqual(expected, actual)) {
     throw new Error('The active conversation changed before model dispatch');
   }
-}
-
-function matchesRequest(body: string, offer: ModelOffer, execution: ManagedExecution): boolean {
-  const request = decodeRequest(body);
-
-  const hasRequestedSpeed = (request.speed ?? 'standard') === (execution.speed ?? 'standard');
-
-  if (request.model !== offer.id || !hasRequestedSpeed) {
-    return false;
-  }
-
-  if (execution.effort === undefined) {
-    return true;
-  }
-
-  if (offer.protocol === 'anthropic-messages') {
-    return request.output_config?.effort === execution.effort;
-  }
-
-  return (request.reasoning_effort ?? request.reasoning?.effort) === execution.effort;
-}
-
-function resourceUrl(resource: RequestInfo | URL): string {
-  if (resource instanceof Request) {
-    return resource.url;
-  }
-
-  return String(resource);
 }
 
 function verifyReportedModel(chunk: unknown, id: string, isPreviouslyVerified: boolean): boolean {
@@ -230,6 +178,10 @@ export function managedAttempt({ owner, execution, offer, signal }: AttemptInput
 
       state.span = await owner.beginModelSpan(execution, scope.id, signal);
 
+      if (state.span === null) {
+        throw new Error('The model request is on hold');
+      }
+
       await verifyOwner();
       init.signal?.throwIfAborted();
     } catch (error) {
@@ -244,16 +196,7 @@ export function managedAttempt({ owner, execution, offer, signal }: AttemptInput
       signals.push(init.signal);
     }
 
-    const headers = new Headers(init.headers);
-
-    headers.delete(HttpHeader.Authorization);
-    headers.delete(HttpHeader.ApiKey);
-
-    if (offer.protocol === 'anthropic-messages' && owner.configuration.model.credentials.type === 'static') {
-      headers.set(HttpHeader.ApiKey, credential);
-    } else {
-      headers.set(HttpHeader.Authorization, `Bearer ${credential}`);
-    }
+    const headers = requestHeaders(init, offer, owner.configuration, credential);
 
     state.wasSent = true;
     const response = await fetch(resource, { ...init, headers, redirect: 'manual', signal: AbortSignal.any(signals) });
@@ -370,6 +313,7 @@ export function managedAttempt({ owner, execution, offer, signal }: AttemptInput
     fetch: trustedFetch,
     reason: () => state.error,
     measured: () => charge(offer, state.usage) !== null,
+    isHeld: () => state.span === null,
     finish,
   };
 }

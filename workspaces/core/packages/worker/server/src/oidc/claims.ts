@@ -1,11 +1,46 @@
+import { HttpStatusCode, RecordId } from '@mechane/records';
+import { Result, Schema } from 'effect';
 import type { JWTPayload } from 'jose';
+import { ManagedHttpError } from '../managed/http-error.ts';
+import { hasStableSubject } from './settings.ts';
 import type { ManagedIdentityIssuer } from './settings.ts';
 
 const SUBJECT_MAX_CHARS = 512;
-const STABLE_CLAIMS: ReadonlySet<string> = new Set(['sub', 'oid']);
+const MILLISECONDS_PER_SECOND = 1000;
+const PositiveInteger = Schema.Int.check(Schema.isGreaterThan(0));
+const OriginClaims = Schema.Struct({ contextId: RecordId, sourceMs: PositiveInteger, issuedSeconds: PositiveInteger });
 
 type GroupMatch = { readonly pattern: string; readonly group: string };
-type RoleInput = { readonly issuer: ManagedIdentityIssuer; readonly claims: JWTPayload };
+type IdentityInput = { readonly issuer: ManagedIdentityIssuer; readonly claims: JWTPayload; readonly nowMs: number };
+
+function sessionOrigin({ issuer, claims, nowMs }: IdentityInput) {
+  const sourceMs = claims['mechane_source_ms'];
+  const contextId = claims['mechane_context_id'];
+
+  if (sourceMs === undefined && contextId === undefined) {
+    return;
+  }
+
+  const decoded = Schema.decodeUnknownResult(OriginClaims, { onExcessProperty: 'error' })({
+    contextId,
+    sourceMs,
+    issuedSeconds: claims.iat,
+  });
+
+  if (Result.isFailure(decoded)) {
+    throw new ManagedHttpError(HttpStatusCode.Unauthorized, 'Invalid session origin claims');
+  }
+
+  const origin = decoded.success;
+  const sourceSeconds = Math.floor(origin.sourceMs / MILLISECONDS_PER_SECOND);
+  const nowSeconds = Math.floor(nowMs / MILLISECONDS_PER_SECOND);
+
+  if (sourceSeconds > origin.issuedSeconds || origin.issuedSeconds > nowSeconds || origin.sourceMs > nowMs) {
+    throw new ManagedHttpError(HttpStatusCode.Unauthorized, 'Invalid session origin time');
+  }
+
+  return { issuer: issuer.issuer_url, contextId: origin.contextId, sourceMs: origin.sourceMs };
+}
 
 function matchesGroup({ pattern, group }: GroupMatch): boolean {
   const rule = Array.from(pattern);
@@ -69,7 +104,7 @@ function claimGroups(value: unknown): ReadonlyArray<unknown> {
   return [];
 }
 
-export function oidcIdentity({ issuer, claims }: RoleInput) {
+export function oidcIdentity({ issuer, claims, nowMs }: IdentityInput) {
   const subjectClaim = issuer.subject_claim ?? 'sub';
   const subject = claimAt(claims, subjectClaim);
 
@@ -91,7 +126,12 @@ export function oidcIdentity({ issuer, claims }: RoleInput) {
   const role =
     ['admin', 'developer', 'user'].find((level) => matches.some((rule) => rule.role === level)) ?? issuer.default_role;
 
-  const sharesActorSubject = STABLE_CLAIMS.has(subjectClaim) || issuer.stable_subject === true;
+  const sharesActorSubject = hasStableSubject(issuer);
+  const identity = { subject, subjectClaim, role, sharesActorSubject };
 
-  return { subject, subjectClaim, role, sharesActorSubject };
+  if (sharesActorSubject && issuer.trusted_source_group !== undefined && names.includes(issuer.trusted_source_group)) {
+    return { ...identity, origin: sessionOrigin({ issuer, claims, nowMs }) };
+  }
+
+  return { ...identity, origin: undefined };
 }

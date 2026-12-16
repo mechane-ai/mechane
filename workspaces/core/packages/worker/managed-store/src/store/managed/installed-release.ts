@@ -47,7 +47,7 @@ export function installedReleaseStore(context: StoreContext) {
             SET provider_scope=$6,launch_requested=true
           WHERE workspace_id=$1 AND environment_id=$2 AND session_id=$3 AND generation=$4
             AND provider=$5 AND launch_generation=generation AND release_started_at IS NULL AND released_at IS NULL
-            AND mechane.workspace_allows_worker_effect(workspace_id,true,session_id)
+            AND mechane.workspace_allows_session_effect(workspace_id,true,session_id)
             AND EXISTS (SELECT 1 FROM mechane.managed_work w
                          WHERE (w.id,w.lease_id)=(managed_installed_allocations.work_id,managed_installed_allocations.lease_id)
                            AND w.state='starting' AND w.lease_until>clock_timestamp() AND NOT w.effects_exposed)
@@ -95,6 +95,10 @@ async function recordRelease(context: StoreContext, input: ReleaseResult): Promi
           AND release_attempts=$5 AND next_check_at>clock_timestamp() AND release_started_at IS NOT NULL AND released_at IS NULL
           AND (provider_scope IS NULL OR provider_scope=$7)
         RETURNING work_id,lease_id,released_at),
+     completed AS (
+       UPDATE mechane.installed_progress SET
+         last_released_at_ms=greatest(last_released_at_ms,floor(extract(epoch FROM attempt.released_at)*1000)::bigint)
+       FROM attempt WHERE singleton AND $6='completed' AND attempt.released_at IS NOT NULL),
      stopped AS (
        UPDATE mechane.managed_work w SET state='stopped',stopped_at=coalesce(w.stopped_at,now())
          FROM attempt WHERE (w.id,w.lease_id)=(attempt.work_id,attempt.lease_id)

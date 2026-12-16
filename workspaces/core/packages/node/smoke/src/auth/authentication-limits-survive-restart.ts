@@ -131,13 +131,13 @@ async function assertPublicPollLimited(stack: ScenarioInput['stack'], approval: 
 }
 
 export async function authenticationLimitsSurviveRestart({ stack }: ScenarioInput): Promise<void> {
-  const ownerLogin = stack.fixtures?.github?.users.owner.login;
+  const users = stack.fixtures?.github?.rateLimitUsers;
 
-  assert.ok(ownerLogin !== undefined && ownerLogin.length > 0, 'The limiter smoke requires two admitted identities');
+  assert.ok(users !== undefined && users.peer.login.length > 0, 'The limiter smoke requires two admitted identities');
 
-  const owner = await createAccount({ stack, login: ownerLogin });
-  const member = await createAccount({ stack });
-  const ownerPage = await owner.browser.request({ url: new URL('/device', stack.origin) });
+  const peer = await createAccount({ stack, login: users.peer.login });
+  const member = await createAccount({ stack, login: users.member.login });
+  const peerPage = await peer.browser.request({ url: new URL('/device', stack.origin) });
   const memberPage = await member.browser.request({ url: new URL('/device', stack.origin) });
 
   await stack.restart({
@@ -182,7 +182,7 @@ export async function authenticationLimitsSurviveRestart({ stack }: ScenarioInpu
     assert.equal(limited.status, HttpStatusCode.TooManyRequests, 'Device-code guesses were not bounded');
     assert.ok((limited.headers.get(HttpHeader.RetryAfter) ?? '').length > 0);
 
-    const other = await wrongCode({ account: owner, page: ownerPage });
+    const other = await wrongCode({ account: peer, page: peerPage });
 
     assert.equal(
       other.status,
@@ -206,7 +206,7 @@ export async function authenticationLimitsSurviveRestart({ stack }: ScenarioInpu
     });
 
     await assertRateLimited(bearer);
-    await assertAuthenticatedRequestsAccepted({ stack, account: owner });
+    await assertAuthenticatedRequestsAccepted({ stack, account: peer });
 
     const retained = await wrongCode({ account: member, page: memberPage });
 

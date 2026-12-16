@@ -149,7 +149,7 @@ export { ApproveForm, DeviceForm } from './pages/schemas.ts';
 export { DeviceStep, TYPED_CODE_FIELD } from './pages/constants.ts';
 
 export { Readiness } from './operations/status/schemas.ts';
-export { SERVICE } from './operations/status/constants.ts';
+export { InstalledProgressStatus, SERVICE } from './operations/status/constants.ts';
 export {
   Allowance,
   Workspace,
@@ -172,7 +172,11 @@ export { MembershipRole } from './operations/workspaces/constants.ts';
 
 export { ServerFailure } from './errors/server-failure.errors.ts';
 export { WorkspacePolicy } from './operations/workspaces/policy.schemas.ts';
-export { WorkspaceDispatch } from './operations/workspaces/dispatch.ts';
+export {
+  DispatchRecoveryRequest,
+  WorkspaceDispatch,
+  WorkspaceDispatchChange,
+} from './operations/workspaces/dispatch.ts';
 
 export { canonicalExecutionAccess } from './operations/execution-access/canonical-execution-access.ts';
 export { ExecutionAccess, ExecutionAccessState, RestrictedCommand } from './operations/execution-access/schemas.ts';

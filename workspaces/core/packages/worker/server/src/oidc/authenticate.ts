@@ -23,15 +23,14 @@ export async function authenticateManagedOidc({
   }
 
   const raw = request.headers.get(HttpHeader.Authorization) ?? '';
-  const match = /^Bearer ([-_a-z0-9]+\.[-_a-z0-9]+\.[-_a-z0-9]+)$/iu.exec(raw);
-  const token = match?.[1];
+  const token = /^Bearer ([-_a-z0-9]+\.[-_a-z0-9]+\.[-_a-z0-9]+)$/iu.exec(raw)?.[1];
 
   if (token === undefined) {
     return null;
   }
 
   const verified = await verifyOidcToken({ token, issuers: settings });
-  const identity = oidcIdentity(verified);
+  const identity = oidcIdentity({ ...verified, nowMs: Date.now() });
 
   if (identity === null) {
     throw new ManagedHttpError(HttpStatusCode.Unauthorized, 'Invalid OpenID Connect subject');
@@ -51,9 +50,15 @@ export async function authenticateManagedOidc({
 
   const scope = { workspaceId: workspace.workspaceId, principalId, isAdmin: identity.role === 'admin' };
 
-  if (identity.sharesActorSubject) {
-    return { ...scope, actorIdentity: { issuer: verified.issuer.issuer_url, subject: identity.subject } };
+  if (!identity.sharesActorSubject) {
+    return scope;
   }
 
-  return scope;
+  const actorIdentity = { issuer: verified.issuer.issuer_url, subject: identity.subject };
+
+  if (identity.origin !== undefined) {
+    return { ...scope, actorIdentity, origin: identity.origin };
+  }
+
+  return { ...scope, actorIdentity };
 }

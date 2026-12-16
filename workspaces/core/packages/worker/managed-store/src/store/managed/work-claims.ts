@@ -22,7 +22,7 @@ export function createWorkClaims(context: StoreContext) {
            WHERE workspace_id=$1 AND environment_id=$2 AND state='stopping' AND lease_until<=clock_timestamp()
          ), candidate AS (
            SELECT w.id FROM mechane.managed_work w WHERE w.workspace_id=$1 AND w.environment_id=$2
-             AND mechane.workspace_allows_worker_effect(w.workspace_id,w.installation_owned,w.session_id)
+             AND mechane.workspace_allows_session_effect(w.workspace_id,w.installation_owned,w.session_id)
              AND EXISTS(SELECT 1 FROM mechane.managed_sessions s
                JOIN mechane.managed_environments e ON (e.workspace_id,e.id)=(s.workspace_id,s.environment_id)
                WHERE (s.workspace_id,s.environment_id,s.id)=(w.workspace_id,w.environment_id,w.session_id)
@@ -60,7 +60,7 @@ export function createWorkClaims(context: StoreContext) {
            acknowledged_at=coalesce(acknowledged_at,now())
          WHERE workspace_id=$1 AND environment_id=$2 AND id=$3 AND polled_at IS NOT NULL
            AND state IN ('queued','starting','active') AND lease_until>clock_timestamp()
-           AND ($4::text IS NULL OR token_hash=$4) AND mechane.workspace_allows_worker_effect(w.workspace_id,w.installation_owned,w.session_id)
+           AND ($4::text IS NULL OR token_hash=$4) AND mechane.workspace_allows_session_effect(w.workspace_id,w.installation_owned,w.session_id)
          RETURNING *`,
         [input.workspaceId, input.environmentId, input.workId, input.tokenHash],
       );
@@ -76,9 +76,8 @@ export function createWorkClaims(context: StoreContext) {
     async heartbeat(input: WorkHeartbeat) {
       return await context.atomic(async (transaction) => {
         const params = [input.workspaceId, input.environmentId, input.workId, input.tokenHash];
-        const connection = transaction.client;
 
-        const current = await connection.query<HeartbeatRow>(
+        const current = await transaction.client.query<HeartbeatRow>(
           `SELECT state,latest_heartbeat_at,coalesce(lease_until>clock_timestamp(),false) AS can_extend,
              greatest(0,ceil(extract(epoch FROM lease_until-clock_timestamp())))::int AS ttl_seconds
            FROM mechane.managed_work WHERE workspace_id=$1 AND environment_id=$2 AND id=$3
@@ -92,9 +91,7 @@ export function createWorkClaims(context: StoreContext) {
           return { kind: 'missing' } as const;
         }
 
-        const state = row.state;
-
-        if (TERMINAL_STATES.has(state)) {
+        if (TERMINAL_STATES.has(row.state)) {
           return {
             kind: 'heartbeat',
             value: {
@@ -122,7 +119,10 @@ export function createWorkClaims(context: StoreContext) {
         const update = await transaction.client.query<{ readonly latest_heartbeat_at: string }>(
           `UPDATE mechane.managed_work SET state='active', started_at=coalesce(started_at,now()),
             latest_heartbeat_at=greatest(date_trunc('milliseconds',clock_timestamp()),latest_heartbeat_at+interval '1 millisecond'),
-            lease_until=clock_timestamp()+$2*interval '1 second' WHERE id=$1 AND lease_until>clock_timestamp() RETURNING latest_heartbeat_at`,
+            lease_until=clock_timestamp()+$2*interval '1 second'
+            WHERE id=$1 AND lease_until>clock_timestamp()
+              AND (state='active' OR mechane.workspace_allows_session_effect(workspace_id,installation_owned,session_id))
+            RETURNING latest_heartbeat_at`,
           [input.workId, input.ttlSeconds],
         );
 

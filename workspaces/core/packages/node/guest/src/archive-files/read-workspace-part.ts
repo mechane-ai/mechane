@@ -10,14 +10,24 @@ import { readFilePart } from './read-file-part.ts';
 
 type ReadWorkspacePartInput = { readonly generation: RecordId; readonly part: number; readonly folder: string };
 
-/** Reads a part only when its complete file fits the protocol byte limit. */
 export const readWorkspacePart = Effect.fn('readWorkspacePart')(function* ({
   generation,
   folder,
   part,
-}: ReadWorkspacePartInput): Effect.fn.Return<Uint8Array, WorkspaceFailed, Scope.Scope> {
+}: ReadWorkspacePartInput): Effect.fn.Return<Uint8Array, WorkspaceFailed> {
   const name = archivePartName({ part });
   const path = workspaceFilePath({ folder, generation, file: name });
+
+  return yield* readBoundedWorkspaceFile({ path, generation });
+});
+
+type ReadFileInput = Pick<ReadWorkspacePartInput, 'generation'> & { readonly path: string };
+
+/** Reject an overlong file without reading the whole input into memory. */
+export const readBoundedWorkspaceFile = Effect.fn('readBoundedWorkspaceFile')(function* ({
+  generation,
+  path,
+}: ReadFileInput): Effect.fn.Return<Uint8Array, WorkspaceFailed, Scope.Scope> {
   const file = yield* openWorkspaceFile({ path, generation, step: WorkspaceStep.Part, mode: 'r' });
   const body = yield* readFilePart({ file, generation });
   const probe = new Uint8Array(1);

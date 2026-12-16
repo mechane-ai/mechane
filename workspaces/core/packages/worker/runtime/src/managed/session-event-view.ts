@@ -30,14 +30,14 @@ async function deliverWorkerPage(
 
   const lease = { sessionId: scope.sessionId, leaseId: scope.workerLeaseId };
 
-  const isActive = await withControl(
+  const admitted = await withControl(
     async (store) =>
       await store.managed.worker.withWorkerDispatch({ workspaceId, ...lease }, () =>
         admitWorkerExposure(session, lease, rows),
       ),
   );
 
-  if (!isActive) {
+  if (admitted === null) {
     failManagedRequest(HttpStatusCode.Forbidden, 'The worker lease cannot receive events');
   }
 

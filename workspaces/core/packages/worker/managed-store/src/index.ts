@@ -13,6 +13,7 @@ export { openGitTransfer } from './store/managed/git-transfer.ts';
 export { immutableEnvironmentMigrationSql } from './store/managed/immutable-environment-schema.ts';
 export { computeExecutionAccessDigest } from './store/managed/installed-command-access.ts';
 export { installedAdmissionMigrationSql } from './store/managed/installed-admission-schema.ts';
+export { installedRecoveryMigrationSql } from './store/managed/installed-recovery-schema.ts';
 export { installedAllocationMigrationSql } from './store/managed/installed-allocations-schema.ts';
 export {
   installedDispatchMigrationSql,

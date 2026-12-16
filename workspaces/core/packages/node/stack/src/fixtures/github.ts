@@ -1,7 +1,7 @@
 import { HttpHeader, HttpMethod, HttpStatusCode, MediaType } from '@mechane/records';
 import { Record } from 'effect';
 import { randomBytes } from 'node:crypto';
-import type { GitHubFixture, GitHubUser } from '../types.ts';
+import type { GitHubFixture, GitHubUser, StackOptions } from '../types.ts';
 import { startHttpService, text } from './http.ts';
 import type { HttpService } from './http.ts';
 
@@ -11,11 +11,24 @@ const USERS = {
   outsider: { id: 1003, login: 'mechane-outsider' },
 } as const;
 
+const RATE_LIMIT_USERS = {
+  ephemeral: { member: { id: 1004, login: 'mechane-limit-member' }, peer: { id: 1005, login: 'mechane-limit-peer' } },
+  persistent: undefined,
+} as const;
+
 const CREDENTIAL_BYTES = 32;
 
 export type StartedGitHub = { readonly fixture: GitHubFixture; readonly close: HttpService['close'] };
 
-export async function startGitHubFixture(callbackOrigin: URL): Promise<StartedGitHub> {
+export async function startGitHubFixture(callbackOrigin: URL, mode: StackOptions['mode']): Promise<StartedGitHub> {
+  const rateLimitUsers = RATE_LIMIT_USERS[mode];
+  const admittedUsers: Array<GitHubUser> = [USERS.owner, USERS.member];
+
+  if (rateLimitUsers !== undefined) {
+    admittedUsers.push(...Record.values(rateLimitUsers));
+  }
+
+  const users = [...admittedUsers, USERS.outsider];
   const clientId = 'mechane-local';
   const clientSecret = randomBytes(CREDENTIAL_BYTES).toString('hex');
   const callback = new URL('/auth/github/callback', callbackOrigin).href;
@@ -30,9 +43,7 @@ export async function startGitHubFixture(callbackOrigin: URL): Promise<StartedGi
         return Response.json({ error: 'Invalid OAuth client' }, { status: HttpStatusCode.BadRequest });
       }
 
-      const options = Record.values(USERS)
-        .map((user) => `<option value="${user.login}">${user.login}</option>`)
-        .join('');
+      const options = users.map((user) => `<option value="${user.login}">${user.login}</option>`).join('');
 
       const html = `<!doctype html><html><title>Local GitHub</title><form method="post"><label>GitHub account<select name="login">${options}</select></label><button>Sign in</button></form></html>`;
 
@@ -45,7 +56,7 @@ export async function startGitHubFixture(callbackOrigin: URL): Promise<StartedGi
       }
 
       const form = new URLSearchParams(await request.text());
-      const user = Record.values(USERS).find((candidate) => candidate.login === form.get('login'));
+      const user = users.find((candidate) => candidate.login === form.get('login'));
       const state = url.searchParams.get('state');
 
       if (user === undefined || state === null) {
@@ -98,5 +109,8 @@ export async function startGitHubFixture(callbackOrigin: URL): Promise<StartedGi
 
   const service = await startHttpService(handle);
 
-  return { fixture: { origin: service.origin, clientId, clientSecret, users: USERS }, close: service.close };
+  return {
+    fixture: { origin: service.origin, clientId, clientSecret, users: USERS, rateLimitUsers, admittedUsers },
+    close: service.close,
+  };
 }

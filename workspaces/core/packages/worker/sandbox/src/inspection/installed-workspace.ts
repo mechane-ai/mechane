@@ -14,6 +14,7 @@ type RecordedEvidence = Omit<
   InstalledWorkspaceObservation,
   | 'presence'
   | 'machineObjectId'
+  | 'portable'
   | 'observedAt'
   | 'configuredApplicationName'
   | 'configuredSandboxNamespaceId'

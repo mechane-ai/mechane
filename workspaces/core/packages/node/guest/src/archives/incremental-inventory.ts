@@ -6,6 +6,7 @@ import type { BigIntStats } from 'node:fs';
 import { createReadStream } from 'node:fs';
 import { lstat, readdir, readFile, readlink } from 'node:fs/promises';
 import { pipeline } from 'node:stream/promises';
+import { tarEstimate } from './tar-estimate.ts';
 
 const INVENTORY_MAX_ENTRIES = 250_000;
 const INVENTORY_MAX_PATH_BYTES = 32 * BYTES_PER_MEBIBYTE;
@@ -23,6 +24,7 @@ export type WorkspaceInventory = {
   readonly fingerprints: ReadonlyMap<string, string>;
   /** Sum of lstat sizes from the current walk. Headers, padding and hard links differ in a tar stream. */
   readonly payloadBytes: Bytes;
+  readonly estimatedTarBytes: Bytes;
 };
 
 type IncrementalCheck = {
@@ -40,13 +42,11 @@ type InventoryInput = {
  * Files older than the actual tar cutoff can be omitted. Compare their bytes and metadata against the full archive's
  * inventory even if the filesystem clock temporarily went backwards between checkpoints.
  */
-export async function inventoryWorkspace({
-  home,
-  signal,
-  check,
-}: InventoryInput): Promise<Option.Option<WorkspaceInventory>> {
+export async function inventoryWorkspace(input: InventoryInput): Promise<Option.Option<WorkspaceInventory>> {
+  const { home, signal, check } = input;
   const base = Buffer.from(home);
   const inventory = new Map<string, string>();
+  const estimate = tarEstimate();
   const state = { entries: 0, pathBytes: 0, payloadBytes: 0n };
   const root = await workspaceEntry({ base, relative: ROOT, signal });
   const batches = workspaceEntryBatches({ base, roots: [root], signal });
@@ -57,13 +57,11 @@ export async function inventoryWorkspace({
 
   const verify: (entry: WorkspaceEntry) => Promise<boolean> = (entry) => checkEntry({ entry, remember, check, signal });
 
-  const accepts: (entries: ReadonlyArray<WorkspaceEntry>) => boolean = (entries) => {
-    state.entries += entries.length;
-
-    for (const entry of entries) {
-      state.pathBytes += entry.relative.byteLength;
-      state.payloadBytes += entry.metadata.size;
-    }
+  const accepts: (entry: WorkspaceEntry) => boolean = (entry) => {
+    state.entries += 1;
+    state.pathBytes += entry.relative.byteLength;
+    state.payloadBytes += entry.metadata.size;
+    estimate.add(entry);
 
     return (
       state.entries <= INVENTORY_MAX_ENTRIES &&
@@ -72,21 +70,15 @@ export async function inventoryWorkspace({
     );
   };
 
-  const verifyBatch: (entries: ReadonlyArray<WorkspaceEntry>) => Promise<boolean> = async (entries) => {
-    if (!accepts(entries)) {
-      return false;
+  for await (const entries of batches) {
+    if (!entries.every(accepts)) {
+      return Option.none();
     }
 
     const candidates = entries.map(verify);
     const verified = await Promise.all(candidates);
 
-    return verified.every(Boolean);
-  };
-
-  for await (const entries of batches) {
-    const isVerified = await verifyBatch(entries);
-
-    if (!isVerified) {
+    if (!verified.every(Boolean)) {
       return Option.none();
     }
   }
@@ -95,7 +87,9 @@ export async function inventoryWorkspace({
     return Option.none();
   }
 
-  return Option.some({ fingerprints: inventory, payloadBytes: Bytes.make(Number(state.payloadBytes)) });
+  const payloadBytes = Bytes.make(Number(state.payloadBytes));
+
+  return Option.some({ fingerprints: inventory, payloadBytes, estimatedTarBytes: estimate.bytes() });
 }
 
 type WalkInput = Pick<InventoryInput, 'signal'> & { readonly base: Buffer; readonly relative: Buffer };

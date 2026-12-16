@@ -1,11 +1,14 @@
 import type { heartbeatConflict } from './work-heartbeat.ts';
 
+type SessionOrigin = { readonly issuer: string; readonly sourceMs: number; readonly contextId: string };
+
 export type ManagedScope = {
   readonly workspaceId: string;
   readonly principalId: string;
   readonly isAdmin: boolean;
   readonly apiKeyId?: string;
   readonly actorIdentity?: { readonly issuer: string; readonly subject: string };
+  readonly origin?: SessionOrigin;
 };
 
 export type ManagedDocument = Readonly<Record<string, unknown>>;

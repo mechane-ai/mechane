@@ -1,6 +1,8 @@
 import { HttpStatusCode } from '@mechane/records';
 import { Effect } from 'effect';
 import { mkdir, writeFile } from 'node:fs/promises';
+import { archiveFileFailure } from '../archives/archive-file-failure.ts';
+import { requireStagingSpace } from '../archives/staging-space.ts';
 import { WorkspaceFailed } from '../errors.ts';
 import type { ServedAnswer, WorkspaceRequest } from '../types.ts';
 import { readWorkspaceBody } from '../workspace/read-workspace-body.ts';
@@ -24,8 +26,12 @@ export const writeWorkspacePart = Effect.fn('writeWorkspacePart')(function* (
     catch: (cause) => new WorkspaceFailed({ generation, step, reason: String(cause) }),
   });
   yield* Effect.tryPromise({
+    try: () => requireStagingSpace({ generation, step, directory, bytes: body.byteLength }),
+    catch: (cause) => new WorkspaceFailed({ ...archiveFileFailure({ generation, cause }), step }),
+  });
+  yield* Effect.tryPromise({
     try: () => writeFile(path, body),
-    catch: (cause) => new WorkspaceFailed({ generation, step, reason: String(cause) }),
+    catch: (cause) => new WorkspaceFailed({ ...archiveFileFailure({ generation, cause }), step }),
   });
 
   return { status: HttpStatusCode.Ok, headers: {}, body: '' };

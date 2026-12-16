@@ -1,6 +1,7 @@
-import { CredentialsFailed } from '@mechane/cli-kernel';
+import { CredentialsFailed, UsageInvalid } from '@mechane/cli-kernel';
 import type { CommandResult, RunFailure, RunInput } from '@mechane/cli-kernel';
 import { call as callHost, OriginUnreachable } from '@mechane/client';
+import { OutputMode } from '@mechane/commands';
 import { EXO_WAKE_LONG_GRANT_DAYS, findRoute, TokenPrefix } from '@mechane/protocol';
 import { HttpHeader, ManagedSessionId, PrincipalId, RoutineId, WorkspaceId } from '@mechane/records';
 import { Duration, Effect, Option, Redacted, Schema } from 'effect';
@@ -11,6 +12,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { prepareWakeAuthorization, runWakeAuthorize } from '../src/runs/sessions/run-wake-authorize.ts';
 import { writeWakeTargetFile } from '../src/runs/sessions/wake-target-file.ts';
+import { decodeCommand } from '../src/settings/decode-command.ts';
 import { programSettings } from '../src/settings/program-settings.ts';
 
 const TEST_WAIT_SECONDS = 5;
@@ -24,6 +26,27 @@ function main(): void {
   const timeout = Duration.seconds(TEST_WAIT_SECONDS);
   const timeoutMs = Duration.toMillis(timeout);
   const isCredentialsFailure = Schema.is(CredentialsFailed);
+
+  void test(
+    'a session exception cannot reach an older Worker without a reviewed revision',
+    { timeout: timeoutMs },
+    async () => {
+      const hold = { positionals: ['workspace', 'dispatch', 'hold'], output: OutputMode.Json };
+      const exception = { 'allow-session': 'sesn_reconcile' };
+      const unreviewed = decodeCommand({ ...hold, values: exception });
+
+      await assert.rejects(Effect.runPromise(unreviewed), UsageInvalid);
+
+      const emergency = decodeCommand({ ...hold, values: {} });
+      const reviewed = decodeCommand({ ...hold, values: { ...exception, revision: '1' } });
+
+      await Effect.runPromise(emergency);
+
+      const allowed = await Effect.runPromise(reviewed);
+
+      assert.deepEqual(allowed.input, { allowedSessionId: exception['allow-session'], revision: 1 });
+    },
+  );
 
   void test(
     'wake targets are private and preserve existing files and symlinks',
@@ -169,18 +192,16 @@ function main(): void {
 
         assert.ok(authorization === `Bearer ${Redacted.value(token)}`);
 
-        switch (route.value.name) {
-          case 'requestExoWake':
-          case 'getExoWakeRequest':
-            return Response.json({ ...term, request_id: GRANT_ID, agent_id: command.agent_id, status: 'approved' });
-          case 'installManagedWakeCommand':
-            assert.ok(Option.isNone(host.pin));
-            host.pin = Option.some(`sha256:${'0'.repeat(64)}`);
+        if (route.value.name === 'installManagedWakeCommand') {
+          assert.ok(Option.isNone(host.pin));
+          host.pin = Option.some(`sha256:${'0'.repeat(64)}`);
 
-            return Response.json(await request.json());
-          default:
-            return assert.fail('unexpected operation');
+          return Response.json(await request.json());
         }
+
+        assert.ok(route.value.name === 'requestExoWake' || route.value.name === 'getExoWakeRequest');
+
+        return Response.json({ ...term, request_id: GRANT_ID, agent_id: command.agent_id, status: 'approved' });
       });
 
       const selectedWorkspaceId = Option.some(workspaceId);

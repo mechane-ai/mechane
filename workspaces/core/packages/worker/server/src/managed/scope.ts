@@ -3,6 +3,7 @@ import { managedWorkerAccess } from '@mechane/managed-protocol';
 import type { ManagedHttpRoute } from '@mechane/managed-protocol';
 import { HttpStatusCode } from '@mechane/records';
 import { Schema } from 'effect';
+import { READ_METHODS } from '../http/methods.ts';
 import { ManagedHttpError } from './http-error.ts';
 import type { ManagedRequest } from './types.ts';
 import { managedBody } from './wire.ts';
@@ -12,16 +13,33 @@ const WorkerResults = Schema.Array(
   Schema.Struct({ type: Schema.Literals(['user.tool_result', 'user.custom_tool_result']) }),
 );
 
-type Base = Omit<ManagedRequest, 'scope' | 'workerSession' | 'body'>;
+type ManagedStore = ManagedRequest['store']['managed'];
+type Admission = Pick<ManagedRequest, 'scope' | 'workerSession' | 'body'>;
+type AdmissionStore = {
+  readonly worker: Pick<ManagedStore['worker'], 'tokenScope'>;
+  readonly installed: { readonly dispatch: Pick<ManagedStore['installed']['dispatch'], 'requireOrigin'> };
+};
 
 type ScopedInput = {
-  readonly base: Base;
+  readonly base: { readonly request: Request; readonly store: { readonly managed: AdmissionStore } };
   readonly route: ManagedHttpRoute;
   readonly authenticate: () => Promise<ManagedScope>;
 };
 
-export async function scopedManagedRequest({ base, route, authenticate }: ScopedInput): Promise<ManagedRequest> {
-  const { request, operation, params, store } = base;
+function applicationScope(scope: ManagedScope, operation: string) {
+  if (operation === 'BetaCreateSession' || operation === 'BetaSendEvents') {
+    return scope;
+  }
+
+  // A signed delivery can append events, but it cannot change the agent or its resources.
+  const { origin: _origin, ...caller } = scope;
+
+  return caller;
+}
+
+export async function scopedManagedRequest({ base, route, authenticate }: ScopedInput): Promise<Admission> {
+  const { request, store } = base;
+  const { operation, params } = route;
   const browser = new URL(request.url).pathname.startsWith('/console-api/');
 
   if (!browser) {
@@ -54,11 +72,17 @@ export async function scopedManagedRequest({ base, route, authenticate }: Scoped
 
       const { scope, ...workerSession } = worker;
 
-      return { ...base, scope, workerSession, body };
+      return { scope, workerSession, body };
     }
   }
 
-  const scope = await authenticate();
+  const scope = applicationScope(await authenticate(), operation);
+  const sessionId = params['session_id'];
+  const isCleanup = operation === 'BetaArchiveSession' || operation === 'BetaDeleteSession';
 
-  return { ...base, scope, body: await managedBody(route, request) };
+  if (sessionId !== undefined && !READ_METHODS.has(request.method) && !isCleanup) {
+    await store.managed.installed.dispatch.requireOrigin({ scope, sessionId });
+  }
+
+  return { scope, body: await managedBody(route, request) };
 }

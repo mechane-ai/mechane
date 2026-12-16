@@ -3,8 +3,8 @@ import type { WorkspaceArchiveSegment } from '@mechane/sandbox-wire';
 import {
   CheckpointFailureClass,
   WORKSPACE_ARCHIVE_MAX_BYTES,
+  WORKSPACE_DIFFERENTIAL_MAX_BYTES,
   WORKSPACE_MAX_BYTES,
-  WorkspaceStep,
 } from '@mechane/sandbox-wire';
 import { Effect, Schema } from 'effect';
 import { pipeline } from 'node:stream/promises';
@@ -13,22 +13,28 @@ import { WorkspaceFailed } from '../errors.ts';
 import type { WorkspaceFilesInput } from '../types.ts';
 import { archiveFileFailure } from './archive-file-failure.ts';
 import { boundedArchive } from './bounded-archive.ts';
-import { WORKSPACE_TRANSFER_TIMEOUT } from './constants.ts';
 import { splitArchive } from './split-archive.ts';
-import type { ArchiveCapture, ArchiveProcess } from './types.ts';
+import type { ArchiveCapture, ArchiveProcess, ArchiveWriteOptions } from './types.ts';
 
 const GZIP_CHUNK_BYTES = 256 * BYTES_PER_KIBIBYTE;
 const GZIP_MEMORY_LEVEL = 9;
 
-type CompressWorkspaceArchiveInput = WorkspaceFilesInput & Pick<ArchiveProcess, 'child'>;
+type CompressWorkspaceArchiveInput = WorkspaceFilesInput & Pick<ArchiveProcess, 'child'> & ArchiveWriteOptions;
 
-export const compressWorkspaceArchive = Effect.fn('compressWorkspaceArchive')(function* ({
-  generation,
-  folder,
-  child,
-}: CompressWorkspaceArchiveInput): Effect.fn.Return<ArchiveCapture<WorkspaceArchiveSegment>, WorkspaceFailed> {
+function gzipLimit({ isDifferential }: ArchiveWriteOptions): Bytes {
+  if (isDifferential === true) {
+    return Bytes.make(WORKSPACE_DIFFERENTIAL_MAX_BYTES);
+  }
+
+  return Bytes.make(WORKSPACE_ARCHIVE_MAX_BYTES);
+}
+
+export const compressWorkspaceArchive = Effect.fn('compressWorkspaceArchive')(function* (
+  input: CompressWorkspaceArchiveInput,
+): Effect.fn.Return<ArchiveCapture<WorkspaceArchiveSegment>, WorkspaceFailed> {
+  const { generation, folder, child } = input;
   const rawBytes = Bytes.make(WORKSPACE_MAX_BYTES);
-  const compressedBytes = Bytes.make(WORKSPACE_ARCHIVE_MAX_BYTES);
+  const compressedBytes = gzipLimit(input);
   const raw = boundedArchive({ generation, maximumBytes: rawBytes, failureClass: CheckpointFailureClass.TarLimit });
 
   const compressed = boundedArchive({
@@ -49,18 +55,7 @@ export const compressWorkspaceArchive = Effect.fn('compressWorkspaceArchive')(fu
   const archive = yield* Effect.tryPromise({
     try: (signal) => write(signal),
     catch: (cause) => new WorkspaceFailed(archiveFileFailure({ generation, cause })),
-  }).pipe(
-    Effect.timeoutOrElse({
-      duration: WORKSPACE_TRANSFER_TIMEOUT,
-      orElse: () =>
-        new WorkspaceFailed({
-          generation,
-          step: WorkspaceStep.Archive,
-          reason: 'workspace archive exceeded its deadline',
-          evidence: { failureClass: CheckpointFailureClass.Timeout },
-        }),
-    }),
-  );
+  });
 
   // After the pipeline finishes, zlib's input count includes the complete tar stream and its padding.
   const tarBytes = gzip.bytesWritten;

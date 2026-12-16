@@ -1,4 +1,4 @@
-import { MembershipRole, NoFields } from '@mechane/protocol';
+import { DispatchRecoveryRequest, MembershipRole, NoFields } from '@mechane/protocol';
 import { ManagedSessionId, PrincipalId, RecordName, renamedWireStruct, WorkspaceId } from '@mechane/records';
 import { Schema } from 'effect';
 import { CommandShape, FlagKind } from '../../constants.ts';
@@ -11,10 +11,22 @@ const PRINCIPAL_ARGUMENT = {
 
 const OptionalWorkspaceId = Schema.optionalKey(WorkspaceId);
 const MemberRole = Schema.Enum(MembershipRole);
-const dispatchChange = {
+const recoveryFields = DispatchRecoveryRequest.to.fields;
+const Revision = Schema.fromJsonString(recoveryFields.revision);
+const revision = { kind: FlagKind.Text, summary: 'the current revision from workspace dispatch show' } as const;
+const HoldInput = renamedWireStruct({
+  fields: { allowedSessionId: Schema.optionalKey(ManagedSessionId), revision: Schema.optionalKey(Revision) },
+  renames: { allowedSessionId: 'allow-session' },
+}).check(
+  Schema.makeFilter((input) => !Object.hasOwn(input, 'allowedSessionId') || Object.hasOwn(input, 'revision'), {
+    expected: 'a current --revision with --allow-session',
+  }),
+);
+const reviewedDispatch = {
   shape: CommandShape.Document,
-  operations: ['listWorkspaces', 'setWorkspaceDispatch'],
   arguments: [],
+  flags: { revision },
+  input: Schema.Struct({ revision: Revision }),
 } as const;
 
 /** Shared-workspace administration targets existing principals with explicit roles. */
@@ -54,7 +66,7 @@ export const WORKSPACE_COMMANDS = {
     input: NoFields,
   },
   'workspace dispatch show': {
-    summary: 'show the selected workspace’s hold on installed session dispatch as an owner',
+    summary: 'show the installed session hold, recovery scope and current revision as a workspace owner',
     shape: CommandShape.Document,
     operations: ['listWorkspaces', 'showWorkspaceDispatch'],
     flags: {},
@@ -62,21 +74,47 @@ export const WORKSPACE_COMMANDS = {
     input: NoFields,
   },
   'workspace dispatch hold': {
-    ...dispatchChange,
-    summary: 'hold installed session starts and tool calls, including MCP, in the selected workspace as an owner',
+    shape: CommandShape.Document,
+    operations: ['listWorkspaces', 'setWorkspaceDispatch'],
+    arguments: [],
+    summary: 'pause installed session starts and tool calls, including MCP, and preserve any recovery boundary',
     flags: {
-      'allow-session': { kind: FlagKind.Text, summary: 'allow only this installed session to run under the hold' },
+      'allow-session': {
+        kind: FlagKind.Text,
+        summary: 'allow only this installed session outside recovery, with --revision',
+      },
+      revision,
+    },
+    input: HoldInput,
+  },
+  'workspace dispatch recover': {
+    shape: CommandShape.Document,
+    arguments: [],
+    summary: 'under a full hold, admit only fresh installed sessions from the selected issuer and agents',
+    operations: ['listWorkspaces', 'recoverWorkspaceDispatch'],
+    flags: {
+      revision,
+      'trusted-issuer': { kind: FlagKind.Text, summary: 'the exact configured HTTPS OpenID Connect issuer URL' },
+      'agent-ids': { kind: FlagKind.Text, summary: 'a nonempty JSON array of distinct Managed Agent IDs' },
     },
     input: renamedWireStruct({
-      fields: { allowedSessionId: Schema.optionalKey(ManagedSessionId) },
-      renames: { allowedSessionId: 'allow-session' },
+      fields: {
+        revision: Revision,
+        trustedIssuer: recoveryFields.trustedIssuer,
+        agentIds: Schema.fromJsonString(recoveryFields.agentIds),
+      },
+      renames: { trustedIssuer: 'trusted-issuer', agentIds: 'agent-ids' },
     }),
   },
+  'workspace dispatch finish-recovery': {
+    ...reviewedDispatch,
+    summary: 'after reconciliation, permanently remove the paused recovery boundary and keep the full hold',
+    operations: ['listWorkspaces', 'finishWorkspaceDispatchRecovery'],
+  },
   'workspace dispatch resume': {
-    ...dispatchChange,
-    summary: 'clear the selected workspace’s hold and resume all eligible installed sessions as an owner',
-    flags: {},
-    input: NoFields,
+    ...reviewedDispatch,
+    summary: 'outside recovery, clear the hold and allow all eligible sessions, including older pending calls',
+    operations: ['listWorkspaces', 'setWorkspaceDispatch'],
   },
   'workspace member set': {
     summary: 'add an existing principal or change their role in a shared workspace as an owner',

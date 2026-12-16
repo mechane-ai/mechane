@@ -1,6 +1,5 @@
-import { WorkspaceManifest } from '@mechane/sandbox-store';
 import type { WorkspaceSnapshot } from '@mechane/sandbox-store';
-import { WorkspaceStep } from '@mechane/sandbox-wire';
+import { WorkspaceManifest, WorkspaceStep } from '@mechane/sandbox-wire';
 import { Option, Result, Schema } from 'effect';
 import { Hex } from 'effect/encoding';
 import { WorkspaceTransferFailed } from '../errors.ts';

@@ -32,6 +32,7 @@ export const HttpHeader = {
   MechaneClientAddress: 'x-mechane-client-address',
   MechaneCheckpointLease: 'x-mechane-checkpoint-lease',
   MechaneCheckpointTarBytes: 'x-mechane-checkpoint-tar-bytes',
+  MechaneCheckpointEstimatedTarBytes: 'x-mechane-checkpoint-estimated-tar-bytes',
   MechaneCheckpointInventoryBytes: 'x-mechane-checkpoint-inventory-bytes',
   MechaneRunId: 'x-mechane-run-id',
   MechaneSessionId: 'x-mechane-session-id',

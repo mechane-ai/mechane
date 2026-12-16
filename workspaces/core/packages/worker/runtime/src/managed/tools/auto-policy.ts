@@ -22,7 +22,8 @@ export type ManagedToolEvaluation = {
       };
 };
 
-export type ManagedToolEvaluator = (call: ManagedToolCall, context: Context) => Promise<ManagedToolEvaluation | null>;
+type Evaluation = ManagedToolEvaluation | 'held';
+export type ManagedToolEvaluator = (call: ManagedToolCall, context: Context) => Promise<Evaluation | null>;
 
 type Evaluate = {
   readonly harness: Harness;
@@ -53,7 +54,7 @@ function autoEvaluation(decision: Assessment): ManagedToolEvaluation {
   }
 }
 
-async function evaluateAuto({ harness, call, provider, context }: Evaluate): Promise<ManagedToolEvaluation> {
+async function evaluateAuto({ harness, call, provider, context }: Evaluate): Promise<Evaluation> {
   const key = JSON.stringify([call.sessionId, 'native', call.nativeId]);
 
   const claim = await harness.commit(async (transaction) => {
@@ -87,26 +88,42 @@ async function evaluateAuto({ harness, call, provider, context }: Evaluate): Pro
   }
 
   const input = await autoAssessmentContext(harness, call, claim.isPrimary);
-  let decision: Assessment = 'ask';
+  let decision: Assessment | 'held' = 'ask';
 
   if (input !== null) {
     decision = await assessManagedTool(provider, input, context.abortSignal);
   }
 
-  const recorded = await harness.commit(async (transaction) => {
-    const pointer = await transaction.doc(CallReceipts, key, null);
-
-    if (pointer.assessment === 'assessing') {
-      pointer.assessment = decision;
-    }
-
-    return pointer.assessment ?? 'ask';
-  }, context);
-
-  return autoEvaluation(recorded);
+  return await recordAssessment({ harness, context, key, decision });
 }
 
-export async function managedToolPermission(input: Evaluate): Promise<ManagedToolEvaluation | null> {
+type ToolAssessment = Pick<Evaluate, 'harness' | 'context'> & {
+  readonly key: string;
+  readonly decision: Assessment | 'held';
+};
+
+async function recordAssessment({ harness, context, key, decision }: ToolAssessment): Promise<Evaluation> {
+  return await harness.commit(async (transaction) => {
+    const pointer = await transaction.doc(CallReceipts, key, null);
+
+    if (pointer.assessment !== 'assessing') {
+      return autoEvaluation(pointer.assessment ?? 'ask');
+    }
+
+    if (decision === 'held') {
+      // Only a confirmed unsent request can repeat the assessment.
+      delete pointer.assessment;
+
+      return decision;
+    }
+
+    pointer.assessment = decision;
+
+    return autoEvaluation(decision);
+  }, context);
+}
+
+export async function managedToolPermission(input: Evaluate): Promise<Evaluation | null> {
   switch (input.call.policy) {
     case null:
       return null;

@@ -36,11 +36,15 @@ function dispatchStarted(call: Receipt): boolean | null {
   return null;
 }
 
-function unpublishedCall(identity: Pick<CallSnapshot, 'thread' | 'threadId'>, isHeld: boolean): CallSnapshot {
+function unpublishedCall(
+  identity: Pick<CallSnapshot, 'thread' | 'threadId'>,
+  isHeld: boolean,
+  kind: CallSnapshot['kind'] = 'custom',
+): CallSnapshot {
   return {
     ...identity,
     toolUseId: null,
-    kind: isHeld ? 'custom' : 'none',
+    kind: isHeld ? kind : 'none',
     stage: isHeld ? 'held' : 'none',
     requestedAt: null,
     exposure: 'none',
@@ -66,7 +70,7 @@ async function localCall({ reader, meta, thread, threadId }: Local): Promise<Cal
   const isHeld = state.status === 'running' && state.nextDispatchCheckAt != null;
 
   if (toolUseId === null) {
-    return unpublishedCall(identity, isHeld);
+    return unpublishedCall(identity, isHeld, state.heldKind);
   }
 
   const key = JSON.stringify([meta.id, toolUseId]);

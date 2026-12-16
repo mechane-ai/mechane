@@ -1,10 +1,11 @@
 import type { ControlStore } from '@mechane/control-store';
+import { InstalledProgressStatus } from '@mechane/protocol';
 import { reportRecoveryFailure } from '../http/failure.ts';
 
 type Observation = NonNullable<Awaited<ReturnType<ControlStore['managed']['installed']['observeProgress']>>>;
 type SweepInput = { readonly store: ControlStore; readonly limitCount: number; readonly sweepAtMs: number };
 type Transition = {
-  readonly kind: 'repair_required' | 'stalled_at_capacity';
+  readonly kind: typeof InstalledProgressStatus.RepairRequired | typeof InstalledProgressStatus.StalledRunnable;
   readonly previous: number;
   readonly current: number;
 };
@@ -33,12 +34,12 @@ export async function reportInstalledProgress({ store, ...sweep }: SweepInput): 
 
     console.log({ event: 'managed.installed.progress', ...observation });
     reportTransition(observation, {
-      kind: 'repair_required',
+      kind: InstalledProgressStatus.RepairRequired,
       previous: observation.previousRepairSinceMs,
       current: observation.repairSinceMs,
     });
     reportTransition(observation, {
-      kind: 'stalled_at_capacity',
+      kind: InstalledProgressStatus.StalledRunnable,
       previous: observation.previousStalledSinceMs,
       current: observation.stalledSinceMs,
     });

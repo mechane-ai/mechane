@@ -54,7 +54,7 @@ const answerArchive = Effect.fn('answerArchive')(function* (
   // A poll can see a completed job long after its archive failed.
   const started = performance.now();
 
-  const { archive, tarBytes, inventoryBytes } = yield* archiveWorkspace(input).pipe(
+  const { archive, tarBytes, inventoryBytes, estimatedTarBytes } = yield* archiveWorkspace(input).pipe(
     Effect.mapError(
       ({ generation, step, reason, evidence = { failureClass: CheckpointFailureClass.GuestRefusal } }) => {
         const finished = performance.now();
@@ -73,6 +73,10 @@ const answerArchive = Effect.fn('answerArchive')(function* (
 
   if (inventoryBytes !== undefined) {
     headers[HttpHeader.MechaneCheckpointInventoryBytes] = String(inventoryBytes);
+  }
+
+  if (estimatedTarBytes !== undefined) {
+    headers[HttpHeader.MechaneCheckpointEstimatedTarBytes] = String(estimatedTarBytes);
   }
 
   return { status: HttpStatusCode.Ok, headers, body };

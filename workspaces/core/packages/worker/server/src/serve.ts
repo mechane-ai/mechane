@@ -1,6 +1,6 @@
 import type { SlotNamespace } from '@mechane/agent-slot';
 import type { ControlStore } from '@mechane/control-store';
-import { Readiness, SERVICE } from '@mechane/protocol';
+import { InstalledProgressStatus, Readiness, SERVICE } from '@mechane/protocol';
 import { RELEASE } from '@mechane/releases';
 import { createOperationExecutor, requireWorkspaceMember } from '@mechane/runtime';
 import type { AuthCaller, RuntimeConfiguration } from '@mechane/runtime';
@@ -18,6 +18,7 @@ import { createManagedHandler } from './managed/handler.ts';
 import type { ManagedRequest } from './managed/types.ts';
 import { createCallback } from './mcp-connections/authorization.ts';
 import { createMcpOperations } from './mcp-connections/operations.ts';
+import type { Registry } from './mcp-connections/registry.ts';
 import { createReleaseHandler } from './releases/handler.ts';
 import { createSandboxOwnersHandler } from './sandboxes/owners.ts';
 import { destroyExternalSandboxSession } from './sandboxes/reconcile-installed.ts';
@@ -40,13 +41,54 @@ type ReadinessInput = Pick<ServerInput, 'store' | 'runtimeRevision' | 'configura
 
 async function readReadiness({ store, runtimeRevision, configuration }: ReadinessInput) {
   const storageRevision = await store.schemaRevision();
+  const installedProgress = await store.managed.installed.progressStatus().catch(() => InstalledProgressStatus.Unknown);
   const guestImageDigest = configuration.sandbox.guestImageDigest;
+  const readiness = { release: RELEASE, runtimeRevision, storageRevision, installedProgress };
 
   if (guestImageDigest !== null) {
-    return Schema.encodeSync(Readiness)({ release: RELEASE, runtimeRevision, storageRevision, guestImageDigest });
+    return Schema.encodeSync(Readiness)({ ...readiness, guestImageDigest });
   }
 
-  return Schema.encodeSync(Readiness)({ release: RELEASE, runtimeRevision, storageRevision });
+  return Schema.encodeSync(Readiness)(readiness);
+}
+
+type CreateServerOperationsInput = Pick<
+  ServerInput,
+  'store' | 'sessions' | 'workspaceFiles' | 'configuration' | 'settings' | 'runtimeRevision'
+> & { readonly registry: Registry };
+
+function createServerOperations({
+  store,
+  sessions,
+  workspaceFiles,
+  configuration,
+  settings,
+  runtimeRevision,
+  registry,
+}: CreateServerOperationsInput) {
+  const { authentication } = settings;
+
+  return createOperationExecutor({
+    isRecoveryIssuer: ({ workspaceId, trustedIssuer }) => {
+      if (workspaceId !== authentication.bootstrapWorkspaceId) {
+        return false;
+      }
+
+      return settings.managedIdentity.issuers.some(
+        (issuer) => issuer.issuer_url === trustedIssuer && issuer.trusted_source_group !== undefined,
+      );
+    },
+    exoImports: createExoImportOperations({ store, configuration, workspaceFiles, keys: settings.exoImportKeys }),
+    mcpConnections: createMcpOperations(registry),
+    deliverExoWake: (target) => deliverExoWake({ store, sessions }, target),
+    deliverRoutine: (workspaceId, routineId, occurrenceId) =>
+      deliverRoutine({ store, sessions }, { workspaceId, routineId, occurrenceId }),
+    store,
+    configuration,
+    authentication,
+    health: () => ({ service: SERVICE, release: RELEASE }),
+    readiness: async () => await readReadiness({ store, runtimeRevision, configuration }),
+  });
 }
 
 export function createServer({
@@ -78,17 +120,14 @@ export function createServer({
     authenticate,
     authorizeMembership: async (input) => await requireWorkspaceMember({ store, ...input }),
   });
-  const executeOperation = createOperationExecutor({
-    exoImports: createExoImportOperations({ store, configuration, workspaceFiles, keys: settings.exoImportKeys }),
-    mcpConnections: createMcpOperations(registry),
-    deliverExoWake: (target) => deliverExoWake({ store, sessions }, target),
-    deliverRoutine: (workspaceId, routineId, occurrenceId) =>
-      deliverRoutine({ store, sessions }, { workspaceId, routineId, occurrenceId }),
+  const executeOperation = createServerOperations({
     store,
+    sessions,
+    workspaceFiles,
     configuration,
-    authentication,
-    health: () => ({ service: SERVICE, release: RELEASE }),
-    readiness: async () => await readReadiness({ store, runtimeRevision, configuration }),
+    settings,
+    runtimeRevision,
+    registry,
   });
 
   const git = createManagedGitHandler({ store, configuration });
@@ -123,7 +162,11 @@ export function createServer({
     execute: async (request) => {
       const value = await executeOperation(request);
 
-      if (request.name === 'setWorkspacePolicy' || request.name === 'setWorkspaceDispatch') {
+      if (
+        request.name === 'setWorkspacePolicy' ||
+        request.name === 'setWorkspaceDispatch' ||
+        request.name === 'recoverWorkspaceDispatch'
+      ) {
         wakeInstalledCapacity();
       }
 
@@ -139,13 +182,9 @@ export function createServer({
   const auth = createAuthHandler({ store, configuration: authentication });
   const releases = createReleaseHandler({ origin: authentication.origin });
 
-  const application = createApplication({
+  return createApplication({
     isTrustedProxy: settings.isTrustedProxy,
     handlers: [git, managed, owners, auth, callback, protocol, releases],
     checkHealth: async () => await store.checkHealth(),
   });
-
-  return async function serveRequest(request: Request, peerAddress: string | null = null): Promise<Response> {
-    return await application(request, peerAddress);
-  };
 }

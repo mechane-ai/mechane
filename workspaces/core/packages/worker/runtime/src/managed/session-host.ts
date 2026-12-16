@@ -150,9 +150,9 @@ export function openManagedSessionHost(
       cached.engine = await startManagedSessionEngine({
         storage: await metaStore.openStorage(),
         scope: meta.scope,
-        configuration: services.configuration,
-        withControl: services.withControl,
-        wakeInstalledSession: services.wakeInstalledSession,
+        ...services,
+        localId: meta.id,
+        publicSessionId: meta.publicId,
         waitUntil: (pending: Promise<void>) => state.waitUntil(pending),
         wake,
         identitySlot: slots.forSession({

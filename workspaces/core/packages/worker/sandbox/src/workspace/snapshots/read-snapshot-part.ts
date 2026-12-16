@@ -1,5 +1,5 @@
 import { RecordId } from '@mechane/records';
-import type { WorkspaceManifest } from '@mechane/sandbox-store';
+import type { WorkspaceManifest } from '@mechane/sandbox-wire';
 import { checkpointArchiveSegment } from '@mechane/sandbox-wire';
 import { Option, Result, Schema } from 'effect';
 import type { WorkspaceFiles } from '../../types.ts';
