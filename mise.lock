@@ -132,63 +132,63 @@ url = "https://github.com/macromackie/ev-grep/releases/download/v0.7.0/ev-grep-x
 url_api = "https://api.github.com/repos/macromackie/ev-grep/releases/assets/687365622"
 
 [[tools."github:macromackie/tenet"]]
-version = "1.5.0"
+version = "1.5.1"
 backend = "github:macromackie/tenet"
-specifiers = ["1.5.0"]
+specifiers = ["1.5.1"]
 
 [tools."github:macromackie/tenet"."platforms.linux-arm64"]
-checksum = "sha256:6aa5931cb9e41ebadac6054c41a217a98d800d41b50ffbe5d3bc3d858f21e9d3"
+checksum = "sha256:6a5ae4e807ef38fbff2f2781bfccd583bda698f2f313d8f6b8df926dc2047d0e"
 checksum_source = "mise-versions"
-url = "https://github.com/macromackie/tenet/releases/download/v1.5.0/tenet-linux-arm64.tar.gz"
-url_api = "https://api.github.com/repos/macromackie/tenet/releases/assets/889154190"
+url = "https://github.com/macromackie/tenet/releases/download/v1.5.1/tenet-linux-arm64.tar.gz"
+url_api = "https://api.github.com/repos/macromackie/tenet/releases/assets/889598089"
 
 [tools."github:macromackie/tenet"."platforms.linux-arm64-musl"]
-checksum = "sha256:6aa5931cb9e41ebadac6054c41a217a98d800d41b50ffbe5d3bc3d858f21e9d3"
+checksum = "sha256:6a5ae4e807ef38fbff2f2781bfccd583bda698f2f313d8f6b8df926dc2047d0e"
 checksum_source = "mise-versions"
-url = "https://github.com/macromackie/tenet/releases/download/v1.5.0/tenet-linux-arm64.tar.gz"
-url_api = "https://api.github.com/repos/macromackie/tenet/releases/assets/889154190"
+url = "https://github.com/macromackie/tenet/releases/download/v1.5.1/tenet-linux-arm64.tar.gz"
+url_api = "https://api.github.com/repos/macromackie/tenet/releases/assets/889598089"
 
 [tools."github:macromackie/tenet"."platforms.linux-x64"]
-checksum = "sha256:67a33f35d6e2d44966fb006ae1c2f92f90d004b3114e067989afedddf2680d96"
+checksum = "sha256:50f621f5e5157768f693a33130f0083d702bc776a722ea1cdec81c4cf2e6bd5b"
 checksum_source = "mise-versions"
-url = "https://github.com/macromackie/tenet/releases/download/v1.5.0/tenet-linux-x64.tar.gz"
-url_api = "https://api.github.com/repos/macromackie/tenet/releases/assets/889154273"
+url = "https://github.com/macromackie/tenet/releases/download/v1.5.1/tenet-linux-x64.tar.gz"
+url_api = "https://api.github.com/repos/macromackie/tenet/releases/assets/889598145"
 
 [tools."github:macromackie/tenet"."platforms.linux-x64-baseline"]
-checksum = "sha256:67a33f35d6e2d44966fb006ae1c2f92f90d004b3114e067989afedddf2680d96"
+checksum = "sha256:50f621f5e5157768f693a33130f0083d702bc776a722ea1cdec81c4cf2e6bd5b"
 checksum_source = "mise-versions"
-url = "https://github.com/macromackie/tenet/releases/download/v1.5.0/tenet-linux-x64.tar.gz"
-url_api = "https://api.github.com/repos/macromackie/tenet/releases/assets/889154273"
+url = "https://github.com/macromackie/tenet/releases/download/v1.5.1/tenet-linux-x64.tar.gz"
+url_api = "https://api.github.com/repos/macromackie/tenet/releases/assets/889598145"
 
 [tools."github:macromackie/tenet"."platforms.linux-x64-musl"]
-checksum = "sha256:67a33f35d6e2d44966fb006ae1c2f92f90d004b3114e067989afedddf2680d96"
+checksum = "sha256:50f621f5e5157768f693a33130f0083d702bc776a722ea1cdec81c4cf2e6bd5b"
 checksum_source = "mise-versions"
-url = "https://github.com/macromackie/tenet/releases/download/v1.5.0/tenet-linux-x64.tar.gz"
-url_api = "https://api.github.com/repos/macromackie/tenet/releases/assets/889154273"
+url = "https://github.com/macromackie/tenet/releases/download/v1.5.1/tenet-linux-x64.tar.gz"
+url_api = "https://api.github.com/repos/macromackie/tenet/releases/assets/889598145"
 
 [tools."github:macromackie/tenet"."platforms.linux-x64-musl-baseline"]
-checksum = "sha256:67a33f35d6e2d44966fb006ae1c2f92f90d004b3114e067989afedddf2680d96"
+checksum = "sha256:50f621f5e5157768f693a33130f0083d702bc776a722ea1cdec81c4cf2e6bd5b"
 checksum_source = "mise-versions"
-url = "https://github.com/macromackie/tenet/releases/download/v1.5.0/tenet-linux-x64.tar.gz"
-url_api = "https://api.github.com/repos/macromackie/tenet/releases/assets/889154273"
+url = "https://github.com/macromackie/tenet/releases/download/v1.5.1/tenet-linux-x64.tar.gz"
+url_api = "https://api.github.com/repos/macromackie/tenet/releases/assets/889598145"
 
 [tools."github:macromackie/tenet"."platforms.macos-arm64"]
-checksum = "sha256:e469b531d2afc34aae6e40062676c34680325520bdd20dbb95eea7d08c7a144c"
+checksum = "sha256:18eb2faa6ed116c3328eaa10b58c31d1be7050be709a6d5fff3d30bd9fe64137"
 checksum_source = "mise-versions"
-url = "https://github.com/macromackie/tenet/releases/download/v1.5.0/tenet-darwin-arm64.tar.gz"
-url_api = "https://api.github.com/repos/macromackie/tenet/releases/assets/889154184"
+url = "https://github.com/macromackie/tenet/releases/download/v1.5.1/tenet-darwin-arm64.tar.gz"
+url_api = "https://api.github.com/repos/macromackie/tenet/releases/assets/889598079"
 
 [tools."github:macromackie/tenet"."platforms.macos-x64"]
-checksum = "sha256:95a2aeab8b4dd14cb68f3448db32bcd6fbcbb7ee472a0ca236098b5c0fd166e1"
+checksum = "sha256:f0970f860d102fdbdc68a50b4c5781b686a820a2eae3acd862192e5710b8fb4b"
 checksum_source = "mise-versions"
-url = "https://github.com/macromackie/tenet/releases/download/v1.5.0/tenet-darwin-x64.tar.gz"
-url_api = "https://api.github.com/repos/macromackie/tenet/releases/assets/889154195"
+url = "https://github.com/macromackie/tenet/releases/download/v1.5.1/tenet-darwin-x64.tar.gz"
+url_api = "https://api.github.com/repos/macromackie/tenet/releases/assets/889598085"
 
 [tools."github:macromackie/tenet"."platforms.macos-x64-baseline"]
-checksum = "sha256:95a2aeab8b4dd14cb68f3448db32bcd6fbcbb7ee472a0ca236098b5c0fd166e1"
+checksum = "sha256:f0970f860d102fdbdc68a50b4c5781b686a820a2eae3acd862192e5710b8fb4b"
 checksum_source = "mise-versions"
-url = "https://github.com/macromackie/tenet/releases/download/v1.5.0/tenet-darwin-x64.tar.gz"
-url_api = "https://api.github.com/repos/macromackie/tenet/releases/assets/889154195"
+url = "https://github.com/macromackie/tenet/releases/download/v1.5.1/tenet-darwin-x64.tar.gz"
+url_api = "https://api.github.com/repos/macromackie/tenet/releases/assets/889598085"
 
 [[tools."github:mechane-ai/celld"]]
 version = "0.6.3-mechane.4"

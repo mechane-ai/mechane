@@ -22,6 +22,7 @@ import { serveEvidence } from './evidence-route.ts';
 import { serveInstalledComputer } from './installed-computer.ts';
 import { serveInteractive } from './interactive-route.ts';
 import { installedProviderScope } from './machine-settings.ts';
+import { ManagedAllocationInactive } from './managed-machine-controller.ts';
 import { accessExistingWorkspace, boundManagedSandbox, InstalledSession, readResponse } from './managed-sandbox.ts';
 import type { SandboxServiceEnvironment } from './managed-sandbox.ts';
 import { serveManagedWork } from './managed-work.ts';
@@ -31,6 +32,7 @@ import { recoveryCheckpointResponse } from './recovery-checkpoint-response.ts';
 type ServeInput = { readonly request: Request; readonly environment: SandboxServiceEnvironment };
 type Stub = DurableObjectStub<SandboxObject>;
 const INTERACTIVE_RESOURCES: ReadonlySet<string> = new Set(['processes', 'browser', 'runs']);
+const isManagedAllocationInactive = Schema.is(Schema.toEncoded(ManagedAllocationInactive));
 
 type ExecutionRoute = {
   readonly request: Request;
@@ -49,11 +51,8 @@ export async function serveSandbox({ request, environment }: ServeInput): Promis
   try {
     return await routeSandbox({ request, environment });
   } catch (error) {
-    if (
-      error instanceof Error &&
-      (error.name === 'ManagedAllocationInactive' || error.message.includes('Managed sandbox allocation is inactive'))
-    ) {
-      return Response.json({ error: 'ManagedAllocationInactive' }, { status: HttpStatusCode.Conflict });
+    if (isManagedAllocationInactive(error)) {
+      return Response.json({ error: error._tag }, { status: HttpStatusCode.Conflict });
     }
 
     const isDecodingFailure = Schema.isSchemaError(error) || error instanceof SyntaxError || error instanceof URIError;

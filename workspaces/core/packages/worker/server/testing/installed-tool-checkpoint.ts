@@ -5,11 +5,14 @@ import {
   INSTALLED_TOOL_RECOVERY,
   INSTALLED_TOOL_DELIVERY,
   installedComputerPath,
+  installedComputerServicePath,
   InstalledToolDelivery,
   MANAGED_PROVIDER_SCOPE_HEADER,
   SandboxCheckpointResult,
 } from '@mechane/sandbox-wire';
 import { Redacted, Schema } from 'effect';
+import { build } from 'esbuild';
+import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { submitInstalledToolCheckpoint } from '../src/managed/installed-tool-checkpoint.ts';
@@ -108,6 +111,51 @@ void test('only a verified generation permits tool result publication', { timeou
   assert.equal(response.status, HttpStatusCode.Ok);
   assert.deepEqual(await response.json(), committed);
   assert.deepEqual(stops, []);
+});
+
+void test('inactive allocations return 409 regardless of RPC wording', { timeout: 15000 }, async (context) => {
+  const bundle = await build({
+    stdin: {
+      resolveDir: import.meta.dirname,
+      contents: `
+        import { DurableObject } from 'cloudflare:workers';
+        import { serveSandbox } from '@mechane/sandbox';
+        export class Sandbox extends DurableObject {
+          async recoverAllocationToolResult() {
+            throw Object.assign(new Error('Lease superseded'), { _tag: 'ManagedAllocationInactive' });
+          }
+        }
+        export default { fetch: (request, environment) => serveSandbox({ request, environment }) };`,
+    },
+    bundle: true,
+    format: 'esm',
+    external: ['cloudflare:*', 'node:*'],
+    write: false,
+  });
+  const [worker] = bundle.outputFiles;
+  assert.ok(worker !== undefined);
+
+  const key = 'sandbox-service-key-for-testing-only';
+  const options = convertV4MiniflareOptions({
+    cf: {},
+    compatibilityDate: '2026-10-28',
+    compatibilityFlags: ['nodejs_compat'],
+    modules: [{ type: 'ESModule', path: 'worker.mjs', contents: worker.text }],
+    durableObjects: { SANDBOXES: 'Sandbox' },
+    bindings: { MECHANE_SANDBOX_SERVICE_KEY: key },
+  });
+  const runtime = new Miniflare(options);
+  context.after(async () => await runtime.dispose());
+
+  const path = installedComputerServicePath({ ...grant, resource: INSTALLED_TOOL_RECOVERY });
+  const response = await runtime.dispatchFetch(new URL(path, 'https://sandbox.example.test').href, {
+    method: HttpMethod.Post,
+    headers: { [HttpHeader.Authorization]: `Bearer ${key}` },
+    body: JSON.stringify({ workId: grant.workId, generation: grant.generation }),
+  });
+
+  assert.equal(response.status, HttpStatusCode.Conflict);
+  assert.deepEqual(await response.json(), { error: 'ManagedAllocationInactive' });
 });
 
 void test(
