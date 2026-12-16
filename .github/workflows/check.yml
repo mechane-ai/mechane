@@ -23,7 +23,7 @@ jobs:
           persist-credentials: false
           # Covers the sixteen first-parent candidates and recent size seeds.
           fetch-depth: 64
-      - name: Select source checks
+      - name: Plan ${{ github.ref }} at ${{ github.sha }}
         id: plan
         env:
           EVENT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}

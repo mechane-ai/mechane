@@ -60,8 +60,10 @@ select their own check. Plain core check, lint or smoke task edits keep full sta
 both infrastructure checks when their inputs are identical. Unknown tool configuration, missing evidence or
 bootstrap changes require both.
 A verified runtime pin needs only the spelling check and OpenTofu. A changed production file alongside that pin
-restores the size ratchet. Deleted product files, policy changes and missing verification evidence select full
-checks. Run `mise run factory:check` after changing the selector or the input boundary.
+restores the size ratchet. Keep direct native TypeScript tests in the product scope only while `check:source`
+executes their exact paths. A test beside a product edit must keep native execution, affected lint, strict types
+and size checks. Nested or ambient tests, deleted non-browser files, policy changes and missing verification
+evidence select full checks. Run `mise run factory:check` after changing the selector or the input boundary.
 
 The production size ratchet in [core contract 008](../../workspaces/core/.contracts/008-code-module-file-roles/CONTRACT.md)
 is an explicit exception to lint admission. It limits new or growing excess while preserving cohesive code and

@@ -86,14 +86,17 @@ Complete provider qualification runs with its release path, while `@mechane-ai/e
 from its standalone repository (`mechane-ai/mechane-elements-factory` / `mechane-ai/elements`). The Check workflow
 starts no runtime services and uploads no release assets.
 It grants read-only contents, Actions, and pull-request access, pins third-party actions, and restores no cache.
-On `main` pushes from a verified predecessor whose non-browser checks match a merged same-repository pull request with the exact Git
-tree (`HEAD^{tree}`), zero commits behind the push predecessor, and a completed passing `Check` run, the selector emits
-`scope=verified` and skips repeating identical checks while preserving the normal fallback whenever any check fails.
+On a single squash onto a verified main predecessor, reuse a same-repository PR verdict only when the latest
+Check on its head passed on the first attempt. Bind the successful job's Plan step to the PR number and tested
+merge commit. Require that commit's exact parents (predecessor and PR head) and the pushed Git tree. Missing,
+ambiguous or stale evidence keeps the normal checks. Browser-only changes still need their main checks.
 Concurrency cancels only superseded pull-request runs. Manual and push runs use distinct groups.
 The owned checks reject unpinned third-party actions, local action paths outside `.github/actions`, and workflows without `permissions`.
-Isolate read-only release polling and the dispatch handoff on single-core runners. Limit polling to twelve minutes
-inside the fifteen-minute job. Reconcile late completions on schedule. Keep release credentials and artifact
-verification in the gated publisher on its own runner.
+Pass the pending public commit directly between jobs without Actions write access. Serialize readers per commit.
+Keep the single-core polling job read-only, without checkout, tool installation or release credentials. Bound it
+to twelve minutes and check once on scheduled reconciliation. On a separate runner independently validate the
+current private and public source, successful workflow identity and attempt before verifying and publishing assets.
+Install only the locked qualification dependencies for the public verifier.
 The pinned actionlint validator checks every workflow's GitHub Actions syntax and expression contexts, including manual
 workflows before dispatch. Run it through `mise run factory:check` in the private source and `mise run repository:check`
 in its public export; both belong to `mise run check:static` and the pre-publication source check.
