@@ -115,17 +115,15 @@ print(" ".join(name for name in old if old[name] != new[name]) or "none")
 PYTHON
 }
 
-# Ambient declarations may affect files outside the import graph.
+# Check both Git trees in one search. A removed declaration can affect files outside the
+# import graph just as adding one can. Only git grep's clean no-match verdict is local.
 has_local_types() {
-  local path=$1 previous='' current=''
   local declaration='(^|[^[:alnum:]_$])declare([^[:alnum:]_$]|$)'
-  if git cat-file -e "$base:$path" 2>/dev/null; then
-    previous=$(git show "$base:$path") || return 1
+  if git grep -qaE "$declaration" "$base" "$head" -- "$@"; then
+    return 1
+  else
+    [[ $? == 1 ]]
   fi
-  if [[ -f "$path" ]]; then
-    current=$(cat "$path") || return 1
-  fi
-  [[ ! "$previous" =~ $declaration && ! "$current" =~ $declaration ]]
 }
 
 if [[ -n "$base" && "$base" != "$head" ]] && verified=$(checked_base "$base"); then
@@ -139,6 +137,7 @@ if [[ -n "$base" && "$base" != "$head" ]] && verified=$(checked_base "$base"); t
     compare_tools=false
     compare_core=false
     selected='diff'
+    type_inputs=()
     guidance=false
     other=false
     while IFS= read -r -d '' path; do
@@ -221,9 +220,8 @@ if [[ -n "$base" && "$base" != "$head" ]] && verified=$(checked_base "$base"); t
           elif [[ ! "$path" =~ ^workspaces/core/packages/[^/]+/[^/]+/src/ &&
             ! "$path" =~ ^workspaces/core/packages/(node/cli|worker/(managed-store|server|runtime|sandbox|sandbox-egress))/testing/[^/.][^/]*\.ts$ ]]; then
             selected=full
-          elif ! has_local_types "$path"; then
-            selected=full
           else
+            type_inputs+=("$path")
             selected=product
           fi
           ;;
@@ -232,6 +230,9 @@ if [[ -n "$base" && "$base" != "$head" ]] && verified=$(checked_base "$base"); t
           ;;
       esac
     done <"$changed"
+    if [[ "$selected" == product ]] && ! has_local_types "${type_inputs[@]}"; then
+      selected=full
+    fi
     if [[ "$compare_tools" == true ]]; then
       case "$(infrastructure_tool_changes || echo both)" in
         none) ;;
@@ -309,7 +310,7 @@ fi
 tools=()
 case "$scope" in
   full)
-    tools=(node bun github:macromackie/ev-grep aqua:koalaman/shellcheck aqua:rhysd/actionlint)
+    tools=(node bun aqua:koalaman/shellcheck aqua:rhysd/actionlint)
     ;;
   product|browser) tools=(node bun) ;;
   guidance) tools=(node) ;;

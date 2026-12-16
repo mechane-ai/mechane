@@ -58,7 +58,10 @@ The selector tests in `.config/check-guidance.test.mts` exercise real Git change
 Tenet-only pin and lock update keeps static checks without compiling the provider. Go and OpenTofu inputs each
 select their own check. Plain core check, lint or smoke task edits keep full static verification and can skip
 both infrastructure checks when their inputs are identical. Unknown tool configuration, missing evidence or
-bootstrap changes require both.
+bootstrap changes require both. Keep search tools out of the Check bootstrap unless a check consumes them.
+Check the changed product paths together in both Git trees. An added or removed ambient declaration or a
+failed search needs full checks. Avoid per-file Git and shell processes on large edits.
+
 A verified runtime pin needs only the spelling check and OpenTofu. A changed production file alongside that pin
 restores the size ratchet. Keep direct native TypeScript tests in the product scope only while `check:source`
 executes their exact paths. A test beside a product edit must keep native execution, affected lint, strict types
