@@ -3,7 +3,7 @@ import { ConsoleSessionEvidencePage } from '@mechane/protocol';
 import type { ConsoleSessionRoute } from '@mechane/protocol';
 import { HttpHeader, HttpMethod, HttpStatusCode } from '@mechane/records';
 import type { RuntimeConfiguration } from '@mechane/runtime';
-import { SandboxEvidenceMetadata } from '@mechane/sandbox-provider';
+import { hasInstalledWorkspaceService, SandboxEvidenceMetadata } from '@mechane/sandbox-provider';
 import { Schema } from 'effect';
 import { resolveSandboxBackend } from '../sandboxes/provider-dispatch.ts';
 import { readConsoleComputer } from './console-computer.ts';
@@ -156,13 +156,13 @@ async function processComputer(input: SessionRequest, { scope, computer, authent
       throw new ManagedHttpError(HttpStatusCode.Forbidden, 'Computer repair requires a workspace owner');
     }
 
-    if (!computer.isInstalled || configuration.sandbox.provider !== 'cloudflare') {
+    if (!computer.isInstalled || !hasInstalledWorkspaceService(configuration.sandbox)) {
       throw new ManagedHttpError(HttpStatusCode.NotFound, 'This session has no installed computer');
     }
 
     const allocation = await store.managed.worker.allocations.status(computer);
 
-    if (allocation?.provider !== 'cloudflare') {
+    if (allocation === null || !hasInstalledWorkspaceService(allocation)) {
       throw new ManagedHttpError(HttpStatusCode.NotFound, 'Computer receipt not found');
     }
 
@@ -209,7 +209,7 @@ export async function handleConsoleSession(input: SessionRequest): Promise<Respo
     return direct;
   }
 
-  if (!computer.isInstalled || configuration.sandbox.provider !== 'cloudflare') {
+  if (!computer.isInstalled || !hasInstalledWorkspaceService(configuration.sandbox)) {
     if (route.resource !== 'evidence') {
       throw new ManagedHttpError(HttpStatusCode.NotFound, 'This session has no installed evidence');
     }

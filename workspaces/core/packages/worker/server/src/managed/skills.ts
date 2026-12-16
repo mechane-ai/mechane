@@ -1,6 +1,7 @@
 import { ManagedStoreError } from '@mechane/control-store';
 import { HttpHeader, HttpStatusCode, MediaType } from '@mechane/records';
 import { managedPageQuery } from './page-query.ts';
+import { requiredPathParams } from './request-input.ts';
 import type { ManagedRequest } from './types.ts';
 import { readBoundedMultipartForm } from './upload.ts';
 
@@ -48,16 +49,6 @@ async function skillUpload(request: Request, allowDisplayName: boolean): Promise
   return { files };
 }
 
-function pathParam(params: Readonly<Record<string, string>>, key: string): string {
-  const value = params[key];
-
-  if (value === undefined || value.length === 0) {
-    throw new ManagedStoreError(HttpStatusCode.BadRequest, `Missing skill path parameter ${key}`);
-  }
-
-  return value;
-}
-
 function zipResponse(archive: Uint8Array, name: string): Response {
   return new Response(new Uint8Array(archive), {
     headers: {
@@ -67,20 +58,17 @@ function zipResponse(archive: Uint8Array, name: string): Response {
   });
 }
 
-export async function handleSkills({
-  operation,
-  params,
-  query,
-  request,
-  scope,
-  store,
-  workerSession,
-}: ManagedRequest): Promise<unknown> {
+export async function handleSkills(input: ManagedRequest): Promise<unknown> {
+  const { operation, params, query, request, scope, store, workerSession } = input;
+  const pathParam = requiredPathParams({
+    params,
+    missing: (key) => new ManagedStoreError(HttpStatusCode.BadRequest, `Missing skill path parameter ${key}`),
+  });
   const skills = store.managed.skills;
 
   if (workerSession !== undefined) {
-    const skillId = pathParam(params, 'skill_id');
-    const version = pathParam(params, 'version');
+    const skillId = pathParam('skill_id');
+    const version = pathParam('version');
 
     const includeArchive =
       operation === 'beta_download_skill_version_content_v1_skills__skill_id__versions__version__content_get';
@@ -101,11 +89,11 @@ export async function handleSkills({
   const paging = managedPageQuery(query);
 
   function target() {
-    return { scope, skillId: pathParam(params, 'skill_id') };
+    return { scope, skillId: pathParam('skill_id') };
   }
 
   function versionTarget() {
-    return { ...target(), version: pathParam(params, 'version') };
+    return { ...target(), version: pathParam('version') };
   }
 
   switch (operation) {

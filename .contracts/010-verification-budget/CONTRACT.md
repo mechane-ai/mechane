@@ -5,6 +5,7 @@ owner: mechane-factory
 governs:
   - ".contracts/**"
   - "workspaces/core/.contracts/**"
+  - "workspaces/core/packages/*/*/.contracts/**"
   - "workspaces/core/packages/node/rules/**"
   - "workspaces/core/packages/node/checks/**"
   - "workspaces/core/mise.toml"
@@ -30,7 +31,7 @@ Apply a strict rule admission gate before adding or retaining any automated lint
 - Zero cosmetic or micro-style lint rules. `oxfmt` owns code formatting and whitespace; `oxlint` runs only `correctness` and `suspicious` categories with `typeAware: false`, while `tsc --noEmit` owns strict type checking across every lane.
 - Every custom `ast-grep`, `dependency-cruiser`, or owned check must name a concrete runtime bug class, security boundary, wire/migration compatibility invariant, or architectural layer violation that neither `tsc` nor `oxlint` (`correctness` + `suspicious`) catches.
 - Never add rules that enforce naming cosmetics, comment prose length, blank lines, ternary bans, parameter-count quotas, or style preferences that create multi-round rework loops without catching defects.
-- Exclude synthetic Storybook documentation (`**/*.stories.tsx`) from linters and duplicate detectors; keep stories type-checked by `tsc` and formatted by `oxfmt`.
+- Exclude synthetic Storybook documentation (`**/*.stories.tsx`) from linters and duplicate detectors. Run `mise -C workspaces/core run typecheck:browser` and `mise -C workspaces/core run format:check` for stories.
 
 Follow the UI verification pyramid:
 

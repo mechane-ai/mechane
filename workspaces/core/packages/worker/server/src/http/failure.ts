@@ -11,6 +11,7 @@ import {
 import { HttpHeader } from '@mechane/records';
 import { DateTime, Duration, Schema } from 'effect';
 import { authenticationChallenge } from './authentication-challenge.ts';
+import { RequestBodyTooLarge } from './body.ts';
 
 type FailureResponseInput = { readonly failure: unknown; readonly request: Request };
 const UNAVAILABLE_MESSAGE = 'The service could not complete this request';
@@ -57,6 +58,10 @@ function failureMessage(failure: ServerFailure): string {
 }
 
 function publicFailure({ failure, request }: FailureResponseInput): ServerFailure {
+  if (failure instanceof RequestBodyTooLarge) {
+    return new RequestInvalid({ reason: failure.reason });
+  }
+
   if (Schema.is(ServerFailure)(failure)) {
     return failure;
   }

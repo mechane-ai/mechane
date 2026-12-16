@@ -3,6 +3,7 @@ import type { ControlStore } from '@mechane/control-store';
 import { HttpStatusCode } from '@mechane/records';
 import { createManagedAgentRuntime } from '@mechane/runtime';
 import type { RuntimeConfiguration } from '@mechane/runtime';
+import { hasInstalledWorkspaceService } from '@mechane/sandbox-provider';
 import { ManagedHttpError } from './http-error.ts';
 import { replayInstalledToolResults } from './installed-tool-receipts.ts';
 
@@ -31,7 +32,7 @@ export async function reconcileLostWork({ store, sessions, configuration, ...sco
           throw new ManagedHttpError(HttpStatusCode.Unavailable, 'Cannot verify the released worker allocation');
         }
 
-        if (provider === 'cloudflare') {
+        if (hasInstalledWorkspaceService({ provider })) {
           await replayInstalledToolResults({ ...loss, generation, configuration, send: actor.send });
         }
       }

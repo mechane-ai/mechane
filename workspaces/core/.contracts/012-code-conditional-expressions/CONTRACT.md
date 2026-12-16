@@ -65,20 +65,16 @@ Is each markup choice in a change one `&&` child, a branch an extracted componen
 
 ### Local adaptations
 
-`mise -C workspaces/core run lint` runs oxlint with `no-ternary`.
+Run `mise -C workspaces/core run lint` from the factory root for the registered expression check.
 ast-grep `logical-conditional` rejects an `||` or `??` whose left operand is an `&&`, which the `logicalOperators` maximum alone allows.
 
-`logicalOperators` is the most logical operators one expression holds, counted as this contract counts them.
-The owned `logical-operators` check of `mise -C workspaces/core run checks` rejects an expression that holds more.
-Its fix binds part of the expression to a named boolean or a guard clause.
-It also reports a `Boolean(…)` call whose argument is a logical chain inside another chain, the one way to restart the count that needs no judgment.
-Review holds any other call that only restarts the count, as this contract's check asks.
-
-Deviation (SC-01, the accepted code standard in contract 111): a typed const's IIFE of guards, `const` bindings and one final return chooses a value, and ast-grep `iife-form` rejects every other IIFE.
+Review expressions against `logicalOperators` and check that calls do more than restart the count.
+Under SC-01 in contract 111, review each immediately invoked function for a typed constant, guards, local
+constants and one final return.
 This replaces "Never compute a value with an immediately invoked function, a function expression called where it is written".
 It replaces "A value that needs statements comes from a named function called by name" too, and the immediately invoked function in the lint sentence.
 It also replaces "A function written to replace an immediately invoked function is an independent operation under `code-module-structure-and-control-flow`, even when it has one caller", and the IIFE Violation.
-SC-01 still moves a choice into a named function in a `case` or `Match` arm, when two functions make the same choice, and past `functionLines`.
+Use a named function in a `case` or `Match` arm, for a repeated choice or for an independent operation.
 
 Deviation (§5.2): the lint loads neither file this contract ships under `assets/`.
 The oxlint file needs `eslint-plugin-sonarjs` through `jsPlugins`, which the standard declines, and the ast-grep rules reject SC-01's IIFE.

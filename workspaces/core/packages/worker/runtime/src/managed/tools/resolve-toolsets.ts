@@ -75,7 +75,9 @@ function unique(names: Iterable<string>): void {
 }
 
 function resolveSetting(value: unknown, base: ManagedToolSetting) {
-  return resolveManagedToolSetting(Schema.decodeUnknownSync(ManagedToolConfig)(value ?? {}), base);
+  const setting = Schema.decodeUnknownSync(ManagedToolConfig)(value ?? {});
+
+  return resolveManagedToolSetting({ setting, base });
 }
 
 function builtinOverride(value: WireObject, defaults: ManagedToolSetting, web: ManagedWebSettings): ManagedBuiltin {

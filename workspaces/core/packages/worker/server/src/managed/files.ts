@@ -3,6 +3,7 @@ import { BYTES_PER_MEBIBYTE, HttpHeader, HttpStatusCode, MediaType } from '@mech
 import { Schema } from 'effect';
 import { ManagedHttpError } from './http-error.ts';
 import { managedPageQuery } from './page-query.ts';
+import { requiredPathParams } from './request-input.ts';
 import type { ManagedRequest } from './types.ts';
 import { readBoundedMultipartForm, removeBucketObject, storeManagedFile } from './upload.ts';
 import type { ParsedUpload } from './upload.ts';
@@ -192,16 +193,6 @@ async function parseFileUpload(request: Request): Promise<ParsedUpload> {
   return { filename, mimeType, bytes, expiresAt };
 }
 
-function pathParam(params: Readonly<Record<string, string>>, key: string): string {
-  const value = params[key];
-
-  if (value === undefined || value.length === 0) {
-    throw new ManagedHttpError(HttpStatusCode.BadRequest, `Missing file path parameter ${key}`);
-  }
-
-  return value;
-}
-
 function safeDispositionFilename(filename: string): string {
   return stripControlChars(filename).replaceAll(/["\\]/gu, '_');
 }
@@ -272,11 +263,16 @@ function buildListOptions(query: ManagedRequest['query'], scope: ManagedRequest[
   return options;
 }
 
+function missingFileParam(key: string): ManagedHttpError {
+  return new ManagedHttpError(HttpStatusCode.BadRequest, `Missing file path parameter ${key}`);
+}
+
 async function handleWorkerFile(
   { operation, params, request, scope, store, workspaceFiles }: ManagedRequest,
   workerSession: NonNullable<ManagedRequest['workerSession']>,
 ): Promise<unknown> {
   const files = store.managed.files;
+  const pathParam = requiredPathParams({ params, missing: missingFileParam });
 
   if (operation === 'beta_upload_file_v1_files_post') {
     const token = workerBearer(request);
@@ -297,7 +293,7 @@ async function handleWorkerFile(
     throw new ManagedStoreError(HttpStatusCode.Forbidden, 'Worker access is limited to mounted session files');
   }
 
-  const fileId = pathParam(params, 'file_id');
+  const fileId = pathParam('file_id');
   const { record, r2Key, content } = await files.sessionFile({ ...workerSession, fileId, includeContent });
 
   if (includeContent) {
@@ -321,6 +317,7 @@ export async function handleFiles(input: ManagedRequest): Promise<unknown> {
 
   const { operation, params, query, request, scope, store, workspaceFiles } = input;
   const files = store.managed.files;
+  const pathParam = requiredPathParams({ params, missing: missingFileParam });
 
   switch (operation) {
     case 'beta_upload_file_v1_files_post':
@@ -337,16 +334,16 @@ export async function handleFiles(input: ManagedRequest): Promise<unknown> {
       return await files.list(buildListOptions(query, scope));
     case 'beta_get_file_metadata_v1_files__file_id__get':
     case 'get_file_metadata_v1_files__file_id__get':
-      return await files.get({ scope, fileId: pathParam(params, 'file_id') });
+      return await files.get({ scope, fileId: pathParam('file_id') });
     case 'beta_download_file_v1_files__file_id__content_get':
     case 'download_file_v1_files__file_id__content_get': {
-      const stored = await files.content({ scope, fileId: pathParam(params, 'file_id') });
+      const stored = await files.content({ scope, fileId: pathParam('file_id') });
 
       return await downloadResponse({ ...stored, workspaceFiles });
     }
     case 'beta_delete_file_v1_files__file_id__delete':
     case 'delete_file_v1_files__file_id__delete': {
-      const deleted = await files.delete({ scope, fileId: pathParam(params, 'file_id') });
+      const deleted = await files.delete({ scope, fileId: pathParam('file_id') });
 
       await removeBucketObject(workspaceFiles, deleted.r2Key);
 

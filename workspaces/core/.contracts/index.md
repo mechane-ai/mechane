@@ -152,3 +152,9 @@ from 101 are mechane's own.
 - [Evidence export](130-evidence-export/CONTRACT.md): verified private copies into the current environment, with explicit machine and checkpoint limits.
 
 - [Environment startup](131-environment-startup/CONTRACT.md): bounded preparation, passive inspection, and shared diagnostics.
+
+## Package contracts
+
+- [Consent acknowledgements](../packages/browser/console-data/.contracts/101-consent-acknowledgements/CONTRACT.md) cover sharing redirects and import confirmations.
+- [Worker tool permissions](../packages/shared/sandbox-wire/.contracts/101-worker-tool-permissions/CONTRACT.md) cover inherited settings and direct wakes.
+- [Installed worker receipts](../packages/worker/server/.contracts/101-installed-worker-receipts/CONTRACT.md) cover receipt replay before lease loss.

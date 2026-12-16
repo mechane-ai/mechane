@@ -3,6 +3,10 @@ import { Schema } from 'effect';
 
 const REQUEST_BODY_BYTES = 2_097_152;
 
+export class RequestBodyTooLarge extends Schema.TaggedError<RequestBodyTooLarge>()('RequestBodyTooLarge', {
+  reason: Schema.String,
+}) {}
+
 export async function readTextBody(
   request: Pick<Request, 'body'>,
   maximumBytes = REQUEST_BODY_BYTES,
@@ -23,7 +27,7 @@ export async function readTextBody(
     size.bytes += bytes.byteLength;
 
     if (size.bytes > maximumBytes) {
-      throw new RequestInvalid({ reason: 'the request body exceeds the allowed size' });
+      throw new RequestBodyTooLarge({ reason: 'the request body exceeds the allowed size' });
     }
 
     fragments.push(decoder.decode(bytes, { stream: true }));

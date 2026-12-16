@@ -1,7 +1,7 @@
 export { SANDBOX_EVIDENCE_HEADERS } from './constants.ts';
 export { SandboxProviderError } from './errors.ts';
 export { createBearerSandboxClient, requireSandboxOk } from './http.ts';
-export { captureOptionalSnapshot, sandboxWorkerEnvironment } from './lifecycle.ts';
+export { captureOptionalSnapshot, hasInstalledWorkspaceService, sandboxWorkerEnvironment } from './lifecycle.ts';
 export {
   PluggableSandboxProvider,
   SandboxEvidenceKind,

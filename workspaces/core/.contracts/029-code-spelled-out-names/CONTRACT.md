@@ -50,8 +50,7 @@ Allowed: that callback names its parameter `line`, as in `(line) => line.total`.
 
 ### Checks
 
-Run the repository's lint and this contract's `assets/` rules from the repository root on the changed files, and confirm they report no listed word, one-character name, or acronym.
-Compare each language's lint configuration with the word list, and confirm each one holds `get`, `fetch`, `load`, and every other listed word that its language does not define.
+Review changed declarations against the word list, the local length limits and the external-name exceptions.
 For each compound name that a language's lint cannot split, does any of its words appear in the list?
 Does each name a change declares case every acronym as a word, including one that a digit hides from the lint, such as `runE2E`?
 Does a changed name use an abbreviation or spelling variant that the list lacks, and should the list gain it?
@@ -60,27 +59,27 @@ Does the change remove a word from the list or exempt a single name in the lint 
 
 ### Local adaptations
 
-The word replacements are `wordReplacements`, and the known acronyms are the word list `acronyms.txt` in the registry's `src/vocabulary`; ast-grep `spelled-out-names` rejects a declared name that holds a listed word, class fields and destructured local names included, through the generated utility `abbreviation`, which finds a word at a name's start in lower or Pascal case, after a lower-case letter, and in upper snake case. `dir` spells out as `folder`, since `directory` names only the `DirectoryObject` (NM-04), and `config` as `configuration` (NM-05).
-Deviation (NM-05): a name that keeps an external system's own word, such as `configHome` for XDG's `XDG_CONFIG_HOME`, git's `GIT_CONFIG_NOSYSTEM`, Cloudflare's `GlobalProps` and Wrangler's migration key `new_sqlite_classes`, is listed in `externalNames`, which the generated utility `external-name` exempts. This replaces the sentence that never exempts one name in the lint configuration and suppresses its finding instead, since the standard keeps an external variable's own word.
+Review declarations, including destructured bindings and class fields, against `wordReplacements` and the
+`acronyms.txt` vocabulary. Use `folder` for `dir` and `configuration` for `config`.
+Keep names fixed by an external interface, such as XDG's `configHome`, at that interface. Use `externalNames`
+to check these exceptions.
 Pierre Highlights and TypeScript fix `newText` as their text-edit replacement field; retain that key at their external API boundaries.
 Pi's `Environment` fixes `createTempDir` and `createTempFile` as native methods; retain those keys in its adapter.
-oxlint `id-length` rejects a one-character name except `_`; `checkGeneric` is off, so a type parameter of one capital letter passes.
+Review replaces word and length lint under contract 010. Allow `_`. A type parameter may use one capital letter.
 `args` and `params` are not on the list, because Node's `parseArgs`, `spawn` and the operation catalog's path parameters name them.
 A finding's fix is `mise run rename -- <from> <to>`, which renames the binding and every reference to it through the compiler, rather than an ast-grep `fix:` with `transform`, which would rewrite the declaration it matches and leave each reference behind (NM-04, NM-05).
 
 The v11 get/fetch/load renames, acronym casing, generic-name ban and additional shadowing requirements are outside the current adoption baseline at commit 94f2d0f.
 The shipped assets stay unloaded until their naming migration establishes a baseline and preserves external interfaces.
-The existing wordReplacements and id-length settings remain enforced, including their declared generic-parameter allowance.
+The registry lists the words and length limits for review.
 
 Browser TypeScript and TSX use the November 5, 2026 UI naming adoption. `id-match` checks owned variable and function
 declarations and import aliases for camelCase, PascalCase, or UPPER_CASE. Use PascalCase for components and types,
 camelCase for ordinary functions and values, and UPPER_CASE for fixed shared constants. Choose descriptive names in review.
-`id-length` checks browser bindings with the same minimum as other source. External property keys keep their interface
-names; chart source alone allows `x` and `y` as coordinate bindings. The generic-parameter allowance remains explicit.
+Review browser bindings against the same minimum. Only chart coordinates may use `x` and `y`.
 
 React terms such as `props`, `ref`, and `ComponentProps`, and native, StyleX, and chart property names retain their
 established meanings. The server abbreviation blacklist is not expanded into browser TSX by this adoption.
-The browser checks replace the blanket identifier-length exemption without importing the server's Effect dialect.
 The json-render wire fields `props` and `spec` keep their upstream spelling in the shared presentation catalog.
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->

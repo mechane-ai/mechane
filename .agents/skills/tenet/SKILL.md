@@ -7,7 +7,7 @@ license: MIT
 # Tenet
 
 Read the applicable `.contracts/<folder>/CONTRACT.md` files before editing. Run `mise exec -- tenet` from the
-repository root to use pinned Tenet 1.4.1. Keep the repository's own checks and review requirements in force.
+repository root to use the version pinned in `mise.toml`. Keep the repository's own checks and review requirements in force.
 
 ## Inspect scope
 

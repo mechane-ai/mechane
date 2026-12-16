@@ -5,10 +5,12 @@ import {
   ManagedStreamRequest,
   ManagedThreadPageInput,
 } from '@mechane/runtime';
+import { hasInstalledWorkspaceService } from '@mechane/sandbox-provider';
 import { Schema } from 'effect';
 import { ManagedHttpError } from './http-error.ts';
 import { sendInstalledToolResults } from './installed-tool-receipts.ts';
 import { managedPageQuery } from './page-query.ts';
+import { requiredPathParams } from './request-input.ts';
 import { getSessionRuntime } from './session-runtime.ts';
 import type { ManagedRequest } from './types.ts';
 
@@ -28,16 +30,6 @@ function eventInput<T>(schema: Schema.Codec<T, unknown>, value: unknown, message
   } catch {
     throw new ManagedHttpError(HttpStatusCode.BadRequest, message);
   }
-}
-
-function pathIdentifier(params: ManagedRequest['params'], key: string): string {
-  const id = params[key];
-
-  if (id === undefined || id.length === 0) {
-    throw new ManagedHttpError(HttpStatusCode.BadRequest, `Missing ${key}`);
-  }
-
-  return id;
 }
 
 function lastEventIdHeader(request: Request): string | undefined {
@@ -72,7 +64,7 @@ async function sendEvents(
     throw new ManagedHttpError(HttpStatusCode.Forbidden, 'The result is not from the active installed worker');
   }
 
-  if (allocation.provider !== 'cloudflare') {
+  if (!hasInstalledWorkspaceService(allocation)) {
     return await send(batch);
   }
 
@@ -83,7 +75,11 @@ async function sendEvents(
 
 export async function handleEvents(input: ManagedRequest): Promise<unknown> {
   const { operation, params, query } = input;
-  const sessionId = pathIdentifier(params, 'session_id');
+  const pathParam = requiredPathParams({
+    params,
+    missing: (key) => new ManagedHttpError(HttpStatusCode.BadRequest, `Missing ${key}`),
+  });
+  const sessionId = pathParam('session_id');
   const runtime = await getSessionRuntime(input, sessionId);
   const { page: afterId, maxRows: limit, ...filters } = managedPageQuery(query);
   const workerLeaseId = input.workerSession?.leaseId;
@@ -141,16 +137,10 @@ export async function handleEvents(input: ManagedRequest): Promise<unknown> {
 
       return publicPage(page);
     }
-    case 'BetaGetSessionThread': {
-      const threadId = pathIdentifier(params, 'thread_id');
-
-      return await runtime.thread({ sessionId, threadId });
-    }
-    case 'BetaArchiveSessionThread': {
-      const threadId = pathIdentifier(params, 'thread_id');
-
-      return await runtime.archiveThread({ sessionId, threadId });
-    }
+    case 'BetaGetSessionThread':
+      return await runtime.thread({ sessionId, threadId: pathParam('thread_id') });
+    case 'BetaArchiveSessionThread':
+      return await runtime.archiveThread({ sessionId, threadId: pathParam('thread_id') });
     default:
       throw new ManagedHttpError(HttpStatusCode.NotFound, 'Unknown event or thread operation');
   }

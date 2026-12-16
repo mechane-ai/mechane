@@ -1,6 +1,7 @@
 import type { ControlStore } from '@mechane/control-store';
 import { ConsoleSessionComputer } from '@mechane/protocol';
 import type { InstalledCallDiagnostic } from '@mechane/protocol';
+import { hasInstalledWorkspaceService } from '@mechane/sandbox-provider';
 import type { InstalledWorkspaceInspection } from '@mechane/sandbox-wire';
 import { DateTime, Option, Schema } from 'effect';
 import { eligibleRepair } from './installed-inspection.ts';
@@ -83,7 +84,7 @@ export async function readConsoleComputer({
 
   const allocation = await readAllocation();
   const queue = allocation === null || allocation.state === 'released' ? Option.some(await readQueue()) : Option.none();
-  const inspection = allocation?.provider === 'cloudflare' ? await readWorkspace() : null;
+  const inspection = allocation !== null && hasInstalledWorkspaceService(allocation) ? await readWorkspace() : null;
   const diagnostics = await ownerDiagnostics(readOwnerCalls, allocation, inspection);
 
   if (allocation === null) {

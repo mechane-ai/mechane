@@ -1,5 +1,11 @@
-import type { SandboxSnapshot } from './schemas.ts';
+import type { PluggableSandboxProvider, SandboxSnapshot } from './schemas.ts';
 import type { SandboxIdentifierInput, SandboxLeaseSpecification } from './types.ts';
+
+type WorkspaceProvider = { readonly provider: PluggableSandboxProvider };
+
+export function hasInstalledWorkspaceService({ provider }: WorkspaceProvider): boolean {
+  return provider === 'cloudflare';
+}
 
 export function sandboxWorkerEnvironment(specification: SandboxLeaseSpecification): Readonly<Record<string, string>> {
   return {

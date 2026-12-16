@@ -1,5 +1,6 @@
 import type { ControlStore, InstalledSession, ManagedScope } from '@mechane/control-store';
 import { HttpStatusCode } from '@mechane/records';
+import { hasInstalledWorkspaceService } from '@mechane/sandbox-provider';
 import {
   InstalledCheckpointRepair,
   SandboxRecoveryCheckpointRefusal,
@@ -87,7 +88,7 @@ export async function submitCheckpointRepair(input: RepairInput): Promise<Respon
   if (
     allocation?.state !== 'releasing' ||
     allocation.generation !== submitted.generation ||
-    allocation.provider !== 'cloudflare'
+    !hasInstalledWorkspaceService(allocation)
   ) {
     throw new ManagedHttpError(HttpStatusCode.Conflict, 'The original allocation is not waiting for release');
   }

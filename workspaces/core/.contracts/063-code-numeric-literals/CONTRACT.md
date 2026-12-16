@@ -41,7 +41,7 @@ Allowed: `{ maxAttempts: 60 }` and `type RetryCount = 3 | 5` keep their numbers 
 
 ### Checks
 
-Run the repository's lint from the repository root, and confirm that it reports `if (attempt > 60)` in a source file and not in a test file.
+Review bare numbers against the exemptions below, including numbers in smoke and test support code.
 For each constant a change derives from other quantities, is it an expression of named constants rather than arithmetic on numbers that need a name, or its computed value?
 Does a constant that a change adds take its name from what the number means, rather than from its digits?
 Does a change keep a number other than -1, 0, or 1 bare, or widen the test path pattern to files that are not tests?
@@ -50,16 +50,15 @@ Does the change give a named constant to each number the lint misses outside the
 ### Local adaptations
 
 The numbers 0 and 1 may stay bare anywhere, and so may -1, which negates 1.
-ast-grep `magic-number` (SC-11) reports every other number outside an object property's value, an array or type index, an enumeration member and a type alias's whole value or union member.
-A parameter's default is no named constant, and each constant holds one literal, so a constants file is not exempt whole.
-The rule moved here from contract 028.
+Name other literals outside an object property's value, an array or type index, an enumeration member and a
+type alias's whole value or union member. A parameter default gives no exemption. Check constants files too.
 mechane declares no test-file pattern, so the smoke and its support name their numbers too.
 A `const` declared directly in a callback of the module's exported `MIGRATIONS` array may hold one numeric literal as its whole value, such as `const maximumRows = 10_000`, so the immutable step's hash covers its guard limit. This allowance excludes other functions and arrays, nested helpers, reassignable bindings, derived arithmetic and bare call arguments or comparisons. It does not exempt a migration file or callback from the rule.
 
 Deviation (SC-11, the accepted code standard for span constants): a module constant whose whole value is one unit call of one literal, such as `SANDBOX_IDLE = Duration.minutes(15)`, or one literal count of a unit constant, such as `OUTPUT_TAIL_BYTES = 50 * BYTES_PER_KIBIBYTE`, names that number in its unit.
 So does a property of a module constant's object whose whole value is one such call, such as `COOKIE_LIFETIME`'s `Duration.minutes(10)`, as this contract lets a property name a bare number.
 This replaces "A named constant is a constant binding or read-only field whose whole value is one number" and "Never write a derived constant as arithmetic on numbers that need a name" for those forms.
-ast-grep `unit-number` (SC-11) rejects a span written as milliseconds or seconds and a byte size written as bytes.
+Review time spans and byte sizes for the unit forms above.
 
 A status code takes its `HttpStatusCode` member (SC-12).
 No generated or copied source sits in the lint's targets, so no pattern exempts one.

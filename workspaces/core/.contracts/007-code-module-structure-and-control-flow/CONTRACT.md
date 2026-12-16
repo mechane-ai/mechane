@@ -51,35 +51,35 @@ Read a representative changed call from entry to result: can its inputs, effects
 Compare that call before and after the change and confirm the caller needs no more local context than before.
 For each new module or helper, name the behavior it owns and the concept, duplication, or independent operation that justifies it.
 Search changed paths for catch-all module names, generic names, and helpers with a single caller.
-Run the repository's lint on changed files, confirm it reports no function off the verb list, and compare each language's rule and each predicate prefix with the list.
+Review owned function names against the verb list and the predicate prefixes.
 For each generic stored or wire name or value that another system or a released format fixes, does it appear only in the mapping that reads or writes it, while owned code uses a name for its concept?
 Run the repository's formatter, linter, and type checks; they establish layout and types, not readability.
 
 ### Local adaptations
 
-oxlint `id-denylist` rejects the generic names of `deniedIdentifiers`.
+Review generic names against `deniedIdentifiers`.
 Effect is the maintained library for validation, through Schema, and for failures, resources and concurrency.
-oxlint `max-params` allows at most `functionParameters` parameters, a backstop for a library's callback, since ast-grep `object-arguments` gives an owned function one.
-oxlint `typescript/strict-boolean-expressions`, with every `allow*` option false, rejects a truthiness test, so a condition compares with the value it means.
-oxlint `typescript/no-unnecessary-condition` rejects a condition the types already decide, such as `node.regex !== undefined` on a field that is never absent, with constant loop conditions allowed only as literals. It is a nursery rule, so its entry carries a violation and an allowed example, which the checks run it over with type information on every run (TD-08, TS-05).
+For owned operations, review named inputs under contract 019. Tenet's `typescript@2#named-arguments` checks
+multiple independent inputs during assessment. Callback signatures follow their receiving interface.
+Contract 010 disables type-aware lint on product source. Review truthiness tests and conditions the types already
+decide, such as `node.regex !== undefined` on a required field. The registry exercises the nursery rule
+`typescript/no-unnecessary-condition` on typed examples.
 oxlint `no-use-before-define` rejects a class read before its declaration, and lets an exported function's private helpers follow it.
-ast-grep `pass-through-function` (ST-28) rejects a named function whose body only forwards its parameters to one call, such as `isGlobMatch({ file, pattern })` returning `matchesGlob(file, pattern)`, so the call replaces it; a store's forwarder that binds its client, such as `({ sql, ...input })`, adds a value and stays, and so does a typed callback const that passes a value it closes over, such as `(pattern) => matchesGlob(path, pattern)`, since only the nearest function's parameters count as forwarded.
-The router's `admit` keeps its one suppression: its type parameter binds the operation's own access, which the router's inlined call widens to its constraint, so the compiler refuses the inlined form.
+Review forwarding helpers for a real responsibility, such as binding a store client or preserving an operation’s access type.
 oxlint `new-cap` with `capIsNew` off rejects `new` on a name that starts in lower case, such as `new plantCap()`, while a capitalized function such as `Schema.Struct` is called without `new`; 029's `externalNames` keeps its name and option out of the banned words.
 oxlint `no-bitwise` rejects bitwise operators. Scoped suppressions permit the smoke's private-file permission mask and the guest's UTF-8 continuation-byte mask.
 oxlint `unicorn/no-array-callback-reference` is off by decision under contract 111's SC-03: a typed callback const states the parameters it reads, and TD-01 gives an owned function no second positional parameter.
-Time is read only with `DateTime.nowUnsafe()` (EF-17): ast-grep `date-constructor` rejects `new Date`. A function repeats with a loop (EF-18): ast-grep `loop-recursion` ratchets a function that calls itself by name, which the sweep turns into a worklist loop or, for a walk of recursive data, suppresses by name; it does not see two functions that call each other.
+Use `DateTime.nowUnsafe()` for the Effect clock (EF-17). Review direct date construction.
+The `loop-recursion` rule detects direct self-calls by name. Review indirect recursion separately.
 Browser presentation may read the native clock for ephemeral interaction deadlines, such as delayed placeholders.
 It does not introduce Effect just to time a visual transition. Displayed record times still arrive as explicit inputs
 under contract 072; backend domain timestamps retain the clock rule.
-Contract 064 governs every TypeScript file, so its bound statements take the place of "Name intermediate values when nested calls hide the sequence", and its `nested-call` ratchet holds them.
-
-For them this replaces "Extract a helper only when it names a real concept, collapses real duplication, or isolates an independent operation, never just to shorten a block".
+Apply contract 064 when nested calls obscure execution order. Review each extraction for a distinct responsibility.
 
 A name another system fixes, or that a shipped format keeps, appears only in the mapping that reads or writes it.
 `renamedWireStruct` and `PAGE_RENAMES` map a `/api/v1` key that `wireKey` cannot derive, and a closed-set member's value holds a header's name, such as `HttpHeader.XSessionId`'s `'x-session-id'`.
 A store's SQL text stays in its records function, and an outbound request has its own mapping, such as `endUserPayload`, which writes the workspace's `endUserId` as OpenRouter's `user`.
-Owned fields and members keep their concept's name, and `id-denylist` rejects a generic one.
+Owned fields and members keep their concept's name.
 
 The v11 verb-list additions are staged outside the current adoption baseline at commit 94f2d0f.
 The shipped naming rules stay unloaded until their registry rollout establishes a shrinking baseline and handles runtime-fixed names.

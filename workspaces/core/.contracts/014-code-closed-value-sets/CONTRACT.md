@@ -64,7 +64,7 @@ For each style definition a change keys by a closed set's literal values, does i
 ### Local adaptations
 
 A closed set is an `as const` object of named members with the union of its values as a type of the same name, such as `ErrorFamily` or `ExitStatus`.
-ast-grep `literal-comparison` rejects comparing with or casing on a string literal, except a type-of result and the empty string.
+Review comparisons and switch cases for named members, allowing `typeof` results and the empty string.
 `SUCCESS_STATUS`, the exit status a process reports on success, is a value the operating system defines.
 HTTP methods, status codes, header names and media types are SC-12's sets in `@mechane/records`.
 Each is declared alone in its concept constants file: `http-method.constants.ts`, `http-status.constants.ts`, `http-header.constants.ts` and `media-type.constants.ts`.
@@ -74,14 +74,14 @@ The registry loads this contract's `assets/ast-grep/rules`.
 ast-grep `testing-http-method-literals` and `testing-http-status-literals` (SC-12) copy the two shipped rules for `packages/node/testing` alone, since SC-12 exempts no test code, and each entry pins its shipped rule's hash.
 ast-grep `http-literal` (SC-12) reports what the shipped rules do not read: a header name and a media type.
 It also reports a status code under another status-named key, such as `expectedStatus`.
-So does one in a status-named object other than `HttpStatusCode`, such as a family's status table, whose values `magic-number` skips as property values.
+It also checks values in status tables outside `HttpStatusCode`, such as a family's status table.
 It reports `HEAD` as a value of a method-named object too, which the shipped rule does not read, since `HEAD` also names a git ref.
 It skips the three records files that declare those sets.
 An error's tag stays a member of its tagged union, which `hand-written-tag` holds, so the tag-literal allowance is unused.
 ast-grep `hand-written-tag` ratchets a `_tag` property type or value written by hand, which a `Schema.TaggedUnion`, or a union of `Schema.TaggedStruct`, and its constructors replace.
 A closed set's schemas read its members (TD-19): ast-grep `raw-literal-schema` rejects a string, number or template literal written in `Schema.Literal` or `Schema.Literals`.
 
-The v11 membership-lists rule is enforced, and member-chains is a ratchet whose generated baseline holds the existing sites.
+The registry enforces membership lists. Review chains of comparisons for a shared membership test.
 The shipped oxlint prefer-set-has setting is already enabled by the repository's native categories, so that redundant asset stays unloaded.
 The test-support HTTP method copy retains its prior scope: no StyleX definition occurs there, so v11's StyleX-key exemption is unnecessary.
 

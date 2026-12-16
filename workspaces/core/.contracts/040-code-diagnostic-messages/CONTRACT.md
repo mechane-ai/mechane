@@ -19,7 +19,7 @@ Name the operation that failed and the input it failed on, such as a file, a rec
 Carry the cause's own message in the error's cause chain when the output module prints that chain, and otherwise append it to the message after a colon.
 A log or trace record that the program exports is not a diagnostic; `telemetry-application-tracing` governs its fields and how it records a cause.
 When the reader can fix the failure, add the fix as an imperative clause after a semicolon, such as `; check out a clean "v0.3.1"`.
-Enforce the trailing period with the repository's lint.
+Review diagnostic lines for trailing periods.
 
 Quote every value a diagnostic interpolates, whatever its type, with the language's form that prints a string literal with escapes, such as `JSON.stringify(value)`, `{value:?}`, or `{value!r}`.
 Quote a number too, so that one form serves every value, and quote a `bigint`, which `JSON.stringify` throws on, as its text, such as `JSON.stringify(amountText)` after `const amountText = String(amount)`.
@@ -49,7 +49,7 @@ Allowed: `OrderStore.settle refused invoice "7": the invoice is closed` starts w
 
 ### Checks
 
-Run the repository's lint from the repository root, and confirm that it rejects a trailing period, a capitalized common first word, and a bare interpolated value.
+Read each changed diagnostic in its output context and check the local adaptations below.
 For each diagnostic a change adds, does it name the failed operation and its input?
 For each error with a cause that a change adds, is the cause's message only in a printed chain, or after a colon when the output prints none?
 For each diagnostic a change adds that starts with a capital, is its first word a proper noun or an identifier?
@@ -59,13 +59,11 @@ For each line a change composes for the output module to write, is every value i
 ### Local adaptations
 
 Program prefixes, each written by its program's output module: `mechane: `, `mechane guest: `, `dev: `, `release: `, `deploy: `, `smoke: ` and `checks: `.
-ast-grep `diagnostic-trailing-period` rejects a period in diagnostic-specific fields and in messages at Error or logging
-boundaries. A native SDK `message` field may instead hold model, tool, or user-facing prose; that field name alone does
-not make its contents a diagnostic. The caller's behavior determines whether this contract applies.
+Check error and logging diagnostics for a trailing period in review. A native SDK `message` field may hold
+model, tool or user-facing prose. The caller's behavior determines whether this contract applies.
 
 The v11 lowercase and interpolated-value quoting additions are outside the current adoption baseline at commit 94f2d0f.
 Their assets stay unloaded until the diagnostic rollout maps the repository's tagged-error fields and failure-line output.
-The existing trailing-period check and operation/input review remain enforced.
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 

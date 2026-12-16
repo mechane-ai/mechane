@@ -1,4 +1,5 @@
 import { HttpHeader, HttpMethod, HttpStatusCode, MediaType } from '@mechane/records';
+import { hasInstalledWorkspaceService } from '@mechane/sandbox-provider';
 import {
   MANAGED_PROVIDER_SCOPE_HEADER,
   MANAGED_RELEASE_GENERATION_HEADER,
@@ -221,6 +222,10 @@ export async function destroySessionWorkspace({
   environmentId,
   sessionId,
 }: Connection & Session): Promise<boolean> {
+  if (!hasInstalledWorkspaceService(sandbox)) {
+    return true;
+  }
+
   const command = { workspaceId, environmentId, sessionId };
   const deadline = DateTime.addDuration(DateTime.nowUnsafe(), DELETE_SLICE);
   const request = { sandbox, method: HttpMethod.Delete, command };

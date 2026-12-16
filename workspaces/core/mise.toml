@@ -167,10 +167,10 @@ set -eu
 if [ -n "${MECHANE_BASE_BRANCH:-}" ] && git rev-parse --verify "${MECHANE_BASE_BRANCH}" >/dev/null 2>&1; then
   changed=$(git diff --name-only "${MECHANE_BASE_BRANCH}"...HEAD -- \
     lint/ packages/node/rules/ packages/node/rule-generator/ packages/node/rule-shapes/ \
-    .contracts/ ../../.contracts/ dependencies.json)
+    .contracts/ 'packages/*/*/.contracts/**' ../../.contracts/ dependencies.json)
   untracked=$(git status --porcelain -- \
     lint/ packages/node/rules/ packages/node/rule-generator/ packages/node/rule-shapes/ \
-    .contracts/ ../../.contracts/ dependencies.json)
+    .contracts/ 'packages/*/*/.contracts/**' ../../.contracts/ dependencies.json)
   if [ -z "$changed" ] && [ -z "$untracked" ]; then
     echo "rules:check skipped (no rule, lint, or contract files changed)"
     exit 0

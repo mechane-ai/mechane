@@ -12,10 +12,12 @@ export const ManagedToolConfig = Schema.Struct({
 
 export type ManagedToolSetting = { readonly enabled: boolean; readonly permission_policy: typeof Policy.Type };
 
-export function resolveManagedToolSetting(
-  setting: typeof ManagedToolConfig.Type,
-  base: ManagedToolSetting,
-): ManagedToolSetting {
+type ResolveManagedToolSettingInput = {
+  readonly setting: typeof ManagedToolConfig.Type;
+  readonly base: ManagedToolSetting;
+};
+
+export function resolveManagedToolSetting({ setting, base }: ResolveManagedToolSettingInput): ManagedToolSetting {
   return {
     enabled: Option.getOrElse(setting.enabled, () => base.enabled),
     permission_policy: Option.getOrElse(setting.permission_policy, () => base.permission_policy),
@@ -45,7 +47,7 @@ export function hasDedicatedBash(value: unknown): boolean {
   const [tools] = decoded.success;
   const defaults = Option.match(tools.default_config, {
     onNone: () => DEFAULT_WORKER_SETTING,
-    onSome: (config) => resolveManagedToolSetting(config, DEFAULT_WORKER_SETTING),
+    onSome: (config) => resolveManagedToolSetting({ setting: config, base: DEFAULT_WORKER_SETTING }),
   });
   const overrides = new Map<string, ManagedToolSetting>();
 
@@ -54,7 +56,7 @@ export function hasDedicatedBash(value: unknown): boolean {
       return false;
     }
 
-    const setting = resolveManagedToolSetting(entry, defaults);
+    const setting = resolveManagedToolSetting({ setting: entry, base: defaults });
 
     if (entry.name !== 'bash' && setting.enabled) {
       return false;

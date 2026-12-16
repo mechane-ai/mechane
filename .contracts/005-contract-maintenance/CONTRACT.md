@@ -6,6 +6,7 @@ governs:
   - ".contracts/*/CONTRACT.md"
   - ".contracts/index.md"
   - "workspaces/core/.contracts/*/CONTRACT.md"
+  - "workspaces/core/packages/*/*/.contracts/*/CONTRACT.md"
   - "workspaces/core/.contracts/*/assets/**"
   - "workspaces/core/.contracts/index.md"
   - ".tenet.lock"

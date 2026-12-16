@@ -1,18 +1,9 @@
 import { ManagedStoreError } from '@mechane/control-store';
 import { HttpStatusCode } from '@mechane/records';
 import { managedPageQuery } from './page-query.ts';
+import { requiredPathParams } from './request-input.ts';
 import type { ManagedRequest } from './types.ts';
 import { workerBearer } from './work-auth.ts';
-
-function pathValue(params: ManagedRequest['params'], key: string) {
-  const value = params[key];
-
-  if (value === undefined || value.length === 0) {
-    throw new ManagedStoreError(HttpStatusCode.BadRequest, `Missing memory path parameter ${key}`);
-  }
-
-  return value;
-}
 
 function memoryView(value: unknown): 'basic' | 'full' | undefined {
   switch (value) {
@@ -42,6 +33,16 @@ function memoryQuery(values: ManagedRequest['query']) {
 export async function handleMemory(request: ManagedRequest): Promise<unknown> {
   const { store, scope, body, operation, params, workerSession } = request;
   const memory = store.managed.memory;
+  const pathParam = requiredPathParams({
+    params,
+    missing: (key) => {
+      if (workerSession !== undefined && key === 'memory_store_id') {
+        return new ManagedStoreError(HttpStatusCode.NotFound, 'Unknown memory operation');
+      }
+
+      return new ManagedStoreError(HttpStatusCode.BadRequest, `Missing memory path parameter ${key}`);
+    },
+  });
   const query = memoryQuery(request.query);
   const { view } = query;
   const expectedHash = request.query['expected_content_sha256'];
@@ -51,31 +52,21 @@ export async function handleMemory(request: ManagedRequest): Promise<unknown> {
   }
 
   if (workerSession !== undefined) {
-    const storeId = params['memory_store_id'];
-
-    if (storeId === undefined || storeId.length === 0) {
-      throw new ManagedStoreError(HttpStatusCode.NotFound, 'Unknown memory operation');
-    }
-
+    const storeId = pathParam('memory_store_id');
     const grant = { scope, storeId, session: workerSession, token: workerBearer(request.request) };
 
     switch (operation) {
       case 'BetaListMemories':
         return await memory.workerDocuments({ ...grant, operation: 'list', query });
       case 'BetaGetMemory':
-        return await memory.workerDocuments({
-          ...grant,
-          operation: 'get',
-          memoryId: pathValue(params, 'memory_id'),
-          view,
-        });
+        return await memory.workerDocuments({ ...grant, operation: 'get', memoryId: pathParam('memory_id'), view });
       case 'BetaCreateMemory':
         return await memory.workerDocuments({ ...grant, operation: 'create', body, view });
       case 'BetaUpdateMemory':
         return await memory.workerDocuments({
           ...grant,
           operation: 'update',
-          memoryId: pathValue(params, 'memory_id'),
+          memoryId: pathParam('memory_id'),
           body,
           view,
         });
@@ -83,7 +74,7 @@ export async function handleMemory(request: ManagedRequest): Promise<unknown> {
         return await memory.workerDocuments({
           ...grant,
           operation: 'delete',
-          memoryId: pathValue(params, 'memory_id'),
+          memoryId: pathParam('memory_id'),
           expectedHash,
         });
       default:
@@ -99,7 +90,7 @@ export async function handleMemory(request: ManagedRequest): Promise<unknown> {
     return await memory.listStores({ scope, query });
   }
 
-  const target = { scope, storeId: pathValue(params, 'memory_store_id') };
+  const target = { scope, storeId: pathParam('memory_store_id') };
 
   switch (operation) {
     case 'BetaGetMemoryStore':
@@ -113,17 +104,17 @@ export async function handleMemory(request: ManagedRequest): Promise<unknown> {
     case 'BetaCreateMemory':
       return await memory.createMemory({ ...target, body, view });
     case 'BetaGetMemory':
-      return await memory.getMemory({ ...target, memoryId: pathValue(params, 'memory_id'), view });
+      return await memory.getMemory({ ...target, memoryId: pathParam('memory_id'), view });
     case 'BetaUpdateMemory':
-      return await memory.updateMemory({ ...target, memoryId: pathValue(params, 'memory_id'), body, view });
+      return await memory.updateMemory({ ...target, memoryId: pathParam('memory_id'), body, view });
     case 'BetaDeleteMemory':
-      return await memory.deleteMemory({ ...target, memoryId: pathValue(params, 'memory_id'), expectedHash });
+      return await memory.deleteMemory({ ...target, memoryId: pathParam('memory_id'), expectedHash });
     case 'BetaListMemories':
       return await memory.listMemories({ ...target, query });
     case 'BetaGetMemoryVersion':
-      return await memory.getVersion({ ...target, versionId: pathValue(params, 'memory_version_id'), view });
+      return await memory.getVersion({ ...target, versionId: pathParam('memory_version_id'), view });
     case 'BetaRedactMemoryVersion':
-      return await memory.redactVersion({ ...target, versionId: pathValue(params, 'memory_version_id') });
+      return await memory.redactVersion({ ...target, versionId: pathParam('memory_version_id') });
     case 'BetaListMemoryVersions':
       return await memory.listVersions({ ...target, query });
     default:

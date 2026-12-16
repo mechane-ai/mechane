@@ -144,19 +144,21 @@ function useInstallation(data: ConsoleData, requestId: string, review: Ready['va
         return { status: 'error', message: 'Reopen this request to continue.' };
       }
 
-      try {
-        const input = { digest: review.digest, sourceId: item.sourceId };
+      const error = {
+        status: 'error',
+        message: `Could not confirm ${item.name}. Retry the remaining imports or reopen the request from exo.`,
+      } as const;
 
-        if (item.sourceKind === 'protected-stream' && !item.isRenewal && key !== undefined) {
-          await data.exoImports.install(requestId, { ...input, garminKey: key });
-        } else {
-          await data.exoImports.install(requestId, input);
+      try {
+        const input = { requestId, digest: review.digest, sourceId: item.sourceId };
+        const needsKey = item.sourceKind === 'protected-stream' && !item.isRenewal && key !== undefined;
+        const result = await data.exoImports.install(needsKey ? { ...input, garminKey: key } : input);
+
+        if (Result.isFailure(result)) {
+          return error;
         }
       } catch {
-        return {
-          status: 'error',
-          message: `Could not confirm ${item.name}. Retry the remaining imports or reopen the request from exo.`,
-        };
+        return error;
       }
 
       if (isCurrent()) {

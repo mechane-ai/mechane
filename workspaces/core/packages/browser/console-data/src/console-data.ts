@@ -1222,7 +1222,7 @@ async function createData(options: CreateConsoleData, workspaceOwner: WorkspaceO
     },
     exoImports: {
       review: tabValue<'exoImports'>,
-      install: createExoImportCommand(api, workspaceId),
+      install: createExoImportCommand({ api, workspaceId }),
       close(requestId: string) {
         removeExoImport(requestId);
         forgetTabReads((request) => request.kind === 'exoImports' && request.requestId === requestId);

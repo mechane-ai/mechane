@@ -2,6 +2,7 @@ import { ManagedStoreError } from '@mechane/control-store';
 import { ManagedRuntimeError } from '@mechane/model-gateway';
 import { RequestInvalid } from '@mechane/protocol';
 import { HttpHeader, HttpStatusCode } from '@mechane/records';
+import { RequestBodyTooLarge } from '../http/body.ts';
 import { respondFailure } from '../http/failure.ts';
 import { ManagedHttpError } from './http-error.ts';
 
@@ -56,11 +57,11 @@ export function managedFailure(failure: unknown, request: Request, requestId: st
     return managedError(failure, requestId);
   }
 
-  if (failure instanceof RequestInvalid) {
-    if (failure.reason.includes('exceeds the allowed size')) {
-      return managedError({ status: HttpStatusCode.PayloadTooLarge, message: failure.reason }, requestId);
-    }
+  if (failure instanceof RequestBodyTooLarge) {
+    return managedError({ status: HttpStatusCode.PayloadTooLarge, message: failure.reason }, requestId);
+  }
 
+  if (failure instanceof RequestInvalid) {
     return managedError({ status: HttpStatusCode.BadRequest, message: failure.reason }, requestId);
   }
 

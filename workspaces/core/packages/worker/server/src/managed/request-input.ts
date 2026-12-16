@@ -12,6 +12,23 @@ type BodyInput = { readonly route: ManagedHttpRoute; readonly raw: unknown };
 type QueryInput = { readonly route: ManagedHttpRoute; readonly query: ReadonlyArray<QueryEntry> };
 type Parameter = { readonly schema: JsonSchema; readonly key: string; readonly entries: ReadonlyArray<QueryEntry> };
 
+type RequiredPathParamsInput = {
+  readonly params: ManagedHttpRoute['params'];
+  readonly missing: (key: string) => Error;
+};
+
+export function requiredPathParams({ params, missing }: RequiredPathParamsInput): (key: string) => string {
+  return (key) => {
+    const value = params[key];
+
+    if (value === undefined || value.length === 0) {
+      throw missing(key);
+    }
+
+    return value;
+  };
+}
+
 const queryBooleans: ReadonlySet<string> = new Set(['true', 'false']);
 
 const validatorFor = Function.memoize((schema: JsonSchema) =>

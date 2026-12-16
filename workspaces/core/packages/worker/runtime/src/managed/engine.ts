@@ -142,10 +142,6 @@ export async function startManagedSessionEngine(options: StartOptions) {
     forwardMetadata: options.configuration.model.credentials.forwardMetadata,
     validateBudgetModels: (agent) => assertManagedBudgetModels(options.configuration, agent),
     destroyInstalledWorkspace: async (scope) => {
-      if (options.configuration.sandbox.provider !== 'cloudflare') {
-        return;
-      }
-
       const erased = await destroySessionWorkspace({ ...scope, sandbox: options.configuration.sandbox });
 
       if (!erased) {

@@ -72,8 +72,8 @@ target regression.
 Storybook's accessibility addon supports inspection without making every story a test.
 The root test-curation and assertion-integrity contracts govern any retained interaction assertion.
 The Storybook build proves catalog composition and compilation, not browser focus, authorization, or actual requests.
-Storybook stories (`**/*.stories.tsx`) remain type-checked by `tsc` and formatted by `oxfmt`, and are excluded from
-`oxlint`, `ast-grep`, and `jscpd`.
+From the factory root, `mise -C workspaces/core run typecheck:browser` runs `tsc` on stories and
+`mise -C workspaces/core run format:check` checks their formatting. Exclude stories from `oxlint`, `ast-grep` and `jscpd`.
 
 Review shared layout changes in the affected application page families as well as isolated component stories.
 Use realistic long titles, unbroken paths, multiline output, missing values, and empty or single-record collections.

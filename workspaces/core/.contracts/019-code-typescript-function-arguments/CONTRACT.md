@@ -50,9 +50,9 @@ Allowed: `function retryStep({ job }: RetryStepInput)`, `function InvoiceRow({ i
 
 ### Checks
 
-Run the repository's lint from the repository root, and confirm it rejects `input.label ?? 'untitled'`, a destructured `label ?? 'untitled'`, an argument type `RetryOptions`, `lines.flatMap(parseLine)`, and `emitter.on('message', recordMessage)`.
-Read changed declarations and their call sites together, and confirm each call names its inputs and passes no imported or parameter-held function by name.
-For each positional parameter, identify the external API that fixes the signature, and search the change for wrappers that only convert positional arguments into an object.
+From the factory root, inspect `typescript@2#named-arguments` and `typescript@2#named-options` in an authorized
+`tenet check`. Read changed declarations and calls together. Does each owned call name its inputs?
+For positional parameters, identify the receiving interface or the native SDK exception in contract 111.
 For each argument type a change names, is it the PascalCase name of its function, member, class, function type, or only forwarding caller, plus any case word and suffix?
 Run the type check for the owning package and for affected consumers after a signature change.
 For each default a change writes on a field of a field, such as `options.retry.mode ?? 'linear'`, is that field a domain value's data rather than a nested option?
@@ -60,13 +60,16 @@ For each defaulted field a change adds, does no caller pass `null` for it, and d
 
 ### Local adaptations
 
-ast-grep `object-arguments` rejects an owned function, method or assigned arrow function whose parameters are not one destructured object, and a function type or method signature whose parameters are not one of a named type.
+Tenet checks owned production signatures with two or more independent parameters and flags positional options.
+The named-arguments check skips overrides, comparators, context-first signatures and binary primitives.
+Review single inputs, destructuring, callback ownership and lane exceptions separately. The registry has no
+argument matcher. The PR ceiling check only measures size.
 Signatures the runtime or a library defines keep their form: a Durable Object constructor, an `override`, the methods of the exported handler, and a callback a library calls.
 A typed const's callbacks keep the signature its type gives them, as contract 111's SC-03 says: its own arrow's, and each arrow of an object it holds, such as `exclude` under node's `GlobOptionsWithoutFileTypes`; an owned function type in that type takes one parameter of a named type where it is declared.
 
-Deviation (SC-03): pass typed callback constants by name, as local 111 requires, instead of v11's inline-arrow and never-pass-a-function-by-name rules.
+Follow SC-02 and SC-03 for contextual callbacks. A typed callback constant may be passed by name.
 The new argument-type suffix and body-default rules are outside the current adoption baseline at commit 94f2d0f.
-The shipped assets stay unloaded because their callback rule conflicts with SC-03; object-arguments still enforces owned signatures.
+The shipped assets stay unloaded because their callback rule conflicts with SC-03.
 
 The native SDK role in contract 111 permits the signatures its SDKs and local composition use, including ordinary
 arguments and contextually typed callbacks. Do not add an object-argument adapter solely to satisfy this rule.

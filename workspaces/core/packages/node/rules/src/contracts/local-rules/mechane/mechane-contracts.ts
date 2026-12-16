@@ -64,4 +64,7 @@ export const MECHANE_CONTRACTS = {
   'ui-data-display': uiDataDisplay,
   'ui-domain-kits': uiDomainKits,
   'ui-teaching-layers': uiTeachingLayers,
+  'consent-acknowledgements': { values: {}, rules: [] },
+  'worker-tool-permissions': { values: {}, rules: [] },
+  'installed-worker-receipts': { values: {}, rules: [] },
 } as const satisfies Readonly<Partial<Record<ContractName, ContractEnforcement>>>;

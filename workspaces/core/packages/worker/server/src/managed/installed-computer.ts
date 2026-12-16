@@ -2,6 +2,7 @@ import type { ControlStore, ManagedScope } from '@mechane/control-store';
 import { HttpHeader, HttpMethod, HttpStatusCode, MediaType } from '@mechane/records';
 import type { SandboxOperationId } from '@mechane/records';
 import type { RuntimeConfiguration } from '@mechane/runtime';
+import { hasInstalledWorkspaceService } from '@mechane/sandbox-provider';
 import {
   INSTALLED_TOOL_CHECKPOINT,
   MANAGED_PROVIDER_SCOPE_HEADER,
@@ -224,7 +225,7 @@ async function forwardComputerPost(
       throw new ManagedHttpError(HttpStatusCode.Forbidden, 'Computer repair requires a workspace owner');
     }
 
-    if (configuration.sandbox.provider !== 'cloudflare') {
+    if (!hasInstalledWorkspaceService(configuration.sandbox)) {
       throw new ManagedHttpError(HttpStatusCode.Conflict, 'The installed computer provider has changed');
     }
 

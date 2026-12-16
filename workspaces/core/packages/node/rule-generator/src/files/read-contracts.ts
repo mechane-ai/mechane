@@ -1,15 +1,13 @@
 import { contractLayout } from '@mechane/rule-shapes';
 import type { ContractText } from '@mechane/rules';
 import { Effect, Option, Schema } from 'effect';
+import { globSync } from 'node:fs';
 import { readdir } from 'node:fs/promises';
 import { join } from 'node:path';
 import { GenerateStep, WORKSPACE_FOLDER } from '../constants.ts';
 import { GenerateFailed } from '../errors.ts';
 import { readInput } from './read-input.ts';
 import { decodeYaml } from './read-yaml.ts';
-
-/** The contract folders, relative to the workspace, whose names the generated contract names list in this order. */
-const CONTRACT_FOLDERS = ['.contracts', '../../.contracts'] as const;
 
 /** A contract's folder name: its number, then its name, such as `027-code-boolean-names`. */
 const CONTRACT_FOLDER = /^\d{3}-[a-z0-9-]+$/;
@@ -25,12 +23,17 @@ type ContractPlacesInput = { readonly folder: string };
 /** A contract's name, its folder's without the number, and the path of its file relative to the workspace. */
 type ContractPlace = { readonly name: string; readonly path: string };
 
-/** Every contract of the product's folder and then the factory's, each folder sorted: its name, file and text. */
+/** Keep product, package and factory contracts in stable order for the generated names. */
 export const readContracts = Effect.fn('readContracts')(function* (): Effect.fn.Return<
   ReadonlyArray<ContractText>,
   GenerateFailed
 > {
-  const listings = yield* Effect.forEach(CONTRACT_FOLDERS, (folder) => contractPlaces({ folder }), { concurrency: 1 });
+  const local = yield* Effect.try({
+    try: () => globSync('packages/*/*/.contracts', { cwd: WORKSPACE_FOLDER }),
+    catch: (cause) => new GenerateFailed({ step: GenerateStep.Read, path: WORKSPACE_FOLDER, reason: String(cause) }),
+  });
+  const folders = ['.contracts', ...local.toSorted(), '../../.contracts'];
+  const listings = yield* Effect.forEach(folders, (folder) => contractPlaces({ folder }), { concurrency: 1 });
 
   return yield* Effect.forEach(listings.flat(), readContract, { concurrency: 1 });
 });

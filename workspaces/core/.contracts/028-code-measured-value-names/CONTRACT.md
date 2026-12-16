@@ -29,7 +29,7 @@ Allowed: `UPLOAD_LIMIT_BYTES`, `timeoutSeconds`, `maxAttempts`, and a `retryDela
 
 ### Checks
 
-Run the repository's lint on the changed files, and confirm it reports no limit, duration, or bound without a listed unit, counted noun, or unitless measure.
+Run `mise -C workspaces/core run lint` from the factory root for bound order and raw numeric and time types.
 For each numeric limit or duration that the lint cannot see, such as one returned by a call, does its name or its type carry its unit?
 For each value a change converts to another unit, does the new name carry the new unit, and does the flow keep one unit as `data-and-apis` requires?
 Does the change add a list entry that is neither a unit, a counted noun, nor a unitless measure?
@@ -38,12 +38,13 @@ For each suppression of this rule that a change adds, does its reason name the s
 ### Local adaptations
 
 The measure words are `measureWords`; the units and the counted nouns are the word lists `units.txt` and `counted-nouns.txt` in the registry's `src/vocabulary`, which any change may extend.
-ast-grep `measured-value-names` rejects a numeric name whose last word is a measure word, or whose first word is `max` or `min`, without a listed unit or counted noun, in a variable, a parameter, a property signature, a class field, or a field of an object a declaration names; it matches the generated utilities `measure-word` and `unit-suffix`.
+Review numeric names ending in a measure word or starting with `max` or `min` for a listed unit or counted noun.
 A duration that Effect's `Duration` type carries, such as `STARTUP_TIMEOUT`, needs no suffix.
 A bound names its subject first, as `<SUBJECT>_MAX_<UNIT>`, such as `EXECUTION_MAX_BYTES`, or `<SUBJECT>_MAX` for a `Duration`, such as `WAIT_MAX`: ast-grep `bound-order` rejects a declaration named `MAX_…`.
 `Micros`, `Tokens`, `Bytes` and `Sequence` in `@mechane/protocol` brand a non-negative integer: the protocol's money, token counts, omitted output bytes and event places decode under them, and arithmetic re-enters a brand through its `make`. `Chars` lands with its first field.
-A measured value carries its unit's brand: ast-grep `raw-money-number` ratchets a field named for `Micros`, `Tokens`, `Bytes`, `Chars` or a sequence that is typed `number` or decoded by `Schema.Int`, `Number`, `Finite` or `NonNegativeInt`.
-A time is an instant or a span in every Type (TD-16): ast-grep `raw-time-number` ratchets a `number` property named for a time, by a unit suffix, a measure word or `At`, and `raw-time-schema` a schema field so named that a number schema decodes, since only an Encoded form keeps milliseconds; `waitFor` and `settlesWithin` take a `Duration`, as the stack's reply hold and the directory's lifespan do.
+The `raw-money-number` rule checks measured fields for raw numbers. The `raw-time-number` and `raw-time-schema`
+rules check time fields and schemas. Keep milliseconds in the encoded form and pass a `Duration` to `waitFor`
+and `settlesWithin`.
 
 Native SDK and database fields retain their published numeric units under contract 111. Keep unit meaning clear
 at an owned boundary without wrapping every timestamp, duration, or amount in Effect-specific types.

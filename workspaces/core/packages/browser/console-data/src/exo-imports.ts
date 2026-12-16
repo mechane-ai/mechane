@@ -5,6 +5,7 @@ import type { WorkspaceId } from '@mechane/records';
 import { Result, Schema } from 'effect';
 import type { ConsoleApi } from './api.ts';
 import { ManagedResourceMismatch } from './managed-errors.ts';
+import type { ReadRequest } from './requests.ts';
 
 const FRAGMENT = '#exo-install=';
 const PENDING_IMPORT = 'mechane:exo-install';
@@ -64,15 +65,20 @@ export function removeExoImport(requestId: string): void {
   }
 }
 
-type ExoInstallation = Omit<OperationInput<typeof catalog.installExoImport>, 'workspaceId' | 'ticket'>;
+type ExoInstallation = Omit<OperationInput<typeof catalog.installExoImport>, 'workspaceId' | 'ticket'> &
+  Pick<ReadRequest<'exoImports'>, 'requestId'>;
 
-export function createExoImportCommand(api: ConsoleApi, workspaceId: WorkspaceId) {
-  return async (requestId: string, input: ExoInstallation): Promise<void> => {
+type CreateExoImportCommandInput = { readonly api: ConsoleApi; readonly workspaceId: WorkspaceId };
+
+export function createExoImportCommand({ api, workspaceId }: CreateExoImportCommandInput) {
+  return async ({ requestId, ...input }: ExoInstallation): Promise<Result.Result<void, ManagedResourceMismatch>> => {
     const ticket = exoImportTicket(requestId);
     const installed = await api('installExoImport', { workspaceId, ticket, ...input });
 
     if (!installed.isInstalled || installed.sourceId !== input.sourceId) {
-      throw new ManagedResourceMismatch({});
+      return Result.fail(new ManagedResourceMismatch({}));
     }
+
+    return Result.succeed(undefined);
   };
 }

@@ -10,6 +10,7 @@ import { limitAuthentication } from '@mechane/runtime';
 import { escapeHtml } from '@mechane/utilities';
 import { Duration, Schema } from 'effect';
 import { authenticationChallenge } from '../http/authentication-challenge.ts';
+import { RequestBodyTooLarge } from '../http/body.ts';
 import { browserAuthenticationPage } from './browser-page.ts';
 import { requireBrowserAuthentication, validateAuthOrigin } from './cookies.ts';
 import { showDevice, submitDevice } from './device.ts';
@@ -63,7 +64,7 @@ function renderPageFailure(failure: unknown): Response {
     });
   }
 
-  if (Schema.is(RequestInvalid)(failure)) {
+  if (Schema.is(RequestInvalid)(failure) || failure instanceof RequestBodyTooLarge) {
     return authPage({
       title: 'Invalid request',
       content: `<p>${escapeHtml({ value: failure.reason })}</p>`,

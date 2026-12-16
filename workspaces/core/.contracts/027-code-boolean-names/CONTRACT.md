@@ -49,7 +49,7 @@ Allowed: `type SaveButtonProps = { readonly disabled: boolean; readonly isBusy: 
 
 ### Checks
 
-Run the repository's lint from the repository root, and confirm it reports `function allowRetry(): boolean`, a props field `busy: boolean`, and no changed name that this contract rejects.
+Review changed boolean bindings and props against the declared prefixes and forwarded attribute exceptions.
 For each boolean or boolean function the lint cannot see, does its name start with a listed prefix, and a function's with a predicate prefix?
 After its prefix, does each changed boolean or boolean function name a state or a behavior rather than a generic word?
 For each external boolean name, does it appear only in the mapping that decodes it, while owned code reads the prefixed name?
@@ -59,12 +59,10 @@ For each suppression of this rule that a change adds, does its reason name the s
 ### Local adaptations
 
 The predicate prefixes and option prefixes are `predicatePrefixes` and `optionPrefixes`; the protocol's `BOOLEAN_PREFIXES` holds the predicate prefixes for the wire too.
-ast-grep `boolean-names` checks TypeScript and `boolean-names-tsx` checks browser TSX, including Console views and stories.
-They recognize boolean annotations, true/false types, boolean-only unions with null or undefined, boolean initializers,
-comparisons, `Schema.Boolean` keys, scalar parameters defaulting to true or false, and state initialized by `useState(true)` or `useState(false)`.
-The checked declarations are variables, parameters, property signatures, class fields, and fields of declared objects.
-The generated prefix utilities hold both lists. UI options may start with `show` or `hide`.
-Numeric or string unions with a false sentinel, such as `interval: number | false`, describe values rather than flags.
+Review replaces the upstream naming lint under contract 010. Check TypeScript and browser TSX declarations,
+including schema keys, inferred state and component props, against the lists below. UI options may start with
+`show` or `hide`.
+A numeric or string union with a false sentinel, such as `interval: number | false`, describes a value.
 
 Listed native and Base UI attributes retain their names in `Props` and `Properties` types and in `onX` callback parameters.
 Review that each such field forwards the same attribute; a local state binding still uses a prefix, such as `isOpen`.
@@ -78,8 +76,7 @@ External names map at their boundary: the `--help` and `--version` flags decode 
 
 The v11 predicate-return naming additions are outside the current adoption baseline at commit 94f2d0f.
 The shipped assets stay unloaded until their predicate-only checks use the protocol-owned prefix list and have a shrinking baseline.
-The November 5, 2026 browser adoption extends field and binding checks to TSX and component props.
-Predicate-return naming remains a review check: these rules do not infer function return types or indirect boolean values.
+The November 5, 2026 browser adoption includes TSX and component props in this review.
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 

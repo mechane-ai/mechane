@@ -1,10 +1,12 @@
 import type { InstalledSession } from '@mechane/control-store';
 import type { RuntimeConfiguration } from '@mechane/runtime';
+import { hasInstalledWorkspaceService } from '@mechane/sandbox-provider';
+import type { PluggableSandboxProvider } from '@mechane/sandbox-provider';
 import { installedComputerServicePath, InstalledWorkspaceInspection } from '@mechane/sandbox-wire';
 import type { InstalledWorkspaceObservation } from '@mechane/sandbox-wire';
 import { Option, Result, Schema } from 'effect';
 
-type Reservation = { readonly state: string; readonly generation: number; readonly provider: string };
+type Reservation = { readonly state: string; readonly generation: number; readonly provider: PluggableSandboxProvider };
 type Read = {
   readonly computer: InstalledSession;
   readonly configuration: RuntimeConfiguration;
@@ -18,7 +20,7 @@ const decodeInspection = Schema.decodeUnknownResult(Schema.fromJsonString(Instal
 });
 
 export async function readInstalledInspection({ configuration, computer, request, headers }: Read) {
-  if (configuration.sandbox.provider !== 'cloudflare') {
+  if (!hasInstalledWorkspaceService(configuration.sandbox)) {
     return null;
   }
 
@@ -51,7 +53,7 @@ export async function readInstalledInspection({ configuration, computer, request
 export function eligibleRepair(allocation: Reservation | null, report: InstalledWorkspaceObservation) {
   if (
     allocation?.state !== 'releasing' ||
-    allocation.provider !== 'cloudflare' ||
+    !hasInstalledWorkspaceService(allocation) ||
     report.generation !== allocation.generation
   ) {
     return Option.none();
