@@ -2,6 +2,7 @@ import { isManagedDocument, managedDocument, ManagedStoreError, StoredText } fro
 import type { ManagedDocument, StoreContext } from '@mechane/authority-store';
 import { HttpStatusCode } from '@mechane/records';
 import { Schema } from 'effect';
+import { sessionResourceError } from './deployment-errors.ts';
 
 const SESSION_MAX_SKILLS = 500;
 const Documents = Schema.Array(Schema.Record(StoredText, Schema.Unknown));
@@ -52,7 +53,7 @@ function describeMember(agent: ManagedDocument, catalog: ReadonlyMap<string, Cat
     const entry = catalog.get(version);
 
     if (entry === undefined) {
-      throw new ManagedStoreError(HttpStatusCode.Conflict, 'Pinned skill content is unavailable');
+      throw sessionResourceError('missingSkillContent');
     }
 
     return { name: entry.name, description: entry.description, path: `skills/${entry.name}/SKILL.md` };

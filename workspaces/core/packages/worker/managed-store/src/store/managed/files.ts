@@ -2,6 +2,7 @@ import { decodePage, encodePage, managedId, ManagedStoreError, pageSize } from '
 import type { ManagedDocument, ManagedScope, StoreContext } from '@mechane/authority-store';
 import { HttpStatusCode } from '@mechane/records';
 import type { Buffer } from 'node:buffer';
+import { sessionResourceError } from './deployment-errors.ts';
 import { lockManagedResourceWork } from './work-authorization.ts';
 
 type ManagedFileMetadata = ManagedDocument & {
@@ -87,11 +88,9 @@ function scopeValues(scope: ManagedScope): readonly [string, string, boolean] {
   return [scope.workspaceId, scope.principalId, scope.isAdmin];
 }
 
-function firstFile<Entry>(rows: ReadonlyArray<Entry>): Entry {
-  const entry = rows[0];
-
+function firstFile<Entry>([entry]: ReadonlyArray<Entry>): Entry {
   if (entry === undefined) {
-    throw new ManagedStoreError(HttpStatusCode.NotFound, 'File not found');
+    throw sessionResourceError('missingFile');
   }
 
   return entry;

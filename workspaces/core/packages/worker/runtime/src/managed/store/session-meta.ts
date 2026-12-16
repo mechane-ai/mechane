@@ -3,7 +3,7 @@ import {
   openDurableObjectSqliteStorage,
 } from '@earendil-works/pi-durable/storage/sqlite/cloudflare';
 import type { DurableObjectSqliteStorage } from '@earendil-works/pi-durable/storage/sqlite/cloudflare';
-import { failManagedRequest } from '@mechane/model-gateway';
+import { ManagedRuntimeCode, ManagedRuntimeError } from '@mechane/model-gateway';
 import { HttpStatusCode } from '@mechane/records';
 import { Schema } from 'effect';
 import { ManagedAgentScope } from '../protocol.ts';
@@ -43,7 +43,11 @@ type SessionMetaStorage = DurableObjectSqliteStorage &
 type AdmitInput = { readonly scope: ManagedAgentScope; readonly route: SessionRoute };
 
 export function sessionMissing(): never {
-  return failManagedRequest(HttpStatusCode.NotFound, 'Unknown managed session');
+  throw new ManagedRuntimeError({
+    status: HttpStatusCode.NotFound,
+    code: ManagedRuntimeCode.SessionMissing,
+    reason: 'Unknown managed session',
+  });
 }
 
 function decodeMeta(raw: unknown): SessionMeta | undefined {

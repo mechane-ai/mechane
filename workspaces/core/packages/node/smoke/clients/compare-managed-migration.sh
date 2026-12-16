@@ -11,17 +11,7 @@ set -eu
 : "${MECHANE_MODEL:?Set its model ID}"
 
 # A comparison must exercise two different services, even when their workspace credentials differ.
-node --input-type=module <<'JS'
-let destination;
-try {
-  destination = new URL(process.env.MECHANE_ORIGIN);
-} catch {
-  throw new Error('Set MECHANE_ORIGIN to a valid installation origin');
-}
-if (destination.hostname === 'api.anthropic.com') {
-  throw new Error('Set MECHANE_ORIGIN to the mechane service being compared');
-}
-JS
+printf '%s' "$MECHANE_ORIGIN" | node packages/node/smoke/src/managed-agents/compare-origin/main.ts
 
 example=packages/node/smoke/clients/managed-migration.mjs
 unset ANTHROPIC_AUTH_TOKEN ANTHROPIC_WORKSPACE_ID

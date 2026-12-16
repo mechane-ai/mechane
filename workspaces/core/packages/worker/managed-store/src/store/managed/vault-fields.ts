@@ -2,6 +2,7 @@ import { encodePage, ManagedStoreError, StoredText, StoredTimestamp } from '@mec
 import type { ManagedDocument, ManagedScope, StoreContext } from '@mechane/authority-store';
 import { HttpStatusCode } from '@mechane/records';
 import { Record, Schema } from 'effect';
+import { sessionResourceError } from './deployment-errors.ts';
 
 const DISPLAY_NAME_MAX_CHARS = 255;
 const VaultName = Schema.NonEmptyString.check(Schema.isMaxLength(DISPLAY_NAME_MAX_CHARS));
@@ -142,7 +143,7 @@ export async function requireVault(context: StoreContext, { scope, vaultId, lock
   );
 
   if (result.rowCount === 0) {
-    throw new ManagedStoreError(HttpStatusCode.NotFound, 'Vault not found');
+    throw sessionResourceError('missingVault');
   }
 
   return Schema.decodeUnknownSync(VaultSchema)(result.rows[0]);

@@ -48,71 +48,17 @@ infrastructure_tool_changes() {
   if [[ "$compare_core" == true ]]; then
     [[ -f workspaces/core/mise.toml && ! -L workspaces/core/mise.toml ]] || return 1
   fi
-  # Optional Ubuntu stdlib parser. Missing support or unreadable inputs select both checks.
-  python3 -I -S - "$base" "$head" "$compare_core" 2>/dev/null <<'PYTHON'
-import json
-import re
-import subprocess
-import sys
-import tomllib
-
-def read(commit, path):
-    source = subprocess.check_output(["git", "cat-file", "blob", f"{commit}:{path}"])
-    return tomllib.loads(source.decode())
-
-def inputs(commit):
-    config = read(commit, "mise.toml")
-    lock = read(commit, "mise.lock")
-    # Templates can run commands or interpolate values during config loading.
-    encoded = json.dumps([config, lock])
-    if any(marker in encoded for marker in ("{{", "{%", "{#")):
-        sys.exit(1)
-    tasks = config.pop("tasks")
-    for name, task in tasks.items():
-        if name.startswith("infrastructure:") or not isinstance(task, dict):
-            sys.exit(1)
-        if task.keys() - {"description", "depends", "run"}:
-            sys.exit(1)
-    # Ignore only ordinary version bumps with a matching lock entry. Keep
-    # custom install options, tool additions/removals and all shared settings.
-    infrastructure = {}
-    for name, pin in config["tools"].items():
-        if not isinstance(pin, str) or not re.fullmatch(r"\d+\.\d+\.\d+", pin):
-            continue
-        entry, = lock["tools"][name]
-        if entry["version"] != pin:
-            sys.exit(1)
-        if name in ("go", "opentofu"):
-            infrastructure[name] = entry
-        config["tools"][name] = None
-        lock["tools"][name] = None
-    if infrastructure.keys() != {"go", "opentofu"}:
-        sys.exit(1)
-    return json.dumps([config, lock], sort_keys=True), infrastructure
-
-# Only plain static task bodies can change independently of the two
-# infrastructure entry points. Keep setup, task aliases, environment,
-# template evaluation and the infrastructure commands in the comparison.
-def core_inputs(commit):
-    core = read(commit, "workspaces/core/mise.toml")
-    tasks = core["tasks"]
-    for name, task in list(tasks.items()):
-        if not re.fullmatch(r"(?:checks?|lint|smoke)(?::[a-z0-9-]+)*", name):
-            continue
-        if task.keys() - {"description", "depends", "wait_for", "run"}:
-            continue
-        if not any(marker in json.dumps(task) for marker in ("{{", "{%", "{#")):
-            del tasks[name]
-    return json.dumps(core, sort_keys=True)
-
-if sys.argv[3] == "true" and core_inputs(sys.argv[1]) != core_inputs(sys.argv[2]):
-    sys.exit(1)
-old_shared, old = inputs(sys.argv[1])
-new_shared, new = inputs(sys.argv[2])
-if old_shared != new_shared:
-    sys.exit(1)
-print(" ".join(name for name in old if old[name] != new[name]) or "none")
-PYTHON
+  # The plan precedes tool setup. Missing runner support or an unreadable input selects both checks.
+  local revision file
+  local files=(mise.toml mise.lock)
+  if [[ "$compare_core" == true ]]; then files+=(workspaces/core/mise.toml); fi
+  for revision in "$base" "$head"; do
+    for file in "${files[@]}"; do
+      git cat-file blob "$revision:$file" |
+        python3 -I -S -c 'import json, sys, tomllib; print(json.dumps(tomllib.load(sys.stdin.buffer), allow_nan=False))' ||
+        return 1
+    done
+  done | node .config/infrastructure-inputs.mjs "$compare_core"
 }
 
 # Check both Git trees in one search. A removed declaration can affect files outside the
@@ -234,7 +180,7 @@ if [[ -n "$base" && "$base" != "$head" ]] && verified=$(checked_base "$base"); t
       selected=full
     fi
     if [[ "$compare_tools" == true ]]; then
-      case "$(infrastructure_tool_changes || echo both)" in
+      case "$(infrastructure_tool_changes 2>/dev/null || echo both)" in
         none) ;;
         go) check_provider=true ;;
         opentofu) check_tofu=true ;;

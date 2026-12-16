@@ -1,4 +1,10 @@
-export { decodeManagedInput, failManagedRequest, ManagedRuntimeError, ManagedRuntimeFailureWire } from './failure.ts';
+export {
+  decodeManagedInput,
+  failManagedRequest,
+  ManagedRuntimeCode,
+  ManagedRuntimeError,
+  ManagedRuntimeFailureWire,
+} from './failure.ts';
 export { gatewayCredentials } from './gateway-credential-settings.ts';
 export type { GatewayCredentials } from './gateway-credential-settings.ts';
 export { RawUsage } from './gateway.ts';

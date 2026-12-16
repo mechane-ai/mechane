@@ -1,6 +1,7 @@
 import { managedId, StoredText } from '@mechane/authority-store';
 import type { ManagedDocument, ManagedPage, ManagedScope, StoreContext } from '@mechane/authority-store';
 import { Schema } from 'effect';
+import { sessionResourceError } from './deployment-errors.ts';
 import {
   memoryDescription,
   memoryInvalid,
@@ -37,21 +38,25 @@ export async function lockMemoryStore(
   shouldLockForUpdate: boolean,
 ): Promise<StoreRow> {
   const parameters = [scope.workspaceId, scope.principalId, scope.isAdmin, storeId];
+  let query = `${SELECT_STORE} FOR SHARE`;
 
   if (shouldLockForUpdate) {
-    const { rows } = await context.client.query<StoreRow>(`${SELECT_STORE} FOR UPDATE`, parameters);
-
-    return rows[0] ?? memoryMissing('memory store');
+    query = `${SELECT_STORE} FOR UPDATE`;
   }
 
-  const { rows } = await context.client.query<StoreRow>(`${SELECT_STORE} FOR SHARE`, parameters);
+  const { rows } = await context.client.query<StoreRow>(query, parameters);
+  const store = rows[0];
 
-  return rows[0] ?? memoryMissing('memory store');
+  if (store === undefined) {
+    throw sessionResourceError('missingMemoryStore');
+  }
+
+  return store;
 }
 
 export function requireActive(store: StoreRow): void {
   if (store.archived_at !== null) {
-    memoryInvalid('Memory store is archived');
+    throw sessionResourceError('archivedMemoryStore');
   }
 }
 

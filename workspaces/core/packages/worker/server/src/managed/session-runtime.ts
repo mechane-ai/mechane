@@ -1,4 +1,4 @@
-import { ManagedRuntimeError } from '@mechane/model-gateway';
+import { ManagedRuntimeCode, ManagedRuntimeError } from '@mechane/model-gateway';
 import { HttpStatusCode } from '@mechane/records';
 import { createManagedAgentRuntime } from '@mechane/runtime';
 import { Schema } from 'effect';
@@ -59,7 +59,7 @@ function isMissingSessionActor(error: unknown): boolean {
   return (
     error instanceof ManagedRuntimeError &&
     error.status === HttpStatusCode.NotFound &&
-    error.message === 'Unknown managed session'
+    error.code === ManagedRuntimeCode.SessionMissing
   );
 }
 

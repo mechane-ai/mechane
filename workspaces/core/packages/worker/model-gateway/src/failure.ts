@@ -1,17 +1,26 @@
 import { HttpStatusCode } from '@mechane/records';
 import { Schema } from 'effect';
 
-export class ManagedRuntimeError extends Schema.TaggedError<ManagedRuntimeError>()('ManagedRuntimeError', {
+export const ManagedRuntimeCode = { SessionMissing: 'session_missing' } as const;
+
+const RuntimeFailure = Schema.Struct({
   status: Schema.Int,
+  code: Schema.optionalKey(Schema.Literal(ManagedRuntimeCode.SessionMissing)),
+});
+
+type RuntimeFailureInput = typeof RuntimeFailure.Type & ({ readonly message: string } | { readonly reason: string });
+
+export class ManagedRuntimeError extends Schema.TaggedError<ManagedRuntimeError>()('ManagedRuntimeError', {
+  ...RuntimeFailure.fields,
   reason: Schema.String,
 }) {
-  constructor(
-    input: { readonly status: number; readonly message: string } | { readonly status: number; readonly reason: string },
-  ) {
+  constructor(input: RuntimeFailureInput) {
     if ('reason' in input) {
       super(input);
     } else {
-      super({ status: input.status, reason: input.message });
+      const { message, ...identity } = input;
+
+      super({ ...identity, reason: message });
     }
   }
 
@@ -21,7 +30,7 @@ export class ManagedRuntimeError extends Schema.TaggedError<ManagedRuntimeError>
 }
 
 export const ManagedRuntimeFailureWire = Schema.TaggedStruct('ManagedRuntimeError', {
-  status: Schema.Int,
+  ...RuntimeFailure.fields,
   message: Schema.String,
 });
 

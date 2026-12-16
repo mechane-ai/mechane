@@ -2,6 +2,7 @@ import { managedDocument, managedId, ManagedStoreError, pageSize } from '@mechan
 import type { ManagedScope, StoreContext } from '@mechane/authority-store';
 import { HttpStatusCode } from '@mechane/records';
 import type { Buffer } from 'node:buffer';
+import { sessionResourceError } from './deployment-errors.ts';
 import { prepareSkillBundle } from './skill-bundle.ts';
 import type { SkillFile } from './skill-bundle.ts';
 
@@ -162,10 +163,7 @@ export async function resolveAgentSkills({
   );
 
   if (rows.length !== references.length) {
-    throw new ManagedStoreError(
-      HttpStatusCode.BadRequest,
-      'Agent configuration references an unavailable skill version',
-    );
+    throw sessionResourceError('missingSkillVersion');
   }
 
   return rows;

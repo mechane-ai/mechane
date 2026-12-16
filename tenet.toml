@@ -1,7 +1,7 @@
 version = 1
 
 [pack]
-use = ["universal@2", "typescript@2"]
+use = ["universal@3", "typescript@2"]
 
 [policy]
 profile = "strict"

@@ -183,17 +183,7 @@ jobs:
             git diff --quiet "$RELEASE_BASE" HEAD -- ':(glob)workspaces/core/packages/browser/**/package.json'; then
             COVERAGE=release
           fi
-          export COVERAGE
-          printf 'qualification=--ci-%s\n' "$COVERAGE" >> "$GITHUB_OUTPUT"
-          mise exec -- node --input-type=module <<'NODE'
-          import { appendFileSync } from 'node:fs';
-          import { CONTAINER_FREE_SHARDS } from './workspaces/core/packages/node/distribution/src/constants.ts';
-          import { qualificationShards } from './workspaces/core/packages/node/distribution/src/candidate/qualification-shards.ts';
-
-          const include = qualificationShards(process.env.COVERAGE)
-            .map(shard => ({ shard, needs_container: !CONTAINER_FREE_SHARDS.has(shard) }));
-          appendFileSync(process.env.GITHUB_OUTPUT, `shard_matrix=${JSON.stringify({ include })}\n`);
-          NODE
+          mise exec -- node .config/runtime-qualification.mts "$COVERAGE"
       - name: Build the selected candidate once
         env:
           REUSE_GUEST_DIRECTORY: ${{ steps.guest.outputs.directory }}

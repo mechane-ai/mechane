@@ -3,6 +3,7 @@ import type { CredentialKeyring, ManagedDocument, ManagedScope, StoreContext } f
 import { HttpStatusCode } from '@mechane/records';
 import { Record, Schema } from 'effect';
 import { pinManagedAgent } from './agent-pins.ts';
+import { sessionResourceError } from './deployment-errors.ts';
 import { requireOrigin } from './installed-origin.ts';
 import { sessionAgent, sessionTitle } from './session-configuration.ts';
 import { readSession, renderSession } from './session-records.ts';
@@ -78,7 +79,7 @@ async function isInstalledEnvironment(transaction: StoreContext, { scope, enviro
   const row = found.rows[0];
 
   if (row === undefined) {
-    throw new ManagedStoreError(HttpStatusCode.NotFound, 'Environment not found');
+    throw sessionResourceError('missingEnvironment');
   }
 
   return row.is_installed;

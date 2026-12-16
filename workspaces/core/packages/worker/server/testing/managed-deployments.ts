@@ -11,6 +11,7 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { deliverDeployments } from '../src/control/deployment-delivery.ts';
 import type { DeploymentExecutionServices } from '../src/control/deployment-delivery.ts';
+import { ManagedHttpError } from '../src/managed/http-error.ts';
 
 const TEST_TIMEOUT_SECONDS = 5;
 const TEST_TIMEOUT_DURATION = Duration.seconds(TEST_TIMEOUT_SECONDS);
@@ -554,7 +555,11 @@ void test(
       const fallback = deploymentRunErrors.classify(created);
       const directFailure = new DeploymentRunFailureError(variant, 'Transient rejection');
       const direct = deploymentRunErrors.classify(directFailure);
+      const storeFailure = Object.assign(new ManagedStoreError(HttpStatusCode.BadRequest, direct.message), {
+        type: variant,
+      });
 
+      assert.deepEqual(deploymentRunErrors.classify(storeFailure), direct);
       assert.equal(fallback.type, variant);
       assert.ok(fallback.message.length > 0);
       assert.deepEqual(direct, { type: variant, message: 'Transient rejection' });
@@ -564,32 +569,18 @@ void test(
     const storeMappings: ReadonlyArray<readonly [unknown, DeploymentRunErrorType]> = [
       [new ManagedStoreError(HttpStatusCode.TooManyRequests, 'Too many requests'), 'session_rate_limited_error'],
       [{ status: HttpStatusCode.TooManyRequests, message: 'Quota throttled' }, 'session_rate_limited_error'],
+      [
+        new ManagedStoreError(HttpStatusCode.BadRequest, 'Invalid archived vault filter'),
+        'session_creation_rejected_error',
+      ],
       [new ManagedStoreError(HttpStatusCode.BadRequest, 'Invalid input'), 'session_creation_rejected_error'],
       [
         new ManagedStoreError(HttpStatusCode.BadRequest, 'Invalid archived agent filter'),
         'session_creation_rejected_error',
       ],
-      [
-        new ManagedStoreError(HttpStatusCode.BadRequest, 'Cannot use an archived environment'),
-        'environment_archived_error',
-      ],
-      [new ManagedStoreError(HttpStatusCode.NotFound, 'Environment not found'), 'environment_not_found_error'],
-      [new ManagedStoreError(HttpStatusCode.NotFound, 'Vault not found'), 'vault_not_found_error'],
-      [new ManagedStoreError(HttpStatusCode.BadRequest, 'Cannot attach an archived vault'), 'vault_archived_error'],
-      [new ManagedStoreError(HttpStatusCode.NotFound, 'File not found'), 'file_not_found_error'],
-      [new ManagedStoreError(HttpStatusCode.BadRequest, 'Memory store is archived'), 'memory_store_archived_error'],
-      [new ManagedStoreError(HttpStatusCode.NotFound, 'Skill not found'), 'skill_not_found_error'],
-      [
-        new ManagedStoreError(HttpStatusCode.NotFound, 'Session resource not found'),
-        'session_resource_not_found_error',
-      ],
-      [new ManagedStoreError(HttpStatusCode.Forbidden, 'workspace_suspended'), 'workspace_archived_error'],
-      [new ManagedStoreError(HttpStatusCode.Forbidden, 'Organization is disabled'), 'organization_disabled_error'],
-      [
-        new ManagedStoreError(HttpStatusCode.BadRequest, 'self-hosted resources are unsupported'),
-        'self_hosted_resources_unsupported_error',
-      ],
-      [new ManagedStoreError(HttpStatusCode.Forbidden, 'MCP egress is blocked'), 'mcp_egress_blocked_error'],
+      [new ManagedStoreError(HttpStatusCode.NotFound, 'File not found'), 'unknown_error'],
+      [new ManagedHttpError(HttpStatusCode.BadRequest, 'Too many requests'), 'unknown_error'],
+      ['Environment not found', 'unknown_error'],
       [
         new ManagedStoreError(HttpStatusCode.Forbidden, 'workspace_allowance exceeded'),
         'session_creation_rejected_error',

@@ -15,6 +15,7 @@ import type { AssistantMessageEventStream } from '@earendil-works/pi-ai/utils/ev
 import { isContextOverflow } from '@earendil-works/pi-ai/utils/overflow';
 import { isRetryableAssistantError } from '@earendil-works/pi-ai/utils/retry';
 import { HttpStatusCode } from '@mechane/records';
+import { Schema } from 'effect';
 import { failManagedRequest, ManagedRuntimeError } from './failure.ts';
 import { gatewayModelRegistry, MODEL_GATEWAY_AUTH_MARKER } from './gateway.ts';
 import { managedModelDefinitions, resolveManagedModel } from './managed-offers.ts';
@@ -235,15 +236,16 @@ function safeFailureReason(refusal: string | undefined, error: AssistantMessage,
   return 'The model provider rejected the request';
 }
 
-const TRANSIENT_RUNTIME_ERROR_PATTERN =
-  /NodeFenced|output gate refused|temporarily unavailable|fetch failed|reset|ECONNREFUSED|no db for/iu;
+const ConnectionFailure = Schema.Struct({ code: Schema.Literals(['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT']) });
+const hasRetryPolicy = Schema.is(Schema.Struct({ retryable: Schema.Boolean }));
+const isConnectionFailure = Schema.is(Schema.Union([ConnectionFailure, Schema.Struct({ cause: ConnectionFailure })]));
 
 function isTransientRuntimeError(error: unknown): boolean {
-  if (error instanceof Error) {
-    return TRANSIENT_RUNTIME_ERROR_PATTERN.test(error.message);
+  if (hasRetryPolicy(error)) {
+    return error.retryable;
   }
 
-  return TRANSIENT_RUNTIME_ERROR_PATTERN.test(String(error));
+  return isConnectionFailure(error);
 }
 
 export function createManagedModels(owner: ManagedProviderOwner) {

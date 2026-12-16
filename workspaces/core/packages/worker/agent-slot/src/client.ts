@@ -1,6 +1,6 @@
 import { HttpHeader, HttpMethod, MediaType } from '@mechane/records';
 import { observeEventWithTimeout, waitForSignal } from '@mechane/utilities';
-import { Duration, Schema } from 'effect';
+import { Data, Duration, Schema } from 'effect';
 import { AGENT_SLOT_URL, agentSlotName } from './identity.ts';
 import {
   AgentSlotScope,
@@ -15,17 +15,53 @@ import type { ManagedIdentityLease, ManagedIdentitySlot, SlotNamespace } from '.
 const HEARTBEAT_INTERVAL = Duration.millis(15_000);
 const WAIT_FALLBACK_POLL = Duration.millis(1000);
 const LEASE_SAFETY_MARGIN_MS = 5000;
-const TRANSIENT_SLOT_TRANSPORT_PATTERN = /NodeFenced|output gate refused|no db for/iu;
 
-function isTransientSlotTransportError(cause: unknown): boolean {
-  if (cause instanceof Error) {
-    return TRANSIENT_SLOT_TRANSPORT_PATTERN.test(cause.message);
-  }
-
-  return TRANSIENT_SLOT_TRANSPORT_PATTERN.test(String(cause));
+class SlotTransportFailure extends Data.TaggedError('SlotTransportFailure')<{ readonly cause: unknown }> {
+  readonly retryable = true;
 }
 
+const isPermanentFailure = Schema.is(
+  Schema.Union([
+    Schema.Struct({ retryable: Schema.Literal(false) }),
+    Schema.Struct({ overloaded: Schema.Literal(true) }),
+    Schema.Struct({ remote: Schema.Literal(true) }),
+  ]),
+);
+const isRetryableFailure = Schema.is(Schema.Struct({ retryable: Schema.Literal(true) }));
+
 type SlotClientInput = { readonly namespace: Pick<SlotNamespace, 'getByName'>; readonly scope: AgentSlotScope };
+type SlotRequest = Pick<SlotClientInput, 'namespace'> & {
+  readonly name: string;
+  readonly method: string;
+  readonly body: string;
+};
+
+async function fetchSlot({ namespace, name, method, body }: SlotRequest): Promise<Response> {
+  function send() {
+    return namespace
+      .getByName(name)
+      .fetch(AGENT_SLOT_URL, { method: HttpMethod.Post, headers: { [HttpHeader.ContentType]: MediaType.Json }, body });
+  }
+
+  try {
+    return await send();
+  } catch (cause) {
+    if (isPermanentFailure(cause) || cause instanceof DOMException) {
+      throw cause;
+    }
+
+    if (isRetryableFailure(cause)) {
+      throw new SlotTransportFailure({ cause });
+    }
+
+    // A lost reply can leave the stub broken. Only replay the same holder or fenced release once on a fresh stub.
+    if (method === 'acquire' || method === 'cancel' || method === 'release') {
+      return await send();
+    }
+
+    throw cause;
+  }
+}
 
 type SessionSlotInput = {
   readonly holderId: string;
@@ -38,16 +74,11 @@ type SessionSlotInput = {
 /** Creates a typed client for one agent's `AgentSlotObject` Durable Object. */
 export function createAgentSlotClient({ namespace, scope }: SlotClientInput) {
   const validated = Schema.decodeUnknownSync(AgentSlotScope)(scope);
-  const stub = namespace.getByName(agentSlotName(validated));
+  const name = agentSlotName(validated);
 
   async function call<T>(method: string, input: unknown, output: Schema.Codec<T, unknown>): Promise<T> {
-    const request = new Request(AGENT_SLOT_URL, {
-      method: HttpMethod.Post,
-      headers: { [HttpHeader.ContentType]: MediaType.Json },
-      body: JSON.stringify({ scope: validated, method, input }),
-    });
-
-    const response = await stub.fetch(request);
+    const body = JSON.stringify({ scope: validated, method, input });
+    const response = await fetchSlot({ namespace, name, method, body });
 
     if (!response.ok) {
       const parsed = Schema.decodeUnknownResult(SlotErrorPayload)(await response.json());
@@ -155,7 +186,7 @@ export function createAgentSlotClient({ namespace, scope }: SlotClientInput) {
 
         return null;
       } catch (cause) {
-        if (isTransientSlotTransportError(cause)) {
+        if (cause instanceof SlotTransportFailure) {
           await wake.observed;
           signal.throwIfAborted();
 
@@ -203,7 +234,7 @@ export function createAgentSlotClient({ namespace, scope }: SlotClientInput) {
         try {
           await call('cancel', { holderId }, Schema.Null);
         } catch (cancelError) {
-          if (!isTransientSlotTransportError(cancelError)) {
+          if (!(cancelError instanceof SlotTransportFailure)) {
             throw cancelError;
           }
         } finally {
@@ -249,7 +280,7 @@ export function createAgentSlotClient({ namespace, scope }: SlotClientInput) {
       try {
         await call('release', { holderId, expectedEpoch }, Schema.Null);
       } catch (releaseError) {
-        if (!isTransientSlotTransportError(releaseError)) {
+        if (!(releaseError instanceof SlotTransportFailure)) {
           throw releaseError;
         }
       }

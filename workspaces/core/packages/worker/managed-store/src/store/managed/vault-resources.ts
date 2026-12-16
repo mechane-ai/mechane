@@ -3,6 +3,7 @@ import type { CredentialKeyring, ManagedDocument, ManagedScope, StoreContext } f
 import { HttpStatusCode } from '@mechane/records';
 import { Redacted, Schema } from 'effect';
 import { posix } from 'node:path';
+import { sessionResourceError } from './deployment-errors.ts';
 import { canonicalMountKey, resolveFileMount } from './files.ts';
 import { resolveMemoryMount } from './memory-stores.ts';
 import { requireVault } from './vault-fields.ts';
@@ -39,7 +40,7 @@ export async function validateSessionVaults(
     const vault = await requireVault(context, { scope, vaultId: id, lockClause: 'FOR SHARE' });
 
     if (vault.archived_at !== null) {
-      throw new ManagedStoreError(HttpStatusCode.BadRequest, 'Cannot attach an archived vault');
+      throw sessionResourceError('archivedVault');
     }
   }
 
@@ -211,9 +212,7 @@ export async function prepareSessionResources(input: PrepareResources): Promise<
 
   const mounts = new Set<string>();
   const result: Array<ManagedDocument> = [];
-  const stores = input.resources.filter((body) => body['type'] === 'memory_store');
-
-  if (stores.length > MEMORY_MAX_MOUNTS) {
+  if (input.resources.filter((body) => body['type'] === 'memory_store').length > MEMORY_MAX_MOUNTS) {
     throw new ManagedStoreError(HttpStatusCode.BadRequest, 'Too many memory stores');
   }
 
