@@ -40,7 +40,7 @@ export async function failLateMachine({ store, provider, machineId, startedAt }:
 
 type PhaseDeadlineInput = { readonly startup: MachineStartup };
 
-function phaseDeadline({ startup }: PhaseDeadlineInput): DateTime.Utc {
+export function phaseDeadline({ startup }: PhaseDeadlineInput): DateTime.Utc {
   if (BOOTSTRAP_PHASES.has(startup.progress.phase)) {
     return DateTime.subtractDuration(startup.deadlineAt, WORKSPACE_OPERATION_TIMEOUT);
   }

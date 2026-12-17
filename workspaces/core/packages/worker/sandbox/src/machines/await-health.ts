@@ -1,12 +1,10 @@
-import { MachineId } from '@mechane/records';
-import { MachineStatus } from '@mechane/sandbox-store';
-import { StartupPhase, workspaceRestoreSize, WorkspaceRestoreSource } from '@mechane/sandbox-wire';
+import { StartupPhase } from '@mechane/sandbox-wire';
 import { waitFor } from '@mechane/utilities';
 import { DateTime, Duration, Option } from 'effect';
 import { writeRestoreStageTiming } from '../output/write-sandbox-diagnostic.ts';
 import type { MachineIdInput, WorkspaceProviderStepInput } from '../types.ts';
 import { restoreMachineWorkspace } from '../workspace/restore-machine-workspace.ts';
-import { failLateMachine } from './fail-late-machine.ts';
+import { canAdmitMachine, expireLateStartup } from './machine-admission.ts';
 
 const HEALTH_INTERVAL = Duration.millis(500);
 const HealthAnswer = { Healthy: 'healthy', Retry: 'retry', Late: 'late', Failed: 'failed' } as const;
@@ -79,61 +77,13 @@ export async function awaitHealth({
     return false;
   }
 
-  const live = store.liveMachine();
-
-  const starting = Option.filter(
-    live,
-    (machine) => machine.id === machineId && machine.status === MachineStatus.Starting,
-  );
-
-  if (Option.isNone(starting)) {
-    return false;
-  }
-
-  const identity = MachineId.make(machineId);
-
-  const pendingDrain = store.machineDrain({ machineId: identity });
-
-  if (Option.isSome(pendingDrain)) {
-    return false;
-  }
-
-  await failLateMachine({ store, provider, machineId, startedAt: starting.value.startedAt });
-
-  const current = store.liveMachine();
-
-  const isStarting = Option.exists(
-    current,
-    (machine) => machine.id === machineId && machine.status === MachineStatus.Starting,
-  );
-
-  const drain = store.machineDrain({ machineId: identity });
-  const state = store.workspace();
-
-  const filesRestored = Option.match(head, {
-    onNone: () => Option.isNone(state.head),
-    onSome: (snapshot) => {
-      const sameHead = Option.exists(state.head, (currentHead) => currentHead.generation === snapshot.generation);
-
-      const restored = Option.exists(state.restoration, (restoration) => {
-        const sameMachine = restoration.machineId === machineId && restoration.generation === snapshot.generation;
-
-        const complete =
-          restoration.source === WorkspaceRestoreSource.Native ||
-          restoration.part === workspaceRestoreSize({ archive: snapshot.archive }).parts;
-
-        return sameMachine && complete;
-      });
-
-      return sameHead && restored;
-    },
-  });
-
-  if (!isStarting || Option.isSome(drain) || !filesRestored) {
-    return false;
-  }
+  await expireLateStartup({ store, provider, machineId });
 
   const now = DateTime.nowUnsafe();
+
+  if (!canAdmitMachine({ store, machineId, head, now })) {
+    return false;
+  }
 
   store.atomic({
     run: () => {
@@ -141,7 +91,7 @@ export async function awaitHealth({
       const installed = Option.exists(capacity, ({ owner }) => owner.isInstalled === true);
 
       if (installed) {
-        const baseline = Option.map(state.head, ({ generation }) => generation);
+        const baseline = Option.map(head, ({ generation }) => generation);
 
         const generation = Option.some(baseline);
 

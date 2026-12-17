@@ -2,25 +2,27 @@ import type { WorkspaceRestoration, WorkspaceSnapshot } from '@mechane/sandbox-s
 import { workspaceRestoreSize } from '@mechane/sandbox-wire';
 import { capturePromise } from '@mechane/utilities';
 import { Array, Result } from 'effect';
+import type { DateTime } from 'effect';
 import { WORKSPACE_RESTORE_CONCURRENT_PARTS } from '../../constants.ts';
 import type { GuestConnection, WorkspaceProviderStepInput } from '../../types.ts';
 import { copySnapshotPart } from './copy-snapshot-part.ts';
 import { beginRestoreBatch, isCurrentRestoration } from './current-restoration.ts';
 
-type CopySnapshotBatchInput = WorkspaceProviderStepInput & {
+type CopySnapshotBatchInput = Pick<WorkspaceProviderStepInput, 'store' | 'workspace'> & {
   readonly guest: GuestConnection;
   readonly snapshot: WorkspaceSnapshot;
   readonly restoration: WorkspaceRestoration;
+  readonly deadline: DateTime.Utc;
 };
 
 /** Advances only a complete batch; failed or superseded work leaves the original cursor intact. */
 export async function copySnapshotBatch({
   store,
-  provider,
   workspace,
   guest,
   snapshot,
   restoration,
+  deadline,
 }: CopySnapshotBatchInput): Promise<void> {
   if (!isCurrentRestoration({ store, restoration })) {
     return;
@@ -32,7 +34,7 @@ export async function copySnapshotBatch({
   const batch = beginRestoreBatch({ store, restoration });
 
   const pending = parts.map((part) =>
-    copySnapshotPart({ store, provider, workspace, guest, snapshot, ...batch, part }),
+    copySnapshotPart({ store, workspace, guest, snapshot, ...batch, part, deadline }),
   );
 
   const captured = pending.map((promise) => capturePromise({ promise }));

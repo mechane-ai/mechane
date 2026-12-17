@@ -17,7 +17,7 @@ import { activateSnapshot } from './activate-snapshot.ts';
 import { copySnapshotBatch } from './copy-snapshot-batch.ts';
 import { initialRestoration, isCurrentRestoration } from './current-restoration.ts';
 
-type RestoreSnapshotInput = WorkspaceProviderStepInput &
+type RestoreSnapshotInput = Pick<WorkspaceProviderStepInput, 'store' | 'workspace'> &
   MachineIdInput & {
     readonly guest: GuestConnection;
     readonly snapshot: WorkspaceSnapshot;
@@ -27,7 +27,6 @@ type RestoreSnapshotInput = WorkspaceProviderStepInput &
 /** An imported candidate must pass the same bounded guest verification as a committed snapshot. */
 export async function restoreSnapshot({
   store,
-  provider,
   workspace,
   guest,
   machineId,
@@ -66,7 +65,7 @@ export async function restoreSnapshot({
     if (Option.isSome(admissionDeadline)) {
       const live = store.liveMachine();
 
-      const starting = Option.exists(
+      const isStarting = Option.exists(
         live,
         (machine) => machine.id === machineId && machine.status === MachineStatus.Starting,
       );
@@ -83,7 +82,7 @@ export async function restoreSnapshot({
 
       const stillCurrent = sameHead && sameRestoration;
 
-      if (!starting || Option.isSome(drain) || !stillCurrent) {
+      if (!isStarting || Option.isSome(drain) || !stillCurrent) {
         return false;
       }
     }
@@ -153,7 +152,7 @@ export async function restoreSnapshot({
 
     const batchStartedAt = DateTime.nowUnsafe();
     const started = performance.now();
-    const promise = copySnapshotBatch({ store, provider, workspace, guest, snapshot, restoration: current.value });
+    const promise = copySnapshotBatch({ store, workspace, guest, snapshot, restoration: current.value, deadline });
     const copied = await capturePromise({ promise });
     const finished = performance.now();
     const milliseconds = finished - started;

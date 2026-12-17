@@ -42,7 +42,6 @@ export async function restoreWorkspace({
 
   return await restoreSnapshot({
     store,
-    provider,
     workspace,
     guest,
     machineId,

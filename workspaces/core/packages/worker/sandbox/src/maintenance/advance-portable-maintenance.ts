@@ -22,7 +22,7 @@ export async function advancePortableMaintenance({ job, ...input }: PortableStep
     case SandboxPhase.Restore:
       return await restoreMaintenance(step);
     case SandboxPhase.Commit:
-      return commitMaintenance(step);
+      return await commitMaintenance(step);
     case SandboxPhase.Retire:
       return await deletePortableWorkspace(step);
     case SandboxPhase.Idle:

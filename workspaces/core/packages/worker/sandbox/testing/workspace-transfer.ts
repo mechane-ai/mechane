@@ -579,6 +579,30 @@ async function lostPartResponse(): Promise<Response> {
   throw new DOMException('guest response timed out', 'TimeoutError');
 }
 
+for (const error of [{ code: 'ECONNRESET' }, { code: 10001, retryable: true }]) {
+  void test(`restore rereads only the lost body (${error.code}) before PUT`, { timeout: 5000 }, async (context) => {
+    const fixture = restorePartFixture(context);
+    const { workspace, restoration, fetch, paths } = fixture;
+    const key = workspacePartKey({ owner: workspace.owner, generation, part: Option.some(restoration.part) });
+    const object = await workspace.bucket.get(key);
+    assert.ok(object);
+
+    const read = context.mock.method(workspace.bucket, 'get');
+    context.mock.method(object, 'arrayBuffer', async () => {
+      throw Object.assign(new Error('Interrupted read'), error);
+    });
+    read.mock.mockImplementationOnce(async () => object);
+
+    assert.equal(await awaitHealth(fixture), true);
+    const keys = read.mock.calls.map(({ arguments: [requested] }) => requested);
+    assert.deepEqual(keys.toSorted(), [...fixture.objects.keys(), key].toSorted());
+    const sent = fetch.mock.calls.map(({ arguments: [message] }) => message.path);
+    const activate = guestWorkspacePath({ machineId, generation, step: WorkspaceStep.Restore, part: Option.none() });
+    assert.equal(sent.pop(), activate);
+    assert.deepEqual(sent.toSorted(), paths);
+  });
+}
+
 void test(
   'a lost restore part response replays the unfinished batch before activation',
   { timeout: 5000 },

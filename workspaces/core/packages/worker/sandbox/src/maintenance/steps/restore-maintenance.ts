@@ -54,22 +54,11 @@ export async function restoreMaintenance({ store, provider, workspace, job }: Po
   const snapshot = maintenanceValue({ value: job.source, field: 'source' });
   const deadline = Option.none();
 
-  const isRestored = await restoreSnapshot({
-    store,
-    provider,
-    workspace,
-    machineId,
-    guest: guest.value,
-    snapshot,
-    deadline,
-  });
+  const isRestored = await restoreSnapshot({ store, workspace, machineId, guest: guest.value, snapshot, deadline });
 
   if (!isRestored) {
     return;
   }
 
-  const finishedAt = DateTime.nowUnsafe();
-
-  store.advanceStartup({ machineId, phase: StartupPhase.Ready, now: finishedAt });
   store.savePortableMaintenance({ ...job, phase: SandboxPhase.Commit });
 }
