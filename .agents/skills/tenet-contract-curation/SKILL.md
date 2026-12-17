@@ -66,6 +66,10 @@ clause, use a frontmatter `checks` entry keyed by its anchor, such as `checks: {
 Run the command against a real violation before relying on it. A partial check can find a defect while leaving
 other obligations for review.
 
-Run `tenet status --json`, confirm each document is active, and run the repository's contract validation.
-With operator authorization for model review, use `tenet check --all --json` to review the complete scope.
-Investigate violations and missing evidence separately. Report unresolved cases without weakening a clause.
+Run `tenet status --json` and `tenet status <path>` offline to confirm each document is active and browse governed
+scopes, then run the repository's offline contract validation (`mise run contracts:check`). Before merging, coding
+agents must run `mise exec -- tenet check --base origin/main` locally with `OPENROUTER_API_KEY` (for example via
+`nexus tokens exec`), because CI does not run `tenet check` as a PR gate. Use `tenet check --all --json` to review the
+complete scope. `tenet check` and `tenet ask` are OpenRouter-only (`OPENROUTER_API_KEY`) and fail fast with exit `3`
+when unset, while `tenet status` and `tenet sync` remain fast and offline. Investigate violations and missing evidence
+separately. Report unresolved cases without weakening a clause.
