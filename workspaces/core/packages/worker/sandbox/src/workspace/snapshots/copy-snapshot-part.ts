@@ -1,8 +1,10 @@
 import { HttpMethod, HttpStatusCode } from '@mechane/records';
 import type { WorkspaceRestoration, WorkspaceSnapshot } from '@mechane/sandbox-store';
 import { workspaceRestorePart, WorkspaceStep } from '@mechane/sandbox-wire';
-import { Option } from 'effect';
+import { capturePromise } from '@mechane/utilities';
+import { Option, Result } from 'effect';
 import type { GuestConnection, WorkspaceProviderStepInput } from '../../types.ts';
+import { isInterruptedWorkspaceRequest } from '../is-interrupted-workspace-request.ts';
 import { workspaceRequest } from '../workspace-request.ts';
 import { isCurrentRestoration } from './current-restoration.ts';
 import { readSnapshotPart } from './read-snapshot-part.ts';
@@ -11,6 +13,7 @@ type CopySnapshotPartInput = WorkspaceProviderStepInput & {
   readonly guest: GuestConnection;
   readonly snapshot: WorkspaceSnapshot;
   readonly restoration: WorkspaceRestoration;
+  readonly canReplay: boolean;
   readonly part: number;
 };
 
@@ -21,6 +24,7 @@ export async function copySnapshotPart({
   guest,
   snapshot,
   restoration,
+  canReplay,
   part,
 }: CopySnapshotPartInput): Promise<boolean> {
   const { generation } = snapshot;
@@ -35,7 +39,7 @@ export async function copySnapshotPart({
 
   const lease = Option.none();
 
-  const response = await workspaceRequest({
+  const promise = workspaceRequest({
     guest,
     machineId,
     generation,
@@ -44,6 +48,14 @@ export async function copySnapshotPart({
     lease,
     init: { method: HttpMethod.Put, body },
   });
+
+  const sent = await capturePromise({ promise });
+
+  if (canReplay && Result.isFailure(sent) && isInterruptedWorkspaceRequest({ cause: sent.failure })) {
+    return false;
+  }
+
+  const response = Result.getOrThrow(sent);
 
   return response.status === HttpStatusCode.Ok;
 }

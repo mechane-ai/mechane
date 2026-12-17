@@ -4,7 +4,7 @@ import type { RuntimeConfiguration } from '@mechane/runtime';
 import { finishRecovery } from '../control/finish-recovery.ts';
 import { reportSessionDeliveryFailure } from '../http/failure.ts';
 import { readInstalledDemand } from '../managed/installed-demand.ts';
-import { awaitInstalledProgress } from './await-installed-progress.ts';
+import { awaitInstalledProgress, SANDBOX_PROGRESS_WINDOW_MS } from './await-installed-progress.ts';
 import { resolveSandboxBackend } from './provider-dispatch.ts';
 import { resumeInstalledStartup } from './reconcile-installed.ts';
 
@@ -48,6 +48,7 @@ export async function dispatchInstalledWork(input: DispatchInput): Promise<void>
   const starts = await store.managed.worker.claimInstalledWork({
     observations,
     maximumMachines,
+    startupWindowMs: SANDBOX_PROGRESS_WINDOW_MS,
     origin: configuration.toolOrigin,
     signingKey: configuration.sandbox.bearer,
     provider,

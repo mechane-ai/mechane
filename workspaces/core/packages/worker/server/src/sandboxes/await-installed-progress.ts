@@ -2,7 +2,7 @@ import { HttpStatusCode } from '@mechane/records';
 import { ManagedSandboxResponseError } from '@mechane/runtime';
 import { setTimeout as delay } from 'node:timers/promises';
 
-const SANDBOX_PROGRESS_WINDOW_MS = 20_000;
+export const SANDBOX_PROGRESS_WINDOW_MS = 20_000;
 const INITIAL_PROBE_DELAY_MS = 250;
 const PROBE_DELAY_MAX_MS = 4000;
 
@@ -11,27 +11,25 @@ export async function awaitInstalledProgress<Result>(operation: () => Promise<Re
   const deadlineMs = performance.now() + SANDBOX_PROGRESS_WINDOW_MS;
   let retryDelayMs = INITIAL_PROBE_DELAY_MS;
 
-  while (performance.now() < deadlineMs) {
+  for (;;) {
     try {
       return await operation();
     } catch (error) {
       if (!(error instanceof ManagedSandboxResponseError) || error.status !== HttpStatusCode.Unavailable) {
         throw error;
       }
+
+      if (performance.now() + retryDelayMs >= deadlineMs) {
+        throw error;
+      }
+
+      await delay(retryDelayMs);
+
+      if (performance.now() >= deadlineMs) {
+        throw error;
+      }
     }
-
-    const remainingMs = deadlineMs - performance.now();
-
-    if (remainingMs <= 0) {
-      break;
-    }
-
-    const waitMs = Math.min(retryDelayMs, remainingMs);
-
-    await delay(waitMs);
 
     retryDelayMs = Math.min(PROBE_DELAY_MAX_MS, retryDelayMs + retryDelayMs);
   }
-
-  return await operation();
 }

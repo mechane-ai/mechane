@@ -12,6 +12,7 @@ type Reservation = InstalledSession & {
   readonly provider: PluggableSandboxProvider;
   readonly workId: string;
   readonly leaseId: string;
+  readonly startupWindowMs: number;
 };
 
 type ProviderState = {
@@ -45,8 +46,10 @@ type StartingWork = {
   readonly runtimeSpec: unknown;
   readonly runtimeDigest: string | null;
 };
-type ReleaseTarget = InstalledSession & { readonly generation?: number };
-type CheckBatch = { readonly maxRows: number; readonly release?: ReleaseTarget };
+type CheckBatch = { readonly maxRows: number } & (
+  | { readonly release: InstalledAllocation; readonly wake?: never; readonly startupWindowMs?: never }
+  | { readonly wake?: InstalledAllocation; readonly release?: never; readonly startupWindowMs: number }
+);
 
 type ProviderHandleInput = InstalledAllocation & {
   readonly provider: PluggableSandboxProvider;
@@ -58,19 +61,30 @@ type SnapshotInput = InstalledAllocation & { readonly snapshotId: string; readon
 const CHECK_INTERVAL_SECONDS = 60;
 
 export async function reserveInstalledAllocation(context: StoreContext, input: Reservation): Promise<number> {
+  // The dispatcher owns the first startup window before a session wake or sweep can claim another.
   const result = await context.client.query<Generation>(
     `INSERT INTO mechane.managed_installed_allocations AS a
-       (workspace_id,environment_id,session_id,work_id,lease_id,generation,provider,allocated_at,launch_generation,launch_requested)
-     VALUES ($1,$2,$3,$4,$5,1,$6,now(),1,false)
+       (workspace_id,environment_id,session_id,work_id,lease_id,generation,provider,allocated_at,launch_generation,launch_requested,next_check_at)
+     VALUES ($1,$2,$3,$4,$5,1,$6,now(),1,false,
+             CASE WHEN $6='cloudflare' THEN clock_timestamp()+$7*interval '1 millisecond' ELSE now() END)
      ON CONFLICT (workspace_id,session_id) DO UPDATE
        SET generation=a.generation+1,work_id=excluded.work_id,lease_id=excluded.lease_id,
-           next_check_at=now(),release_started_at=NULL,released_at=NULL,allocated_at=now(),
+           next_check_at=CASE WHEN a.provider='cloudflare' THEN clock_timestamp()+$7*interval '1 millisecond' ELSE now() END,
+           release_started_at=NULL,released_at=NULL,allocated_at=now(),
            launch_generation=a.generation+1,launch_requested=false,provider_sandbox_id=NULL,
            release_attempts=0,release_retries=0,release_outcome=NULL,release_blocked_at=NULL
        WHERE a.released_at IS NOT NULL AND a.environment_id=excluded.environment_id
          AND a.release_outcome IS DISTINCT FROM 'recovery_required' AND a.provider=excluded.provider
      RETURNING generation::float8 AS generation`,
-    [input.workspaceId, input.environmentId, input.sessionId, input.workId, input.leaseId, input.provider],
+    [
+      input.workspaceId,
+      input.environmentId,
+      input.sessionId,
+      input.workId,
+      input.leaseId,
+      input.provider,
+      input.startupWindowMs,
+    ],
   );
 
   const row = result.rows[0];
@@ -119,31 +133,34 @@ export function createInstalledAllocationStore(context: StoreContext) {
 
       return result.rows[0] ?? null;
     },
-    async due({ maxRows, release }: CheckBatch): Promise<ReadonlyArray<AllocationCheck>> {
+    async due({ maxRows, release, wake, startupWindowMs }: CheckBatch): Promise<ReadonlyArray<AllocationCheck>> {
+      const { workspaceId, environmentId, sessionId, generation } = wake ?? release ?? {};
       const result = await context.client.query<AllocationCheck>(
         `WITH due AS MATERIALIZED (
-           SELECT a.workspace_id,a.session_id,a.lease_id,a.work_id,a.release_started_at
+           SELECT a.workspace_id,a.session_id,a.lease_id,a.work_id,a.release_started_at,a.provider,a.next_check_at
            FROM mechane.managed_installed_allocations a
            WHERE a.released_at IS NULL AND (
              ($3::uuid IS NULL AND a.next_check_at<=now())
-             OR (a.workspace_id=$3 AND a.environment_id=$4 AND a.session_id=$5
-                 AND (a.release_started_at IS NULL OR a.next_check_at<=now())
-                 AND ($6::bigint IS NULL OR a.generation=$6)))
+             OR (a.workspace_id=$3 AND a.environment_id=$4 AND a.session_id=$5 AND a.generation=$6
+                 AND (a.release_started_at IS NULL OR a.next_check_at<=now())))
            ORDER BY a.next_check_at,a.workspace_id,a.session_id LIMIT $1 FOR UPDATE SKIP LOCKED),
          leases AS MATERIALIZED (
            SELECT w.id,w.lease_id,w.state,w.lease_until FROM mechane.managed_work w JOIN due ON w.id=due.work_id
            FOR UPDATE OF w),
          checks AS (
            SELECT due.workspace_id,due.session_id,w.state,
+             ($7::int IS NOT NULL AND due.provider='cloudflare' AND w.state='starting' AND due.next_check_at<=now())
+               AS can_resume,
              (due.release_started_at IS NOT NULL OR w.id IS NULL OR w.lease_id IS DISTINCT FROM due.lease_id
               OR w.state IN ('queued','stopped') OR w.lease_until IS NULL OR w.lease_until<=clock_timestamp())
                AS should_release FROM due LEFT JOIN leases w ON w.id=due.work_id)
          UPDATE mechane.managed_installed_allocations a
-           SET next_check_at=now()+$2*interval '1 second',
+           SET next_check_at=CASE WHEN checks.can_resume AND NOT checks.should_release
+               THEN clock_timestamp()+$7*interval '1 millisecond' ELSE now()+$2*interval '1 second' END,
                release_attempts=a.release_attempts+checks.should_release::int,
                release_started_at=CASE WHEN checks.should_release THEN coalesce(a.release_started_at,now()) END
            FROM checks WHERE (a.workspace_id,a.session_id)=(checks.workspace_id,checks.session_id)
-             AND ($3::uuid IS NULL OR checks.should_release)
+             AND ($3::uuid IS NULL OR checks.should_release OR checks.can_resume)
          RETURNING a.workspace_id AS "workspaceId",a.environment_id AS "environmentId",a.session_id AS "sessionId",
            a.generation::float8 AS generation,a.provider,a.provider_sandbox_id AS "providerSandboxId",
            a.snapshot_id AS "snapshotId",
@@ -152,14 +169,7 @@ export function createInstalledAllocationStore(context: StoreContext) {
            (SELECT s.agent_id FROM mechane.managed_sessions s WHERE s.workspace_id=a.workspace_id AND s.id=a.session_id) AS "agentId",
            CASE WHEN checks.should_release THEN 'release'
              WHEN checks.state='starting' THEN 'start' ELSE 'touch' END AS action`,
-        [
-          maxRows,
-          CHECK_INTERVAL_SECONDS,
-          release?.workspaceId,
-          release?.environmentId,
-          release?.sessionId,
-          release?.generation,
-        ],
+        [maxRows, CHECK_INTERVAL_SECONDS, workspaceId, environmentId, sessionId, generation, startupWindowMs],
       );
 
       return result.rows;

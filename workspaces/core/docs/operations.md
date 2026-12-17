@@ -68,6 +68,15 @@ digest, and committed workspace generation. Refresh the current identity after a
 path for a legacy guest or an active file-recovery operation. Recovery retains the session and starts its next
 allocation from the committed files.
 
+During a restore, a session wake and the scheduled sweep can both advance the same startup. Only the caller holding the
+current claim schedules retries, for up to 20 seconds. A request already in flight can finish later. Check the machine,
+workspace generation and saved part number before diagnosing a stalled transfer.
+
+A guest that supports replay publishes a part only after verification. If the response is lost, the next attempt can
+resume from the same cursor on that machine. An older guest can write a partial file. After an interrupted batch the
+Worker rejects that restore and retains the committed snapshot for a fresh start. Before downgrading the Worker, finish
+or retire any partial restore on an older guest. The previous Worker cannot detect an unconfirmed batch.
+
 ## Cutover
 
 Use a forward-only cutover when an authorized change replaces an execution owner or narrows stored data. Preserve actual

@@ -8,7 +8,7 @@ import { getSessionRuntime } from '../managed/session-runtime.ts';
 import type { ManagedRequest } from '../managed/types.ts';
 import { reconcileLostWork } from '../managed/work-recovery.ts';
 import { dispatchInstalledWork } from '../sandboxes/dispatch-installed.ts';
-import { reconcileInstalledAllocations, waitForInstalledRelease } from '../sandboxes/reconcile-installed.ts';
+import { reconcileInstalledAllocations, waitForInstalledSession } from '../sandboxes/reconcile-installed.ts';
 import { finishRecovery } from './finish-recovery.ts';
 
 type OpenStoreInput = { readonly configuration: RuntimeConfiguration };
@@ -72,7 +72,7 @@ export function installedSessionWake({ configuration, sessions, execution }: Wak
       const context = { store, configuration, sessions };
 
       await finishRecovery([
-        { step: 'session-release', work: recoverSession(context, session) },
+        { step: 'session-allocation', work: recoverSession(context, session) },
         { step: 'pending-work', work: dispatchPending(context) },
       ]);
     });
@@ -113,7 +113,7 @@ async function dispatchPending(input: ReconcileInput): Promise<void> {
 
 async function recoverSession(input: ReconcileInput, session: InstalledSession): Promise<void> {
   const target = { ...input, ...session };
-  const hasReleasedCapacity = await waitForInstalledRelease(target);
+  const hasReleasedCapacity = await waitForInstalledSession(target);
 
   if (hasReleasedCapacity) {
     await finishRecovery([

@@ -1,65 +1,66 @@
 import type { Bytes } from '@mechane/records';
-import { Effect, Result } from 'effect';
+import { Effect } from 'effect';
 import type { IncomingMessage } from 'node:http';
+import { finished } from 'node:stream';
+
+const INTERRUPTED = { message: 'guest request body was interrupted' } as const;
 
 /** A byte limit and the caller's errors for an oversized or interrupted request. */
 type ReadGuestBodyInput<Failure> = {
   readonly request: IncomingMessage;
   readonly maximumBytes: Bytes;
   readonly onLimit: () => Failure;
-  readonly onError: (error: Error) => Failure;
-};
-
-type RejectGuestBodyInput<Failure> = {
-  readonly failure: () => Failure;
-  readonly resume: (answer: Effect.Effect<Buffer, Failure>) => void;
+  readonly onError: (error: Pick<Error, 'message'>) => Failure;
 };
 
 /** Buffers at most the caller's byte limit and destroys the request as soon as that limit is exceeded. */
-export const readGuestBody = Effect.fn('readGuestBody')(function* <Failure>({
-  request,
-  maximumBytes,
-  onLimit,
-  onError,
-}: ReadGuestBodyInput<Failure>): Effect.fn.Return<Buffer, Failure> {
+export const readGuestBody = Effect.fn('readGuestBody')(function* <Failure>(
+  input: ReadGuestBodyInput<Failure>,
+): Effect.fn.Return<Buffer, Failure> {
+  const { request, maximumBytes, onLimit, onError } = input;
+
   return yield* Effect.callback<Buffer, Failure>((resume) => {
+    // A queued request can lose its connection before the guest starts reading.
+    if (!request.readable || request.socket.destroyed) {
+      return resume(Effect.fail(onError(INTERRUPTED)));
+    }
+
     const chunks: Array<Buffer> = [];
     const state = { bytes: 0 };
 
-    const keepChunk: (chunk: Buffer) => void = (chunk) => {
+    function keepChunk(chunk: Buffer): void {
       state.bytes += chunk.byteLength;
 
       if (state.bytes > maximumBytes) {
-        rejectGuestBody({ resume, failure: onLimit });
         request.destroy();
+      } else {
+        chunks.push(chunk);
+      }
+    }
 
-        return;
+    const settle: Parameters<typeof finished>[1] = (error) => {
+      cleanup();
+      request.off('data', keepChunk);
+
+      if (state.bytes > maximumBytes) {
+        return resume(Effect.fail(onLimit()));
       }
 
-      chunks.push(chunk);
-    };
+      if (error != null || !request.complete) {
+        return resume(Effect.fail(onError(error ?? INTERRUPTED)));
+      }
 
-    const settle: () => void = () => {
       const body = Buffer.concat(chunks);
-      const completed = Result.succeed(body);
-      const accepted = Effect.fromResult(completed);
 
-      resume(accepted);
+      resume(Effect.succeed(body));
     };
 
-    const refuse: (error: Error) => void = (error) => rejectGuestBody({ resume, failure: () => onError(error) });
+    const cleanup = finished(request, settle);
 
     request.on('data', keepChunk);
-    request.on('end', settle);
-    request.on('error', refuse);
+
+    return Effect.sync(() => {
+      request.destroy();
+    });
   });
 });
-
-/** Keeps transport errors in the caller's declared failure channel. */
-function rejectGuestBody<Failure>({ failure, resume }: RejectGuestBodyInput<Failure>): void {
-  const error = failure();
-  const failed = Result.fail(error);
-  const rejected = Effect.fromResult(failed);
-
-  resume(rejected);
-}

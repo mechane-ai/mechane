@@ -5,7 +5,7 @@ import { Array, Result } from 'effect';
 import { WORKSPACE_RESTORE_CONCURRENT_PARTS } from '../../constants.ts';
 import type { GuestConnection, WorkspaceProviderStepInput } from '../../types.ts';
 import { copySnapshotPart } from './copy-snapshot-part.ts';
-import { isCurrentRestoration } from './current-restoration.ts';
+import { beginRestoreBatch, isCurrentRestoration } from './current-restoration.ts';
 
 type CopySnapshotBatchInput = WorkspaceProviderStepInput & {
   readonly guest: GuestConnection;
@@ -22,12 +22,17 @@ export async function copySnapshotBatch({
   snapshot,
   restoration,
 }: CopySnapshotBatchInput): Promise<void> {
+  if (!isCurrentRestoration({ store, restoration })) {
+    return;
+  }
+
   const { parts: restoreParts } = workspaceRestoreSize({ archive: snapshot.archive });
   const nextPart = Math.min(restoration.part + WORKSPACE_RESTORE_CONCURRENT_PARTS, restoreParts);
   const parts = Array.range(restoration.part, nextPart - 1);
+  const batch = beginRestoreBatch({ store, restoration });
 
   const pending = parts.map((part) =>
-    copySnapshotPart({ store, provider, workspace, guest, snapshot, restoration, part }),
+    copySnapshotPart({ store, provider, workspace, guest, snapshot, ...batch, part }),
   );
 
   const captured = pending.map((promise) => capturePromise({ promise }));
@@ -35,7 +40,19 @@ export async function copySnapshotBatch({
   const copied = settled.map(Result.getOrThrow);
   const isComplete = copied.every(Boolean);
 
-  if (isComplete && isCurrentRestoration({ store, restoration })) {
+  if (!isCurrentRestoration({ store, restoration: batch.restoration })) {
+    return;
+  }
+
+  if (isComplete && nextPart === restoreParts) {
+    store.saveRestoration({ ...batch.restoration, part: nextPart });
+
+    return;
+  }
+
+  if (isComplete) {
     store.saveRestoration({ ...restoration, part: nextPart });
+  } else if (!batch.canReplay) {
+    store.saveRestoration(restoration);
   }
 }

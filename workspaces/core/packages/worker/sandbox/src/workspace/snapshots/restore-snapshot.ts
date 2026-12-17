@@ -1,5 +1,5 @@
 import { MachineStatus } from '@mechane/sandbox-store';
-import type { WorkspaceRestoration, WorkspaceSnapshot } from '@mechane/sandbox-store';
+import type { WorkspaceSnapshot } from '@mechane/sandbox-store';
 import { StartupFailure, StartupPhase, workspaceRestoreSize, WorkspaceRestoreSource } from '@mechane/sandbox-wire';
 import { capturePromise } from '@mechane/utilities';
 import { Array, DateTime, Duration, Option, Result } from 'effect';
@@ -15,7 +15,7 @@ import type { GuestConnection, MachineIdInput, WorkspaceProviderStepInput } from
 import { verifyGenerationManifest } from '../generation-manifest.ts';
 import { activateSnapshot } from './activate-snapshot.ts';
 import { copySnapshotBatch } from './copy-snapshot-batch.ts';
-import { isCurrentRestoration } from './current-restoration.ts';
+import { initialRestoration, isCurrentRestoration } from './current-restoration.ts';
 
 type RestoreSnapshotInput = WorkspaceProviderStepInput &
   MachineIdInput & {
@@ -90,13 +90,7 @@ export async function restoreSnapshot({
 
     const startedAt = DateTime.nowUnsafe();
 
-    const restoration: WorkspaceRestoration = {
-      machineId,
-      generation,
-      part: 0,
-      startedAt,
-      source: WorkspaceRestoreSource.Archive,
-    };
+    const restoration = initialRestoration({ store, machineId, generation, startedAt });
 
     store.saveRestoration(restoration);
 

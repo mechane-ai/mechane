@@ -107,7 +107,11 @@ export const StartupProgress = wireStruct({
 export type StartupProgress = typeof StartupProgress.Type;
 
 export const GuestStatus = wireStruct({
-  fields: { bootstrap: StartupProgress, restoration: Schema.OptionFromNullOr(StartupProgress) },
+  fields: {
+    bootstrap: StartupProgress,
+    restoration: Schema.OptionFromNullOr(StartupProgress),
+    isRestorePartReplaySupported: Schema.optionalKey(Schema.Literal(true)),
+  },
 });
 
 export type GuestStatus = typeof GuestStatus.Type;

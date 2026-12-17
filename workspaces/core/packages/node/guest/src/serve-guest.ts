@@ -43,7 +43,11 @@ export const serveGuest = Effect.fn('serveGuest')(function* (): Effect.fn.Return
   }
 
   function status(): GuestStatus {
-    return { bootstrap: startup.read(), restoration: Option.map(restoration.progress, (value) => value.read()) };
+    return {
+      bootstrap: startup.read(),
+      restoration: Option.map(restoration.progress, (value) => value.read()),
+      isRestorePartReplaySupported: true,
+    };
   }
 
   const exchanges = yield* Queue.unbounded<Exchange>();
@@ -100,10 +104,6 @@ export const serveGuest = Effect.fn('serveGuest')(function* (): Effect.fn.Return
     activity: { admit: ledger.admitProcess, finish: ledger.finishProcessStart },
   }).pipe(Effect.mapError(({ reason }) => new GuestMisconfigured({ reason })));
 
-  function ownedProcessGroups(): ReadonlyArray<number> {
-    return [...processes.ownedProcessGroups(), ...browser.ownedProcessGroups()];
-  }
-
   const launchManagedWork = createManagedWorkLauncher({ settings, isFrozen: ledger.isFrozen });
 
   const workspace = workspaceJournal({
@@ -111,7 +111,7 @@ export const serveGuest = Effect.fn('serveGuest')(function* (): Effect.fn.Return
     settings,
     ledger,
     fibers,
-    ownedProcessGroups,
+    ownedProcessGroups: () => [...processes.ownedProcessGroups(), ...browser.ownedProcessGroups()],
     isBusy: ({ step, archiveMode }) => {
       const isToolCheckpoint = step === WorkspaceStep.Checkpoint && archiveMode === ArchiveMode.InstalledTool;
 

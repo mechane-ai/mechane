@@ -7,12 +7,15 @@ import {
   SANDBOX_ARCHIVE_PART_BYTES,
   SandboxRecoveryAction,
   SandboxStopPhase,
+  StartupFailure,
+  StartupPhase,
   WORKSPACE_ARCHIVE_MAX_BYTES,
   WORKSPACE_MAX_BYTES,
   WorkspaceRestoreSource,
   WorkspaceStep,
   WorkspaceTransferPhase,
 } from '@mechane/sandbox-wire';
+import type { GuestStatus } from '@mechane/sandbox-wire';
 import { DateTime, Duration, Option, Schema } from 'effect';
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
@@ -22,7 +25,9 @@ import { advanceCheckpoint } from '../src/checkpoints/advance-checkpoint.ts';
 import { archiveCheckpoint } from '../src/checkpoints/archive-checkpoint.ts';
 import { runRecoveryCheckpoint } from '../src/checkpoints/run-recovery-checkpoint.ts';
 import { uploadCheckpointPart } from '../src/checkpoints/upload-checkpoint-part.ts';
+import { WORKSPACE_OPERATION_TIMEOUT, WORKSPACE_RESTORE_CONCURRENT_PARTS } from '../src/constants.ts';
 import { installedWorkspaceEvidence } from '../src/inspection/installed-workspace.ts';
+import { awaitHealth } from '../src/machines/await-health.ts';
 import { archiveCapture } from '../src/output/archive-capture.ts';
 import type { GuestConnection, GuestTransport, MachineProvider } from '../src/types.ts';
 import { advanceWorkspace } from '../src/workspace/advance-workspace.ts';
@@ -228,27 +233,57 @@ function checkpointPartFixture({ fetch, purpose = drain, uploadedParts = 0 }: Ch
     purpose,
   });
 
+  const { workspace, objects } = transferStorage({ sha256 });
+  const checkpoint = Option.getOrThrow(store.workspace().checkpoint);
+  const guest = guestConnection({ fetch });
+
+  return { store, close, workspace, checkpoint, guest, part, archive, contents, objects };
+}
+
+function transferStorage({ sha256 }: { readonly sha256: string }) {
   const objects = new Map<string, Uint8Array>();
+
+  function objectMetadata({ key, size }: Pick<R2Object, 'key' | 'size'>) {
+    return {
+      key,
+      size,
+      storageClass: 'Standard',
+      uploaded: new Date(0),
+      etag: 'fixture',
+      httpEtag: '"fixture"',
+      version: 'fixture',
+      checksums: { toJSON: () => ({}) },
+      writeHttpMetadata: () => undefined,
+    };
+  }
 
   const bucket: R2Bucket = {
     put: async (key, value) => {
       assert.ok(value instanceof Uint8Array);
       objects.set(key, value);
 
-      return {
-        key,
-        size: value.byteLength,
-        storageClass: 'Standard',
-        uploaded: new Date(0),
-        etag: 'fixture',
-        httpEtag: '"fixture"',
-        version: 'fixture',
-        checksums: { toJSON: () => ({}) },
-        writeHttpMetadata: () => undefined,
-      };
+      return objectMetadata({ key, size: value.byteLength });
     },
     head: async () => null,
-    get: unexpectedCheckpointOperation,
+    get: async (key) => {
+      const value = objects.get(key);
+
+      if (value === undefined) {
+        return null;
+      }
+
+      return {
+        ...objectMetadata({ key, size: value.byteLength }),
+        customMetadata: { archiveSha256: sha256 },
+        body: new ReadableStream(),
+        bodyUsed: false,
+        arrayBuffer: async () => value.slice().buffer,
+        bytes: unexpectedCheckpointOperation,
+        text: unexpectedCheckpointOperation,
+        json: unexpectedCheckpointOperation,
+        blob: unexpectedCheckpointOperation,
+      };
+    },
     list: unexpectedCheckpointOperation,
     delete: unexpectedCheckpointOperation,
     createMultipartUpload: unexpectedCheckpointOperation,
@@ -256,10 +291,8 @@ function checkpointPartFixture({ fetch, purpose = drain, uploadedParts = 0 }: Ch
   };
 
   const workspace = { bucket, owner: CHECKPOINT_OWNER };
-  const checkpoint = Option.getOrThrow(store.workspace().checkpoint);
-  const guest = guestConnection({ fetch });
 
-  return { store, close, workspace, checkpoint, guest, part, archive, contents, objects };
+  return { workspace, objects };
 }
 
 void test('archive capture reports only bounded counts and never stores guest telemetry', async (context) => {
@@ -486,6 +519,179 @@ void test(
     assert.equal(Option.getOrThrow(recovery).reason.includes(PRIVATE_TEXT), false);
   },
 );
+
+function restorePartFixture(
+  context: TestContext,
+  capabilities: Pick<GuestStatus, 'isRestorePartReplaySupported'> = { isRestorePartReplaySupported: true },
+  part = WORKSPACE_RESTORE_CONCURRENT_PARTS,
+) {
+  const { store, close } = sqliteStore();
+  context.after(close);
+
+  const now = DateTime.nowUnsafe();
+  const deadline = DateTime.addDuration(now, WORKSPACE_OPERATION_TIMEOUT);
+  const pending = [part, part + 1];
+  const parts = part + pending.length;
+  const archive = { bytes: parts * SANDBOX_ARCHIVE_PART_BYTES, parts, sha256: 'a'.repeat(64) };
+  const restoration = { machineId, generation, part, startedAt: now, source: WorkspaceRestoreSource.Archive };
+
+  store.commitWorkspace({
+    generation,
+    archive,
+    parent: Option.none(),
+    manifestSha256: Option.none(),
+    capturedMachineId: Option.none(),
+    capturedAt: Option.none(),
+    capturedSequence: Option.none(),
+    shouldClearRecovery: false,
+  });
+  store.openMachine({ machineId, now });
+  store.beginStartup({ machineId, now, deadlineAt: deadline });
+  store.saveRestoration(restoration);
+
+  const { workspace, objects } = transferStorage(archive);
+  const paths = pending
+    .map((index) => {
+      const selected = Option.some(index);
+      const key = workspacePartKey({ owner: workspace.owner, generation, part: selected });
+      objects.set(key, new Uint8Array(SANDBOX_ARCHIVE_PART_BYTES));
+
+      return guestWorkspacePath({ machineId, generation, step: WorkspaceStep.Part, part: selected });
+    })
+    .toSorted();
+
+  const bootstrap = {
+    phase: StartupPhase.GuestReady,
+    startedAt: now,
+    updatedAt: now,
+    steps: [],
+    failure: Option.none(),
+  };
+  const status = { bootstrap, restoration: Option.none(), ...capabilities };
+  const fetch = context.mock.fn<GuestTransport['fetch']>(async () => new Response());
+  const guest = { ...guestConnection({ fetch }), startup: async () => Option.some(status) };
+  const provider = checkpointProvider({ guest });
+
+  return { store, machineId, deadline, workspace, provider, restoration, fetch, paths, parts, objects };
+}
+
+async function lostPartResponse(): Promise<Response> {
+  throw new DOMException('guest response timed out', 'TimeoutError');
+}
+
+void test(
+  'a lost restore part response replays the unfinished batch before activation',
+  { timeout: 5000 },
+  async (context) => {
+    const fixture = restorePartFixture(context);
+    const { fetch, store, paths, restoration, deadline, parts } = fixture;
+    fetch.mock.mockImplementationOnce(lostPartResponse);
+
+    assert.equal(await awaitHealth(fixture), false);
+    assert.deepEqual(Option.getOrThrow(store.workspace().restoration), restoration);
+    const startup = Option.getOrThrow(store.latestStartup());
+    assert.deepEqual(startup.deadlineAt, deadline);
+    assert.ok(Option.isNone(startup.progress.failure));
+    function sentPaths() {
+      return fetch.mock.calls.map(({ arguments: [sent] }) => sent.path);
+    }
+
+    assert.deepEqual(sentPaths().toSorted(), paths);
+
+    assert.equal(await awaitHealth(fixture), true);
+    assert.deepEqual(Option.getOrThrow(store.workspace().restoration), { ...restoration, part: parts });
+    const replay = sentPaths().slice(paths.length);
+    const activate = guestWorkspacePath({ machineId, generation, step: WorkspaceStep.Restore, part: Option.none() });
+    assert.equal(replay.at(-1), activate);
+    assert.deepEqual(replay.slice(0, -1).toSorted(), paths);
+  },
+);
+
+for (const [field, change] of [
+  ['cursor', { part: 0 }],
+  ['generation', { generation: RecordId.make('fe1714ec-45fe-49b4-946c-b4869417d4ac') }],
+] as const) {
+  void test(`a replay cannot advance a changed restore ${field}`, { timeout: 5000 }, async (context) => {
+    const fixture = restorePartFixture(context);
+    const { fetch, store, restoration, paths } = fixture;
+    const replacement = { ...restoration, ...change };
+    fetch.mock.mockImplementationOnce(lostPartResponse);
+    assert.equal(await awaitHealth(fixture), false);
+
+    fetch.mock.mockImplementationOnce(async () => {
+      store.saveRestoration(replacement);
+
+      return new Response();
+    }, paths.length + 1);
+
+    assert.equal(await awaitHealth(fixture), false);
+    assert.deepEqual(Option.getOrThrow(store.workspace().restoration), replacement);
+  });
+}
+
+void test(
+  'an older guest cannot replay a restore part that may still be writing',
+  { timeout: 5000 },
+  async (context) => {
+    const fixture = restorePartFixture(context, {});
+    const restarted = restorePartFixture(context, {});
+    fixture.store.saveRestoration({ ...fixture.restoration, isLegacyBatchReady: true });
+    fixture.fetch.mock.mockImplementationOnce(async () => {
+      restarted.store.saveRestoration(Option.getOrThrow(fixture.store.workspace().restoration));
+
+      return await lostPartResponse();
+    });
+
+    await assert.rejects(awaitHealth(fixture), {
+      _tag: 'WorkspaceTransferFailed',
+      failureClass: CheckpointFailureClass.Timeout,
+    });
+    assert.deepEqual(
+      Option.getOrThrow(fixture.store.latestStartup()).progress.failure,
+      Option.some(StartupFailure.Restore),
+    );
+
+    await assert.rejects(awaitHealth(restarted), {
+      _tag: 'WorkspaceTransferFailed',
+      failureClass: CheckpointFailureClass.GenerationConflict,
+    });
+    assert.equal(restarted.fetch.mock.callCount(), 0);
+  },
+);
+
+void test('an older guest can resume a settled batch after a pending response', { timeout: 5000 }, async (context) => {
+  const fixture = restorePartFixture(context, {}, 0);
+  fixture.store.clearRestoration(fixture.restoration);
+  fixture.fetch.mock.mockImplementationOnce(async () => new Response(null, { status: HttpStatusCode.NoContent }));
+
+  assert.equal(await awaitHealth(fixture), false);
+  assert.equal(Option.getOrThrow(fixture.store.workspace().restoration).part, 0);
+  assert.equal(await awaitHealth(fixture), true);
+});
+
+void test('an interrupted part cannot hide a sibling guest refusal', { timeout: 5000 }, async (context) => {
+  const fixture = restorePartFixture(context);
+  const { fetch, store } = fixture;
+  const failureClass = CheckpointFailureClass.Timeout;
+  const evidence = Schema.encodeSync(GuestWorkspaceFailure)({ failureClass, guestElapsedMs: 1 });
+  fetch.mock.mockImplementationOnce(lostPartResponse);
+  fetch.mock.mockImplementationOnce(async () => Response.json(evidence, { status: HttpStatusCode.Unavailable }), 1);
+
+  await assert.rejects(awaitHealth(fixture), { _tag: 'WorkspaceTransferFailed', failureClass, guestElapsedMs: 1 });
+  assert.deepEqual(Option.getOrThrow(store.workspace().restoration), fixture.restoration);
+  assert.deepEqual(Option.getOrThrow(store.latestStartup()).progress.failure, Option.some(StartupFailure.Restore));
+});
+
+void test('a missing restore part remains terminal alongside a lost response', { timeout: 5000 }, async (context) => {
+  const fixture = restorePartFixture(context);
+  const part = fixture.restoration.part + 1;
+  const key = workspacePartKey({ owner: fixture.workspace.owner, generation, part: Option.some(part) });
+  fixture.objects.delete(key);
+  fixture.fetch.mock.mockImplementationOnce(lostPartResponse);
+
+  await assert.rejects(awaitHealth(fixture), { _tag: 'WorkspaceSnapshotMissing', generation, part });
+  assert.deepEqual(Option.getOrThrow(fixture.store.workspace().restoration), fixture.restoration);
+});
 
 void test('a lost restore acknowledgement can poll the same generation again', async (context) => {
   const fetch = context.mock.fn<GuestTransport['fetch']>(async () => new Response());

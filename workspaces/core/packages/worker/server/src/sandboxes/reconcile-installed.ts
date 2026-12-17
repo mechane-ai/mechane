@@ -7,7 +7,7 @@ import { deriveRuntimeImage } from '@mechane/sandbox-wire';
 import { Duration, Option } from 'effect';
 import { reportSessionDeliveryFailure } from '../http/failure.ts';
 import { readInstalledDemand } from '../managed/installed-demand.ts';
-import { awaitInstalledProgress } from './await-installed-progress.ts';
+import { awaitInstalledProgress, SANDBOX_PROGRESS_WINDOW_MS } from './await-installed-progress.ts';
 import { resolveSandboxBackend } from './provider-dispatch.ts';
 import { adapterScope, releaseInstalledAllocation } from './release-installed.ts';
 
@@ -33,6 +33,10 @@ async function reconcileAllocation(
   }
 
   if (allocation.action === 'start') {
+    if (allocation.provider === 'cloudflare') {
+      return await awaitInstalledProgress(() => resumeInstalledStartup({ ...context, sessions }, allocation));
+    }
+
     return await resumeInstalledStartup({ ...context, sessions }, allocation);
   }
 
@@ -213,7 +217,7 @@ export async function destroyExternalSandboxSession({
 
 type ReconcileInput = StartupContext & { readonly maxRows: number; readonly dispatchPending: () => Promise<void> };
 
-type ReleaseInput = ReconcileContext & InstalledSession & { readonly generation?: number };
+type ReleaseInput = ReconcileContext & StartupScope;
 
 export async function reconcileInstalledRelease({ store, configuration, ...release }: ReleaseInput): Promise<boolean> {
   const allocations = store.managed.worker.allocations;
@@ -225,15 +229,12 @@ export async function reconcileInstalledRelease({ store, configuration, ...relea
 
   const current = await allocations.status(release);
 
-  if (current?.state !== 'released') {
-    return false;
-  }
-
-  return release.generation === undefined || release.generation === current.generation;
+  return current?.state === 'released' && release.generation === current.generation;
 }
 
-export async function waitForInstalledRelease(input: ReconcileContext & InstalledSession): Promise<boolean> {
-  const current = await input.store.managed.worker.allocations.status(input);
+export async function waitForInstalledSession(input: StartupContext & InstalledSession): Promise<boolean> {
+  const allocations = input.store.managed.worker.allocations;
+  const current = await allocations.status(input);
 
   if (current === null || current.state === 'released') {
     return false;
@@ -242,18 +243,26 @@ export async function waitForInstalledRelease(input: ReconcileContext & Installe
   const { workspaceId, environmentId, sessionId } = input;
   const target = { workspaceId, environmentId, sessionId, generation: current.generation };
 
+  if (
+    current.state !== 'active' ||
+    current.provider !== 'cloudflare' ||
+    input.configuration.sandbox.provider !== current.provider
+  ) {
+    return await reconcileInstalledRelease({ ...input, ...target });
+  }
+
+  const [pending] = await allocations.due({ maxRows: 1, wake: target, startupWindowMs: SANDBOX_PROGRESS_WINDOW_MS });
+
+  if (pending !== undefined) {
+    return await reconcileAllocation(input, pending, input.sessions);
+  }
+
   return await awaitInstalledProgress(async () => {
-    if (
-      current.state === 'active' &&
-      current.provider === 'cloudflare' &&
-      input.configuration.sandbox.provider === current.provider
-    ) {
-      if (await releaseLostInstalledAllocation(input, { ...target, providerScope: current.providerScope })) {
-        return true;
-      }
+    if (await releaseLostInstalledAllocation(input, { ...target, providerScope: current.providerScope })) {
+      return true;
     }
 
-    return await reconcileInstalledRelease({ ...input, generation: target.generation });
+    return await reconcileInstalledRelease({ ...input, ...target });
   });
 }
 
@@ -264,7 +273,7 @@ export async function reconcileInstalledAllocations({
   sessions,
   dispatchPending,
 }: ReconcileInput): Promise<void> {
-  const due = await store.managed.worker.allocations.due({ maxRows });
+  const due = await store.managed.worker.allocations.due({ maxRows, startupWindowMs: SANDBOX_PROGRESS_WINDOW_MS });
 
   const results = await Promise.allSettled(
     due.map(async (allocation) => {

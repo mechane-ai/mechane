@@ -73,6 +73,8 @@ export const WorkspaceRestoration = Schema.Struct({
   source: Schema.Enum(WorkspaceRestoreSource).pipe(
     Schema.withDecodingDefaultKey(Effect.succeed(WorkspaceRestoreSource.Archive)),
   ),
+  /** A legacy guest may still be writing unless its previous batch settled before this cursor was saved. */
+  isLegacyBatchReady: Schema.optionalKey(Schema.Literal(true)),
 });
 
 export type WorkspaceRestoration = typeof WorkspaceRestoration.Type;

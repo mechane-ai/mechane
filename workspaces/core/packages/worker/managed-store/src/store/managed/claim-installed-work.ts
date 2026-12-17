@@ -10,6 +10,7 @@ import type { InstalledSigning } from './installed-work-credential.ts';
 type Observation = InstalledCandidate & { readonly demand: 'idle' | 'waiting' | 'unknown' };
 type InstalledClaim = InstalledSigning & {
   readonly maximumMachines: number;
+  readonly startupWindowMs: number;
   readonly provider: PluggableSandboxProvider;
   readonly observations: ReadonlyArray<Observation>;
 };
@@ -67,6 +68,7 @@ async function startLease(context: StoreContext, input: InstalledClaim, candidat
     workId,
     leaseId,
     provider: input.provider,
+    startupWindowMs: input.startupWindowMs,
   });
 
   return { ...session, generation, agentId };
