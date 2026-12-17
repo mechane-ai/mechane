@@ -201,20 +201,8 @@ function refusalReason(input: AdditionalSpend, limits: Limits, totals: Totals): 
   return null;
 }
 
-async function readAttempt(context: StoreContext, input: ProviderAttemptScope): Promise<ProviderAttempt | null> {
-  const found = await context.client.query(
-    'SELECT * FROM mechane.provider_attempts WHERE id=$1 AND workspace_id=$2 AND mech_id=$3',
-    [input.id, input.workspaceId, input.mechId],
-  );
-
-  if (found.rows.length === 0) {
-    return null;
-  }
-
-  return providerAttempt(found.rows[0]);
-}
-
-async function lockAttempt(context: StoreContext, input: DispatchProviderAttempt): Promise<ProviderAttempt> {
+async function findAndLockAttempt(context: StoreContext, input: ProviderAttemptScope): Promise<ProviderAttempt | null> {
+  // Wait for an interrupted reservation to finish committing before recovery decides the row is absent.
   await lockWorkspace({ client: context.client, workspaceId: input.workspaceId });
 
   const found = await context.client.query(
@@ -222,11 +210,15 @@ async function lockAttempt(context: StoreContext, input: DispatchProviderAttempt
     [input.id, input.workspaceId, input.mechId],
   );
 
-  if (found.rows.length === 0) {
+  return found.rows.length === 0 ? null : providerAttempt(found.rows[0]);
+}
+
+async function requireMatchingAttempt(context: StoreContext, input: DispatchProviderAttempt): Promise<ProviderAttempt> {
+  const current = await findAndLockAttempt(context, input);
+
+  if (current === null) {
     throw new RecordNotFound('Provider attempt was not found');
   }
-
-  const current = providerAttempt(found.rows[0]);
 
   if (current.requestFingerprint !== input.requestFingerprint) {
     throw new StoreConflict('Provider attempt fingerprint changed');
@@ -366,7 +358,7 @@ export function createProviderAttemptStore(context: StoreContext): BudgetStore {
       });
     },
     async getProviderAttempt(input: ProviderAttemptScope): Promise<ProviderAttempt | null> {
-      return await readAttempt(context, input);
+      return await context.atomic((transaction) => findAndLockAttempt(transaction, input));
     },
     async getProviderAttempts(input: ProviderAttemptsScope): Promise<ReadonlyArray<ProviderAttempt | null>> {
       const attempts: Array<ProviderAttempt | null> = [];
@@ -395,7 +387,7 @@ export function createProviderAttemptStore(context: StoreContext): BudgetStore {
       }
 
       return await context.atomic(async (transaction) => {
-        const current = await lockAttempt(transaction, input);
+        const current = await requireMatchingAttempt(transaction, input);
 
         if (current.state === 'dispatched') {
           return { ...current, wasMarked: false };
@@ -427,7 +419,7 @@ export function createProviderAttemptStore(context: StoreContext): BudgetStore {
     },
     async markManagedUsageUnconfirmed(input: DispatchProviderAttempt): Promise<ProviderAttempt> {
       return await context.atomic(async (transaction) => {
-        const current = await lockAttempt(transaction, input);
+        const current = await requireMatchingAttempt(transaction, input);
 
         if (current.sessionId === null || !billedStates.has(current.state)) {
           throw new StoreConflict('Only a dispatched managed request can have unconfirmed usage');
@@ -445,12 +437,12 @@ export function createProviderAttemptStore(context: StoreContext): BudgetStore {
     },
     async releaseUnsentManagedDispatch(input: DispatchProviderAttempt): Promise<ProviderAttempt> {
       return await context.atomic(async (transaction) => {
-        await lockAttempt(transaction, input);
+        await requireMatchingAttempt(transaction, input);
 
         const released = await transaction.client.query(
           `UPDATE mechane.provider_attempts SET state='released',released_at=coalesce(released_at,now()),
              unsent_dispatch_marked_at=coalesce(unsent_dispatch_marked_at,dispatched_at),dispatched_at=NULL,usage_due_at=NULL
-           WHERE id=$1 AND session_id IS NOT NULL AND usage_unconfirmed_at IS NULL AND (state='dispatched' OR (state='released' AND unsent_dispatch_marked_at IS NOT NULL))
+           WHERE id=$1 AND session_id IS NOT NULL AND usage_unconfirmed_at IS NULL AND state IN ('reserved','dispatched','released')
            RETURNING *`,
           [input.id],
         );
@@ -464,7 +456,7 @@ export function createProviderAttemptStore(context: StoreContext): BudgetStore {
     },
     async releaseUnusedProviderAttempt(input: ReleaseUnusedProviderAttempt): Promise<ProviderAttempt> {
       return await context.atomic(async (transaction) => {
-        const current = await lockAttempt(transaction, input);
+        const current = await requireMatchingAttempt(transaction, input);
 
         if (current.state === 'released') {
           return current;
@@ -486,7 +478,7 @@ export function createProviderAttemptStore(context: StoreContext): BudgetStore {
       validateMicros(input.actualMicros);
 
       return await context.atomic(async (transaction) => {
-        const current = await lockAttempt(transaction, input);
+        const current = await requireMatchingAttempt(transaction, input);
 
         if (current.sessionId !== null && input.listCostPicodollars === undefined) {
           throw new StoreConflict('Managed settlement must provide its list cost or mark it unpriced');

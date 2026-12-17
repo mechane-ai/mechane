@@ -2,10 +2,12 @@ import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context';
 import { defineDoc, defineDocFamily, LiveDoc } from '@earendil-works/pi-durable';
 import type { ConversationId, Harness, Tx } from '@earendil-works/pi-durable';
 import { RawUsage } from '@mechane/model-gateway';
-import type { BeginManagedModelSpan, ModelSpanResult } from '@mechane/model-gateway';
+import type { BeginManagedModelSpan, ManagedExecution, ModelSpanResult } from '@mechane/model-gateway';
 import { Schema } from 'effect';
 import type { WithControl } from '../actor/types.ts';
 import { appendManagedEvent, readManagedEvent } from './event-log/write.ts';
+import { managedModelAccounting } from './model-accounting.ts';
+import { protectLegacyRequests } from './model-request.ts';
 import { appendManagedAssistant } from './preview-output.ts';
 import type { GenerationRegistry, PublicGeneration } from './preview-output.ts';
 import { sessionState, Slot } from './scheduler.ts';
@@ -17,9 +19,10 @@ type SpanReceipt = {
   readonly mechId: string;
   readonly activationId: string;
   readonly publicTaskId: number | null;
+  readonly nativeTaskId?: number | null;
 };
 
-const OpenSpan = defineDoc<{ readonly receipt: SpanReceipt | null }>({
+const OpenSpan = defineDoc<{ readonly receipt: SpanReceipt | null; readonly tracksTaskRequests?: true }>({
   kind: 'managed.active-model-span',
   scope: 'session',
   version: 1,
@@ -27,7 +30,9 @@ const OpenSpan = defineDoc<{ readonly receipt: SpanReceipt | null }>({
   checkpointWhen: () => true,
 });
 
-export const LastModelFailure = defineDocFamily<{ readonly detail: string | null }, null>({
+type Failure = { readonly detail: string | null; readonly nativeTaskId?: number | null };
+
+export const LastModelFailure = defineDocFamily<Failure, null>({
   kind: 'managed.last-model-failure',
   scope: 'session',
   version: 1,
@@ -136,6 +141,8 @@ async function completeSpan(transaction: Tx, { receipt, result, generation }: Co
   const isError = result.isError || interrupted;
   const lastFailure = await transaction.doc(LastModelFailure, sessionId, null);
 
+  lastFailure.nativeTaskId = receipt.nativeTaskId ?? null;
+
   if (isError && !interrupted) {
     lastFailure.detail = result.errorDetail ?? null;
   } else {
@@ -158,23 +165,57 @@ async function completeSpan(transaction: Tx, { receipt, result, generation }: Co
   );
 }
 
-export function managedModelSpans({ harness, withControl, workspaceId, generations }: Owner) {
+async function interruptedSpan(transaction: Tx) {
+  const state = await transaction.doc(OpenSpan);
+  if (state.tracksTaskRequests !== true) {
+    await protectLegacyRequests(transaction);
+    state.tracksTaskRequests = true;
+  }
+
+  return state.receipt === null ? null : { ...state.receipt };
+}
+
+async function recoverModelSpans({ harness, withControl, workspaceId }: Owner) {
+  const receipt = await harness().commit(interruptedSpan, BACKGROUND_CONTEXT);
+
+  if (receipt === null) {
+    return;
+  }
+
+  const attempt = await withControl((store) =>
+    store.getProviderAttempt({ workspaceId, mechId: receipt.mechId, id: receipt.attemptId }),
+  );
+
+  const usage = recordedUsage(attempt?.upstreamUsage);
+  const result = { isError: true, usage };
+
+  await harness().commit((transaction) => completeSpan(transaction, { receipt, result }), BACKGROUND_CONTEXT);
+}
+
+async function spanOwner(transaction: Tx, execution: ManagedExecution) {
+  const slot = await transaction.doc(Slot);
+
+  if (slot.owner === null) {
+    throw new Error('The model request has no session.');
+  }
+
+  const state = await sessionState(transaction, slot.owner, execution.threadId);
+
+  if (state.publicSessionId !== execution.sessionId || state.activation !== execution.activationId) {
+    throw new Error('The model request belongs to another turn.');
+  }
+
+  return state;
+}
+
+export function managedModelSpans(owner: Owner) {
+  const { harness, generations } = owner;
+  const accounting = managedModelAccounting(owner);
   const begin: BeginManagedModelSpan = async (execution, attemptId, signal) => {
     const generation = generations.take(signal);
 
     const receipt = await harness().commit(async (transaction) => {
-      const slot = await transaction.doc(Slot);
-
-      if (slot.owner === null) {
-        throw new Error('The model request has no session.');
-      }
-
-      const state = await sessionState(transaction, slot.owner, execution.threadId);
-
-      if (state.publicSessionId !== execution.sessionId || state.activation !== execution.activationId) {
-        throw new Error('The model request belongs to another turn.');
-      }
-
+      const state = await spanOwner(transaction, execution);
       const pending = await transaction.doc(OpenSpan);
 
       if (pending.receipt !== null) {
@@ -193,6 +234,7 @@ export function managedModelSpans({ harness, withControl, workspaceId, generatio
         startId: start.id,
         mechId: state.runtimeMechId,
         activationId: execution.activationId,
+        nativeTaskId: execution.nativeTaskId ?? null,
         publicTaskId: publicTask(state.id, generation),
       };
 
@@ -212,22 +254,9 @@ export function managedModelSpans({ harness, withControl, workspaceId, generatio
   };
 
   async function recover() {
-    const pending = await harness().snapshot(OpenSpan, BACKGROUND_CONTEXT);
-    const receipt = pending?.receipt;
-
-    if (receipt === null || receipt === undefined) {
-      return;
-    }
-
-    const attempt = await withControl((store) =>
-      store.getProviderAttempt({ workspaceId, mechId: receipt.mechId, id: receipt.attemptId }),
-    );
-
-    const usage = recordedUsage(attempt?.upstreamUsage);
-    const result = { isError: true, usage };
-
-    await harness().commit((transaction) => completeSpan(transaction, { receipt, result }), BACKGROUND_CONTEXT);
+    await accounting.recover();
+    await recoverModelSpans(owner);
   }
 
-  return { begin, recover };
+  return { begin, recover, accounting };
 }

@@ -12,8 +12,6 @@ import { stream, streamSimple } from '@earendil-works/pi-ai/api/openai-completio
 import { hasApi } from '@earendil-works/pi-ai/models';
 import { createAssistantMessageEventStream } from '@earendil-works/pi-ai/utils/event-stream';
 import type { AssistantMessageEventStream } from '@earendil-works/pi-ai/utils/event-stream';
-import { isContextOverflow } from '@earendil-works/pi-ai/utils/overflow';
-import { isRetryableAssistantError } from '@earendil-works/pi-ai/utils/retry';
 import { HttpStatusCode } from '@mechane/records';
 import { failManagedRequest, isTransientRuntimeError, ManagedRuntimeError } from './failure.ts';
 import { gatewayModelRegistry, MODEL_GATEWAY_AUTH_MARKER } from './gateway.ts';
@@ -113,6 +111,20 @@ type RunInput = {
   readonly requestSignal: AbortSignal;
 };
 
+async function requestDocuments(owner: ManagedRequest, input: Invocation, offer: ModelOffer, sessionId: string) {
+  let transcript = input.transcript;
+
+  if (input.options?.onPayload === undefined && owner.hydrateCompaction !== undefined) {
+    transcript = await owner.hydrateCompaction({ transcript, providerSessionId: sessionId });
+  }
+
+  const documents = prepareManagedDocuments(transcript, input.options?.onPayload, offer);
+
+  const payload = documents.onPayload === undefined ? {} : { onPayload: documents.onPayload };
+
+  return { payload, transcript: documents.transcript };
+}
+
 async function run({ owner, input, publish, requestSignal }: RunInput): Promise<void | null> {
   const execution = await owner.current();
   const entry = resolveManagedModel(owner.configuration.model.offers, execution.model);
@@ -126,20 +138,18 @@ async function run({ owner, input, publish, requestSignal }: RunInput): Promise<
   }
 
   const offer = selectOffer(entry, execution);
-  const attempt = managedAttempt({ owner, execution, offer, signal: input.options.signal });
-  let transcript = input.transcript;
+  const reservation = await owner.prepareAttempt?.(execution);
 
-  if (input.options.onPayload === undefined && owner.hydrateCompaction !== undefined) {
-    transcript = await owner.hydrateCompaction({ transcript, providerSessionId: execution.providerSessionId });
+  if (reservation === null) {
+    const error = failure(input.model, 'model_delivery_unconfirmed');
+
+    publish({ type: 'error', reason: 'error', error });
+
+    return;
   }
 
-  const documents = prepareManagedDocuments(transcript, input.options.onPayload, offer);
-
-  const payload: Pick<StreamOptions, 'onPayload'> = {};
-
-  if (documents.onPayload !== undefined) {
-    payload.onPayload = documents.onPayload;
-  }
+  const attempt = managedAttempt({ owner, execution, offer, signal: input.options.signal, reservation });
+  const { payload, transcript } = await requestDocuments(owner, input, offer, execution.providerSessionId);
 
   const settings = {
     ...input.options,
@@ -155,34 +165,33 @@ async function run({ owner, input, publish, requestSignal }: RunInput): Promise<
 
   const upstream = nativeStream({
     input,
-    transcript: documents.transcript,
+    transcript,
     offer,
     settings,
     modelOptions: execution,
     webTools: execution.webTools,
   });
 
-  return await forwardCompletion({ upstream, attempt, input, offer, publish });
+  return await forwardCompletion({ upstream, attempt, input, publish });
 }
 
 type Completion = Pick<RunInput, 'input' | 'publish'> & {
   readonly upstream: AssistantMessageEventStream;
   readonly attempt: ReturnType<typeof managedAttempt>;
-  readonly offer: ModelOffer;
 };
 
-async function forwardCompletion({ upstream, attempt, input, offer, publish }: Completion): Promise<void | null> {
+async function forwardCompletion({ upstream, attempt, input, publish }: Completion): Promise<void | null> {
   try {
     for await (const event of upstream) {
       if (event.type === 'error') {
-        await attempt.finish();
+        await attempt.finish(undefined, event.error);
 
         if (attempt.isHeld()) {
           return null;
         }
 
         const message = {
-          ...failure(input.model, safeFailureReason(attempt.reason(), event.error, offer.contextWindowTokens)),
+          ...failure(input.model, attempt.reason() ?? 'model_delivery_unconfirmed'),
           stopReason: event.reason,
         };
 
@@ -217,22 +226,6 @@ async function forwardCompletion({ upstream, attempt, input, offer, publish }: C
   } finally {
     await attempt.finish();
   }
-}
-
-function safeFailureReason(refusal: string | undefined, error: AssistantMessage, contextWindowTokens: number): string {
-  if (refusal !== undefined) {
-    return refusal;
-  }
-
-  if (isContextOverflow(error, contextWindowTokens)) {
-    return 'context_length_exceeded';
-  }
-
-  if (isRetryableAssistantError(error)) {
-    return 'The model provider service is temporarily unavailable';
-  }
-
-  return 'The model provider rejected the request';
 }
 
 export function createManagedModels(owner: ManagedProviderOwner) {

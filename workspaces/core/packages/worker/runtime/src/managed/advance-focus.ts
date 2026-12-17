@@ -1,6 +1,6 @@
 import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context';
 import type { Conversation, Harness, Tx } from '@earendil-works/pi-durable';
-import { settledBudgetSubmission } from './budget-resume.ts';
+import { restorePausedSubmission, settledBudgetSubmission } from './budget-resume.ts';
 import { projectManagedCompactions } from './compaction-events.ts';
 import { sessionEvents } from './event-log/payload-storage.ts';
 import { processManagedEvent } from './event-log/write.ts';
@@ -80,8 +80,7 @@ export async function advanceManagedFocus(owner: FocusOwner, id: string): Promis
     return false;
   }
 
-  const isBudgetReached =
-    boundary.settled !== null && native.isUnbudgeted !== true && (await owner.readBudgetScope(native.publicSessionId));
+  const isBudgetReached = boundary.settled !== null && (await owner.readBudgetScope(native.publicSessionId));
 
   const conversation = await owner.harness.conversation(boundary.physicalId, context);
 
@@ -129,9 +128,7 @@ export async function advanceManagedFocus(owner: FocusOwner, id: string): Promis
     }
 
     if (state.activeEvent !== null) {
-      state.submission = await conversation.submit(transaction, { type: 'continue' });
-
-      return true;
+      return await restorePausedSubmission(transaction, id, conversation.id);
     }
 
     if (state.pendingHead >= state.pendingTail) {

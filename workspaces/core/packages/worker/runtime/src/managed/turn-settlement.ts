@@ -10,10 +10,11 @@ import { LiveDoc } from '@earendil-works/pi-durable';
 import { managedModelError, parseModelRefusal } from '@mechane/model-gateway';
 import { Schema } from 'effect';
 import { actorRecordCollection } from '../actor/record-store.ts';
-import { pauseManagedBudget } from './budget-resume.ts';
+import { pauseManagedBudget, refusedForBudget } from './budget-resume.ts';
 import { sessionEvents } from './event-log/payload-storage.ts';
 import { appendManagedEvent, processManagedEvent } from './event-log/write.ts';
 import { transition } from './lifecycle.ts';
+import { LastModelFailure } from './model-spans.ts';
 import { completeManagedOutcomeTurn, managedGraderHeartbeat } from './outcomes.ts';
 import { readManagedAnswer } from './preview-output.ts';
 import type { ManagedWireObject } from './protocol.ts';
@@ -100,6 +101,33 @@ async function submittedAnswer(transaction: Tx, submitted: SettledSubmission): P
   return await transaction.entry(submitted.answer);
 }
 
+async function recordFailure(transaction: Tx, sessionId: string, failure?: RunFailure): Promise<TurnEnd> {
+  if (failure?.reason === 'model_error') {
+    const refusal = parseModelRefusal(failure.detail);
+
+    if (refusal !== null) {
+      const last = await transaction.doc(LastModelFailure, sessionId, null);
+      const recorded = last.nativeTaskId === failure.taskId ? parseModelRefusal(last.detail) : null;
+
+      return { kind: 'refusal', stopDetails: refusal.details ?? recorded?.details ?? null };
+    }
+  }
+
+  let error = {
+    type: 'unknown_error',
+    message: 'The model turn could not finish',
+    retry_status: { type: 'exhausted' },
+  };
+
+  if (failure?.reason === 'model_error') {
+    error = managedModelError(failure.detail);
+  }
+
+  await appendManagedEvent(transaction, { sessionId }, { type: 'session.error', error });
+
+  return { kind: 'retries_exhausted' };
+}
+
 async function recordCompletion(
   transaction: Tx,
   sessionId: string,
@@ -137,27 +165,7 @@ async function recordCompletion(
   await completeManagedOutcomeTurn(transaction, sessionId, outcome);
 
   if (hasFailed) {
-    if (failure?.reason === 'model_error') {
-      const refusal = parseModelRefusal(failure.detail);
-
-      if (refusal !== null) {
-        return { kind: 'refusal', stopDetails: refusal.details };
-      }
-    }
-
-    let error = {
-      type: 'unknown_error',
-      message: 'The model turn could not finish',
-      retry_status: { type: 'exhausted' },
-    };
-
-    if (failure?.reason === 'model_error') {
-      error = managedModelError(failure.detail);
-    }
-
-    await appendManagedEvent(transaction, { sessionId }, { type: 'session.error', error });
-
-    return { kind: 'retries_exhausted' };
+    return await recordFailure(transaction, sessionId, failure);
   }
 
   if (wasInterrupted) {
@@ -185,15 +193,10 @@ export async function settleManagedSubmission(
     throw new Error('The native submission is missing');
   }
 
-  switch (submitted.status) {
-    case 'queued':
-    case 'placed':
-      await managedGraderHeartbeat(transaction, sessionId, state.activeEvent);
+  if (submitted.status === 'queued' || submitted.status === 'placed') {
+    await managedGraderHeartbeat(transaction, sessionId, state.activeEvent);
 
-      return false;
-    case 'done':
-    case 'unanswered':
-      break;
+    return false;
   }
 
   const live = await transaction.doc(LiveDoc, conversation.id);
@@ -206,24 +209,29 @@ export async function settleManagedSubmission(
     return true;
   }
 
-  if (state.interrupt === null && submitted.status === 'unanswered' && live.runFailure?.reason === 'model_error') {
-    if (isBudgetReached) {
-      state.submission = null;
+  let failure = live.runFailure;
 
-      await pauseManagedBudget(transaction, sessionId);
-
-      return true;
-    }
-
-    if (live.runFailure.detail === 'session_budget') {
-      state.submission = await conversation.submit(transaction, { type: 'continue' });
+  if (
+    failure !== undefined &&
+    state.interrupt === null &&
+    submitted.status === 'unanswered' &&
+    (await refusedForBudget(transaction, live, submissionId))
+  ) {
+    if (state.untrackedActivation === state.activation) {
+      failure = { ...failure, detail: 'model_delivery_unconfirmed' };
+    } else {
+      if (isBudgetReached) {
+        await pauseManagedBudget(transaction, sessionId);
+      } else {
+        state.submission = await conversation.submit(transaction, { type: 'continue' });
+      }
 
       return true;
     }
   }
 
   state.isBudgetReached = isBudgetReached;
-  const cause = await recordCompletion(transaction, sessionId, { submitted, failure: live.runFailure });
+  const cause = await recordCompletion(transaction, sessionId, { submitted, failure });
 
   await finishManagedTurn(transaction, sessionId, cause);
 

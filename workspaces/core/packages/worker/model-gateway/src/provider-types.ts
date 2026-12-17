@@ -32,6 +32,7 @@ export type ManagedExecution = ManagedModelOptions & {
   readonly sessionId: string;
   readonly threadId: string;
   readonly eventId: string;
+  readonly nativeTaskId?: number | undefined;
   readonly providerSessionId: string;
   readonly epoch: number;
   readonly model: string;
@@ -56,12 +57,33 @@ export type BeginManagedModelSpan = (
   signal?: AbortSignal,
 ) => Promise<ManagedModelSpan | null>;
 
+export type ModelReservation = { readonly id: string; readonly confirmRejection: () => Promise<void> };
+
+type Attempt = Parameters<ProviderAttemptStore['releaseUnusedProviderAttempt']>[0];
+type Settlement = Attempt & {
+  readonly actualMicros: number;
+  readonly upstreamUsage: RawUsage;
+  readonly listCostPicodollars: string | null;
+};
+
+export type ProviderReceipt =
+  | { readonly kind: 'unused' | 'unsent' | 'unconfirmed'; readonly attempt: Attempt }
+  | { readonly kind: 'settled'; readonly attempt: Settlement };
+
+export type ProviderJournal = {
+  readonly begin: (attempt: Attempt) => Promise<void>;
+  readonly discard: (id: string) => Promise<void>;
+  readonly record: (receipt: ProviderReceipt) => Promise<void>;
+};
+
 export type ManagedRequest = {
   readonly configuration: ModelGatewayConfiguration;
   readonly workspaceId: string;
   readonly current: CurrentExecution;
   readonly withControl: ProviderControl;
+  readonly journal: ProviderJournal;
   readonly beginModelSpan: BeginManagedModelSpan;
+  readonly prepareAttempt?: (execution: ManagedExecution) => Promise<ModelReservation | null>;
   readonly hydrateCompaction?: (input: {
     readonly transcript: TranscriptContext;
     readonly providerSessionId: string;

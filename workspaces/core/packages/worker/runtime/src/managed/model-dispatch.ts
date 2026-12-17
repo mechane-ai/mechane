@@ -1,8 +1,12 @@
 import { BACKGROUND_CONTEXT as context, withAbortSignal } from '@earendil-works/chord/context';
 import { ProviderDoc } from '@earendil-works/pi-durable';
 import type { Harness } from '@earendil-works/pi-durable';
-import type { BeginManagedModelSpan, ManagedExecution } from '@mechane/model-gateway';
+import { createManagedModels } from '@mechane/model-gateway';
+import type { BeginManagedModelSpan, ManagedExecution, ManagedRequest, ProviderJournal } from '@mechane/model-gateway';
+import type { RuntimeConfiguration } from '../config.ts';
 import type { createExecutionGate } from './execution-gate.ts';
+import { activeModelTask, prepareNativeAttempt } from './model-request.ts';
+import { hydrateNativeCompaction } from './native-compaction.ts';
 import { waitForNativeDispatch } from './native-dispatch.ts';
 import type { DispatchControl } from './native-dispatch.ts';
 import { managedOutcomeConversation } from './outcomes.ts';
@@ -41,6 +45,7 @@ export async function currentExecution(harness: Harness, web: ManagedWebSettings
       sessionId: state.publicSessionId,
       threadId: state.threadId,
       eventId: state.activeEvent,
+      nativeTaskId: await activeModelTask(transaction, conversationId),
       epoch: slot.epoch,
       model: state.model,
       speed: state.speed,
@@ -123,4 +128,43 @@ export async function dispatchModel(input: ModelRequest): Promise<void> {
       return await run(current, requestSignal);
     },
   );
+}
+
+type SessionModels = {
+  readonly journal: ProviderJournal;
+  readonly harness: () => Harness;
+  readonly dispatch: Pick<DispatchControl, 'isDispatchHeld'>;
+  readonly identity: ReturnType<typeof createExecutionGate>;
+  readonly beginModelSpan: BeginManagedModelSpan;
+  readonly options: {
+    readonly configuration: Pick<RuntimeConfiguration, 'managedWeb' | 'model'>;
+    readonly scope: { readonly workspaceId: string };
+    readonly localId: string;
+    readonly withControl: ManagedRequest['withControl'];
+    readonly wake: () => void;
+  };
+};
+
+export function sessionModels({ harness, options, dispatch, identity, beginModelSpan, journal }: SessionModels) {
+  return createManagedModels({
+    journal,
+    configuration: options.configuration,
+    workspaceId: options.scope.workspaceId,
+    withControl: options.withControl,
+    beginModelSpan,
+    prepareAttempt: (execution) => prepareNativeAttempt(harness(), options, execution),
+    hydrateCompaction: (input) => hydrateNativeCompaction(harness(), input, context),
+    withRequest: (providerSessionId, signal, run) =>
+      dispatchModel({
+        harness: harness(),
+        web: options.configuration.managedWeb,
+        localId: options.localId,
+        wake: options.wake,
+        isDispatchHeld: dispatch.isDispatchHeld,
+        identity,
+        providerSessionId,
+        signal,
+        run,
+      }),
+  });
 }

@@ -17,5 +17,13 @@ export type { ManagedEffort } from './model-effort.ts';
 export { assertDistinctModelIdentifiers, OffersSchema } from './offers.ts';
 export type { ModelOffer } from './offers.ts';
 export { pdfAttachment, pdfBytes } from './pdf-attachment.ts';
-export type { BeginManagedModelSpan, ManagedExecution, ManagedRequest, ModelSpanResult } from './provider-types.ts';
+export { applyProviderReceipt } from './provider-receipts.ts';
+export type {
+  BeginManagedModelSpan,
+  ManagedExecution,
+  ManagedRequest,
+  ModelSpanResult,
+  ProviderJournal,
+  ProviderReceipt,
+} from './provider-types.ts';
 export { createManagedModels } from './provider.ts';

@@ -3,18 +3,17 @@ import { ProviderDispatchRefused } from '@mechane/authority-store';
 import { HttpMethod } from '@mechane/records';
 import { Schema } from 'effect';
 import { isDeepStrictEqual } from 'node:util';
-import { observeAnthropicGateway } from './anthropic-gateway.ts';
 import { gatewayEndpoint } from './gateway-address.ts';
 import { resolveGatewayCredential } from './gateway-credentials.ts';
-import { charge, reservation, usageTransport } from './gateway.ts';
+import { charge } from './gateway.ts';
 import type { RawUsage } from './gateway.ts';
 import { rejectRedirect } from './http.ts';
-import { matchesGatewayModel } from './managed-offers.ts';
-import { encodeModelRefusal, modelHttpFailures, modelStreamFailure } from './model-error.ts';
+import { modelErrorSignal, ModelRejection, transientRejection } from './model-error.ts';
 import type { ModelOffer } from './offers.ts';
+import { persistUsage, releaseUnsent, reserveAttempt } from './provider-receipts.ts';
 import { matchesRequest, modelRequestFingerprint, requestHeaders, resourceUrl } from './provider-request.ts';
-import type { ManagedExecution, ManagedRequest } from './provider-types.ts';
-import { persistUsage } from './provider-usage.ts';
+import { observeProviderResponse, safeFailureReason } from './provider-response.ts';
+import type { ManagedExecution, ManagedRequest, ModelReservation } from './provider-types.ts';
 
 const RECEIPT_GRACE_MS = 60_000;
 export const MANAGED_MODEL_TIMEOUT_MS = 180_000;
@@ -26,6 +25,7 @@ class ModelCompletionFailure extends Error {
 type AttemptInput = {
   readonly owner: ManagedRequest;
   readonly execution: ManagedExecution;
+  readonly reservation?: ModelReservation | undefined;
   readonly offer: ModelOffer;
   readonly signal?: AbortSignal | undefined;
 };
@@ -36,42 +36,35 @@ function requireOwner(expected: ManagedExecution, actual: ManagedExecution): voi
   }
 }
 
-function verifyReportedModel(chunk: unknown, id: string, isPreviouslyVerified: boolean): boolean {
-  if (typeof chunk !== 'object' || chunk === null) {
-    return false;
-  }
-
-  if ('model' in chunk && typeof chunk.model === 'string' && chunk.model.length > 0) {
-    if (!matchesGatewayModel(id, chunk.model)) {
-      return false;
-    }
-
-    return true;
-  }
-
-  return isPreviouslyVerified;
-}
-
-export function managedAttempt({ owner, execution, offer, signal }: AttemptInput) {
-  const scope = { id: crypto.randomUUID(), workspaceId: owner.workspaceId, mechId: execution.runtimeMechId };
-
+function initialAttempt() {
   const state: {
+    delivery: 'unsent' | 'unconfirmed' | 'rejected';
+    usage: RawUsage | null;
+    error: string | undefined;
     wasUsed: boolean;
-    wasSent: boolean;
     isFinished: boolean;
     span: Awaited<ReturnType<ManagedRequest['beginModelSpan']>> | undefined;
-    usage: RawUsage | null;
     fingerprint: string | null;
-    error: string | undefined;
   } = {
     wasUsed: false,
-    wasSent: false,
+    delivery: 'unsent',
     isFinished: false,
     span: undefined,
     usage: null,
     fingerprint: null,
     error: undefined,
   };
+
+  return state;
+}
+
+export function managedAttempt({ owner, execution, offer, signal, reservation }: AttemptInput) {
+  const scope = {
+    id: reservation?.id ?? crypto.randomUUID(),
+    workspaceId: owner.workspaceId,
+    mechId: execution.runtimeMechId,
+  };
+  const state = initialAttempt();
 
   const expectedUrl = gatewayEndpoint(owner.configuration, offer.protocol);
 
@@ -97,12 +90,14 @@ export function managedAttempt({ owner, execution, offer, signal }: AttemptInput
 
   async function authorize(requestFingerprint: string, init: RequestInit): Promise<Headers> {
     const identity = { ...scope, requestFingerprint };
+    let headers: Headers;
+    let wasMarked: boolean;
 
     try {
       await verifyOwner();
 
       const credential = await resolveCredential();
-      const headers = requestHeaders(init, offer, owner.configuration, credential);
+      headers = requestHeaders(init, offer, owner.configuration, credential);
 
       await verifyOwner();
 
@@ -113,24 +108,27 @@ export function managedAttempt({ owner, execution, offer, signal }: AttemptInput
         }),
       );
 
-      if (!marked.wasMarked) {
-        throw new Error('The upstream dispatch already has an uncertain receipt');
-      }
-
-      return headers;
+      wasMarked = marked.wasMarked;
     } catch (error) {
       if (Schema.is(ProviderDispatchRefused)(error)) {
         state.error = error.reason;
       }
 
-      const recorded = await owner.withControl((store) => store.getProviderAttempt(scope));
-
-      if (recorded?.state === 'reserved') {
-        await owner.withControl((store) => store.releaseUnusedProviderAttempt(identity));
-      }
+      state.error ??= 'model_dispatch_failed';
+      // The marker may have committed, but this attempt has not entered fetch.
+      await releaseUnsent(owner, identity);
 
       throw error;
     }
+
+    if (!wasMarked) {
+      state.error = 'model_dispatch_failed';
+      await owner.journal.discard(scope.id);
+
+      throw new Error('The upstream dispatch already has an uncertain receipt');
+    }
+
+    return headers;
   }
 
   const trustedFetch: typeof fetch = async (resource, init) => {
@@ -158,22 +156,15 @@ export function managedAttempt({ owner, execution, offer, signal }: AttemptInput
 
     await verifyOwner();
 
-    const decision = await owner.withControl((store) =>
-      store.reserveManagedProviderAttempt({
-        ...identity,
-        activationId: execution.activationId,
-        generationTaskId: execution.eventId,
-        provider: 'mechane',
-        model: offer.id,
-        reservedMicros: reservation(offer),
-        managed: { sessionId: execution.sessionId, threadId: execution.threadId },
-      }),
-    );
+    try {
+      state.error = await reserveAttempt(owner, identity, execution, offer);
+    } catch (error) {
+      state.error = 'model_reservation_failed';
+      throw error;
+    }
 
-    if (decision.status === 'refused') {
-      state.error = decision.reason;
-
-      throw new Error(decision.reason);
+    if (state.error !== undefined) {
+      throw new Error(state.error);
     }
 
     const headers = await authorize(requestFingerprint, init);
@@ -191,7 +182,8 @@ export function managedAttempt({ owner, execution, offer, signal }: AttemptInput
       await verifyOwner();
       init.signal?.throwIfAborted();
     } catch (error) {
-      await owner.withControl((store) => store.releaseUnsentManagedDispatch(identity));
+      state.error ??= 'model_dispatch_failed';
+      await releaseUnsent(owner, identity);
 
       throw error;
     }
@@ -202,71 +194,40 @@ export function managedAttempt({ owner, execution, offer, signal }: AttemptInput
       signals.push(init.signal);
     }
 
-    state.wasSent = true;
+    state.delivery = 'unconfirmed';
     const response = await fetch(resource, { ...init, headers, redirect: 'manual', signal: AbortSignal.any(signals) });
-
-    state.error = modelHttpFailures.get(response.status);
 
     await rejectRedirect(response);
 
-    function recordError(error: unknown): void {
-      state.error = modelStreamFailure(error) ?? state.error;
-    }
-
-    if (offer.protocol === 'anthropic-messages') {
-      return observeAnthropicGateway({
-        response,
-        modelId: offer.id,
-        speed: execution.speed ?? 'standard',
-        recordError,
-        recordRefusal: (details) => {
-          state.error = encodeModelRefusal(details);
-        },
-        recordUsage: (usage) => {
-          state.usage = usage;
-        },
-        onViolation: (reason) => {
-          state.usage = null;
-          state.error = reason;
-        },
-      });
-    }
-
-    const reported = { isVerified: false };
-
-    return usageTransport({
-      response,
-      recordError,
-      recordUsage: (usage) => {
-        if (reported.isVerified) {
-          state.usage = usage;
-        }
+    return observeProviderResponse(response, offer, execution, {
+      rejected: (reason) => {
+        state.delivery = 'rejected';
+        state.error = reason;
       },
-      verifyChunk: (chunk) => {
-        if (typeof chunk === 'object' && chunk !== null && 'error' in chunk) {
-          return;
-        }
-
-        reported.isVerified = verifyReportedModel(chunk, offer.id, reported.isVerified);
-
-        if (reported.isVerified) {
-          return;
-        }
-
+      recordUsage: (usage) => {
+        state.usage = usage;
+      },
+      onViolation: (reason) => {
         state.usage = null;
-        state.error = 'The model gateway did not serve the selected model';
-
-        throw new Error(state.error);
+        state.error = reason;
       },
     });
   };
 
   async function complete(message?: AssistantMessage): Promise<void> {
     try {
-      if (state.wasSent && state.fingerprint !== null) {
+      if (state.delivery !== 'unsent' && state.fingerprint !== null) {
         const identity = { ...scope, requestFingerprint: state.fingerprint };
 
         await persistUsage({ owner, identity, offer, usage: state.usage });
+
+        if (
+          state.delivery === 'rejected' &&
+          state.usage === null &&
+          (transientRejection(state.error) || state.error === ModelRejection.Overflow)
+        ) {
+          await reservation?.confirmRejection();
+        }
       }
     } catch (error) {
       await state.span?.finish({ isError: true, usage: state.usage, errorDetail: state.error });
@@ -283,12 +244,20 @@ export function managedAttempt({ owner, execution, offer, signal }: AttemptInput
     await state.span?.finish({ isError: false, usage: state.usage, message });
   }
 
-  async function finish(message?: AssistantMessage): Promise<void> {
+  async function finish(message?: AssistantMessage, failure?: AssistantMessage): Promise<void> {
     if (state.isFinished) {
       return;
     }
 
     state.isFinished = true;
+
+    if (message === undefined && state.delivery === 'unconfirmed') {
+      state.error ??= 'model_delivery_unconfirmed';
+    }
+
+    if (failure !== undefined) {
+      state.error = safeFailureReason(state.error, failure, offer.contextWindowTokens);
+    }
 
     try {
       await complete(message);
@@ -300,7 +269,7 @@ export function managedAttempt({ owner, execution, offer, signal }: AttemptInput
 
   return {
     fetch: trustedFetch,
-    reason: () => state.error,
+    reason: () => modelErrorSignal(state.error),
     measured: () => charge(offer, state.usage) !== null,
     isHeld: () => state.span === null,
     finish,

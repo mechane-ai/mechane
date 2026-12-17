@@ -36,6 +36,7 @@ type SessionState = {
   readonly next: string | null;
   readonly activeEvent: string | null;
   readonly activation: string | null;
+  readonly untrackedActivation?: string | null;
   readonly submission: SubmissionId | null;
   readonly waiting: string | null;
   readonly heldKind?: 'worker' | 'custom' | 'mcp' | 'none';

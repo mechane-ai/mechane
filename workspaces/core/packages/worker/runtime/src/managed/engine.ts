@@ -3,7 +3,7 @@ import type { Context } from '@earendil-works/chord/context';
 import { configure, Harness } from '@earendil-works/pi-durable';
 import type { Storage, Tx } from '@earendil-works/pi-durable';
 import type { ManagedIdentitySlot } from '@mechane/agent-slot';
-import { createManagedModels, failManagedRequest, pinnedModelSettings } from '@mechane/model-gateway';
+import { failManagedRequest, pinnedModelSettings } from '@mechane/model-gateway';
 import { KeyUnrecognized } from '@mechane/protocol';
 import { HttpStatusCode } from '@mechane/records';
 import { serialCalls } from '@mechane/utilities';
@@ -23,9 +23,8 @@ import { managedWakeDeadline } from './engine-wake.ts';
 import { createExecutionGate } from './execution-gate.ts';
 import { claimWakeCommand } from './exo-command.ts';
 import { transition } from './lifecycle.ts';
-import { admittedModelSpan, currentExecution, dispatchModel } from './model-dispatch.ts';
+import { admittedModelSpan, currentExecution, sessionModels } from './model-dispatch.ts';
 import { managedModelSpans } from './model-spans.ts';
-import { hydrateNativeCompaction } from './native-compaction.ts';
 import { dispatchControl } from './native-dispatch.ts';
 import type { ManagedToolCall } from './pi-tools.ts';
 import { createGenerationRegistry } from './preview-output.ts';
@@ -97,25 +96,8 @@ export async function startManagedSessionEngine(options: StartOptions) {
 
   const beginModelSpan = admittedModelSpan(dispatch, modelSpans.begin);
 
-  const models = createManagedModels({
-    configuration: options.configuration,
-    workspaceId: options.scope.workspaceId,
-    withControl: options.withControl,
-    beginModelSpan,
-    hydrateCompaction: (input) => hydrateNativeCompaction(harness, input, context),
-    withRequest: (providerSessionId, signal, run) =>
-      dispatchModel({
-        harness,
-        web: options.configuration.managedWeb,
-        localId: options.localId,
-        wake: options.wake,
-        isDispatchHeld: dispatch.isDispatchHeld,
-        identity,
-        providerSessionId,
-        signal,
-        run,
-      }),
-  });
+  const { journal, flush, beforeErase } = modelSpans.accounting;
+  const models = sessionModels({ harness: () => harness, options, dispatch, identity, beginModelSpan, journal });
 
   const harness: Harness = await Harness.open(
     options.storage,
@@ -136,7 +118,17 @@ export async function startManagedSessionEngine(options: StartOptions) {
 
   const lifetime = openNativeLifetime(harness, options.waitUntil);
 
-  await modelSpans.recover();
+  try {
+    await modelSpans.recover();
+  } catch (error) {
+    await lifetime.close();
+    throw error;
+  }
+
+  const sealErasure: StartOptions['sealErasure'] = async (...args) => {
+    await beforeErase();
+    await options.sealErasure(...args);
+  };
 
   const flushUsage = managedUsageProjector({
     harness,
@@ -165,7 +157,7 @@ export async function startManagedSessionEngine(options: StartOptions) {
       }
     },
     eraseChildren: (sessionId) => eraseDelegatedChildren(harness, sessionId, options.delegate),
-    sealErasure: options.sealErasure,
+    sealErasure,
     onSessionDeleted: options.onSessionDeleted,
     resumeBudget: resumeManagedBudget,
   });
@@ -192,6 +184,7 @@ export async function startManagedSessionEngine(options: StartOptions) {
         workspaceId: options.scope.workspaceId,
         withControl: options.withControl,
         beginModelSpan,
+        journal,
         current: async () => {
           const execution = await currentExecution(harness, options.configuration.managedWeb);
 
@@ -310,6 +303,8 @@ export async function startManagedSessionEngine(options: StartOptions) {
   }
 
   async function readBudgetScope(sessionId: string): Promise<boolean> {
+    await flush();
+
     if (unbudgetedSessions.has(sessionId)) {
       return false;
     }
@@ -437,6 +432,7 @@ export async function startManagedSessionEngine(options: StartOptions) {
   async function pump(): Promise<number | null> {
     return await pumps.run({
       run: async () => {
+        await flush();
         await lifecycle.recoverManagedMutations();
         await abortRetiredFocus(harness);
 
@@ -454,7 +450,7 @@ export async function startManagedSessionEngine(options: StartOptions) {
                 extensions,
                 exclusive: identity.run,
                 isDispatchHeld: dispatch.isDispatchHeld,
-                readBudgetScope: (sessionId) => readBudgetScope(sessionId),
+                readBudgetScope,
               },
               id,
             ))
@@ -482,7 +478,7 @@ export async function startManagedSessionEngine(options: StartOptions) {
 
   return {
     harness,
-    options,
+    options: { ...options, sealErasure },
     open,
     send: admitMessages,
     exoWake: admitMessages,

@@ -1,8 +1,56 @@
-import type { SubmissionId, Tx } from '@earendil-works/pi-durable';
+import { LiveDoc } from '@earendil-works/pi-durable';
+import type { ConversationId, LiveState, SubmissionId, TaskId, Tx } from '@earendil-works/pi-durable';
 import { queueChildBudgets } from './delegation/budget-update.ts';
 import { transition } from './lifecycle.ts';
 import { enqueue, release, sessionState } from './scheduler.ts';
 import { reconcileManagedSessionStatus } from './thread-state.ts';
+
+// Missing usage can put a session over budget even though the request was sent.
+// Only the admission refusal for this submission permits a later continuation.
+export async function refusedForBudget(transaction: Tx, live: LiveState, id: SubmissionId) {
+  const failure = live.runFailure;
+
+  if (failure?.reason !== 'model_error' || !failure.inputs.includes(id)) {
+    return false;
+  }
+
+  return failure.detail === 'session_budget' || (await summaryRefusedForBudget(transaction, live, failure.taskId));
+}
+
+// A blocking summary can fail on the budget before the parent records its own
+// failure. Pi can also preserve the original context overflow on the parent.
+export async function summaryRefusedForBudget(transaction: Tx, live: LiveState, parent: TaskId) {
+  const summary = live.compactionFailure;
+
+  if (summary?.error !== 'Summarization failed: session_budget') {
+    return false;
+  }
+
+  const task = await transaction.task(summary.taskId);
+
+  return task?.owner === parent;
+}
+
+export async function restorePausedSubmission(transaction: Tx, sessionId: string, conversationId: ConversationId) {
+  const state = await sessionState(transaction, sessionId);
+
+  if (state.waiting !== null) {
+    return false;
+  }
+
+  // Earlier workers cleared the submission when pausing a failed turn.
+  // Recover its original failure before deciding whether to continue.
+  const live = await transaction.doc(LiveDoc, conversationId);
+  const submission = live.runFailure?.inputs.at(-1);
+
+  if (submission === undefined || live.runFailure?.reason !== 'model_error') {
+    throw new Error('The paused input has no native failure receipt');
+  }
+
+  state.submission = submission;
+
+  return true;
+}
 
 export async function pauseManagedBudget(transaction: Tx, id: string): Promise<void> {
   const state = await sessionState(transaction, id);

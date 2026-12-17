@@ -41,16 +41,25 @@ type Observers = {
   readonly modelId: string;
   readonly speed?: 'standard' | 'fast' | undefined;
   readonly recordUsage: (usage: RawUsage) => void;
-  readonly recordError: (error: unknown) => void;
+  readonly rejected: (reason: string) => void;
   readonly recordRefusal?: (details: unknown) => void;
   readonly onViolation: (reason: string) => void;
 };
 
-export function observeAnthropicGateway(observers: Observers): Response {
-  if (!observers.response.ok) {
-    return observers.response;
-  }
+function mergeCumulativeUsage(previous: TokenTotals, usage: typeof NativeUsage.Type): TokenTotals {
+  return {
+    input: usage.input_tokens ?? previous.input,
+    output: usage.output_tokens ?? previous.output,
+    cacheRead: usage.cache_read_input_tokens ?? previous.cacheRead,
+    cacheWrite: usage.cache_creation_input_tokens ?? previous.cacheWrite,
+    oneHour: usage.cache_creation?.ephemeral_1h_input_tokens ?? previous.oneHour,
+    fiveMinutes: usage.cache_creation?.ephemeral_5m_input_tokens ?? previous.fiveMinutes,
+    webSearchRequests: usage.server_tool_use?.web_search_requests ?? previous.webSearchRequests,
+    webFetchRequests: usage.server_tool_use?.web_fetch_requests ?? previous.webFetchRequests,
+  };
+}
 
+export function observeAnthropicGateway(observers: Observers): Response {
   const speed = observers.speed ?? 'standard';
   let hasStarted = false;
   let hasStopped = false;
@@ -65,6 +74,15 @@ export function observeAnthropicGateway(observers: Observers): Response {
   }
 
   function observeUsage(raw: unknown, isTerminal: boolean): void {
+    // The terminal delta closes the cumulative counters, including speed evidence.
+    if (hasFinalOutput) {
+      if (isTerminal) {
+        violation('The model gateway returned multiple terminal usage reports');
+      }
+
+      return;
+    }
+
     if (!isNativeUsage(raw)) {
       violation('The model gateway returned invalid token usage');
     }
@@ -79,20 +97,31 @@ export function observeAnthropicGateway(observers: Observers): Response {
       hasObservedFast = true;
     }
 
-    totals = {
-      input: usage.input_tokens ?? totals.input,
-      output: usage.output_tokens ?? totals.output,
-      cacheRead: usage.cache_read_input_tokens ?? totals.cacheRead,
-      cacheWrite: usage.cache_creation_input_tokens ?? totals.cacheWrite,
-      oneHour: usage.cache_creation?.ephemeral_1h_input_tokens ?? totals.oneHour,
-      fiveMinutes: usage.cache_creation?.ephemeral_5m_input_tokens ?? totals.fiveMinutes,
-      webSearchRequests: usage.server_tool_use?.web_search_requests ?? totals.webSearchRequests,
-      webFetchRequests: usage.server_tool_use?.web_fetch_requests ?? totals.webFetchRequests,
-    };
+    totals = mergeCumulativeUsage(totals, usage);
 
-    if (isTerminal && typeof usage.output_tokens === 'number') {
+    if (isTerminal) {
+      if (typeof usage.output_tokens !== 'number') {
+        violation('The model provider did not return final output usage');
+      }
+
       hasFinalOutput = true;
     }
+  }
+
+  function start(message: unknown): void {
+    if (hasStarted || !object(message)) {
+      violation('The model gateway did not confirm the selected model');
+    }
+
+    const served = message['model'];
+
+    if (typeof served !== 'string' || !matchesGatewayModel(observers.modelId, served)) {
+      violation('The model gateway did not confirm the selected model');
+    }
+
+    hasStarted = true;
+
+    observeUsage(message['usage'], false);
   }
 
   function finish(): void {
@@ -140,18 +169,12 @@ export function observeAnthropicGateway(observers: Observers): Response {
     hasStopped = true;
   }
 
-  return observeGatewayEvents(observers.response, (event) => {
+  return observeGatewayEvents(observers.response, observers.rejected, (event) => {
     if (!object(event)) {
       violation('The model gateway returned an invalid message event');
     }
 
-    if (event['type'] === 'ping') {
-      return;
-    }
-
-    if (event['type'] === 'error') {
-      observers.recordError(event['error']);
-
+    if (event['type'] === 'ping' || event['type'] === 'error') {
       return;
     }
 
@@ -160,21 +183,7 @@ export function observeAnthropicGateway(observers: Observers): Response {
     }
 
     if (event['type'] === 'message_start') {
-      const message = event['message'];
-
-      if (hasStarted || !object(message)) {
-        violation('The model gateway did not confirm the selected model');
-      }
-
-      const served = message['model'];
-
-      if (typeof served !== 'string' || !matchesGatewayModel(observers.modelId, served)) {
-        violation('The model gateway did not confirm the selected model');
-      }
-
-      hasStarted = true;
-
-      observeUsage(message['usage'], false);
+      start(event['message']);
 
       return;
     }
@@ -198,8 +207,9 @@ export function observeAnthropicGateway(observers: Observers): Response {
         observers.recordRefusal?.(delta['stop_details'] ?? null);
       }
 
-      if (event['usage'] !== undefined) {
-        observeUsage(event['usage'], object(delta) && typeof delta['stop_reason'] === 'string');
+      const isTerminal = object(delta) && typeof delta['stop_reason'] === 'string' && delta['stop_reason'] !== '';
+      if (isTerminal || event['usage'] !== undefined) {
+        observeUsage(event['usage'], isTerminal);
       }
     }
 

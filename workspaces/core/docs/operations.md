@@ -133,12 +133,19 @@ evidence. Send requests to the sandbox origin with the service credential. Ackno
 unknown receipts until their owner and outcome are established; an absent mech execution alone does not establish
 ownership.
 
-Provider attempts reserve before dispatch and recheck current policy and caps at dispatch admission. After a transient
-database failure, the model gateway retries the same usage receipt once. A lost acknowledgement can mean the first write
-already committed. Check the original attempt before reconciling it. Confirmed usage settles once. A dispatched attempt
-without confirmed usage counts against the budget even after its reporting deadline. Only an undispatched reservation
-can be released as unused. A second failure during cleanup is recorded separately so it cannot turn a failed receipt
-into a retry of the model request. Never repeat a paid request or completed tool to recover missing output.
+The model gateway reserves budget and rechecks policy before sending a request. Each managed session saves its pending
+accounting operation locally. A lost database acknowledgement may hide a successful write. The gateway retries the same
+ledger operation once. If the database remains unavailable, the next wake or session restart applies the saved receipt
+before another model request, budget check or erasure. Keep the session storage and the original attempt ID together.
+
+Check the original attempt before intervening. Confirmed usage settles once at the original rates. A reservation can be
+released only while still unused or when the gateway recorded that it stopped before sending. A possible send without
+confirmed usage counts against the budget even after its reporting deadline. Never repeat a paid request or completed
+tool to recover missing output.
+
+A confirmed budget refusal can resume when the cap changes. After an upgrade, an older interrupted turn without enough
+evidence to rule out a previous send can stop unanswered. Check its model spans, ledger and external effects before
+deciding whether to submit new work. Preserve a hold while the outcome is uncertain.
 
 Preserve an unresolved environment-checkpoint requirement until its recovery succeeds. A terminal turn, older snapshot,
 or healthy replacement cannot prove newer writes survived. Inspect retained recovery files before deciding whether any
