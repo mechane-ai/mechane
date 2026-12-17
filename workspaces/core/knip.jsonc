@@ -90,7 +90,7 @@
     "packages/shared/sandbox-tensorlake": { "project": ["src/**/*.{ts,tsx}!"] },
     "packages/shared/sandbox-wire": { "project": ["src/**/*.{ts,tsx}!"] },
     "packages/shared/utilities": { "project": ["src/**/*.{ts,tsx}!"] },
-    "packages/worker/agent-slot": { "project": ["src/**/*.{ts,tsx}!"] },
+    "packages/worker/agent-slot": { "entry": ["testing/*.ts"], "project": ["src/**/*.{ts,tsx}!", "testing/**/*.ts"] },
     "packages/worker/authority-store": { "project": ["src/**/*.{ts,tsx}!"] },
     "packages/worker/control-store": { "project": ["src/**/*.{ts,tsx}!"] },
     "packages/worker/managed-store": {

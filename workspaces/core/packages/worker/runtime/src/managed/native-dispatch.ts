@@ -25,9 +25,18 @@ export type DispatchControl = {
   readonly withDispatchAdmission: <T>(commit: () => Promise<T>) => Promise<T | null>;
 };
 
-type SessionTarget = { readonly workspaceId: string; readonly sessionId: string };
+type DispatchSession = {
+  readonly scope: { readonly workspaceId: string };
+  readonly publicSessionId: string;
+  readonly withControl: WithControl;
+};
 
-export function dispatchControl(withControl: WithControl, target: SessionTarget): DispatchControl {
+export function dispatchControl(
+  { scope, publicSessionId, withControl }: DispatchSession,
+  currentEpoch: () => Promise<number>,
+): DispatchControl {
+  const target = { workspaceId: scope.workspaceId, sessionId: publicSessionId };
+
   async function withDispatchAdmission<T>(commit: () => Promise<T>): Promise<T | null> {
     const local = { hasStarted: false };
 
@@ -35,6 +44,8 @@ export function dispatchControl(withControl: WithControl, target: SessionTarget)
       return await withControl((store) =>
         store.managed.installed.dispatch.withAdmission(target, async () => {
           local.hasStarted = true;
+          // Admission may have waited on a policy change after the initial lease check.
+          await currentEpoch();
 
           return await commit();
         }),

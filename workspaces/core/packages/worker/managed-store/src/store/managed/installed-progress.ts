@@ -11,6 +11,7 @@ const Sample = Schema.Struct({
   heldCount: Schema.Number,
   repairRequiredCount: Schema.Number,
   repairScanComplete: Schema.Boolean,
+  hasPendingBlockedRelease: Schema.Boolean,
   runnableCount: Schema.Number,
   runnableScanComplete: Schema.Boolean,
   blockedDemandCount: Schema.Number,
@@ -31,8 +32,20 @@ const Sample = Schema.Struct({
   previousWorkId: Schema.NullOr(Schema.String),
   firstWorkId: Schema.NullOr(Schema.String),
 });
-type Sample = typeof Sample.Type;
+type Sample = Omit<typeof Sample.Type, 'hasPendingBlockedRelease'>;
 type IncidentInput = { readonly sweepAtMs: number; readonly sample: Sample };
+
+function decodeSample(row: unknown): Sample {
+  const { hasPendingBlockedRelease, ...sample } = Schema.decodeUnknownSync(Sample)(row);
+
+  // A repair receipt wakes release before the final save and stop are confirmed.
+  // Conflicts also set the block timestamp, so a pending release alone cannot open an incident.
+  if (hasPendingBlockedRelease && sample.previousRepairSinceMs > 0) {
+    return { ...sample, repairScanComplete: false };
+  }
+
+  return sample;
+}
 
 async function sampleQueues(context: StoreContext, input: Sweep): Promise<Sample | null> {
   const result = await context.client.query(
@@ -43,6 +56,8 @@ async function sampleQueues(context: StoreContext, input: Sweep): Promise<Sample
               count(*) FILTER (WHERE released_at IS NULL AND release_outcome='repair_required') AS "repairRequiredCount",
               count(*) FILTER (WHERE released_at IS NULL AND release_started_at IS NOT NULL AND
                 (release_outcome IS NULL OR release_outcome IN ('retryable','conflict')))=0 AS "repairScanComplete",
+              count(*) FILTER (WHERE released_at IS NULL AND release_outcome='pending'
+                AND release_blocked_at IS NOT NULL)>0 AS "hasPendingBlockedRelease",
               coalesce(floor(extract(epoch FROM max(allocated_at))*1000),0)::float8 AS "lastAllocatedAtMs",
               floor(extract(epoch FROM max(released_at) FILTER (WHERE release_outcome='completed'))*1000) AS released,
               coalesce(floor(extract(epoch FROM max(greatest(allocated_at,release_started_at,
@@ -80,7 +95,7 @@ async function sampleQueues(context: StoreContext, input: Sweep): Promise<Sample
     return null;
   }
 
-  return Schema.decodeUnknownSync(Sample)(result.rows[0]);
+  return decodeSample(result.rows[0]);
 }
 
 // A grant to a different session cannot resolve starvation. Keep the original incident

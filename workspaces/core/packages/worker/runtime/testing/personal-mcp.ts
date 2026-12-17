@@ -172,7 +172,7 @@ function pendingMcp(harness: Harness, read: ReturnType<typeof fixture>['read']) 
     },
   };
 
-  return { control, request: { ...dispatch, runtime, currentEpoch: async () => 1 } };
+  return { control, request: { ...dispatch, runtime } };
 }
 
 void test(

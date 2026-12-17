@@ -13,6 +13,34 @@ const threadId = 'sthr_child';
 const sessionId = 'sesn_parent';
 
 void test(
+  'a delayed grant cannot start work and a failed release cannot replace its result',
+  { timeout: 5000 },
+  async (context) => {
+    const grant = { epoch: 1 };
+    const seen: Array<number> = [];
+    const gate = createExecutionGate({
+      acquire: async () => ({ epoch: grant.epoch, signal: context.signal }),
+      epoch: async () => 2,
+      async release() {
+        throw new Error('Release reply was lost');
+      },
+    });
+
+    async function deliver(_signal: AbortSignal, epoch: number): Promise<string> {
+      seen.push(epoch);
+
+      return 'committed';
+    }
+
+    await assert.rejects(gate.run(context.signal, deliver));
+    assert.deepEqual(seen, []);
+    grant.epoch = 2;
+    assert.equal(await gate.run(context.signal, deliver), 'committed');
+    assert.deepEqual(seen, [2]);
+  },
+);
+
+void test(
   'a held model retry releases the agent and resumes the original delegated turn',
   { timeout: 5000 },
   async (testing) => {

@@ -141,6 +141,7 @@ export type StackOptions = {
 
 export type RestartOptions = {
   readonly signal?: 'SIGTERM' | 'SIGKILL';
+  /** Omit to keep the running Worker settings. Pass {} to restore the stack defaults. */
   readonly environment?: Readonly<Record<string, string | null>>;
 };
 

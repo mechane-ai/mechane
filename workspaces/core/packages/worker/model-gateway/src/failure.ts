@@ -1,3 +1,4 @@
+import { InterruptedCommit, isInterruptedStoreWrite } from '@mechane/authority-store';
 import { HttpStatusCode } from '@mechane/records';
 import { Schema } from 'effect';
 
@@ -46,4 +47,20 @@ export function decodeManagedInput<T>(schema: Schema.Codec<T, unknown>, input: u
   }
 
   return failManagedRequest(HttpStatusCode.BadRequest, 'Invalid managed agent operation input');
+}
+
+const ConnectionFailure = Schema.Struct({ code: Schema.Literals(['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT']) });
+const hasRetryPolicy = Schema.is(Schema.Struct({ retryable: Schema.Boolean }));
+const isConnectionFailure = Schema.is(Schema.Union([ConnectionFailure, Schema.Struct({ cause: ConnectionFailure })]));
+
+export function isTransientRuntimeError(error: unknown, operation: 'request' | 'receipt'): boolean {
+  if (error instanceof InterruptedCommit) {
+    return operation === 'receipt';
+  }
+
+  if (hasRetryPolicy(error)) {
+    return error.retryable;
+  }
+
+  return isConnectionFailure(error) || (operation === 'receipt' && isInterruptedStoreWrite(error));
 }

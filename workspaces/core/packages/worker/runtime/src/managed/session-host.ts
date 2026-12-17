@@ -8,6 +8,7 @@ import { Redacted } from 'effect';
 import { fingerprint } from '../actor/state.ts';
 import type { InstalledWorkerScheduler, RuntimeBindings } from '../actor/types.ts';
 import { loadRuntimeConfiguration, resolveRuntimeEnvironment } from '../config.ts';
+import { writeActorOperationFailure } from '../output/write-actor-diagnostic.ts';
 import { inspectManagedCalls } from './call-diagnostics.ts';
 import { createManagedAgentRuntime } from './client.ts';
 import { startManagedSessionEngine } from './engine.ts';
@@ -48,7 +49,6 @@ export function openManagedSessionHost(
   const source = new EventTarget();
   const slotWakes = new EventTarget();
   const retired = new AbortController();
-  const instanceId = crypto.randomUUID();
   const deletedListeners = new Set<(event: ManagedEvent) => void>();
 
   function notifyDeleted(event: ManagedEvent): void {
@@ -72,11 +72,8 @@ export function openManagedSessionHost(
     );
   }
 
-  const cached: { engine?: ManagedAgentEngine; services?: Promise<RuntimeServices>; hasRecoveredSlot: boolean } = {
-    hasRecoveredSlot: false,
-  };
-
-  const counters = { streams: 0, generation: 0, isPumpScheduled: false };
+  const cached: { engine?: ManagedAgentEngine; services?: Promise<RuntimeServices>; generation?: number } = {};
+  const counters = { streams: 0, isPumpScheduled: false };
   const observer = createSessionObserver(readObserved);
 
   function slotClient(scope: ManagedAgentScope) {
@@ -124,25 +121,21 @@ export function openManagedSessionHost(
   }
 
   async function openEngine(meta: SessionMeta): Promise<ManagedAgentEngine> {
-    const currentGeneration = counters.generation;
-
-    function wake(): void {
-      if (retired.signal.aborted || currentGeneration !== counters.generation) {
-        return;
-      }
-
-      source.dispatchEvent(new Event('change'));
-      state.waitUntil(metaStore.wake());
-    }
-
     if (cached.engine === undefined) {
       const services = await loadServices();
       const slots = slotClient(meta.scope);
+      const generation = await metaStore.nextGeneration();
 
-      if (!cached.hasRecoveredSlot) {
-        await slots.recoverInstance(meta.id, instanceId);
+      await slots.recoverInstance(meta.id, generation);
+      cached.generation = generation;
 
-        cached.hasRecoveredSlot = true;
+      function wake(): void {
+        if (retired.signal.aborted || cached.generation !== generation) {
+          return;
+        }
+
+        source.dispatchEvent(new Event('change'));
+        state.waitUntil(metaStore.wake());
       }
 
       const doName = managedSessionName({ workspaceId: meta.scope.workspaceId, id: meta.id });
@@ -159,7 +152,8 @@ export function openManagedSessionHost(
           holderId: meta.id,
           sessionId: meta.publicId,
           doName,
-          instanceId,
+          generation,
+          reportFailure: writeActorOperationFailure,
           wakes: slotWakes,
         }),
         sealErasure: async (target: string, mutation?: ManagedSessionMutation) => {
@@ -186,7 +180,7 @@ export function openManagedSessionHost(
   }
 
   async function closeEngine(): Promise<void> {
-    counters.generation += 1;
+    delete cached.generation;
 
     observer.close();
 
@@ -399,7 +393,7 @@ export function openManagedSessionHost(
       const { scope, input, route } = resolved;
 
       return await serialize(async () => {
-        const { row, isCreated } = await metaStore.admit({ scope, route });
+        const row = await metaStore.admit({ scope, route });
 
         if (isPassive) {
           if (row.state !== 'live') {
@@ -413,10 +407,6 @@ export function openManagedSessionHost(
             (reader) => inspectManagedCalls({ reader: reader.harness, meta: row, delegate, input }),
             isPassive,
           );
-        }
-
-        if (isCreated) {
-          cached.hasRecoveredSlot = true;
         }
 
         if (row.state !== 'live') {

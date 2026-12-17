@@ -15,8 +15,7 @@ import type { AssistantMessageEventStream } from '@earendil-works/pi-ai/utils/ev
 import { isContextOverflow } from '@earendil-works/pi-ai/utils/overflow';
 import { isRetryableAssistantError } from '@earendil-works/pi-ai/utils/retry';
 import { HttpStatusCode } from '@mechane/records';
-import { Schema } from 'effect';
-import { failManagedRequest, ManagedRuntimeError } from './failure.ts';
+import { failManagedRequest, isTransientRuntimeError, ManagedRuntimeError } from './failure.ts';
 import { gatewayModelRegistry, MODEL_GATEWAY_AUTH_MARKER } from './gateway.ts';
 import { managedModelDefinitions, resolveManagedModel } from './managed-offers.ts';
 import { supportsManagedSystemMessages } from './managed-system-message.ts';
@@ -236,18 +235,6 @@ function safeFailureReason(refusal: string | undefined, error: AssistantMessage,
   return 'The model provider rejected the request';
 }
 
-const ConnectionFailure = Schema.Struct({ code: Schema.Literals(['ECONNREFUSED', 'ECONNRESET', 'ETIMEDOUT']) });
-const hasRetryPolicy = Schema.is(Schema.Struct({ retryable: Schema.Boolean }));
-const isConnectionFailure = Schema.is(Schema.Union([ConnectionFailure, Schema.Struct({ cause: ConnectionFailure })]));
-
-function isTransientRuntimeError(error: unknown): boolean {
-  if (hasRetryPolicy(error)) {
-    return error.retryable;
-  }
-
-  return isConnectionFailure(error);
-}
-
 export function createManagedModels(owner: ManagedProviderOwner) {
   const { configuration } = owner;
 
@@ -277,7 +264,7 @@ export function createManagedModels(owner: ManagedProviderOwner) {
           reason = 'The pinned model settings are unavailable at the configured gateway';
         } else if (error instanceof UnsupportedManagedImages) {
           reason = 'The selected model does not accept image input';
-        } else if (isTransientRuntimeError(error)) {
+        } else if (isTransientRuntimeError(error, 'request')) {
           reason = 'The model provider service is temporarily unavailable';
         }
 

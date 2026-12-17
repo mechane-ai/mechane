@@ -7,9 +7,7 @@ import { randomUUID } from 'node:crypto';
 import { message, waitForReply } from './session-messages.ts';
 
 export async function installedWorkerFinishesInterruptedTool({ stack }: ScenarioInput): Promise<void> {
-  const sandbox = stack.sandbox;
-
-  assert.ok(sandbox !== undefined);
+  assert.ok(stack.sandbox !== undefined);
 
   const { model } = requireFixtures(stack);
   const marker = randomUUID();
@@ -35,7 +33,7 @@ export async function installedWorkerFinishesInterruptedTool({ stack }: Scenario
     const interrupt = accepted.data?.[0];
 
     assert.ok(interrupt?.type === 'user.interrupt');
-    await stack.restart({ signal: 'SIGKILL', environment: { MECHANE_SANDBOX_ORIGIN: sandbox.origin.origin } });
+    await stack.restart({ signal: 'SIGKILL', environment: {} });
 
     const pending = await events.list(id, { types: ['user.interrupt'] });
 
@@ -75,7 +73,7 @@ export async function installedWorkerFinishesInterruptedTool({ stack }: Scenario
     gate.release();
 
     try {
-      await stack.restart({ environment: { MECHANE_SANDBOX_ORIGIN: sandbox.origin.origin } });
+      await stack.restart({ environment: {} });
       await closeInstalledContext(context);
     } finally {
       await Promise.all([gate.close(), unavailable.close()]);

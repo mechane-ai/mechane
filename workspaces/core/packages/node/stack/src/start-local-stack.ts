@@ -135,13 +135,15 @@ export async function startLocalStack(options: StackOptions): Promise<LocalStack
     });
   }
 
-  async function launch(): Promise<void> {
+  async function launch(overrides: RestartOptions['environment'] = {}): Promise<void> {
     const assets = applicationAssetsOptions({ isConsoleDevelopment });
+    const updated = { ...configuration.environment, ...overrides };
+    const workerEnvironment = Record.filter(updated, (value) => value !== null);
 
     const deployment = applicationWorkerDeployment({
       name: 'mechane-local',
       entry,
-      variables: workerVariables(configuration.environment),
+      variables: workerVariables(workerEnvironment),
       ...assets,
     });
 
@@ -210,11 +212,7 @@ export async function startLocalStack(options: StackOptions): Promise<LocalStack
     }
 
     await resources.application.close({ signal: input.signal ?? 'SIGTERM' });
-
-    const updated = { ...configuration.environment, ...input.environment };
-    configuration.environment = Record.filter(updated, (value) => value !== null);
-
-    await launch();
+    await launch(input.environment);
   }
 
   async function stop(): Promise<void> {

@@ -10,6 +10,9 @@ import { ManagedAgentScope } from '../protocol.ts';
 import { openPassiveSessionStorage } from './passive-session-storage.ts';
 
 const META_KEY = 'managed.session.meta';
+const GENERATION_KEY = 'managed.session.generation';
+const EngineGeneration = Schema.Int.check(Schema.isGreaterThan(0));
+const decodeGeneration = Schema.decodeUnknownSync(EngineGeneration, { onExcessProperty: 'error' });
 const RETRY_MS = 1000;
 
 export type SessionRoute = {
@@ -35,8 +38,6 @@ const SessionMetaSchema = Schema.Struct({
 
 export type SessionMeta = typeof SessionMetaSchema.Type;
 
-export type AdmittedSessionMeta = { readonly row: SessionMeta; readonly isCreated: boolean };
-
 type SessionMetaStorage = DurableObjectSqliteStorage &
   Pick<DurableObjectStorage, 'get' | 'put' | 'deleteAll' | 'transaction' | 'getAlarm' | 'setAlarm' | 'deleteAlarm'>;
 
@@ -56,6 +57,17 @@ function decodeMeta(raw: unknown): SessionMeta | undefined {
   }
 
   return Schema.decodeUnknownSync(SessionMetaSchema)(raw);
+}
+
+// Opening an engine fences its predecessor without invalidating the pump's alarm revision.
+async function allocateGeneration(transaction: DurableObjectTransaction): Promise<number> {
+  const stored = await transaction.get(GENERATION_KEY);
+  const previous = stored === undefined ? 0 : decodeGeneration(stored);
+  const generation = decodeGeneration(previous + 1);
+
+  await transaction.put(GENERATION_KEY, generation);
+
+  return generation;
 }
 
 async function syncAlarm(transaction: DurableObjectTransaction, at: number | null): Promise<void> {
@@ -129,18 +141,18 @@ export function openManagedSessionMeta(storage: SessionMetaStorage) {
     return decodeMeta(await storage.get(META_KEY));
   }
 
-  async function admit(input: AdmitInput): Promise<AdmittedSessionMeta> {
+  const nextGeneration: () => Promise<number> = () => storage.transaction(allocateGeneration);
+
+  async function admit(input: AdmitInput): Promise<SessionMeta> {
     return await storage.transaction(async (transaction: DurableObjectTransaction) => {
       const prior = decodeMeta(await transaction.get(META_KEY));
-
       const row = resolveMeta(prior, input);
-      const isCreated = prior === undefined;
 
       if (row.state !== 'live' || !input.route.isWrite) {
-        return { row, isCreated };
+        return row;
       }
 
-      return { row: await armRecovery(transaction, row), isCreated };
+      return await armRecovery(transaction, row);
     });
   }
 
@@ -244,5 +256,5 @@ export function openManagedSessionMeta(storage: SessionMetaStorage) {
     });
   }
 
-  return { openStorage, read, admit, wake, finish, seal, erase, due };
+  return { openStorage, read, nextGeneration, admit, wake, finish, seal, erase, due };
 }

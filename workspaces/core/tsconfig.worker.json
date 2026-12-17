@@ -4,6 +4,7 @@
   "files": ["lint/types/worker/strict-globals.d.ts"],
   "include": [
     "packages/worker/agent-slot/src",
+    "packages/worker/agent-slot/testing",
     "packages/worker/authority-store/src",
     "packages/worker/control-store/src",
     "packages/worker/managed-store/src",

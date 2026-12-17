@@ -131,7 +131,7 @@ run = "node packages/node/checks/src/main.ts check-source"
 # scope deadlocks the single-process runner. Each group owns a separate process.
 [tasks."server:native:check"]
 description = "Verify OpenID Connect discovery, managed runtime admission, sandbox providers and CLI credential output"
-run = "node --test --test-isolation=none packages/worker/managed-store/testing/*.ts packages/worker/server/testing/*.ts packages/worker/runtime/testing/*.ts packages/node/cli/testing/*.ts"
+run = "node --test --test-isolation=none packages/worker/agent-slot/testing/*.ts packages/worker/managed-store/testing/*.ts packages/worker/server/testing/*.ts packages/worker/runtime/testing/*.ts packages/node/cli/testing/*.ts"
 
 [tasks."sandbox:native:check"]
 description = "Check guest archives, native container safety, transfer diagnostics and Gateway isolation without cloud credentials"

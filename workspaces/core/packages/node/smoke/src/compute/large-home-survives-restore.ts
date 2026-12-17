@@ -1,5 +1,5 @@
 import { BYTES_PER_MEBIBYTE } from '@mechane/records';
-import { SandboxReport, SandboxStopPhase } from '@mechane/sandbox-wire';
+import { SandboxReport, SandboxStopPhase, StartupPhase } from '@mechane/sandbox-wire';
 import {
   readInstalledComputer,
   runInstalledBash,
@@ -47,8 +47,9 @@ export async function largeHomeSurvivesRestore({ stack }: ScenarioInput): Promis
 
       assert.match(written, /^[a-f0-9]{64}$/);
 
-      const live = await readInstalledComputer(context, SandboxReport, { path: '/workspace' });
-      const machineId = Option.getOrThrow(live.sandboxId);
+      // The guest can retire before its completed shell turn reaches the client.
+      const initial = await readInstalledComputer(context, SandboxReport, { path: '/workspace' });
+      const machineId = Option.getOrThrow(initial.environment.startup).machineId;
 
       const { receipt, isPhysicallyAbsent } = await waitForInstalledRelease(context, {
         machineId,
@@ -58,9 +59,13 @@ export async function largeHomeSurvivesRestore({ stack }: ScenarioInput): Promis
       assert.equal(receipt.phase, SandboxStopPhase.Completed, Option.getOrUndefined(receipt.lastError));
       assert.ok(isPhysicallyAbsent, 'The first guest survived its completed lease release');
 
+      // A shell turn checkpoints before returning. Retire the fixture once its restored bytes are hashed.
       const readScript = [
-        'const fs=require("node:fs"),crypto=require("node:crypto"),hash=crypto.createHash("sha256")',
-        `fs.createReadStream("${filename}").on("data",chunk=>hash.update(chunk)).on("end",()=>process.stdout.write(hash.digest("hex")))`,
+        'const fs=require("node:fs"),hash=require("node:crypto").createHash("sha256")',
+        `const file="${filename}"`,
+        'const input=fs.createReadStream(file)',
+        'input.on("data",chunk=>hash.update(chunk))',
+        'input.on("end",()=>{const digest=hash.digest("hex");fs.unlinkSync(file);process.stdout.write(digest)})',
       ].join(';');
 
       const restored = await runInstalledBash(context, {
@@ -74,7 +79,8 @@ export async function largeHomeSurvivesRestore({ stack }: ScenarioInput): Promis
       const startup = Option.getOrThrow(report.environment.startup);
       const restoration = Option.getOrThrow(startup.restoration);
 
-      replacement.machineId = Option.getOrThrow(report.sandboxId);
+      assert.equal(startup.progress.phase, StartupPhase.Ready);
+      replacement.machineId = startup.machineId;
 
       assert.notEqual(replacement.machineId, machineId);
       assert.equal(restoration.generation, Option.getOrThrow(receipt.generation));

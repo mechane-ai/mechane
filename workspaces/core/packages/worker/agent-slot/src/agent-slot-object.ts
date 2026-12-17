@@ -4,6 +4,7 @@ import { Schema } from 'effect';
 import { AGENT_SLOT_URL, ownsAgentSlotAddress, SESSION_SLOT_WAKE_URL } from './identity.ts';
 import {
   SlotAcquireInput,
+  SlotAttemptInput,
   SlotEnvelope,
   SlotHeartbeatInput,
   SlotHolderInput,
@@ -12,7 +13,8 @@ import {
 } from './protocol.ts';
 import type { AgentSlotBindings, SlotNamespace } from './protocol.ts';
 import { loadAgentSlotBindings } from './settings.ts';
-import { openAgentSlotStore, SlotRetiredError } from './store/slot-store.ts';
+import { SlotRetiredError, SlotSupersededError } from './store/slot-fence.ts';
+import { openAgentSlotStore } from './store/slot-store.ts';
 
 type WakeInput = { readonly doName: string };
 
@@ -55,6 +57,12 @@ export class AgentSlotObject extends DurableObject<AgentSlotBindings> {
     }
   }
 
+  #reply({ value, wakeDoName }: { readonly value: unknown; readonly wakeDoName: string | null }): Response {
+    this.#scheduleWake(wakeDoName);
+
+    return Response.json(value);
+  }
+
   override async fetch(request: Request): Promise<Response> {
     if (request.url !== AGENT_SLOT_URL || request.method !== HttpMethod.Post) {
       return new Response(null, { status: HttpStatusCode.NotFound });
@@ -74,74 +82,43 @@ export class AgentSlotObject extends DurableObject<AgentSlotBindings> {
 
     try {
       switch (method) {
-        case 'acquire': {
+        // Distinct operations prevent an older slot from silently ignoring a generation or attempt.
+        case 'claim': {
           const parsed = Schema.decodeUnknownSync(SlotAcquireInput)(input);
-          const result = await this.#store.acquire(parsed);
-
-          this.#scheduleWake(result.wakeDoName);
-
-          return Response.json(result.value);
+          return this.#reply(await this.#store.acquire(parsed));
         }
         case 'heartbeat': {
           const parsed = Schema.decodeUnknownSync(SlotHeartbeatInput)(input);
-          const result = await this.#store.heartbeat(parsed);
-
-          this.#scheduleWake(result.wakeDoName);
-
-          return Response.json(result.value);
+          return this.#reply(await this.#store.heartbeat(parsed));
         }
         case 'release': {
           const parsed = Schema.decodeUnknownSync(SlotReleaseInput)(input);
-          const result = await this.#store.release(parsed);
-
-          this.#scheduleWake(result.wakeDoName);
-
-          return Response.json(result.value);
+          return this.#reply(await this.#store.release(parsed));
         }
-        case 'recoverInstance': {
+        case 'register': {
           const parsed = Schema.decodeUnknownSync(SlotRecoverInput)(input);
-          const result = await this.#store.recoverInstance(parsed);
-
-          this.#scheduleWake(result.wakeDoName);
-
-          return Response.json(result.value);
+          return this.#reply(await this.#store.recoverInstance(parsed));
         }
-        case 'cancel': {
-          const parsed = Schema.decodeUnknownSync(SlotHolderInput)(input);
-          const result = await this.#store.cancel(parsed);
-
-          this.#scheduleWake(result.wakeDoName);
-
-          return Response.json(result.value);
+        case 'withdraw': {
+          const parsed = Schema.decodeUnknownSync(SlotAttemptInput)(input);
+          return this.#reply(await this.#store.cancel(parsed));
         }
         case 'remove': {
           const parsed = Schema.decodeUnknownSync(SlotHolderInput)(input);
-          const result = await this.#store.remove(parsed);
-
-          this.#scheduleWake(result.wakeDoName);
-
-          return Response.json(result.value);
+          return this.#reply(await this.#store.remove(parsed));
         }
         case 'epoch': {
           const parsed = Schema.decodeUnknownSync(SlotHolderInput)(input);
-          const result = await this.#store.epoch(parsed);
-
-          this.#scheduleWake(result.wakeDoName);
-
-          return Response.json(result.value);
+          return this.#reply(await this.#store.epoch(parsed));
         }
-        case 'attention': {
-          const result = await this.#store.attention();
+        case 'attention':
+          return this.#reply(await this.#store.attention());
 
-          this.#scheduleWake(result.wakeDoName);
-
-          return Response.json(result.value);
-        }
         default:
           return Response.json({ reason: 'Unknown agent slot operation' }, { status: HttpStatusCode.NotFound });
       }
     } catch (failure) {
-      if (failure instanceof SlotRetiredError) {
+      if (failure instanceof SlotRetiredError || failure instanceof SlotSupersededError) {
         return Response.json({ reason: failure.message }, { status: HttpStatusCode.Conflict });
       }
 

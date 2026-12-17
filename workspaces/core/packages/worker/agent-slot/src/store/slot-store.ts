@@ -2,6 +2,7 @@ import { Schema } from 'effect';
 import type {
   SlotAcquireInput,
   SlotAcquireOutput,
+  SlotAttemptInput,
   SlotAttention,
   SlotEpochOutput,
   SlotHeartbeatInput,
@@ -10,6 +11,16 @@ import type {
   SlotRecoverInput,
   SlotReleaseInput,
 } from '../protocol.ts';
+import {
+  beginAttempt,
+  cancelAttempt,
+  ensureSlotFences,
+  recordGrant,
+  recoverGeneration,
+  releaseAttempt,
+  retireHolder,
+} from './slot-fence.ts';
+import type { FenceStorage } from './slot-fence.ts';
 
 const HOLD_LEASE_TTL_MS = 45_000;
 const PROMISE_LEASE_TTL_MS = 15_000;
@@ -29,30 +40,18 @@ const SlotStateRow = Schema.Struct({
 
 type SlotState = typeof SlotStateRow.Type;
 
-const QueueHeadRow = Schema.Struct({
-  sequence: Schema.Int,
-  holder_id: Schema.String,
-  session_id: Schema.String,
-  do_name: Schema.String,
-});
+const QueueHeadRow = Schema.Struct({ holder_id: Schema.String, session_id: Schema.String, do_name: Schema.String });
 
 const QueueSessionRow = Schema.Struct({ session_id: Schema.String });
 
-const RetiredRow = Schema.Struct({ holder_id: Schema.String });
-
 type SlotTransition<T> = { readonly value: T; readonly wakeDoName: string | null; readonly alarmAtMs: number | null };
 
-type SlotStorage = Pick<DurableObjectStorage, 'sql' | 'transactionSync' | 'getAlarm' | 'setAlarm' | 'deleteAlarm'>;
-
-export class SlotRetiredError extends Error {
-  override readonly name = 'SlotRetiredError';
-
-  constructor() {
-    super('The managed session is retired');
-  }
-}
+type SlotStorage = FenceStorage &
+  Pick<DurableObjectStorage, 'transactionSync' | 'getAlarm' | 'setAlarm' | 'deleteAlarm'>;
+type PrepareTurnInput = { readonly input: SlotAcquireInput; readonly now: number };
 
 export function openAgentSlotStore(storage: SlotStorage) {
+  const { sql } = storage;
   const stateFlags = { isInitialized: false };
   const alarmCache: { isKnown: boolean; value: number | null } = { isKnown: false, value: null };
 
@@ -61,7 +60,7 @@ export function openAgentSlotStore(storage: SlotStorage) {
       return;
     }
 
-    storage.sql.exec(
+    sql.exec(
       `CREATE TABLE IF NOT EXISTS slot_state (
         singleton INTEGER PRIMARY KEY CHECK (singleton = 1),
         owner_holder_id TEXT,
@@ -75,7 +74,7 @@ export function openAgentSlotStore(storage: SlotStorage) {
       )`,
     );
 
-    storage.sql.exec(
+    sql.exec(
       `CREATE TABLE IF NOT EXISTS slot_queue (
         sequence INTEGER PRIMARY KEY,
         holder_id TEXT NOT NULL UNIQUE,
@@ -85,24 +84,18 @@ export function openAgentSlotStore(storage: SlotStorage) {
       )`,
     );
 
-    storage.sql.exec(
-      `CREATE TABLE IF NOT EXISTS slot_retired (
-        holder_id TEXT PRIMARY KEY
-      )`,
-    );
+    ensureSlotFences(storage);
 
-    storage.sql.exec(
+    sql.exec(
       `INSERT OR IGNORE INTO slot_state (
         singleton, owner_holder_id, owner_session_id, owner_do_name,
         owner_instance_id, owner_state, epoch, lease_until_ms, next_sequence
       ) VALUES (1, NULL, NULL, NULL, NULL, NULL, 0, NULL, 1)`,
     );
-
-    stateFlags.isInitialized = true;
   }
 
   function readState(): SlotState {
-    const cursor = storage.sql.exec(
+    const cursor = sql.exec(
       `SELECT owner_holder_id, owner_session_id, owner_do_name, owner_instance_id,
               owner_state, epoch, lease_until_ms, next_sequence
        FROM slot_state WHERE singleton = 1`,
@@ -112,7 +105,7 @@ export function openAgentSlotStore(storage: SlotStorage) {
   }
 
   function writeState(next: SlotState): void {
-    storage.sql.exec(
+    sql.exec(
       `UPDATE slot_state
        SET owner_holder_id = ?,
            owner_session_id = ?,
@@ -134,18 +127,16 @@ export function openAgentSlotStore(storage: SlotStorage) {
     );
   }
 
-  function isRetired(holderId: string): boolean {
-    const rows = storage.sql.exec('SELECT holder_id FROM slot_retired WHERE holder_id = ? LIMIT 1', holderId).toArray();
-
-    return rows.length > 0 && Schema.decodeUnknownSync(RetiredRow)(rows[0]).holder_id === holderId;
+  function dequeue({ holderId }: SlotHolderInput): void {
+    sql.exec('DELETE FROM slot_queue WHERE holder_id = ?', holderId);
   }
 
   function promoteNext(
     current: SlotState,
     now: number,
   ): { readonly state: SlotState; readonly wakeDoName: string | null } {
-    const rows = storage.sql
-      .exec('SELECT sequence, holder_id, session_id, do_name FROM slot_queue ORDER BY sequence ASC LIMIT 1')
+    const rows = sql
+      .exec('SELECT holder_id, session_id, do_name FROM slot_queue ORDER BY sequence ASC LIMIT 1')
       .toArray();
 
     if (rows.length === 0) {
@@ -167,7 +158,7 @@ export function openAgentSlotStore(storage: SlotStorage) {
 
     const head = Schema.decodeUnknownSync(QueueHeadRow)(rows[0]);
 
-    storage.sql.exec('DELETE FROM slot_queue WHERE sequence = ?', head.sequence);
+    dequeue({ holderId: head.holder_id });
 
     const promised: SlotState = {
       ...current,
@@ -224,7 +215,7 @@ export function openAgentSlotStore(storage: SlotStorage) {
       owner_holder_id: input.holderId,
       owner_session_id: input.sessionId,
       owner_do_name: input.doName,
-      owner_instance_id: input.instanceId,
+      owner_instance_id: String(input.generation),
       owner_state: 'held',
       epoch: nextEpoch,
       lease_until_ms: leaseUntilMs,
@@ -232,17 +223,15 @@ export function openAgentSlotStore(storage: SlotStorage) {
 
     writeState(next);
 
+    if (current.owner_state !== 'held' || current.epoch !== nextEpoch) {
+      recordGrant({ sql, holderId: input.holderId, epoch: nextEpoch });
+    }
+
     return { value: { status: 'granted', epoch: nextEpoch, leaseUntilMs }, wakeDoName, alarmAtMs: leaseUntilMs };
   }
 
-  function releaseMatchingOwner(
-    now: number,
-    shouldRelease: (current: SlotState) => boolean,
-    beforeRelease?: () => void,
-  ): SlotTransition<null> {
+  function releaseMatchingOwner(now: number, shouldRelease: (current: SlotState) => boolean): SlotTransition<null> {
     const { state: current, wakeDoName: reapedWake } = reapExpired(now);
-
-    beforeRelease?.();
 
     if (!shouldRelease(current)) {
       return { value: null, wakeDoName: reapedWake, alarmAtMs: alarmTarget(current) };
@@ -250,7 +239,7 @@ export function openAgentSlotStore(storage: SlotStorage) {
 
     const promoted = promoteNext(current, now);
 
-    return { value: null, wakeDoName: promoted.wakeDoName ?? reapedWake, alarmAtMs: alarmTarget(promoted.state) };
+    return { value: null, wakeDoName: promoted.wakeDoName, alarmAtMs: alarmTarget(promoted.state) };
   }
 
   async function syncAlarm(alarmAtMs: number | null): Promise<void> {
@@ -285,52 +274,46 @@ export function openAgentSlotStore(storage: SlotStorage) {
       return run();
     });
 
+    stateFlags.isInitialized = true;
+
     await syncAlarm(transition.alarmAtMs);
 
     return { value: transition.value, wakeDoName: transition.wakeDoName };
   }
 
+  function prepareTurn({ input, now }: PrepareTurnInput) {
+    const replacesOpenAttempt = beginAttempt({ sql, input });
+    const reaped = reapExpired(now);
+
+    if (replacesOpenAttempt) {
+      dequeue(input);
+
+      if (reaped.state.owner_holder_id === input.holderId) {
+        return promoteNext(reaped.state, now);
+      }
+    }
+
+    return reaped;
+  }
+
   async function acquire(input: SlotAcquireInput, now: number = Date.now()) {
     return await commit<SlotAcquireOutput>(() => {
-      if (isRetired(input.holderId)) {
-        throw new SlotRetiredError();
-      }
-
-      const { state: current, wakeDoName } = reapExpired(now);
+      const { state: current, wakeDoName } = prepareTurn({ input, now });
 
       if (current.owner_holder_id === input.holderId) {
-        const isReclaimingStaleHold = current.owner_state === 'held' && current.owner_instance_id !== input.instanceId;
-
-        const nextEpoch: number = (() => {
-          if (isReclaimingStaleHold) {
-            return current.epoch + 1;
-          }
-
-          return current.epoch;
-        })();
-
-        return grantHolder({ current, input, nextEpoch, now, wakeDoName });
+        return grantHolder({ current, input, nextEpoch: current.epoch, now, wakeDoName });
       }
 
       if (current.owner_holder_id === null) {
-        storage.sql.exec('DELETE FROM slot_queue WHERE holder_id = ?', input.holderId);
-
         return grantHolder({ current, input, nextEpoch: current.epoch + 1, now, wakeDoName });
       }
 
-      const existing = storage.sql
+      const existing = sql
         .exec('SELECT sequence FROM slot_queue WHERE holder_id = ? LIMIT 1', input.holderId)
         .toArray();
 
-      if (existing.length > 0) {
-        storage.sql.exec(
-          'UPDATE slot_queue SET session_id = ?, do_name = ? WHERE holder_id = ?',
-          input.sessionId,
-          input.doName,
-          input.holderId,
-        );
-      } else {
-        storage.sql.exec(
+      if (existing.length === 0) {
+        sql.exec(
           'INSERT INTO slot_queue (sequence, holder_id, session_id, do_name, enqueued_at_ms) VALUES (?, ?, ?, ?, ?)',
           current.next_sequence,
           input.holderId,
@@ -371,47 +354,51 @@ export function openAgentSlotStore(storage: SlotStorage) {
 
   async function release(input: SlotReleaseInput, now: number = Date.now()) {
     return await commit<null>(() =>
-      releaseMatchingOwner(
-        now,
-        (current) => current.owner_holder_id === input.holderId && current.epoch === input.expectedEpoch,
-      ),
+      releaseMatchingOwner(now, (current) => {
+        const closed = releaseAttempt({ sql, input });
+
+        if (closed) {
+          dequeue(input);
+        }
+
+        return current.owner_holder_id === input.holderId && (closed || current.epoch === input.expectedEpoch);
+      }),
     );
   }
 
   async function recoverInstance(input: SlotRecoverInput, now: number = Date.now()) {
     return await commit<null>(() =>
-      releaseMatchingOwner(
-        now,
-        (current) =>
-          current.owner_holder_id === input.holderId &&
-          current.owner_state === 'held' &&
-          current.owner_instance_id !== input.instanceId,
-      ),
+      releaseMatchingOwner(now, (current) => {
+        const replaced = recoverGeneration({ sql, input });
+
+        return replaced && current.owner_holder_id === input.holderId && current.owner_state === 'held';
+      }),
     );
   }
 
-  async function evictHolder(holderId: string, now: number, shouldRetire: boolean) {
+  async function cancel(input: SlotAttemptInput, now: number = Date.now()) {
     return await commit<null>(() =>
-      releaseMatchingOwner(
-        now,
-        (current) => current.owner_holder_id === holderId,
-        () => {
-          if (shouldRetire) {
-            storage.sql.exec('INSERT OR IGNORE INTO slot_retired (holder_id) VALUES (?)', holderId);
-          }
+      releaseMatchingOwner(now, (current) => {
+        if (!cancelAttempt({ sql, input })) {
+          return false;
+        }
 
-          storage.sql.exec('DELETE FROM slot_queue WHERE holder_id = ?', holderId);
-        },
-      ),
+        dequeue(input);
+
+        return current.owner_holder_id === input.holderId;
+      }),
     );
-  }
-
-  async function cancel(input: SlotHolderInput, now: number = Date.now()) {
-    return await evictHolder(input.holderId, now, false);
   }
 
   async function remove(input: SlotHolderInput, now: number = Date.now()) {
-    return await evictHolder(input.holderId, now, true);
+    return await commit<null>(() =>
+      releaseMatchingOwner(now, (current) => {
+        retireHolder({ sql, holderId: input.holderId });
+        dequeue(input);
+
+        return current.owner_holder_id === input.holderId;
+      }),
+    );
   }
 
   async function epoch(input: SlotHolderInput, now: number = Date.now()) {
@@ -435,7 +422,7 @@ export function openAgentSlotStore(storage: SlotStorage) {
     return await commit<SlotAttention>(() => {
       const { state: current, wakeDoName } = reapExpired(now);
 
-      const rawRows = storage.sql
+      const rawRows = sql
         .exec('SELECT session_id FROM slot_queue ORDER BY sequence ASC LIMIT ?', QUEUE_SCAN_MAX_ROWS)
         .toArray();
 

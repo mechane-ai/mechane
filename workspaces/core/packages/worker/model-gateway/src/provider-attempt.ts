@@ -6,7 +6,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { observeAnthropicGateway } from './anthropic-gateway.ts';
 import { gatewayEndpoint } from './gateway-address.ts';
 import { resolveGatewayCredential } from './gateway-credentials.ts';
-import { charge, reservation, sessionListCost, usageTransport } from './gateway.ts';
+import { charge, reservation, usageTransport } from './gateway.ts';
 import type { RawUsage } from './gateway.ts';
 import { rejectRedirect } from './http.ts';
 import { matchesGatewayModel } from './managed-offers.ts';
@@ -14,9 +14,14 @@ import { encodeModelRefusal, modelHttpFailures, modelStreamFailure } from './mod
 import type { ModelOffer } from './offers.ts';
 import { matchesRequest, modelRequestFingerprint, requestHeaders, resourceUrl } from './provider-request.ts';
 import type { ManagedExecution, ManagedRequest } from './provider-types.ts';
+import { persistUsage } from './provider-usage.ts';
 
 const RECEIPT_GRACE_MS = 60_000;
 export const MANAGED_MODEL_TIMEOUT_MS = 180_000;
+
+class ModelCompletionFailure extends Error {
+  readonly retryable = false;
+}
 
 type AttemptInput = {
   readonly owner: ManagedRequest;
@@ -90,13 +95,14 @@ export function managedAttempt({ owner, execution, offer, signal }: AttemptInput
     }
   }
 
-  async function authorize(requestFingerprint: string): Promise<string> {
+  async function authorize(requestFingerprint: string, init: RequestInit): Promise<Headers> {
     const identity = { ...scope, requestFingerprint };
 
     try {
       await verifyOwner();
 
       const credential = await resolveCredential();
+      const headers = requestHeaders(init, offer, owner.configuration, credential);
 
       await verifyOwner();
 
@@ -111,7 +117,7 @@ export function managedAttempt({ owner, execution, offer, signal }: AttemptInput
         throw new Error('The upstream dispatch already has an uncertain receipt');
       }
 
-      return credential;
+      return headers;
     } catch (error) {
       if (Schema.is(ProviderDispatchRefused)(error)) {
         state.error = error.reason;
@@ -170,7 +176,7 @@ export function managedAttempt({ owner, execution, offer, signal }: AttemptInput
       throw new Error(decision.reason);
     }
 
-    const credential = await authorize(requestFingerprint);
+    const headers = await authorize(requestFingerprint, init);
 
     try {
       await verifyOwner();
@@ -195,8 +201,6 @@ export function managedAttempt({ owner, execution, offer, signal }: AttemptInput
     if (init.signal !== undefined && init.signal !== null) {
       signals.push(init.signal);
     }
-
-    const headers = requestHeaders(init, offer, owner.configuration, credential);
 
     state.wasSent = true;
     const response = await fetch(resource, { ...init, headers, redirect: 'manual', signal: AbortSignal.any(signals) });
@@ -257,43 +261,13 @@ export function managedAttempt({ owner, execution, offer, signal }: AttemptInput
     });
   };
 
-  async function settle(): Promise<void> {
-    if (!state.wasSent || state.fingerprint === null) {
-      return;
-    }
-
-    const requestFingerprint = state.fingerprint;
-    const usage = state.usage;
-    const actualMicros = charge(offer, usage);
-
-    if (usage === null || actualMicros === null) {
-      await owner.withControl((store) => store.markManagedUsageUnconfirmed({ ...scope, requestFingerprint }));
-
-      return;
-    }
-
-    const listCost = sessionListCost(offer, usage);
-
-    await owner.withControl((store) =>
-      store.settleProviderAttempt({
-        ...scope,
-        requestFingerprint,
-        actualMicros,
-        upstreamUsage: usage,
-        listCostPicodollars: listCost,
-      }),
-    );
-  }
-
-  async function finish(message?: AssistantMessage): Promise<void> {
-    if (state.isFinished) {
-      return;
-    }
-
-    state.isFinished = true;
-
+  async function complete(message?: AssistantMessage): Promise<void> {
     try {
-      await settle();
+      if (state.wasSent && state.fingerprint !== null) {
+        const identity = { ...scope, requestFingerprint: state.fingerprint };
+
+        await persistUsage({ owner, identity, offer, usage: state.usage });
+      }
     } catch (error) {
       await state.span?.finish({ isError: true, usage: state.usage, errorDetail: state.error });
 
@@ -307,6 +281,21 @@ export function managedAttempt({ owner, execution, offer, signal }: AttemptInput
     }
 
     await state.span?.finish({ isError: false, usage: state.usage, message });
+  }
+
+  async function finish(message?: AssistantMessage): Promise<void> {
+    if (state.isFinished) {
+      return;
+    }
+
+    state.isFinished = true;
+
+    try {
+      await complete(message);
+    } catch (error) {
+      // A receipt or span transport failure must not prompt Pi to repeat a paid model request.
+      throw new ModelCompletionFailure('The model completion could not be confirmed', { cause: error });
+    }
   }
 
   return {

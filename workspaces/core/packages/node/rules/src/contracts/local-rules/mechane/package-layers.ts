@@ -11,6 +11,7 @@ const VALUES = {
   },
   sourceFolders: ['src', 'scripts', '.storybook', 'vite.config.ts'],
   memberSourceFolders: {
+    '@mechane/agent-slot': ['src', 'testing'],
     '@mechane/cli': ['src', 'scripts', 'testing'],
     '@mechane/console': ['src', 'scripts', '.storybook', 'vite.config.ts', 'worker-licenses.ts'],
     '@mechane/distribution': ['src', 'testing'],

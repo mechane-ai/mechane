@@ -26,10 +26,10 @@ async function observe<T>(description: string, read: () => Promise<T | undefined
 }
 
 async function checkTurn(client: Anthropic, sessionId: string, prompt: string): Promise<void> {
-  await observe('the message and its subsequent text reply', async () => {
+  await observe('the message, its text reply and the end of that turn', async () => {
     const history = await client.beta.sessions.events.list(sessionId, {
       order: 'asc',
-      types: ['user.message', 'agent.message'],
+      types: ['user.message', 'agent.message', 'session.status_idle'],
     });
 
     const sent = history.data.findIndex(
@@ -41,13 +41,14 @@ async function checkTurn(client: Anthropic, sessionId: string, prompt: string): 
       return;
     }
 
-    return history.data
-      .slice(sent + 1)
-      .find(
-        (event) =>
-          event.type === 'agent.message' &&
-          event.content.some((part) => part.type === 'text' && part.text.trim() !== ''),
-      );
+    const turn = history.data.slice(sent + 1);
+    const reply = turn.findIndex(
+      (event) =>
+        event.type === 'agent.message' && event.content.some((part) => part.type === 'text' && part.text.trim() !== ''),
+    );
+
+    // A text reply can be visible while the session still rejects archival.
+    return turn.find((event, index) => reply >= 0 && index > reply && event.type === 'session.status_idle');
   });
 }
 

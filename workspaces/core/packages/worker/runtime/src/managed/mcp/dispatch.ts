@@ -13,10 +13,7 @@ import { currentMcpSetting } from './registry.ts';
 import { managedMcpFailure } from './result.ts';
 import type { ManagedMcpContext, ManagedMcpResult } from './types.ts';
 
-type McpDispatch = NativeDispatch & {
-  readonly runtime: ManagedMcpContext;
-  readonly currentEpoch: () => Promise<number>;
-};
+type McpDispatch = NativeDispatch & { readonly runtime: ManagedMcpContext };
 
 type StagedCall = {
   readonly serverName: string;
@@ -101,12 +98,10 @@ async function stageCall(
 }
 
 async function claimDispatch(
-  { call, harness, context, currentEpoch, withDispatchAdmission }: McpDispatch,
+  { call, harness, context, withDispatchAdmission }: McpDispatch,
   useId: string,
   signal: AbortSignal,
 ): Promise<boolean> {
-  await currentEpoch();
-
   const admission = await withDispatchAdmission(async () => {
     return await harness.commit(async (transaction) => {
       signal.throwIfAborted();

@@ -45,6 +45,15 @@ or unclassified step requires the operator record below, even if an earlier depl
 left the old Worker serving. A rolling database change can still share a deployment with a guest change that needs its
 own protection.
 
+## Session engine restarts
+
+Deploy the session and [agent slot](../packages/worker/agent-slot/README.md) together in one Worker. Both keep their
+existing Durable Object namespaces. The session allocates a generation on engine open. The slot records it alongside
+existing leases and queue entries. A mixed release rejects incompatible operations. If this happens, complete the
+rollout of the matching Worker and verify the pending session under its original identity. Recover forward once the
+Worker has registered a generation. Preserve generation and lease records. Never restore a writer that accepts
+cancellation by holder alone. It cannot fence a stale caller.
+
 ## Guest image updates
 
 On Cloudflare's Durable Object scheduling policy, a same-owner update selects the target digest at the next machine
@@ -124,9 +133,12 @@ evidence. Send requests to the sandbox origin with the service credential. Ackno
 unknown receipts until their owner and outcome are established; an absent mech execution alone does not establish
 ownership.
 
-Provider attempts reserve before dispatch and recheck current policy and caps at dispatch admission. Confirmed usage
-settles once; unknown dispatched attempts remain charged. Only an undispatched reservation can be released as unused. Do
-not repeat a paid request or completed tool to recover missing output.
+Provider attempts reserve before dispatch and recheck current policy and caps at dispatch admission. After a transient
+database failure, the model gateway retries the same usage receipt once. A lost acknowledgement can mean the first write
+already committed. Check the original attempt before reconciling it. Confirmed usage settles once. A dispatched attempt
+without confirmed usage counts against the budget even after its reporting deadline. Only an undispatched reservation
+can be released as unused. A second failure during cleanup is recorded separately so it cannot turn a failed receipt
+into a retry of the model request. Never repeat a paid request or completed tool to recover missing output.
 
 Preserve an unresolved environment-checkpoint requirement until its recovery succeeds. A terminal turn, older snapshot,
 or healthy replacement cannot prove newer writes survived. Inspect retained recovery files before deciding whether any

@@ -72,10 +72,7 @@ export async function startManagedSessionEngine(options: StartOptions) {
   const pumps = serialCalls();
   const unbudgetedSessions = new Set<string>();
   const identity = createExecutionGate(options.identitySlot);
-  const dispatch = dispatchControl(options.withControl, {
-    workspaceId: options.scope.workspaceId,
-    sessionId: options.publicSessionId,
-  });
+  const dispatch = dispatchControl(options, identity.currentEpoch);
 
   const generations = createGenerationRegistry();
 
@@ -491,16 +488,16 @@ export async function startManagedSessionEngine(options: StartOptions) {
     exoWake: admitMessages,
     claimWakeCommand: (input: Parameters<typeof claimWakeCommand>[1]) =>
       identity.run(undefined, async (signal) => {
-        await identity.currentEpoch();
-
         const claim = await options.withControl((store) =>
-          store.managed.worker.withWorkerDispatch({ ...options.scope, ...input }, () =>
-            harness.commit((transaction) => {
+          store.managed.worker.withWorkerDispatch({ ...options.scope, ...input }, async () => {
+            await identity.currentEpoch();
+
+            return await harness.commit((transaction) => {
               signal.throwIfAborted();
 
               return claimWakeCommand(transaction, input);
-            }, context),
-          ),
+            }, context);
+          }),
         );
 
         if (claim === null) {

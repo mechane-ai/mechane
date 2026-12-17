@@ -16,7 +16,7 @@ export { createWorkspaceRecords } from './store/api/configuration/workspaces.ts'
 export { poolContext } from './store/context.ts';
 export type { StoreContext } from './store/context.ts';
 export { createCredentialStore, readWorkspaceCredentialValues } from './store/credentials.ts';
-export { ProviderDispatchRefused } from './store/errors.ts';
+export { InterruptedCommit, isInterruptedStoreWrite, ProviderDispatchRefused } from './store/errors.ts';
 export { grantControlStoreRuntime } from './store/grants.ts';
 export { countHeldSandboxes } from './store/held-sandboxes.ts';
 export { managedUsageMigration } from './store/managed-budget-schema.ts';

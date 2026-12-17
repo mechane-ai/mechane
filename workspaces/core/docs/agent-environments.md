@@ -220,6 +220,11 @@ and the failed save when the records are available. A missing observation leaves
 before requesting repair. Follow the same repair receipt after a timeout. If the target changed, refresh the evidence.
 After a repair commits, wait for a new frozen final save and confirmed physical release.
 
+A repair receipt starts another release check. While a previously blocked release is pending, an open repair incident
+keeps its original start time. A pending release alone cannot open an incident. If the computer disappears before its
+files can be verified, its slot becomes free and the affected session stays in `recovering`. Check the session's files
+before treating the work as recovered.
+
 The `managed.installed.progress` event separates observed waiting calls that policy permits (`runnableCount`) from those
 that a hold or policy blocks (`blockedDemandCount`). `unverifiedDemandCount` counts due candidates whose last
 observation is missing or inconclusive, including blocked candidates. `oldestDemandAtMs` covers both groups of observed

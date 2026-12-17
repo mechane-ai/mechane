@@ -25,44 +25,42 @@ export const SlotEnvelope = Schema.Struct({
   input: Schema.Unknown,
 });
 
-export const SlotAcquireInput = Schema.Struct({
-  holderId: Schema.NonEmptyString,
-  sessionId: Schema.NonEmptyString,
-  doName: Schema.NonEmptyString,
-  instanceId: Schema.NonEmptyString,
-});
-
-export type SlotAcquireInput = typeof SlotAcquireInput.Type;
-
-export const SlotHeartbeatInput = Schema.Struct({
-  holderId: Schema.NonEmptyString,
-  epoch: Schema.Int.check(Schema.isGreaterThan(0)),
-  instanceId: Schema.NonEmptyString,
-});
-
-export type SlotHeartbeatInput = typeof SlotHeartbeatInput.Type;
-
-export const SlotReleaseInput = Schema.Struct({
-  holderId: Schema.NonEmptyString,
-  expectedEpoch: Schema.Int.check(Schema.isGreaterThan(0)),
-});
-
-export type SlotReleaseInput = typeof SlotReleaseInput.Type;
-
-export const SlotRecoverInput = Schema.Struct({ holderId: Schema.NonEmptyString, instanceId: Schema.NonEmptyString });
-
-export type SlotRecoverInput = typeof SlotRecoverInput.Type;
+const PositiveIndex = Schema.Int.check(Schema.isGreaterThan(0));
 
 export const SlotHolderInput = Schema.Struct({ holderId: Schema.NonEmptyString });
 
 export type SlotHolderInput = typeof SlotHolderInput.Type;
 
+export const SlotRecoverInput = Schema.Struct({ ...SlotHolderInput.fields, generation: PositiveIndex });
+
+export type SlotRecoverInput = typeof SlotRecoverInput.Type;
+
+export const SlotAttemptInput = Schema.Struct({ ...SlotRecoverInput.fields, attempt: PositiveIndex });
+
+export type SlotAttemptInput = typeof SlotAttemptInput.Type;
+
+export const SlotAcquireInput = Schema.Struct({
+  ...SlotAttemptInput.fields,
+  sessionId: Schema.NonEmptyString,
+  doName: Schema.NonEmptyString,
+});
+
+export type SlotAcquireInput = typeof SlotAcquireInput.Type;
+
+export const SlotHeartbeatInput = Schema.Struct({
+  ...SlotHolderInput.fields,
+  epoch: PositiveIndex,
+  instanceId: Schema.NonEmptyString,
+});
+
+export type SlotHeartbeatInput = typeof SlotHeartbeatInput.Type;
+
+export const SlotReleaseInput = Schema.Struct({ ...SlotHolderInput.fields, expectedEpoch: PositiveIndex });
+
+export type SlotReleaseInput = typeof SlotReleaseInput.Type;
+
 export const SlotAcquireOutput = Schema.Union([
-  Schema.Struct({
-    status: Schema.Literal('granted'),
-    epoch: Schema.Int.check(Schema.isGreaterThan(0)),
-    leaseUntilMs: Schema.Int,
-  }),
+  Schema.Struct({ status: Schema.Literal('granted'), epoch: PositiveIndex, leaseUntilMs: Schema.Int }),
   Schema.Struct({ status: Schema.Literal('queued'), ownerSessionId: Schema.NullOr(Schema.String) }),
 ]);
 

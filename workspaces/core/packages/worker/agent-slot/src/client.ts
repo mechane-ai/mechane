@@ -1,97 +1,26 @@
-import { HttpHeader, HttpMethod, MediaType } from '@mechane/records';
 import { observeEventWithTimeout, waitForSignal } from '@mechane/utilities';
-import { Data, Duration, Schema } from 'effect';
-import { AGENT_SLOT_URL, agentSlotName } from './identity.ts';
-import {
-  AgentSlotScope,
-  SlotAcquireOutput,
-  SlotAttention,
-  SlotEpochOutput,
-  SlotErrorPayload,
-  SlotHeartbeatOutput,
-} from './protocol.ts';
-import type { ManagedIdentityLease, ManagedIdentitySlot, SlotNamespace } from './protocol.ts';
+import { Duration, Schema } from 'effect';
+import { SlotAcquireOutput, SlotAttention, SlotEpochOutput, SlotHeartbeatOutput } from './protocol.ts';
+import type { ManagedIdentityLease, ManagedIdentitySlot, SlotAttemptInput } from './protocol.ts';
+import { slotTransport, SlotTransportFailure } from './transport.ts';
+import type { SlotClientInput } from './transport.ts';
 
 const HEARTBEAT_INTERVAL = Duration.millis(15_000);
 const WAIT_FALLBACK_POLL = Duration.millis(1000);
-const LEASE_SAFETY_MARGIN_MS = 5000;
-
-class SlotTransportFailure extends Data.TaggedError('SlotTransportFailure')<{ readonly cause: unknown }> {
-  readonly retryable = true;
-}
-
-const isPermanentFailure = Schema.is(
-  Schema.Union([
-    Schema.Struct({ retryable: Schema.Literal(false) }),
-    Schema.Struct({ overloaded: Schema.Literal(true) }),
-    Schema.Struct({ remote: Schema.Literal(true) }),
-  ]),
-);
-const isRetryableFailure = Schema.is(Schema.Struct({ retryable: Schema.Literal(true) }));
-
-type SlotClientInput = { readonly namespace: Pick<SlotNamespace, 'getByName'>; readonly scope: AgentSlotScope };
-type SlotRequest = Pick<SlotClientInput, 'namespace'> & {
-  readonly name: string;
-  readonly method: string;
-  readonly body: string;
-};
-
-async function fetchSlot({ namespace, name, method, body }: SlotRequest): Promise<Response> {
-  function send() {
-    return namespace
-      .getByName(name)
-      .fetch(AGENT_SLOT_URL, { method: HttpMethod.Post, headers: { [HttpHeader.ContentType]: MediaType.Json }, body });
-  }
-
-  try {
-    return await send();
-  } catch (cause) {
-    if (isPermanentFailure(cause) || cause instanceof DOMException) {
-      throw cause;
-    }
-
-    if (isRetryableFailure(cause)) {
-      throw new SlotTransportFailure({ cause });
-    }
-
-    // A lost reply can leave the stub broken. Only replay the same holder or fenced release once on a fresh stub.
-    if (method === 'acquire' || method === 'cancel' || method === 'release') {
-      return await send();
-    }
-
-    throw cause;
-  }
-}
+const CLAIM_MAX_CONSECUTIVE_FAILURES = 3;
 
 type SessionSlotInput = {
   readonly holderId: string;
   readonly sessionId: string;
   readonly doName: string;
-  readonly instanceId: string;
+  readonly generation: number;
   readonly wakes: EventTarget;
+  readonly reportFailure: (failure: unknown) => void;
 };
 
 /** Creates a typed client for one agent's `AgentSlotObject` Durable Object. */
-export function createAgentSlotClient({ namespace, scope }: SlotClientInput) {
-  const validated = Schema.decodeUnknownSync(AgentSlotScope)(scope);
-  const name = agentSlotName(validated);
-
-  async function call<T>(method: string, input: unknown, output: Schema.Codec<T, unknown>): Promise<T> {
-    const body = JSON.stringify({ scope: validated, method, input });
-    const response = await fetchSlot({ namespace, name, method, body });
-
-    if (!response.ok) {
-      const parsed = Schema.decodeUnknownResult(SlotErrorPayload)(await response.json());
-
-      if (parsed._tag === 'Success') {
-        throw new Error(parsed.success.reason);
-      }
-
-      throw new Error('The agent slot returned an unexpected error');
-    }
-
-    return Schema.decodeUnknownSync(output)(await response.json());
-  }
+export function createAgentSlotClient(input: SlotClientInput) {
+  const call = slotTransport(input);
 
   async function attention(): Promise<SlotAttention> {
     return await call('attention', {}, SlotAttention);
@@ -101,29 +30,45 @@ export function createAgentSlotClient({ namespace, scope }: SlotClientInput) {
     await call('remove', { holderId }, Schema.Null);
   }
 
-  async function recoverInstance(holderId: string, instanceId: string): Promise<void> {
-    await call('recoverInstance', { holderId, instanceId }, Schema.Null);
+  async function recoverInstance(holderId: string, generation: number): Promise<void> {
+    await call('register', { holderId, generation }, Schema.Null);
   }
 
-  function forSession({ holderId, sessionId, doName, instanceId, wakes }: SessionSlotInput): ManagedIdentitySlot {
+  function forSession({
+    holderId,
+    sessionId,
+    doName,
+    generation,
+    wakes,
+    reportFailure,
+  }: SessionSlotInput): ManagedIdentitySlot {
+    const instanceId = String(generation);
     const leaseState: {
       mode: 'available' | 'waiting' | 'held';
+      attempt: number;
       epoch: number | null;
-      leaseUntilMs: number | null;
-      isLost: boolean;
       heartbeatStop: AbortController | null;
       leaseLost: AbortController | null;
-    } = { mode: 'available', epoch: null, leaseUntilMs: null, isLost: false, heartbeatStop: null, leaseLost: null };
+    } = { mode: 'available', attempt: 0, epoch: null, heartbeatStop: null, leaseLost: null };
 
     function isLeaseActive(leaseEpoch: number, stop: AbortSignal): boolean {
       return !stop.aborted && leaseState.mode === 'held' && leaseState.epoch === leaseEpoch;
     }
 
-    function stopHeartbeat(): void {
-      if (leaseState.heartbeatStop !== null) {
-        leaseState.heartbeatStop.abort();
+    function resetLease(): void {
+      leaseState.heartbeatStop?.abort();
 
-        leaseState.heartbeatStop = null;
+      leaseState.mode = 'available';
+      leaseState.heartbeatStop = null;
+      leaseState.epoch = null;
+      leaseState.leaseLost = null;
+    }
+
+    function reportCleanupFailure(failure: unknown): void {
+      try {
+        reportFailure(failure);
+      } catch {
+        // A failed diagnostic must not change whether the caller retries the managed effect.
       }
     }
 
@@ -138,15 +83,10 @@ export function createAgentSlotClient({ namespace, scope }: SlotClientInput) {
         try {
           const result = await call('heartbeat', { holderId, epoch: leaseEpoch, instanceId }, SlotHeartbeatOutput);
 
-          if (result.status === 'ok' && leaseState.epoch === leaseEpoch) {
-            leaseState.leaseUntilMs = result.leaseUntilMs;
-          } else if (result.status === 'lost' && leaseState.epoch === leaseEpoch) {
-            leaseState.isLost = true;
-            leaseState.leaseUntilMs = null;
+          if (result.status === 'lost' && isLeaseActive(leaseEpoch, stop)) {
+            const failure = new Error('The agent lost its execution slot');
 
-            leaseState.leaseLost?.abort(new Error('The agent lost its execution slot'));
-
-            stopHeartbeat();
+            leaseState.leaseLost?.abort(failure);
 
             return;
           }
@@ -157,45 +97,42 @@ export function createAgentSlotClient({ namespace, scope }: SlotClientInput) {
     }
 
     function startHeartbeat(leaseEpoch: number): void {
-      stopHeartbeat();
-
       const controller = new AbortController();
       leaseState.heartbeatStop = controller;
 
       void runHeartbeatLoop(leaseEpoch, controller.signal);
     }
 
-    async function waitForTurn(
-      signal: AbortSignal,
-    ): Promise<{ readonly epoch: number; readonly leaseUntilMs: number } | null> {
-      signal.throwIfAborted();
+    async function waitForTurn(signal: AbortSignal, attempt: SlotAttemptInput): Promise<number> {
+      let failures = 0;
 
-      const wake = observeEventWithTimeout({ source: wakes, type: 'wake', span: WAIT_FALLBACK_POLL, stop: signal });
-
-      try {
-        const result = await call('acquire', { holderId, sessionId, doName, instanceId }, SlotAcquireOutput);
-
+      for (;;) {
         signal.throwIfAborted();
+        const wake = observeEventWithTimeout({ source: wakes, type: 'wake', span: WAIT_FALLBACK_POLL, stop: signal });
 
-        if (result.status === 'granted') {
-          return { epoch: result.epoch, leaseUntilMs: result.leaseUntilMs };
-        }
+        try {
+          try {
+            const result = await call('claim', { ...attempt, sessionId, doName }, SlotAcquireOutput);
+            signal.throwIfAborted();
 
-        await wake.observed;
-        signal.throwIfAborted();
+            if (result.status === 'granted') {
+              return result.epoch;
+            }
 
-        return null;
-      } catch (cause) {
-        if (cause instanceof SlotTransportFailure) {
+            failures = 0;
+          } catch (cause) {
+            signal.throwIfAborted();
+            failures += 1;
+
+            if (!(cause instanceof SlotTransportFailure) || failures >= CLAIM_MAX_CONSECUTIVE_FAILURES) {
+              throw cause;
+            }
+          }
+
           await wake.observed;
-          signal.throwIfAborted();
-
-          return null;
+        } finally {
+          wake.dispose();
         }
-
-        throw cause;
-      } finally {
-        wake.dispose();
       }
     }
 
@@ -207,42 +144,28 @@ export function createAgentSlotClient({ namespace, scope }: SlotClientInput) {
       }
 
       leaseState.mode = 'waiting';
-      leaseState.leaseUntilMs = null;
-      leaseState.isLost = false;
-      leaseState.leaseLost = null;
+      leaseState.attempt += 1;
+
+      const attempt = { holderId, generation, attempt: leaseState.attempt };
 
       try {
-        let granted = await waitForTurn(signal);
-
-        while (granted === null) {
-          granted = await waitForTurn(signal);
-        }
-
+        const granted = await waitForTurn(signal, attempt);
         const leaseLost = new AbortController();
 
         leaseState.mode = 'held';
-        leaseState.epoch = granted.epoch;
-        leaseState.leaseUntilMs = granted.leaseUntilMs;
+        leaseState.epoch = granted;
         leaseState.leaseLost = leaseLost;
 
-        startHeartbeat(granted.epoch);
+        startHeartbeat(granted);
 
-        return { epoch: granted.epoch, signal: leaseLost.signal };
+        return { epoch: granted, signal: leaseLost.signal };
       } catch (cause) {
-        stopHeartbeat();
-
         try {
-          await call('cancel', { holderId }, Schema.Null);
+          await call('withdraw', attempt, Schema.Null);
         } catch (cancelError) {
-          if (!(cancelError instanceof SlotTransportFailure)) {
-            throw cancelError;
-          }
+          reportCleanupFailure(cancelError);
         } finally {
-          leaseState.mode = 'available';
-          leaseState.epoch = null;
-          leaseState.leaseUntilMs = null;
-          leaseState.isLost = false;
-          leaseState.leaseLost = null;
+          resetLease();
         }
 
         throw cause;
@@ -250,15 +173,8 @@ export function createAgentSlotClient({ namespace, scope }: SlotClientInput) {
     }
 
     async function epoch(): Promise<number | null> {
-      if (leaseState.isLost) {
+      if (leaseState.leaseLost?.signal.aborted === true) {
         return null;
-      }
-
-      const leaseUntil = leaseState.leaseUntilMs;
-      const hasHeldLease = leaseState.mode === 'held' && leaseState.epoch !== null;
-
-      if (hasHeldLease && leaseUntil !== null && Date.now() < leaseUntil - LEASE_SAFETY_MARGIN_MS) {
-        return leaseState.epoch;
       }
 
       const result = await call('epoch', { holderId }, SlotEpochOutput);
@@ -267,14 +183,8 @@ export function createAgentSlotClient({ namespace, scope }: SlotClientInput) {
     }
 
     async function release(expectedEpoch: number): Promise<void> {
-      stopHeartbeat();
-
       if (leaseState.epoch === expectedEpoch) {
-        leaseState.mode = 'available';
-        leaseState.epoch = null;
-        leaseState.leaseUntilMs = null;
-        leaseState.isLost = false;
-        leaseState.leaseLost = null;
+        resetLease();
       }
 
       try {
@@ -283,6 +193,8 @@ export function createAgentSlotClient({ namespace, scope }: SlotClientInput) {
         if (!(releaseError instanceof SlotTransportFailure)) {
           throw releaseError;
         }
+
+        reportCleanupFailure(releaseError);
       }
     }
 

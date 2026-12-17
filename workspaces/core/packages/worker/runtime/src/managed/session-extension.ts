@@ -102,7 +102,7 @@ export function createSessionExtensions(owner: ExtensionOwner) {
         const request = { ...execution, call, context, harness, evaluate: owner.evaluate };
 
         if (call.kind === 'mcp') {
-          return await executeManagedMcpCall({ ...request, runtime, currentEpoch: owner.identity.currentEpoch });
+          return await executeManagedMcpCall({ ...request, runtime });
         }
 
         return await waitManagedTool(request);
