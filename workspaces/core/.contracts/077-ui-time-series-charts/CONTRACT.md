@@ -5,6 +5,8 @@ owner: mechane
 governs:
   - "packages/browser/console-views/src/**/*.tsx"
   - "packages/browser/console/src/**/*.tsx"
+  - "packages/browser/catalog/src/**"
+  - "packages/browser/console-views/src/format.ts"
 ---
 
 # UI time series charts

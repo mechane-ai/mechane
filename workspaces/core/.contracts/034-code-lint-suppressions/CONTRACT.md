@@ -25,7 +25,7 @@ A contract may forbid suppressing one of its rules, and then no form below passe
 Suppress a finding only at the site the tool reports: the reported line, the smallest statement or item that the tool honors there, or the one declaration, block, or path that the finding names.
 Name every rule that a suppression silences, and never write a suppression that names no rule or silences every rule; a directive whose tool accepts no rule's name, such as a compiler's expected-error comment, names its rule by stating in its reason the one finding it accepts.
 Give each suppression a reason that says why this site cannot follow the rule and names the system or source that keeps it from doing so, such as the provider that names a wire field, the dependency that declares a set, or the generator that writes a table.
-Write the reason as behavior, never as a contract's name or a review tool's finding, as `code-comment-attribution` requires, and never as a promise of a later fix.
+Write the reason as behavior, never as a contract's name or a review tool's finding, as `code-comment-form#source-attribution` requires, and never as a promise of a later fix.
 
 Write the reason inside the directive or attribute when the tool accepts text there, such as after ` -- ` or in a reason argument.
 When a tool's directive accepts no text after the rule's name, write the reason on its own comment line directly above the directive.

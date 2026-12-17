@@ -17,6 +17,10 @@ Keep the console an ordinary API client with admitted data, independently addres
 
 ### Rules
 
+Keep component and hook state, subscriptions, transitions and cleanup with the interaction owner (069). Use the
+shared notification API for application outcomes (133). Extend those scopes before introducing either responsibility
+in another browser package.
+
 The Console ships at `/console` in the same release as the application Worker. Use the official SDK through
 `/console-api/v1` for the signed-in viewer's Managed Agents operations. External clients use `/v1`.
 Keep private diagnostics and workspace repair behind operator authorization. Both API gateways dispatch

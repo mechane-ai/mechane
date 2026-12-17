@@ -3,7 +3,8 @@ id: eval-score-accounting
 kind: package
 owner: mechane
 governs:
-  - "packages/node/eval/src/**"
+  - "packages/node/eval/src/{report,judge,store,trial,cleanup,environment}/**"
+  - "packages/node/eval/src/{*schema*,*record*,*result*,*types,constants,errors,plan-application,read-suite,run-eval,trial-id}.ts"
 ---
 
 # Eval score accounting

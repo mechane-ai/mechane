@@ -2,7 +2,9 @@
 
 These rules govern `workspaces/core` after the [repository contracts](../../../.contracts/index.md). Contracts 001 to
 064 are adopted from tenet-contracts v11.0.0, with 016, 020 and 064 updated to v11.1.0. UI contracts 065–078 adopt
-v13.0.1. Each one's `governs` narrow it and its **Local adaptations** state this product's choices.
+v13.0.1. The effective rules include local adaptations. Contract 007 incorporates 009, 012 incorporates 011,
+032 incorporates 033 and 063 incorporates 028. Each successor retains the original anchor and identifies its source
+in `replaces`. The adoption lock keeps the upstream revisions.
 The rule registry, [`@mechane/rules`](../packages/node/rules/src/index.ts), holds each value a tool
 enforces once and generates every tool's configuration and the block that ends each contract's adaptations. Contracts
 from 101 are mechane's own.
@@ -15,18 +17,16 @@ from 101 are mechane's own.
 - [Ownership and boundaries](001-code-ownership-and-boundaries/CONTRACT.md): one owner per decision and fact.
 - [Dependency boundaries](002-code-dependency-boundaries/CONTRACT.md): every member declared once, and each edge once in its `package.json`.
 - [Package boundaries](003-code-typescript-package-boundaries/CONTRACT.md): exports maps and workspace links only.
-- [Module boundaries](004-code-typescript-module-boundaries/CONTRACT.md): entry points and an acyclic file graph.
-- [Entry points](005-code-typescript-entry-points/CONTRACT.md): an `index.ts` holds named re-exports only.
+- [Module boundaries](004-code-typescript-module-boundaries/CONTRACT.md): declaring-file imports inside packages and an acyclic file graph.
+- [Entry points](005-code-typescript-entry-points/CONTRACT.md): named package re-exports and comment-only notice assets.
 - [Export consumers](006-code-export-consumers/CONTRACT.md): real consumers and a deliberate supported npm UI boundary.
 
 ## Structure
 
-- [Module structure](007-code-module-structure-and-control-flow/CONTRACT.md): focused modules named for their behavior.
+- [Module and folder cohesion](007-code-module-structure-and-control-flow/CONTRACT.md): focused modules named for their behavior.
 - [File roles](008-code-module-file-roles/CONTRACT.md): cohesive concept modules and explicit public exports.
-- [Folder size](009-code-folder-size/CONTRACT.md): folders organized by behavior and ownership.
 - [Function size](010-code-function-size/CONTRACT.md): readable decisions, effects, and recovery without extraction quotas.
-- [Guard clauses](011-code-guard-clauses/CONTRACT.md): leave early; no `else` after a branch that leaves.
-- [Conditional expressions](012-code-conditional-expressions/CONTRACT.md): no conditional operator, an IIFE only as SC-01 allows, and at most `logicalOperators` logical operators.
+- [Guards and conditional expressions](012-code-conditional-expressions/CONTRACT.md): no conditional operator, an IIFE only as SC-01 allows, and at most `logicalOperators` logical operators.
 - [Exhaustive branches](013-code-exhaustive-branches/CONTRACT.md): an `else if` equality chain becomes a `switch` that names every member of a closed set.
 - [Closed value sets](014-code-closed-value-sets/CONTRACT.md): declare a set once, HTTP methods and status codes included, and compare by member.
 
@@ -49,13 +49,11 @@ from 101 are mechane's own.
 
 - [Blank lines](026-code-blank-lines/CONTRACT.md): control flow, returns, calls and multi-line statements stand apart from their neighbors.
 - [Boolean names](027-code-boolean-names/CONTRACT.md): predicate and option prefixes.
-- [Measured value names](028-code-measured-value-names/CONTRACT.md): units and counted nouns.
-- [Numeric literals](063-code-numeric-literals/CONTRACT.md): every number but -1, 0 and 1 has a named constant, a span or byte size in its unit.
+- [Numeric literals and measured values](063-code-numeric-literals/CONTRACT.md): every number but -1, 0 and 1 has a named constant, a span or byte size in its unit.
 - [Spelled-out names](029-code-spelled-out-names/CONTRACT.md): no abbreviations, no one-letter names.
 - [Domain vocabulary](030-code-domain-vocabulary/CONTRACT.md): one word per concept, from the glossary.
 - [Comment content](031-code-comment-content/CONTRACT.md): reasons, constraints and invariants only.
-- [Comment form](032-code-comment-form/CONTRACT.md): no task markers or commented-out code.
-- [Comment attribution](033-code-comment-attribution/CONTRACT.md): comments explain behavior, not which rule asked.
+- [Comment form and attribution](032-code-comment-form/CONTRACT.md): behavioral reasons, no task markers or commented-out code.
 - [Lint suppressions](034-code-lint-suppressions/CONTRACT.md): one site, one named rule, one reason; stale ones fail.
 
 ## Shared code and programs
@@ -73,8 +71,8 @@ from 101 are mechane's own.
 ## Data and tests
 
 - [Record identifiers](044-data-record-identifiers/CONTRACT.md): random UUIDs; derived ids only where a retry needs them.
-- [Store ownership](045-data-store-ownership/CONTRACT.md): one store module per owner of persisted data.
-- [SQL store boundaries](046-data-sql-store-boundaries/CONTRACT.md): SQL only in the store, each statement once and whole.
+- [Store ownership](045-data-store-ownership/CONTRACT.md): one owner for each durable fact and no SQL outside declared stores.
+- [SQL store boundaries](046-data-sql-store-boundaries/CONTRACT.md): private clients, whole statements and atomic changes in their owning stores.
 - [Stored and shipped formats](047-data-stored-and-shipped-formats/CONTRACT.md): preserved data and explicit consumer cutovers.
 - [Schema rollouts](061-data-sql-schema-rollouts/CONTRACT.md): convergent migrations with rolling or fenced forward-only deployment.
 - [Data and APIs](048-data-and-apis/CONTRACT.md): explicit outcomes behind small APIs.

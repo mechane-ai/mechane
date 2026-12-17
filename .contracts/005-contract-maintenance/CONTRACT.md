@@ -30,7 +30,8 @@ Keep shared requirements usable without private tooling.
 Keep numbered folders and indexes consistent; do not renumber unrelated rules.
 
 Put local exceptions and additions to an adopted shared contract under **Local adaptations** after its other shared prose.
-Edit an adopted upstream sentence only when a local requirement must replace it, and propose general improvements to the shared source.
+State the effective policy once. Condense repeated upstream wording only when every obligation, verification path
+and local choice survives. Record replacements explicitly and propose general improvements to the shared source.
 Never overwrite local edits when updating an adopted contract; an upstream revision alone does not authorize changing local rules.
 
 When a task authorizes a convention change, update the contract, affected implementation, callers, examples, and check references together.
@@ -69,7 +70,9 @@ heading with a stable anchor such as `{#verification-path}`, followed by its sou
 rules, checks, examples and local adaptations use third-level headings. During curation, use a mechanical check where it
 can distinguish a violation, and retain code review for obligations that require judgment.
 The reviewed tenet-contracts revisions and shipped asset hashes remain recorded in `.tenet.lock`. Its document hashes
-identify the originally adopted sources. Review the source changes and preserve local choices when bringing in a later
+identify the originally adopted sources. When merging equal-scope siblings, retain each original anchor, bind its
+predecessor in `replaces` and record the owner decision with both Tenet digests. Keep the historical lock entry
+and identify its active successor and anchor. Only a source without assets can use this form. Review the source changes and preserve local choices when bringing in a later
 revision. Give it the next free number below 101 and give local contracts numbers from 101 in their scope.
 Each value a tool enforces is held once in the rule registry, in the module of the contract it serves.
 `@mechane/rules` in `workspaces/core/packages/node/rules` gathers those modules from its rule-group members, such as `name-rules`.

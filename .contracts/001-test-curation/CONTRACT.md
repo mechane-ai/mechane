@@ -5,8 +5,8 @@ owner: mechane-factory
 governs:
   - "workspaces/core/packages/node/smoke/src/**"
   - "workspaces/core/packages/node/testing/src/**"
-  - "workspaces/core/packages/node/distribution/testing/**"
-  - "workspaces/core/packages/worker/sandbox/testing/**"
+  - "workspaces/core/packages/*/*/testing/**"
+  - ".config/{*.test.mts,check-source.sh}"
   - "workspaces/core/infrastructure/check.sh"
   - "workspaces/core/packages/browser/**"
   - "workspaces/core/**/package.json"

@@ -6,54 +6,38 @@ governs:
   - "**/*.ts"
 ---
 
-# Code environment settings
-
-Read a program's environment only in its settings module, decode it once there, and pass decoded settings to the code that needs them.
+# Program settings
 
 ### Rules
 
-A program's environment is the configuration its runtime or operator hands it rather than the data it processes: environment variables, process arguments, configuration files such as an installation file, and a server runtime's configuration and resource bindings.
-Declare one settings module for each program, such as a server, a command-line tool, an eval runner, or a set of scripts that read one installation file, and read the program's environment only in that module.
-A settings module may be a `settings` folder whose files each hold one role under `code-module-file-roles`.
-A command model that declares a program's arguments and their environment fallbacks is part of the settings module, and it stays limited to declarations as `cli-command-reference-generation` requires.
-Decode each environment value once, in the settings module, and return the decoded settings as one named type.
-Declare each setting's default value once, in the settings module or its command model, never where the setting is used.
-Pass the decoded settings, or the part a function needs, to that function as an input, and never pass the raw environment or a raw binding object beside them.
-Never read a raw environment value outside the settings module, whether as a field of a binding object, such as `env.API_URL`, `this.env.API_URL`, or `context.env.API_URL`, by destructuring that object, or as a JSON string that another module parses.
-The entry point that the runtime calls with the raw environment, such as an exported request handler or a long-lived object's constructor, may receive it and hand it to the settings module.
-Read secret settings, such as a provider's API key, in the settings module too, even when the command model must not accept them as arguments.
-List in the settings module every parent variable that a child process inherits; the code that starts the child may add values it computes for that child, such as a credential issued for one command, and a child that receives a setting decoded from a parent variable inherits that variable.
-Enforce these rules with the repository's lint, which reports every environment read and every use of the raw environment type outside the settings module's declared paths.
-Suppress a finding only as `code-lint-suppressions` allows, such as at the entry point that hands the raw environment to the settings module.
+Declare one settings module per program, optionally a folder of role files. Decode process arguments, variables,
+configuration files, resource bindings and secrets there once into one named settings type. Declare each default
+once there or in the declaration-only command model (042). Pass only validated values or subsets to consumers.
 
-Violation: `const port = Number(process.env.PORT ?? '8080')` inside a request handler reads a setting and declares its default where the setting is used.
-Allowed: the settings module decodes `PORT` with its default of 8080 into `settings.port`, and the handler receives `settings` as an input.
+Runtime entries may receive raw configuration solely to forward to settings. Never forward alongside decoded inputs,
+destructure raw bindings elsewhere or defer parsing through serialized text. List every inherited parent variable,
+including decoded ones passed to children. Launchers may add values computed specifically for the child. Apply 034
+to suppressions.
 
 ### Checks
 
-Run the repository's lint from the repository root and confirm that it reports environment reads and raw environment types outside the settings module's declared paths.
-For each function a change adds or edits, does it receive the raw environment or a binding object beside decoded settings?
-Does the change declare a setting's default, or parse a setting's raw text, outside the settings module?
-For each child process a change starts, does it inherit any parent variable that the settings module does not list, including by passing no environment at all?
+Run `mise -C workspaces/core run lint` at the factory root. Confirm rejection of raw reads and types outside
+registered paths. Trace defaults, parsing, binding handoffs and child inheritance, including launches omitting
+environment options.
 
 ### Local adaptations
 
-Register each program's settings boundary in `packages/node/rules/src/file-roles.ts`. The runtime's `src/config.ts`
-loads database, model, credential-keyring, and sandbox settings. Server settings own the public origin, GitHub OAuth,
-identity admission, and generic notification-producer authentication. The sandbox service decodes its Cloudflare bindings once.
-Raw environment access stays in those boundaries; tools and handlers receive validated configuration.
+Register settings in `packages/node/rules/src/file-roles.ts`. Runtime `src/config.ts` owns database, model,
+credential-keyring and sandbox settings. Server settings own public origin, GitHub OAuth, identity admission and
+notification producer authentication. Sandbox service decodes Cloudflare bindings once.
 
-The deployment supplies installation defaults, secret references, and notification-producer recipient allowlists.
-Mechs, workspace credentials, notifications, and execution grants are runtime records. External integrations own their
-platform subscriptions. Settings never overwrite runtime records during deployment.
+Deploy defaults, secret references and recipient allowlists. Never overwrite runtime agents, workspace credentials,
+notifications or grants. Integrations own subscriptions. Resolve credentials only at trusted use. Keep references in
+durable records and arguments. Never pass resolved secrets to Pi durable arguments, results, model context or logs.
 
-Resolve credentials only at the trusted operation that needs them. Store references in durable arguments and records;
-never pass resolved credentials into Pi's durable arguments, results, model context, or logs.
-
-The CLI's command model owns flags and environment fallbacks, including `MECHANE_ORIGIN`, `MECHANE_API_KEY`, and
-`XDG_CONFIG_HOME`. Release and check programs use their registered settings modules. Their children inherit an
-explicit environment allowlist. Guest command environments contain public execution settings and only credentials
-that the current execution grant authorizes.
+The CLI model owns flags and fallbacks including `MECHANE_ORIGIN`, `MECHANE_API_KEY` and `XDG_CONFIG_HOME`. Release
+and checks use registered settings and child allowlists. Guest environments contain public execution settings and
+only current grant credentials.
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 

@@ -3,8 +3,8 @@ id: ui-notification-feedback
 kind: package
 owner: mechane
 governs:
-  - "packages/browser/console/**"
-  - "packages/browser/console-views/**"
+  - "packages/browser/console/src/**"
+  - "packages/browser/console-views/src/**"
 ---
 
 # UI notification feedback

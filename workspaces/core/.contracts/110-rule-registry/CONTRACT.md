@@ -89,6 +89,9 @@ A change that splits files and moves functions may set it to `total`, as the cod
 Under `total`, `mise run fix` writes the tree's own counts while their total stays within the ceiling's, and each file's smaller count otherwise, so the lint still names each file that rose; the lint's hold of each file to its baseline, the merge driver and every other check stay enforced.
 Adopt a contract's shipped tool files under `assets/` with their upstream content intact. The factory keeps their
 historical pins in `.tenet.lock` and verifies the asset hashes in its contract checks.
+A merged contract has one active registry entry with all original values, examples, standards, fixes, budgets
+and rule statuses. Verify each absorbed asset-free source against its successor’s `replaces` mapping.
+Keep every asset-bearing contract at its installed path.
 The registry loads each adopted one in place, never a copy: an entry names the installed oxlint file or ast-grep rule folder in its `asset` field, by its path from the contract's folder.
 The generator adds the folder to `sgconfig.yml`'s `ruleDirs` and the file to `.oxlintrc.json`'s `extends`, and the entry's examples become the ast-grep tests that run against the shipped rules (TS-05).
 For contract 069's browser-only React plugin, the generator emits the verified asset entries in the same scoped override

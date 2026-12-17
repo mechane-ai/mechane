@@ -6,66 +6,36 @@ governs:
   - "**/*.ts"
 ---
 
-# Code exhaustive branches
-
-Write an `else if` chain of equality tests on one value as a `switch`, and name every member of a declared closed set instead of a default or wildcard.
+# Exhaustive branches
 
 ### Rules
 
-Never follow an equality test on a value with an `else if` that tests the same value for equality; write those cases as a `switch` statement.
-The requirement applies only where a `switch` accepts any expression as a case and compares it by strict equality, so the rewrite keeps behavior.
-The requirement holds for an open set, such as a header value, as for a closed set, where the lint then checks that every member is named.
-Comparisons of the value joined by a logical or form one equality test, and a test joined by a logical and is not an equality test.
+Replace successive equality tests on the same value with a strict-equality switch wherever cases preserve behavior,
+even for open sets. OR comparisons constitute one test. A conjunction does not.
 
-When code branches on a closed set, as `code-closed-value-sets` defines it, that the repository declares, such as a union of states or an enumeration of event kinds, name every member in a case or arm.
-Never cover a member of such a set with a default case, a wildcard arm, or a final `else`, such as `default: return 0` or `_ => None`, because a member added later would take that path unreviewed.
-Never end a branch that names every member with a default case or wildcard arm, because a member added later would take it unreviewed.
-A test for one member whose other branch serves every remaining member, such as `if let Order::Paid(paid) = order` with an `else` or `let Order::Paid(paid) = order else`, is a wildcard too, although no lint reports it.
-A test with the lookup of a declared subset of two or more members, such as `endedStates.has(state)`, is not a wildcard, so its `else` may serve the remaining members.
-Group members that share one result in one case, such as `Order::Draft(_) | Order::Sent(_) => None`.
-A lookup table that `code-conditional-expressions` allows is exhaustive only when its type requires every member as a key, such as `Record<OrderStatus, Delay>`.
+Name every owned closed-set member, grouping equal results. No defaults, wildcards or fallback branches, even after
+complete coverage or for one remaining member. A single-member pattern with fallback is a wildcard. A declared
+subset lookup of at least two members may have an alternative. Type exhaustive tables to require every key.
 
-A branch on an open set, such as a header value or an integer, ends with a default case that handles every remaining value.
-A branch on a set declared outside the repository, such as a dependency's event kinds or the standard library's optional value, may cover the remaining members with a wildcard.
-Where the lint reports such a wildcard, suppress it as `code-lint-suppressions` requires, with a reason that names the set.
-
-Configure the repository's lint to reject an `else if` chain of equality tests on one value, wherever the lint supports that rule.
-Configure the repository's lint to reject a branch on a union or enumeration that omits a member, covers members with a default or wildcard case, or covers a single remaining member with a wildcard.
-Turn off each lint rule that requires a default case or final `else` on a branch over a closed set, or an `if` instead of a short `switch`.
-Run the lint with the type information that its exhaustiveness rule needs.
-Where the repository's lint can load the configuration in this contract's `assets/` folder, extend it from the repository's own lint configuration.
-
-Violation: `if (order.status === OrderStatus.Draft)` is followed by `else if` tests for `OrderStatus.Paid`, `OrderStatus.Refunded`, and `OrderStatus.Cancelled`, so a new status passes the lint unhandled.
-Allowed: `switch (order.status)` names `OrderStatus.Draft` and `OrderStatus.Paid` in their own cases and `OrderStatus.Refunded` and `OrderStatus.Cancelled` in one shared case, with no default, so a new status fails the lint.
+Handle all other open values with a default. External sets alone may use wildcards with 034 suppressions naming the
+set. Keep short switches legal and disable forced defaults and final alternatives on closed sets.
 
 ### Checks
 
-Run the repository's lint with type information from the repository root, and confirm that it reports no type configuration error, which makes its exhaustiveness rule skip files.
-Confirm the lint rejects an `else if` chain of equality tests on one value, a missing member, a default or wildcard covering a member, and a default after every member.
-For each `else if` that a change adds and the lint does not report, does it test the same value for equality as the test before it?
-For each final `else` a change adds over a closed set's members, does it follow a declared subset's lookup, or would a later member fall into it?
-For each pattern test with an `else` that a change adds over a closed set the repository declares, does the `else` serve every remaining member?
-For each wildcard suppression a change adds, is the set declared outside the repository, and does the reason name it?
+Run `mise -C workspaces/core run lint` from the factory root. Check typed configuration for skipped files, missing
+members, wildcard coverage and redundant defaults. Inspect unreported equality chains, guards, pattern fallbacks and
+final alternatives for newly added members. Check subset lookups and external-set suppression reasons.
 
 ### Local adaptations
 
-oxlint runs `typescript/switch-exhaustiveness-check` with type information, with `allowDefaultCaseForExhaustiveSwitch` and `considerDefaultExhaustiveForUnions` off and `requireDefaultForNonUnion` on.
-`Effect.catchTags` and `Match.valueTags` branch on a failure's tag through an object whose keys the compiler requires for every tag.
-oxlint `unicorn/switch-case-braces` with `avoid` writes each case without a block, since a case holds one statement.
-oxlint `no-restricted-properties` rejects `Match.value`, `type`, `tag`, `tags`, `when` and `orElse`, so a tagged union branches through `Match.valueTags`, which names every tag.
-No branch covers an external set with a wildcard yet.
+Use `Match.valueTags` or `Effect.catchTags` with compiler-checked keys. Keep restrictions on Match value, type, tag,
+tags, when and orElse. Use one statement without block braces per case. Require defaults only for non-unions and
+disable both exhaustive-default allowances. Review exhaustiveness wherever typed lint is unavailable (010).
 
-oxlint `no-else-return` with `allowElseIf: false` and `no-lonely-if` rule out every `else if`, the chain this contract's lint sentence names (011).
-A run of guard `if`s that test one value for equality is the form those rules leave.
-It stays where the value's union is wider than a `switch` that names every member can be within `functionLines`, such as oxc's `Expression['type']`, and review holds the rest.
-
-No lint rule requires a default case, a final `else` or an `if` in place of a short `switch` on a closed set.
-`requireDefaultForNonUnion` requires a default only on an open set, as this contract asks.
-
-Deviation (§5.2, EF-14): the lint does not extend the file this contract ships under `assets/`.
-Its `prefer-switch` needs `eslint-plugin-unicorn` through `jsPlugins` and reads only `else if` chains, which the rules above already rule out.
-The file also turns off 16 type-aware rules that mechane's categories run, and it allows a default case beside every member, which EF-14 forbids.
-This replaces "Where the repository's lint can load the configuration in this contract's `assets/` folder, extend it from the repository's own lint configuration".
+Contract 012’s `no-else-return` and `no-lonely-if` cover chains. Review sequential guards, retaining wide unions
+such as oxc expression kinds when an exhaustive switch exceeds `functionLines`. No external wildcard is currently
+needed. Leave the shipped prefer-switch file unloaded (§5.2, EF-14). It needs a declined plugin, detects only
+chains, disables 16 typed checks and permits redundant defaults.
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 

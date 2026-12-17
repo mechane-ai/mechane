@@ -23,14 +23,13 @@ export const runRules = Effect.fn('runRules')(function* (): Effect.fn.Return<Out
     case GenerateCommand.Write:
     case GenerateCommand.Check:
       return yield* generatorOutcome({ command: settings.command });
-    case GenerateCommand.Contracts:
-      yield* checkInstalledAssets();
-      yield* checkProgramScopes({
-        contracts: yield* readContracts(),
-        files: yield* workspaceFiles(),
-        ruleFiles: yield* readRuleFiles(),
-      });
+    case GenerateCommand.Contracts: {
+      const contracts = yield* readContracts();
+
+      yield* checkInstalledAssets({ contracts });
+      yield* checkProgramScopes({ contracts, files: yield* workspaceFiles(), ruleFiles: yield* readRuleFiles() });
       return { status: GenerateStatus.Current, results: [] };
+    }
     case GenerateCommand.Explain:
       return yield* subjectRules({ subject: settings.subject });
     case GenerateCommand.For:

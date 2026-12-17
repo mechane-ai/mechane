@@ -6,98 +6,55 @@ governs:
   - "**/*.ts"
 ---
 
-# Code typescript effect errors
-
-Carry each TypeScript failure that a caller can act on as a tagged error in an Effect's error type, and every other failure as a tagged defect.
+# Failure propagation and recovery
 
 ### Rules
 
-Treat a failure as expected when any caller or user could act differently because of it, such as a requested record that does not exist or a dropped request.
-Treat every other failure as a defect, such as a record that the same object wrote now missing or corrupt, which means the code's own invariant broke.
-An empty result, such as a search that matches nothing, is a value, but a lookup that finds no record for a caller's identifier is an expected failure.
+A failure a caller or user can act on is expected. A missing requested ID fails, an empty search succeeds, and
+corrupt or missing self-written data breaks an invariant. Carry distinct recoveries under stable tagged classes.
+Refine only with closed members. Provide actionable fields such as branded identifiers, paths, URLs and measured
+values. No free text for operation, step, issue, code, message or detail.
 
-Fail with a tagged error class for each expected failure, such as `class InvoiceNotFound extends Schema.TaggedErrorClass<InvoiceNotFound>()('InvoiceNotFound', { invoice: Schema.String }) {}`, and treat its tag as the failure's stable code.
-Use `Effect.die`, `Effect.orDie`, or `throw` only for a defect, and give it a tagged error class with fields that locate it, such as `new InvoiceMissing({ invoice })`.
-Give each tagged error the fields its handler needs, such as the invoice number or the provider's status, never only a message string.
-Give each failure that a handler treats differently its own tag; a field may refine a tag only with a member of a closed set, such as a provider's refusal kind, never with a free-form code string.
-Never build or extend a bare runtime error, such as `new Error(message)` or `class InvoiceError extends Error`, and never fail, die, or throw with a string or plain object.
-A test fake that stands in for a dependency may throw what that dependency throws, such as the `TypeError` of a failed network request.
-
-Pass an expected failure up in the error type, unchanged or wrapped in a higher-level tagged error, until the code that decides what happens next handles it by tag, such as with `Effect.catchTag`.
-Never return `null`, `undefined`, `false`, or an `{ ok: false }` object for an expected failure, and never discard one, such as with `Effect.ignore`, `Effect.option`, or `Effect.orElseSucceed`.
-A handler that catches every failure at once, such as `Effect.catch`, is allowed when it branches on each tag, such as by passing the error to a function that switches on its `_tag` with a case for every tag.
-
-Wrap each foreign call that can throw or reject, such as `fetch`, JSON parsing, or a storage or library call, once where it is called, with `Effect.tryPromise` or `Effect.try`.
-Map its failure in the `catch` option to a tagged error class that keeps the caught value as its `cause`, such as `RequestDropped` for a failed `fetch`.
-Never write a `catch` clause or call a promise's `then`, `catch`, or `finally` method, though a `try` with only a `finally` clause may release a resource.
-Declare every function that returns a promise `async`, even one without `await`, write `return await` for each promise it returns, and discard a promise only with `void`.
-
-Run an Effect, such as with `Effect.runPromise`, only at an entry point that a framework or runtime calls, such as a request or click handler.
-Map each tag to that entry point's response there, such as a 404 response for `InvoiceNotFound` or a retry prompt for a dropped request.
-Elsewhere, compose Effects with `pipe` as `code-typescript-call-arguments` allows, and write the bound statements that it requires inside `Effect.gen`, such as `const invoice = yield* readInvoice({ id })`.
-Give each entry point one defect handler that records the defect and ends its unit of work, such as a server's 500 response or a command's error exit status.
-Wrap each route of a user interface in an error boundary, and pass it the defects of that route's event handlers and asynchronous reads, which it cannot catch itself.
-Catch a defect only in an entry point's defect handler, and never log a failure or defect and then continue, whether in a component or anywhere else.
-
-Configure the repository's lint to reject bare runtime errors, thrown literals, `catch` clauses, inline `catch` handlers, and the other promise forms above, suppressing a finding only as `code-lint-suppressions` allows.
-Keep off any lint rule that reports a tagged error class's declaration, such as one requiring `new` before each call whose name ends in `Error`.
-Where the repository's lint can load the configuration in this contract's `assets/` folder, load it from the repository's own lint configuration.
-
-Violation: `if (!response.ok) { throw new Error('the payment provider refused the refund'); }` turns a provider refusal into an untyped exception.
-Violation: `Effect.orDie(refunding)` after `const refunding = refund({ invoice })` turns the provider's refusals and outages into defects.
-Violation: `readInvoice({ invoice })` throws `new Error('invoice row missing')` for a row that the same object wrote, so the defect carries neither a tag nor the invoice number.
-Violation: a component calls `readInvoice({ id }).catch(() => {})`, so a dropped request shows no retry and a defect never reaches the route's error boundary.
-Violation: `function readInvoice(signal: Readonly<AbortSignal>) { return fetch(INVOICE_URL, { signal }).then((response) => response.json()) }` chains the promise with `then` and returns it from a function that is not `async`.
-Violation: a click handler calls `save({ invoice })` as a statement, so the promise is discarded without `void`.
-Allowed: `return yield* new RefundRefused({ invoice, status })`, which the request handler handles with `Effect.catchTag('RefundRefused', ...)`.
-Allowed: `throw new InvoiceMissing({ invoice })` inside `Effect.gen` for a row that the same object wrote, and `return yield* new InvoiceNotFound({ invoice })` for a number a caller supplied.
-Allowed: `async function readInvoice(signal: Readonly<AbortSignal>): Promise<unknown> { const response = await fetch(INVOICE_URL, { signal }); return await response.json() }`, which `Effect.tryPromise({ catch: buildRequestDropped, try: readInvoice })` calls.
+Propagate expected failures unchanged or wrapped until a handler decides by tag. Never discard them or return
+absent, false, empty or `ok: false` substitutes. No logging and continuing. Catch-all boundaries must cover every
+tag. Give each entry one defect handler that records and ends the work. Map tags to outcomes there. Route UI event
+and async defects to the route error boundary explicitly.
 
 ### Checks
 
-Run the type check from each package root; an Effect's error type lists every tag it can fail with.
-Run the repository's lint with type information from the repository root, and confirm that it reports no type configuration error and rejects each form the lint rule names.
-For each failure a change adds, could any caller or user act differently because of it, and is it a tagged error if so and a tagged defect otherwise?
-For each tagged error a change adds, which code handles it by tag, and does every Effect between them pass it up in its error type?
-For each `Effect.ignore`, `Effect.option`, `Effect.orElseSucceed`, or catch-all handler a change adds, does it discard an expected failure or skip a tag?
-For each foreign call a change adds, is it wrapped once where it is called, with its failure mapped to a tagged class that keeps the cause?
-For each entry point a change adds, where is its one defect handler, and does the change run an Effect or catch a defect anywhere else?
+At the factory root run `mise -C workspaces/core run typecheck` and `mise -C workspaces/core run lint`. Check typed
+configuration and rejection of forbidden errors, catches and promise forms without rejecting tagged declarations.
+Trace every failure from classification and one foreign wrap through each error type to exhaustive recovery. Inspect
+discards, catch-alls, defect sites and Effect runners. Decode startup, shutdown, expected and unexpected HTTP
+failures through the shared client.
 
 ### Local adaptations
 
-The CLI, shared domain client, and Effect-dialect programs keep the tagged error and entry-point rules above.
-The native SDK owners declared in `packages/node/rules/src/file-roles.ts` use Promise-returning APIs, rejected errors,
-and `try`/`catch`/`finally` where the SDK or resource lifetime requires them. Pi tasks classify failures through its
-supported public APIs. A catch that returns an empty result, discards a failure, or repeats an uncertain external
-effect remains a violation.
+SC-09 applies to CLI, shared domain client and Effect programs. Use `Effect.fn.Return<A, E>`, bound generator steps
+and `return yield* new Failure(...)`. Compose under 064. Wrap each throwing or rejecting foreign call once at source
+via `Effect.try` (including constructors) or E6 `Effect.tryPromise`. Map the caught value to one safe `reason` from
+its text, never a raw cause. Plain operations use `Result.Result`, `Result.fail` and `Result.isFailure`.
 
-The server's protocol adapter may run an Effect to decode or encode the existing domain protocol. Native Pi,
-Chat, and AI SDK calls do not acquire Effect wrappers solely to satisfy a syntax convention. HTTP boundaries map
-known failures to the protocol's error family and hide raw provider bodies, database errors, and credentials.
-Every domain HTTP error, including startup, shutdown and unexpected failures, originates from a declared
-`ServerFailure` and the shared error-body encoder. Handwritten fallback objects must not bypass required error fields
-and leave clients unable to decode the failure. Exercise those responses through the shared client during review.
+No bare runtime errors, thrown strings or objects, throw/try recovery, promise rejection or chains, or throwing
+Option/Result accessors in these dialects. Allow finally-only resource release. Use async and return await,
+observing even explicitly voided work (041). Defects die only at ER-06 sites with their designated library error or
+an owned tagged defect. Dependency fakes may reproduce actual throws. Only the isolated Slack fixture returns
+Slack’s rejection envelope. Keep registered checks and 034 suppressions.
 
-Within the browser lane, only the API adapter runs an Effect. Query and command boundaries may catch a rejected
-Promise to invalidate authorized copies or preserve an unacknowledged command, then rethrow that failure. TanStack's
-synchronous restoration boundary may reject a corrupt cached row using its declared protocol schema. Failed reads
-never become empty successes.
+Run Effects only at runtime entries, the browser API adapter and server protocol codecs. Workers supply the final
+500 and exception handling for fetch. Executables and HTTP owners report safe correlation and category only. Use
+declared `ServerFailure` families and the shared body encoder even for unexpected errors. Never expose raw provider
+bodies, caught objects, database errors or credentials.
 
-The browser's public conversation owner uses native Query and Promise callbacks and rejected errors. It may catch
-failures to retain authorized conversation history and expose retry state. An unsuccessful history request never
-becomes an empty successful conversation, and private native model output never becomes a public message implicitly.
+Native owners (111) may reject typed errors and use try/catch/finally for SDKs and cleanup. Use public Pi
+classification and native Pi, Chat and AI SDK calls. Keep tagged Durable Object refusals at sandbox capacity and
+maintenance admission. Refuse reused execution IDs with changed inputs. Recover the original receipt after a lost
+response. Never retry uncertain effects under a new identity.
 
-The sandbox's reused execution ID with different input is an explicit refusal. A lost command response remains
-uncertain until its original receipt is recovered; it is not permission to issue a new command ID.
-The sandbox capacity owner and maintenance admission boundary expose native Durable Object calls. They reject with
-their declared tagged errors; an Effect wrapper is not added solely to change rejection syntax.
-The isolated Slack API fixture reproduces Slack's documented `ok: false` error envelope. That external wire shape
-is not a domain failure result and is limited to the fixture's endpoint implementation.
-Each executable and HTTP boundary owns its final error report. Logs retain safe correlation identifiers and a useful
-failure category, without serializing arbitrary caught objects.
-
-`Effect.try` may wrap one constructor call with a typed failure, such as parsing an X509 certificate. A constructor is
-a throwing call; requiring a forwarding helper would hide the actual boundary without adding validation.
+Browser Query and command catches may invalidate authorized copies or preserve unacknowledged commands before
+rethrowing. TanStack restoration may reject corrupt rows synchronously by protocol schema. Public conversation
+callbacks may retain authorized history and show retry state. Never synthesize an empty conversation or implicitly
+publish private model output.
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 

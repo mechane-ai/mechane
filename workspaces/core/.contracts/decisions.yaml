@@ -1,4 +1,4 @@
-# mechane scope decisions, 2026-12-16
+# mechane scope decisions, 2026-12-17
 #
 # 039 code-script-entry-points changed from **/*.ts to **/main.ts minus **/.storybook/main.ts.
 # The Worker build, guest notices and shipped-format check now use main.ts. Storybook loads
@@ -8,5 +8,69 @@
 # packages/worker/**/main.ts and the Worker diagnostic paths listed in the contract. The output and
 # shutdown roles are checked against that scope. Logging, stream and exit bans still scan all lanes.
 #
-# Neither change replaces a clause. Tenet reserves decisions for clause replacements.
-decisions: []
+# Those two earlier changes kept their clause identities. Below, a same-ID decision binds a scope change.
+# An absorbed clause names its new owner document and retains its original anchor.
+decisions:
+  - id: consolidate-folder-cohesion
+    owner: mechane
+    replaces: ["code-folder-size#folder-cohesion"]
+    from: b3:2edaae337b4658f187f2a0e039ea0135f7a74c252d72cf7902f0cc8fdfaad3ec
+    successor: ["code-module-structure-and-control-flow#folder-cohesion"]
+    to: b3:e580db59e1e20a3e5bf5d85cc68e49cb17f098f0bd33660a5ab8b76c3511eda6
+    reason: Keep folder navigation and the November 2 cohesion decision with module ownership.
+  - id: consolidate-early-exit
+    owner: mechane
+    replaces: ["code-guard-clauses#early-exit"]
+    from: b3:8ba9e7b0124828b8291ffa7bc1212e09f2173512d00ca3f80358160c8f780fe3
+    successor: ["code-conditional-expressions#early-exit"]
+    to: b3:1a49eaca95aece5691733d7cf0f84bbda30986d871f26ed27ecdfd716d0feefa
+    reason: Review early exits with value selection. Retain the trailing statement limit and all generator rules.
+  - id: consolidate-measurement-units
+    owner: mechane
+    replaces: ["code-measured-value-names#measurement-units"]
+    from: b3:08fa5299e95e2da9d43ed580f12ee838468ab4ecba85da5eb9a333de19ae47d5
+    successor: ["code-numeric-literals#measurement-units"]
+    to: b3:19fd4f24d10a2ef9a047222df67cd7687b70e49a2b875b33176192e22d2144e7
+    reason: Keep the unit vocabulary, bound ordering and raw money and time checks with numeric declarations.
+  - id: consolidate-source-attribution
+    owner: mechane
+    replaces: ["code-comment-attribution#source-attribution"]
+    from: b3:34c832b97dae02eed008fcde46d8309dcdf63f807c0f1daf6a103fbfeb0a83b2
+    successor: ["code-comment-form#source-attribution"]
+    to: b3:b5dc74f70b7d945a22c8e396db62812ef484d4f3dcb4c0a808fdc93581c7c914
+    reason: Review attribution with comment form. Preserve the contract tooling exception.
+  - id: scope-store-sql
+    owner: mechane
+    replaces: ["data-sql-store-boundaries#store-sql"]
+    from: b3:b018f2ed09e1a08614f546877caa151254e3fa533f0789aefd5441d4ae238d04
+    successor: ["data-sql-store-boundaries#store-sql"]
+    to: b3:2fcf751e395c7c9db257ef04fc50ab3a39d63e5a167c3ec288f5d3ddae5183eb
+    reason: Keep SQL containment across TypeScript in 045 and DO-06. Apply 046 to stores, migrations, adapters and scoped fixtures.
+  - id: scope-distinct-verdicts
+    owner: mechane
+    replaces: ["eval-score-accounting#distinct-verdicts"]
+    from: b3:b2eeb99bb9e603d73fa35ca6e49833d4b08c8894035e4b9e5c3d2983915490b8
+    successor: ["eval-score-accounting#distinct-verdicts"]
+    to: b3:0847fb9a56f7da12cf4cba64b6b4bdb7d4a91d4f9718aa344e94c0a5a398b07a
+    reason: Keep verdict separation for all scoring inputs and recorded stages. Contract 059 covers new producers and consumers.
+  - id: scope-aggregate-denominators
+    owner: mechane
+    replaces: ["eval-score-accounting#aggregate-denominators"]
+    from: b3:4d046d5392c111d1618d9ecfb0c26edad87a1c420cea2d972210a603d2d22499
+    successor: ["eval-score-accounting#aggregate-denominators"]
+    to: b3:3b320058ff5789a63373949a33c508392864405b9c57309b89bf6db0cef66ba1
+    reason: Apply denominators to all grading and reporting paths. Contract 059 requires scope extension for new accounting paths.
+  - id: scope-interaction-owner
+    owner: mechane
+    replaces: ["ui-react-interaction-ownership#interaction-owner"]
+    from: b3:bc22249bd73c7d45ddded71916b07fb5487fd4d7b0001c3a9f680f17945d14d6
+    successor: ["ui-react-interaction-ownership#interaction-owner"]
+    to: b3:1ee9b2615ef0c8ca2ce57c05977bf6a84dbbf53b2003cd05f76bc411f6e24b1d
+    reason: Keep interaction ownership in Console, views and catalog sources. Contract 113 follows moves into data or cache packages.
+  - id: scope-toast-owner
+    owner: mechane
+    replaces: ["ui-notification-feedback#toast-owner"]
+    from: b3:a980526d48df863b1a9e7edae99c1316fb9c2f07cc6b199efdc466aab1ef2b22
+    successor: ["ui-notification-feedback#toast-owner"]
+    to: b3:effbf0ff2929275817cec835d966665eb724cc92ff54a59bba411cb699fb20dc
+    reason: Keep notification behavior on both Console source trees. Build configuration does not render feedback. Contract 113 governs future moves.

@@ -46,6 +46,9 @@ Confirm that an evaluation request produced no external effect, and that a requi
 
 ### Local adaptations
 
+Keep all score inputs, saved stages, grading, accounting and summaries under 060. Apply its verdict, denominator
+and cost rules to any new producer or consumer and extend its scope with the first such use.
+
 Run every trial against the public Managed Agents SDK. Create ordinary agents, self-hosted environments, and
 sessions. Follow the session event log, supply custom tool results through `user.custom_tool_result`, and observe the
 same terminal events that an application sees. The Node runner owns coordination, grading, and its own durable

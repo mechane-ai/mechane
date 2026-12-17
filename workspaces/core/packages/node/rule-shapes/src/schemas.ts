@@ -38,6 +38,14 @@ export const ContractLock = Schema.Struct({
   contracts: Schema.Record(
     Schema.String,
     Schema.Struct({
+      source: Schema.NonEmptyString,
+      contract: Schema.NonEmptyString,
+      ref: Schema.NonEmptyString,
+      commit: Schema.NonEmptyString,
+      hash: Schema.NonEmptyString,
+      successor: Schema.OptionFromOptionalKey(
+        Schema.Struct({ contract: Schema.NonEmptyString, anchor: Schema.NonEmptyString }),
+      ),
       /** Each asset file's hash, by its path from the contract's folder; absent when the contract ships none. */
       files: Schema.OptionFromOptionalKey(Schema.Record(Schema.String, Schema.String)),
     }),

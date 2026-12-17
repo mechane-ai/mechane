@@ -89,8 +89,8 @@ def get_status(sandbox_id: str, authorization: str | None = Header(default=None)
     _require_bearer(authorization)
     try:
         sandbox = modal.Sandbox.from_id(sandbox_id)
-    except Exception as exc:
-        raise HTTPException(status_code=404, detail=f"Sandbox not found: {exc}") from exc
+    except Exception:
+        raise HTTPException(status_code=404, detail="Sandbox not found") from None
     return {"sandbox_id": sandbox.object_id, "status": _sandbox_status(sandbox)}
 
 

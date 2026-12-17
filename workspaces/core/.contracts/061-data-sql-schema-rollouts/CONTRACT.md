@@ -3,7 +3,7 @@ id: data-sql-schema-rollouts
 kind: boundary
 owner: mechane
 governs:
-  - "packages/worker/control-store/**"
+  - "packages/worker/{control-store,authority-store,managed-store,store,agent-slot}/**"
   - "packages/worker/server/src/**"
   - "packages/worker/runtime/src/**"
   - "packages/worker/sandbox-store/src/**"

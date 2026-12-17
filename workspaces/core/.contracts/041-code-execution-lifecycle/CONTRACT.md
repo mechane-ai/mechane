@@ -6,87 +6,62 @@ governs:
   - "**/*.ts"
 ---
 
-# Code execution lifecycle
-
-Bound work and preserve authoritative results through failure and interruption.
+# Execution, recovery and cleanup
 
 ### Rules
 
-Give concurrency, deadlines, retries, cancellation, and cleanup explicit owners.
-Bound paid and external work across nested operations; give each request exactly one retry owner so that retry layers cannot multiply the intended budget.
-Retry known transient failures within that budget, not valid unfavorable results.
+Assign concurrency, deadlines, cancellation and cleanup to explicit owners. Bound paid and external work across
+nested calls. One retry owner per request may retry known transient failures within that budget. Never retry valid
+unfavorable results.
 
-Preserve completed work and visible failure states when resuming durable operations.
-Define which steps and external effects can repeat after interruption.
-Durably record a required external effect's intent and a stable operation identity before starting it, and reconcile an interrupted effect through that identity.
-Reject reuse of an operation identity with different inputs.
-Never automatically replay an external effect whose outcome is uncertain unless the external system deduplicates it by its operation identity; otherwise reconcile it with that system or surface it for a decision.
-When an external system cannot check a precondition and apply an effect atomically, reconcile after the effect and state the remaining race.
-Do not claim exactly-once effects without a supporting mechanism.
-Surface failures to save authoritative results; never claim work was retained when persistence failed.
+Define repeatable steps. Persist intent and stable identity before external effects. Reject changed inputs under
+that identity. Reconcile interruptions against original receipts. Automatically replay uncertainty only with
+provider deduplication by identity. Otherwise reconcile externally or escalate. Reconcile and document residual
+races when preconditions and effects cannot be atomic. Claim exactly-once only with proof.
 
-A task with external resources must have a cleanup path, owned by its lifecycle, that still runs when its caller fails.
-Do not treat cleanup as proof that an external effect was rolled back; keep the effect's record until it is reconciled.
-
-Derive reports and terminal displays from authoritative execution state.
-Cosmetic progress and optional diagnostics must not decide success.
-Record meaningful transitions and failures at boundaries using consistent identities and bounded, redacted diagnostics; avoid repeated logging through every helper.
+Preserve completed results and visible failures on resume. Surface failed persistence. Clean up external resources
+even on caller failure. Cleanup proves no rollback. Retain unreconciled effects. Derive outcomes and displays from
+authoritative records, independently of progress and optional diagnostics. Log meaningful transitions and failures
+once at boundaries with consistent IDs and bounded redacted details.
 
 ### Checks
 
 Trace success, failure, and cancellation through the affected owner.
 Check the total request budget, retained results, and resource cleanup, including delegated work.
 For recovery changes, exercise the relevant interruption or restart path and inspect saved state.
-Interrupt an external effect after its intent is recorded and before its outcome is confirmed, and confirm that recovery reconciles it without applying the effect twice.
+Interrupt an external effect after its intent is recorded and before its outcome is confirmed, and confirm that
+recovery reconciles it without applying the effect twice.
 Submit a reused operation identity with different inputs and confirm that it is rejected.
 Run the existing lifecycle tests; a passing type check does not establish recovery.
 
 ### Local adaptations
 
-Pi owns durable tasks, inbox placement, compaction, and recovery in each MechObject. mechane records immutable
-notifications and effect receipts through Pi transactions. One actor alarm reconciles native work, durable wakes,
-and receipt recovery. Do not hold Postgres transactions or HTTP requests open while waiting for a model or human
-decision. Contract 124 owns the activation rules.
+Pi owns MechObject tasks, inbox, compaction and recovery. Record immutable notifications and receipts through Pi
+transactions. One actor alarm reconciles work, wakes and receipts under 124. No application process listener or
+World worker. Close each request’s control-store client. Never hold PostgreSQL transactions or HTTP requests across
+model or human decisions. Use SDK clocks for durable phases and public callbacks with owned cleanup. Keep Effect
+scopes in CLI and build programs.
 
-A native tool records external side-effect identity before dispatch. Retrying a completed tool returns the recorded
-result. If an arbitrary command's outcome is unknown, read its original receipt or report uncertainty; never issue a
-fresh execution ID merely to recover a missing response. Provider timeouts bound transport, not the truth of an
-external effect. Cancellation has durable state and cannot erase unrelated accepted notifications.
+Return completed tool receipts on retry. Never issue a new command ID after timeout. Transport deadlines do not
+decide outcomes. Persist cancellation without erasing unrelated admitted notifications. In
+`server/src/control/deliver-changes.ts` the owned Promise race limits waiting for non-abortable RPC. Clear its timer
+on every outcome. Redeliver idempotently under the original identity. No extra scheduler or unowned poller.
 
-The sandbox owns machines, executions, file checkpoints, and stop/recovery. It binds each sandbox to its admitted
-workspace and mech. The guest runs commands in owned process groups and terminates those groups at exit or timeout.
-Command completion and a committed file checkpoint remain separate recorded facts. A failed save preserves the
-previous committed head and keeps the live machine available for recovery. Unmanaged detached processes have no
-persistence guarantee; managed processes keep the explicit lifetime defined by contract 127.
+Sandbox owns machines, execution, checkpoints, stop and recovery bound to workspace and mech. Preserve execution and
+checkpoint IDs across replacement. Terminate guest process groups at exit or timeout. Distinguish command completion
+from committed checkpoints. Preserve the last head and live machine after save failure. Detached work has no
+guarantee outside 127. Hosted startup blocks direct internet and registers egress before work. Apply network changes
+through checkpointed replacement.
 
-Hosted gateway startup disables direct internet access and registers the egress gateway before work. Changed network
-policy applies to a replacement machine through the checkpoint lifecycle. Execution and checkpoint IDs survive
-transport retries and service replacement. Reusing an ID with different input is refused.
+`stack/src/run-stack-program.ts` owns smoke, dev and retained stack lifetimes. Settle static failures before smoke
+services. SIGINT and SIGTERM await startup ownership and idempotent cleanup before failure exit. Repeat signals
+cannot bypass cleanup or start scenarios. The supervisor owns separate celld application and environment hosts,
+compiler watch, Console Vite, database, fixtures and guest HTTPS gateway. Restart application independently. Drain
+admitted guests by Stop receipt, observe retirement and capacity release, then close serving dependencies. Preserve
+resources and recovery evidence on failed retained drain. Disposable fixtures may discard only their own resources.
 
-The Worker has no application-owned process listener or World worker. Each request closes its control-store client;
-Pi and Durable Object alarms own persisted task recovery. Transient native callbacks use public SDK APIs and owned
-cleanup. Durable phases use the SDK-supported clock. Business retries belong to one named owner and retain their
-original operation IDs. Existing CLI and build programs keep their Effect-scoped lifecycle.
-
-The shared `stack/src/run-stack-program.ts` owns smoke, dev and retained local-stack process lifetimes. SIGINT and
-SIGTERM wait for startup ownership and idempotent stack cleanup before exiting with failure. Repeated signals cannot
-bypass cleanup or begin scenarios after interruption. The complete check graph settles static failures before starting
-its smoke services.
-
-The local supervisor owns separate celld application and environment processes, the source compiler watch, Console
-Vite process, local database, fixtures, and guest HTTPS gateway. Restart the application host without replacing the
-environment host. Shutdown first drains admitted guests through the supported Stop receipt, then observes provider
-retirement and capacity release before closing serving dependencies. A failed retained drain preserves resources and
-records recovery evidence. An explicit ephemeral fixture may discard only its owned disposable resources.
-
-Release publication writes immutable artifacts before advertising their manifest. A failed download or verification
-leaves the installed CLI intact. Evals retain their submitted input identities before sending, so restarting an eval
-cannot duplicate accepted work.
-
-The bounded control-outbox RPC deadline in `packages/worker/server/src/control/deliver-changes.ts` owns its native
-Promise race and timer. Durable Object RPC has no abort signal; the deadline stops the caller waiting, not the remote
-effect. Clear the timer on every outcome, preserve the stable delivery identity, and reconcile a lost acknowledgment
-through idempotent redelivery. This exception does not admit another worker scheduler or an unowned polling loop.
+Publish immutable artifacts before manifests. Preserve installed CLI on download or verification failure. Persist
+eval submission identities before sending to avoid duplicate acceptance.
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 

@@ -7,6 +7,8 @@ governs:
   - "packages/worker/agent-slot/**"
   - "packages/worker/server/src/managed/**"
   - "packages/shared/sandbox-provider/**"
+  - "packages/shared/sandbox-modal/bridge/*.py"
+  - "packages/shared/sandbox-modal/src/**"
 ---
 
 # Sandbox vendor boundary
@@ -46,3 +48,15 @@ endpoints.
 ## Sandbox vendor interactions stay behind the sandbox boundary. {#vendor-isolation}
 
 Derived from this contract’s Rules and Local adaptations.
+
+## The Modal bridge authenticates each operation before touching a sandbox. {#bridge-authentication}
+
+Derived from `packages/shared/sandbox-modal/bridge/modal_sandbox_bridge.py` and its provider adapter.
+
+Require a configured bearer secret and a well-formed bearer header on every endpoint. Compare tokens in constant
+time. Reject missing or invalid credentials before any lookup or effect. Never include secrets or raw provider
+diagnostics in responses or logs. Confine the Modal SDK to the vendor adapter.
+
+Check every handler with missing configuration, absent, malformed and incorrect tokens. Expect refusal and no
+provider call. With valid credentials, trace live reuse or creation from an image or snapshot, status, snapshot,
+optional capture before stop and idempotent destruction. Inspect returned errors and diagnostics for disclosure.

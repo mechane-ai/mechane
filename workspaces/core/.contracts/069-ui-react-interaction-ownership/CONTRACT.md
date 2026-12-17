@@ -3,7 +3,7 @@ id: ui-react-interaction-ownership
 kind: machine
 owner: mechane
 governs:
-  - "packages/browser/**/src/**"
+  - "packages/browser/{console,console-views,catalog}/src/**"
 ---
 
 # UI react interaction ownership

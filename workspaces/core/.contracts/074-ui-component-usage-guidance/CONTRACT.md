@@ -3,6 +3,7 @@ id: ui-component-usage-guidance
 kind: package
 owner: mechane
 governs:
+  - "packages/browser/catalog/**"
   - "packages/browser/console/**"
   - "packages/browser/console-views/**"
 ---

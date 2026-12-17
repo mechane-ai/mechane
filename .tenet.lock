@@ -156,7 +156,11 @@
       "contract": "code-folder-size",
       "ref": "v11.0.0",
       "commit": "c7b0c3d56dc86e2e8983bb421e223b80f89935e3",
-      "hash": "blake3:47a76996575ee1379f1c305427c5414b6ed7ab01a2f489e4c9a410163c3d52a7"
+      "hash": "blake3:47a76996575ee1379f1c305427c5414b6ed7ab01a2f489e4c9a410163c3d52a7",
+      "successor": {
+        "contract": "code-module-structure-and-control-flow",
+        "anchor": "folder-cohesion"
+      }
     },
     "workspaces/core/.contracts/010-code-function-size/CONTRACT.md": {
       "source": "tenet",
@@ -173,7 +177,11 @@
       "contract": "code-guard-clauses",
       "ref": "v11.0.0",
       "commit": "c7b0c3d56dc86e2e8983bb421e223b80f89935e3",
-      "hash": "blake3:deeabcda4abd69dabf71f079f1d9d1e27079adf4398add4cf574f2b622d39194"
+      "hash": "blake3:deeabcda4abd69dabf71f079f1d9d1e27079adf4398add4cf574f2b622d39194",
+      "successor": {
+        "contract": "code-conditional-expressions",
+        "anchor": "early-exit"
+      }
     },
     "workspaces/core/.contracts/012-code-conditional-expressions/CONTRACT.md": {
       "source": "tenet",
@@ -402,7 +410,11 @@
       "contract": "code-measured-value-names",
       "ref": "v11.0.0",
       "commit": "c7b0c3d56dc86e2e8983bb421e223b80f89935e3",
-      "hash": "blake3:fc8d8dafb3494599e1a52434e7570511c18781feefc7f7c5fac28fa38551a14a"
+      "hash": "blake3:fc8d8dafb3494599e1a52434e7570511c18781feefc7f7c5fac28fa38551a14a",
+      "successor": {
+        "contract": "code-numeric-literals",
+        "anchor": "measurement-units"
+      }
     },
     "workspaces/core/.contracts/029-code-spelled-out-names/CONTRACT.md": {
       "source": "tenet",
@@ -487,7 +499,11 @@
       "contract": "code-comment-attribution",
       "ref": "v11.0.0",
       "commit": "c7b0c3d56dc86e2e8983bb421e223b80f89935e3",
-      "hash": "blake3:f789313f72adb4a420c88b0bd0e2dfe3422c7b7fca77ebdeb00dbb6360b6e223"
+      "hash": "blake3:f789313f72adb4a420c88b0bd0e2dfe3422c7b7fca77ebdeb00dbb6360b6e223",
+      "successor": {
+        "contract": "code-comment-form",
+        "anchor": "source-attribution"
+      }
     },
     "workspaces/core/.contracts/034-code-lint-suppressions/CONTRACT.md": {
       "source": "tenet",
