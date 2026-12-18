@@ -13,6 +13,11 @@ export function initialReads(location: ConsoleLocation): ReadonlyArray<ReadReque
     const agent = readRequests.agent(location.agent);
 
     if (location.session === undefined) {
+      if (location.view === 'programs') {
+        // Program reads wait for the freshly admitted workspace role.
+        return [agent];
+      }
+
       if (location.view === 'routines') {
         return [agent, readRequests.routines(location.agent)];
       }

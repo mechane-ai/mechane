@@ -56,6 +56,7 @@ export type WorkerDeployment = {
   readonly durable_objects: { readonly bindings: ReadonlyArray<WorkerObjectBinding> };
   readonly migrations: ReadonlyArray<WorkerMigration>;
   readonly r2_buckets?: ReadonlyArray<WorkerBucketBinding>;
+  readonly worker_loaders?: ReadonlyArray<{ readonly binding: string }>;
   readonly containers?: ReadonlyArray<WorkerContainer>;
   readonly assets?: WorkerAssets;
   readonly triggers?: { readonly crons: ReadonlyArray<string> };
@@ -97,27 +98,21 @@ export function applicationWorkerDeployment(input: ApplicationWorkerDeploymentIn
     ];
   }
 
-  let assets: Pick<WorkerDeployment, 'assets'> = {};
-
-  if (input.assetsDirectory !== undefined) {
-    assets = {
-      assets: {
-        directory: input.assetsDirectory,
-        binding: 'ASSETS',
-        run_worker_first: true,
-        html_handling: 'none',
-        not_found_handling: 'none',
-      },
-    };
-  }
-
   return {
     ...baseWorkerDeployment(input),
     ...embedded,
-    ...assets,
+    ...consoleAssets(input.assetsDirectory),
     durable_objects: { bindings: [...bindings, ...environmentBindings] },
+    worker_loaders: [{ binding: 'MECHANE_PROGRAM_LOADER' }],
     migrations,
     triggers: { crons: ['* * * * *'] },
+  };
+}
+
+function consoleAssets(directory: string | undefined): Pick<WorkerDeployment, 'assets'> {
+  if (directory === undefined) return {};
+  return {
+    assets: { directory, binding: 'ASSETS', run_worker_first: true, html_handling: 'none', not_found_handling: 'none' },
   };
 }
 

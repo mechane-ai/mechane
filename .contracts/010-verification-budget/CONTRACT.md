@@ -23,7 +23,7 @@ Keep inner-loop checks under five seconds, admit only bug or boundary rules, def
 Measure each verification tier against its wall-clock budget:
 
 - Local inner loop (`mise run check:ui`, `mise run check:quick`): at most 5 seconds. `mise run check:ui` runs `oxfmt`, incremental browser `tsc`, AST `oxlint`, and `mechane-elements-check` (installed from the npm `@mechane-ai/elements` package) on `packages/browser/console` and `packages/browser/console-views`. It runs zero Playwright or Chromium processes, zero Docker or celld services, and zero full-repo type-aware linting.
-- Check targets 25 seconds for diff, guidance, shell or exact-tree reuse, 40 seconds for browser changes and 60 seconds for product or full static checks. Measure clean provider compilations separately.
+- Check targets 25 seconds for diff, guidance, shell or exact-tree reuse, 40 seconds for browser changes and 60 seconds for product or full static checks.
 - Heavy runtime and browser-engine qualification (celld, Postgres, containers, Playwright Chromium) belongs only to explicit release or candidate acceptance, never to the inner development loop.
 
 Apply a strict rule admission gate before adding or retaining any automated lint rule:
@@ -54,12 +54,10 @@ For any proposed Playwright or Chromium check, verify that the change explains w
 ### Local adaptations
 
 Use one runner for source checks. Summarize selected checks, history recovery, elapsed seconds and estimated runner minutes.
-Warn on overruns. Record clean provider compilations separately so that they cannot hide a slower static path.
-The selector tests in `.config/check-guidance.test.mts` exercise real Git changes in the factory. A matching
-Tenet-only pin and lock update keeps static checks without compiling the provider. Go and OpenTofu inputs each
-select their own check. Plain core check, lint or smoke task edits keep full static verification and can skip
-both infrastructure checks when their inputs are identical. Unknown tool configuration, missing evidence or
-bootstrap changes require both. Keep search tools out of the Check bootstrap unless a check consumes them.
+Warn on overruns. Source Check runs only pinned gofmt for provider Go edits and the pinned OpenTofu formatter
+for configuration edits. Select both formatters when there is no verified baseline. Tooling changes alone
+keep static checks without either formatter. Keep Go module downloads, compilation and tests out of source CI.
+Run provider tests locally when changing the provider, its dependencies or its toolchain.
 Check the changed product paths together in both Git trees. An added or removed ambient declaration or a
 failed search needs full checks. Avoid per-file Git and shell processes on large edits.
 

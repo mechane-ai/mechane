@@ -1,6 +1,6 @@
 import { deleteRows } from './collections.ts';
 import type { CanonicalTables, CanonicalWriter } from './collections.ts';
-import { decodeReadRequest } from './requests.ts';
+import { decodeReadRequest, isSessionEvidenceRead } from './requests.ts';
 import type { ReadReceipt, ReadRequest } from './requests.ts';
 
 type RemovedResource = ReadRequest<'agent' | 'session'>;
@@ -87,4 +87,23 @@ export async function purgeManagedResource({
       );
     },
   });
+}
+
+/** Every capture page for the session may hold this artifact, including a response still in flight. */
+export function isArtifactRead({
+  candidate,
+  artifact,
+}: {
+  readonly candidate: ReadRequest;
+  readonly artifact: ReadRequest<'sessionArtifact' | 'sessionEvidence'>;
+}): boolean {
+  if (!isSessionEvidenceRead(candidate)) {
+    return false;
+  }
+
+  if (candidate.agentId !== artifact.agentId || candidate.sessionId !== artifact.sessionId) {
+    return false;
+  }
+
+  return artifact.kind === 'sessionEvidence' || candidate.kind === 'sessionEvidence' || candidate.id === artifact.id;
 }

@@ -1,32 +1,34 @@
+import { ProgramName, ProgramRevisionId } from '@mechane/protocol';
 import { RoutineId } from '@mechane/records';
 import { Result, Schema } from 'effect';
 import type { ConsoleLocation } from './types.ts';
 
-function agentViewSearch(value: unknown): Pick<ConsoleLocation, 'view'> {
-  switch (value) {
+type AgentSearch = Pick<ConsoleLocation, 'view' | 'program' | 'revision'>;
+
+type AgentViewSearchInput = Partial<Readonly<Record<keyof AgentSearch, unknown>>>;
+
+function agentViewSearch({ view, program, revision }: AgentViewSearchInput): AgentSearch {
+  switch (view) {
+    case 'programs':
+      if (!Schema.is(ProgramName)(program) || (revision !== undefined && !Schema.is(ProgramRevisionId)(revision))) {
+        return { view };
+      }
+
+      return { view, program, ...(revision === undefined ? {} : { revision }) };
     case 'routines':
     case 'deployments':
-      return { view: value };
+      return { view };
 
     default:
       return {};
   }
 }
 
-export function managedDestination({
-  workspace,
-  agent,
-  session,
-  isSessionEvidence,
-  artifact,
-  thread,
-  page,
-  through,
-  eventId,
-  search: text,
-  filter,
-  view,
-}: ConsoleLocation & { readonly workspace: string; readonly agent: string }) {
+type ManagedLocation = ConsoleLocation & { readonly workspace: string; readonly agent: string };
+
+export function managedDestination(location: ManagedLocation) {
+  const { workspace, agent, session, isSessionEvidence, artifact, view, program, revision } = location;
+  const { thread, page, through, eventId, search: text, filter } = location;
   const search = {
     ...(text !== undefined && { search: text }),
     ...(filter !== undefined && { filter }),
@@ -40,7 +42,7 @@ export function managedDestination({
     return {
       to: '/workspaces/$workspaceId/agents/$agentId' as const,
       params: { workspaceId: workspace, agentId: agent },
-      search: { ...search, ...agentViewSearch(view) },
+      search: { ...search, ...agentViewSearch({ view, program, revision }) },
     };
   }
 
@@ -66,7 +68,7 @@ export function managedDestination({
 /** Each nested path determines its agent and session; query parameters select only the view within that path. */
 export function managedSearch(
   search: Readonly<Record<string, unknown>>,
-): Pick<ConsoleLocation, 'thread' | 'page' | 'through' | 'eventId' | 'search' | 'filter' | 'view'> {
+): Pick<ConsoleLocation, 'thread' | 'page' | 'through' | 'eventId' | 'search' | 'filter'> & AgentSearch {
   return {
     ...tableSearch(search),
     ...(typeof search['thread'] === 'string' ? { thread: search['thread'] } : {}),
@@ -75,7 +77,7 @@ export function managedSearch(
       : {}),
     ...(typeof search['eventId'] === 'string' ? { eventId: search['eventId'] } : {}),
     ...(typeof search['page'] === 'string' ? { page: search['page'] } : {}),
-    ...agentViewSearch(search['view']),
+    ...agentViewSearch(search),
   };
 }
 

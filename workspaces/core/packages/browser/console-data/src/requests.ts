@@ -1,3 +1,4 @@
+import { ProgramName, ProgramRevisionId } from '@mechane/protocol';
 import { EvidenceArtifactId, ManagedAgentId, ManagedSessionId, RoutineId } from '@mechane/records';
 import { Duration, Result, Schema } from 'effect';
 import { listQuery, listQueryFields } from './list-query.ts';
@@ -23,6 +24,9 @@ const READ_KIND = {
   SessionEvents: 'sessionEvents',
   SessionEvidence: 'sessionEvidence',
   SessionArtifact: 'sessionArtifact',
+  Programs: 'programs',
+  Program: 'program',
+  ProgramRuns: 'programRuns',
   Routines: 'routines',
   SharingPreview: 'sharingPreview',
   ExoImports: 'exoImports',
@@ -36,6 +40,8 @@ export const ReadId = Schema.String.pipe(Schema.brand('ConsoleReadId'));
 type ReadId = typeof ReadId.Type;
 
 const PageCursor = Schema.NullOr(Schema.String);
+
+const sessionFields = { agentId: ManagedId, sessionId: ManagedId } as const;
 
 const ReadTarget = Schema.Union([
   Schema.Struct({
@@ -58,6 +64,14 @@ const ReadTarget = Schema.Union([
     page: PageCursor,
   }),
   Schema.Struct({ kind: Schema.Literal(READ_KIND.DeploymentRuns), deploymentId: ManagedId, page: PageCursor }),
+  Schema.Struct({ kind: Schema.Literal(READ_KIND.Programs), agentId: ManagedId }),
+  Schema.Struct({
+    kind: Schema.Literal(READ_KIND.Program),
+    agentId: ManagedId,
+    name: ProgramName,
+    revision: Schema.optionalKey(ProgramRevisionId),
+  }),
+  Schema.Struct({ kind: Schema.Literal(READ_KIND.ProgramRuns), agentId: ManagedId, name: ProgramName }),
   Schema.Struct({ kind: Schema.Literal(READ_KIND.Routines), agentId: ManagedId, page: PageCursor }),
   Schema.Struct({ kind: Schema.Literal(READ_KIND.ManagedEnvironments), page: PageCursor }),
   Schema.Struct({
@@ -71,18 +85,12 @@ const ReadTarget = Schema.Union([
     agentId: ManagedId,
     page: PageCursor,
   }),
-  Schema.Struct({ kind: Schema.Literal(READ_KIND.Session), agentId: ManagedId, sessionId: ManagedId }),
-  Schema.Struct({ kind: Schema.Literal(READ_KIND.SessionComputer), agentId: ManagedId, sessionId: ManagedId }),
-  Schema.Struct({
-    kind: Schema.Literal(READ_KIND.Threads),
-    agentId: ManagedId,
-    sessionId: ManagedId,
-    page: PageCursor,
-  }),
+  Schema.Struct({ kind: Schema.Literal(READ_KIND.Session), ...sessionFields }),
+  Schema.Struct({ kind: Schema.Literal(READ_KIND.SessionComputer), ...sessionFields }),
+  Schema.Struct({ kind: Schema.Literal(READ_KIND.Threads), ...sessionFields, page: PageCursor }),
   Schema.Struct({
     kind: Schema.Literal(READ_KIND.SessionEvents),
-    agentId: ManagedId,
-    sessionId: ManagedId,
+    ...sessionFields,
     threadId: Schema.NullOr(ManagedId),
     page: PageCursor,
     through: PageCursor,
@@ -91,16 +99,10 @@ const ReadTarget = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal(READ_KIND.SessionEvidence),
     ...listQueryFields('sessionEvidence'),
-    agentId: ManagedId,
-    sessionId: ManagedId,
+    ...sessionFields,
     after: Schema.NullOr(EvidenceArtifactId),
   }),
-  Schema.Struct({
-    kind: Schema.Literal(READ_KIND.SessionArtifact),
-    agentId: ManagedId,
-    sessionId: ManagedId,
-    artifactId: EvidenceArtifactId,
-  }),
+  Schema.Struct({ kind: Schema.Literal(READ_KIND.SessionArtifact), ...sessionFields, artifactId: EvidenceArtifactId }),
 ]);
 
 type ReadTarget = typeof ReadTarget.Type;
@@ -117,6 +119,9 @@ export type ReadRequest<Kind extends ReadKind = ReadKind> = Extract<ReadTarget, 
 
 const TabRead = Schema.Struct({
   kind: Schema.Literals([
+    READ_KIND.Programs,
+    READ_KIND.Program,
+    READ_KIND.ProgramRuns,
     READ_KIND.Attention,
     READ_KIND.SessionComputer,
     READ_KIND.ExoImports,
@@ -145,6 +150,9 @@ export function readInterval(target: ReadRequest): number | false {
     case 'agent':
     case 'deployments':
     case 'deploymentRuns':
+    case 'programs':
+    case 'program':
+    case 'programRuns':
     case 'routines':
     case 'managedFiles':
     case 'sessions':
@@ -193,9 +201,12 @@ function request<Target extends ReadTarget>(target: Target): Target & { readonly
   return { ...target, id: ReadId.make(JSON.stringify(target)) };
 }
 
-/** Builds stable read identities before runtime creation or during route navigation. */
 type ExoWakeRequestTarget = Pick<ReadRequest<'exoWakeRequest'>, 'agentId' | 'sessionId' | 'requestId'>;
 
+type ProgramTarget = Pick<ReadRequest<'programRuns'>, 'agentId' | 'name'>;
+type ProgramSelection = ProgramTarget & { readonly revision: ProgramRevisionId | undefined };
+
+/** Builds stable read identities before runtime creation or during route navigation. */
 export const readRequests = {
   exoWakeRequest: (target: ExoWakeRequestTarget) => request({ kind: READ_KIND.ExoWakeRequest, ...target }),
   sharingPreview: (requestId: string) => request({ kind: READ_KIND.SharingPreview, requestId }),
@@ -219,6 +230,10 @@ export const readRequests = {
     }),
   deploymentRuns: (deploymentId: string, page: string | null = null) =>
     request({ kind: READ_KIND.DeploymentRuns, deploymentId, page }),
+  programs: ({ agentId }: Pick<ProgramTarget, 'agentId'>) => request({ kind: READ_KIND.Programs, agentId }),
+  program: ({ agentId, name, revision }: ProgramSelection) =>
+    request({ kind: READ_KIND.Program, agentId, name, ...(revision === undefined ? {} : { revision }) }),
+  programRuns: ({ agentId, name }: ProgramTarget) => request({ kind: READ_KIND.ProgramRuns, agentId, name }),
   routines: (agentId: string, page: string | null = null) => request({ kind: READ_KIND.Routines, agentId, page }),
   managedEnvironments: (page: string | null = null) => request({ kind: READ_KIND.ManagedEnvironments, page }),
   managedFiles: (page: string | null = null, scopeId?: ManagedId) =>
@@ -275,23 +290,4 @@ export function decodeReadRequest(id: string): ReadRequest {
   const target = restoreRecord(EncodedReadTarget, id);
 
   return { ...target, id: ReadId.make(id) };
-}
-
-/** Every capture page for the session may hold this artifact, including a response still in flight. */
-export function isArtifactRead({
-  candidate,
-  artifact,
-}: {
-  readonly candidate: ReadRequest;
-  readonly artifact: ReadRequest<'sessionArtifact' | 'sessionEvidence'>;
-}): boolean {
-  if (!isSessionEvidenceRead(candidate)) {
-    return false;
-  }
-
-  if (candidate.agentId !== artifact.agentId || candidate.sessionId !== artifact.sessionId) {
-    return false;
-  }
-
-  return artifact.kind === 'sessionEvidence' || candidate.kind === 'sessionEvidence' || candidate.id === artifact.id;
 }

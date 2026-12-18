@@ -8,6 +8,8 @@ import {
   DeploymentDetails,
   DeploymentRunList,
   ManagedEvidenceRecord,
+  ProgramRecord,
+  programListSurface,
   RoutineActions,
   SessionComposer,
   SessionTranscript,
@@ -29,6 +31,8 @@ import {
   ExoSourceId,
   ExoWorkId,
   ExoAgentId,
+  ProgramDetail,
+  ProgramRunList,
   Routine,
   WorkspaceList,
 } from '@mechane/protocol';
@@ -769,3 +773,93 @@ async function simulateWrite(attempts: number): Promise<void> {
 }
 
 export const ConfirmedWrites: Story = { render: () => <ConfirmedWritesStory /> };
+
+const earlier = {
+  revision: 'acd0186e76da9b87fa7a9db89df1cf6a7ebdb784',
+  parent_revision: null,
+  created_at: '2026-12-15T16:00:00.000Z',
+  digest: 'a'.repeat(64),
+  tested: true,
+};
+const latest = {
+  revision: 'cae54a6e3da78b32a4548243b4e54868fe3f2a20',
+  parent_revision: earlier.revision,
+  created_at: '2026-12-16T12:00:00.000Z',
+  digest: 'b'.repeat(64),
+  tested: false,
+};
+
+const previewRuns = Schema.decodeUnknownSync(ProgramRunList)({
+  runs: [
+    {
+      run_id: '50313073-388c-4f92-b938-de341861d1f0',
+      mode: 'test',
+      batch_id: null,
+      input_digest: 'd'.repeat(64),
+      output: null,
+      revision: latest.revision,
+      started_at: '2026-12-16T13:00:00.000Z',
+      finished_at: '2026-12-16T13:00:00.135Z',
+      error: 'execution_failed',
+    },
+  ],
+});
+
+function ProgramsStory(): ReactNode {
+  const [selected, setSelected] = useState<string>();
+  const [tab, setTab] = useState<ComponentProps<typeof ProgramRecord>['tab']>('source');
+  const revision = selected === latest.revision ? latest : earlier;
+  const data = Schema.decodeUnknownSync(ProgramDetail)({
+    program: {
+      agent_id: scout.id,
+      name: 'review-priority',
+      active_revision: earlier.revision,
+      head_revision: latest.revision,
+      updated_at: latest.created_at,
+    },
+    revision,
+    history: [latest, earlier],
+    source:
+      revision === latest
+        ? 'export default ({ changes }) => changes.map(change => change.priority);'
+        : 'export default ({ changes }) => changes.filter(change => change.urgent);',
+  });
+
+  function link(id: string) {
+    return {
+      href: `#${id}`,
+      onNavigate: () => {
+        setTab('source');
+        setSelected(id);
+      },
+    };
+  }
+
+  return (
+    <StoryShell initialWorkspaceId={workspaceList.workspaces[0].id}>
+      {selected === undefined ? (
+        <CollectionPage
+          title="Programs"
+          body={{
+            kind: 'single',
+            surface: programListSurface({
+              read: { status: 'ready', data: [data.program] },
+              link: ({ revision }) => link(revision),
+            }),
+          }}
+        />
+      ) : (
+        <ProgramRecord
+          read={{ status: 'ready', data, resourceKey: selected }}
+          back={{ label: 'Programs', href: '#programs', onBack: () => setSelected(undefined) }}
+          tab={tab}
+          onSelect={setTab}
+          link={link}
+          runs={{ status: 'ready', data: previewRuns.runs }}
+        />
+      )}
+    </StoryShell>
+  );
+}
+
+export const Programs: Story = { render: () => <ProgramsStory /> };

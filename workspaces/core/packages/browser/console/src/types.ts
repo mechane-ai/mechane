@@ -1,4 +1,5 @@
 import type { ListQuery, ManagedEvent } from '@mechane/console-data';
+import type { ProgramName, ProgramRevisionId } from '@mechane/protocol';
 import type { RoutineId } from '@mechane/records';
 
 /** Only shareable record selections go in the URL. */
@@ -25,8 +26,9 @@ export type ConsoleLocation = ListQuery & {
   readonly page?: string;
   /** Absent leaves the session gallery visible without opening one capture. */
   readonly artifact?: string;
-  /** Workspace views select settings, files, or deployments; an agent can open its deployments or routines. */
-  readonly view?: 'connections' | 'definition' | 'files' | 'routines' | 'deployments' | 'computer';
+  readonly program?: ProgramName;
+  readonly revision?: ProgramRevisionId;
+  readonly view?: 'connections' | 'definition' | 'files' | 'programs' | 'routines' | 'deployments' | 'computer';
 };
 
 /** The current shareable selection and its router transition. */

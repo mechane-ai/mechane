@@ -91,6 +91,61 @@ keeps the key, start date and time zone for each import. Enter a key only when a
 
 Revoke a session's wake grant in **exo Work access** to stop deliveries to it. Pause its schedule in exo Work.
 
+### Program checks
+
+Use the dedicated agent from an approved hosted Todoist import. Its `todoist-sync` program can propose which side of a
+linked edit to keep. exo checks the proposal before writing. The program sees only change IDs, eligibility and changed
+field names. The session can still read private records when it handles a review.
+
+As the workspace owner who created the agent, set `MECHANE_WORKSPACE` and `AGENT_ID` to the mechane workspace and
+managed agent IDs. Use the mechane agent ID even if you also have an exo agent UUID. Review
+[program.js](https://exo.systems/cli/todoist/program.js) and
+[program.test.json](https://exo.systems/cli/todoist/program.test.json). Run these commands from their directory. Keep
+secrets out of the source and use synthetic test data.
+
+```sh
+mechane --workspace "$MECHANE_WORKSPACE" program list "$AGENT_ID"
+mechane --workspace "$MECHANE_WORKSPACE" program save "$AGENT_ID" todoist-sync --source program.js
+mechane --workspace "$MECHANE_WORKSPACE" program show "$AGENT_ID" todoist-sync
+```
+
+Saving creates a Git revision without activating it. For an existing program, inspect it first and add
+`--parent "$HEAD_REVISION"` to save against the current head. Set `REVISION` to the full commit ID you reviewed.
+
+```sh
+mechane --workspace "$MECHANE_WORKSPACE" program test "$AGENT_ID" todoist-sync --revision "$REVISION" --input program.test.json
+```
+
+Check the returned decisions against the fixture. Expect `use-todoist` for completion, `use-exo` for the title and
+`review` for the ineligible date. A test runs the default JavaScript export with JSON in an isolated Worker without
+outbound access or source credentials. It cannot write to either app. Each of the source, JSON input and JSON output
+must fit in 64 KiB.
+
+```sh
+mechane --workspace "$MECHANE_WORKSPACE" program activate "$AGENT_ID" todoist-sync --revision "$REVISION"
+```
+
+After activation, you can ask the agent in its approved session to maintain the program. For example, ask “Send all
+deadline changes to review. Save and test a draft, then show me the results before activation.” An exo wake cannot
+authorize edits.
+
+In exo, choose **Set up program checks** on the active Todoist schedule between runs. This changes hourly checks to
+checks every two minutes. Only conversation requests spend wake slots, up to 24 per rolling day or the schedule's lower
+limit.
+
+Open **Programs** on the agent in the Console. Select `todoist-sync` to compare active and latest revisions, inspect
+recent revisions and check recent runs. Each list shows up to 100 entries. To inspect an older commit, add
+`--revision "$REVISION"` to `program show`. Each live run keeps its original revision across retries. Use
+`mechane --workspace "$MECHANE_WORKSPACE" program runs "$AGENT_ID" todoist-sync` to inspect revisions and errors.
+History omits input and output. Check the matching receipt in exo for the sync result. Three consecutive failed live
+invocations disable the active revision. A retry of the same batch counts once. Test a fix or restore a tested revision
+before resuming program execution.
+
+To roll back, activate an earlier tested revision. To stop, turn off program checks in exo to restore the previous
+cadence. Run `mechane --workspace "$MECHANE_WORKSPACE" program disable "$AGENT_ID" todoist-sync` to prevent future use
+and agent edits while retaining history. Disabling only in mechane can still leave exo requesting conversational
+reviews.
+
 ### Set up a session manually
 
 For other hosted imports, follow the [direct command setup](self-hosting.md#run-exo-work-without-a-model-turn).

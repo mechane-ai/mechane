@@ -28,6 +28,7 @@ import { READ_METHODS } from './http/methods.ts';
 import { deploymentExecutionServices } from './managed/deployments.ts';
 import { managedFailure } from './managed/failure.ts';
 import { resumePendingSessions } from './managed/session-runtime.ts';
+import { authorProgram } from './programs/author.ts';
 import { createServer } from './serve.ts';
 import { loadServerSettings } from './settings/server.ts';
 import { loadWorkerBindings } from './settings/worker.ts';
@@ -55,7 +56,10 @@ export { AgentSlotObject } from '@mechane/agent-slot';
  *
  * @public
  */
-export const SessionObject = createSessionObject(installedSessionWake);
+export const SessionObject = createSessionObject<WorkerEnvironment>({
+  scheduleInstalled: installedSessionWake,
+  authorProgram: ({ environment }) => authorProgram(loadWorkerBindings({ environment }).programs),
+});
 /**
  * Cloudflare loads the environment and egress classes by their deployment binding names.
  *
@@ -109,8 +113,8 @@ const worker: Readonly<ExportedHandler<WorkerEnvironment>> = {
         return Response.json({ service: SERVICE, release: RELEASE });
       }
 
-      const bindings = loadWorkerBindings({ environment });
-      const console = createConsoleHandler({ assets: bindings.assets });
+      const { assets, ...bindings } = loadWorkerBindings({ environment });
+      const console = createConsoleHandler({ assets });
       const asset = await console(request);
 
       if (asset !== null) {
@@ -133,12 +137,10 @@ const worker: Readonly<ExportedHandler<WorkerEnvironment>> = {
         try {
           const serve = createServer({
             store,
-            sessions: bindings.sessions,
-            slots: bindings.slots,
+            ...bindings,
             wakeInstalledCapacity: installedCapacityWake({ configuration, sessions: bindings.sessions, execution }),
             wakeInstalledSession: installedSessionWake({ configuration, sessions: bindings.sessions, execution }),
             scheduleSessionOpen: sessionOpenScheduler({ configuration, sessions: bindings.sessions, execution }),
-            workspaceFiles: bindings.workspaceFiles,
             configuration,
             settings,
             runtimeRevision: import.meta.mechaneRevision ?? 'source',

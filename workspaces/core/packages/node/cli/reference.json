@@ -1,7 +1,7 @@
 {
   "schema_version": 4,
   "program": "mechane",
-  "release": "0.33.192",
+  "release": "0.33.193",
   "flags": [
     {
       "name": "origin",
@@ -34,6 +34,182 @@
     }
   ],
   "commands": [
+    {
+      "name": "program list",
+      "summary": "list programs and their active revisions for an agent",
+      "shape": "document",
+      "operations": [
+        "listWorkspaces",
+        "listPrograms"
+      ],
+      "flags": [],
+      "arguments": [
+        {
+          "name": "agent-id",
+          "summary": "the managed agent ID"
+        }
+      ]
+    },
+    {
+      "name": "program show",
+      "summary": "inspect source and recent revision history, defaulting to the latest commit",
+      "shape": "document",
+      "operations": [
+        "listWorkspaces",
+        "showProgram"
+      ],
+      "flags": [
+        {
+          "name": "revision",
+          "kind": "text",
+          "summary": "the full Git commit ID",
+          "required": false
+        }
+      ],
+      "arguments": [
+        {
+          "name": "agent-id",
+          "summary": "the managed agent ID"
+        },
+        {
+          "name": "name",
+          "summary": "the program name, using lowercase letters, digits and hyphens"
+        }
+      ]
+    },
+    {
+      "name": "program save",
+      "summary": "commit JavaScript source without changing the active revision",
+      "shape": "document",
+      "operations": [
+        "listWorkspaces",
+        "saveProgram"
+      ],
+      "flags": [
+        {
+          "name": "source",
+          "kind": "text",
+          "summary": "path to a UTF-8 JavaScript file",
+          "required": true
+        },
+        {
+          "name": "parent",
+          "kind": "text",
+          "summary": "current head commit ID, required when updating a program",
+          "required": false
+        }
+      ],
+      "arguments": [
+        {
+          "name": "agent-id",
+          "summary": "the managed agent ID"
+        },
+        {
+          "name": "name",
+          "summary": "the program name, using lowercase letters, digits and hyphens"
+        }
+      ]
+    },
+    {
+      "name": "program test",
+      "summary": "test a saved revision with local JSON input",
+      "shape": "document",
+      "operations": [
+        "listWorkspaces",
+        "testProgram"
+      ],
+      "flags": [
+        {
+          "name": "revision",
+          "kind": "text",
+          "summary": "the full Git commit ID",
+          "required": true
+        },
+        {
+          "name": "input",
+          "kind": "text",
+          "summary": "path to a UTF-8 JSON file",
+          "required": true
+        }
+      ],
+      "arguments": [
+        {
+          "name": "agent-id",
+          "summary": "the managed agent ID"
+        },
+        {
+          "name": "name",
+          "summary": "the program name, using lowercase letters, digits and hyphens"
+        }
+      ]
+    },
+    {
+      "name": "program activate",
+      "summary": "activate a tested revision or roll back to an earlier tested commit",
+      "shape": "document",
+      "operations": [
+        "listWorkspaces",
+        "activateProgram"
+      ],
+      "flags": [
+        {
+          "name": "revision",
+          "kind": "text",
+          "summary": "the full Git commit ID",
+          "required": true
+        }
+      ],
+      "arguments": [
+        {
+          "name": "agent-id",
+          "summary": "the managed agent ID"
+        },
+        {
+          "name": "name",
+          "summary": "the program name, using lowercase letters, digits and hyphens"
+        }
+      ]
+    },
+    {
+      "name": "program disable",
+      "summary": "disable future runs and retain the program history",
+      "shape": "document",
+      "operations": [
+        "listWorkspaces",
+        "disableProgram"
+      ],
+      "flags": [],
+      "arguments": [
+        {
+          "name": "agent-id",
+          "summary": "the managed agent ID"
+        },
+        {
+          "name": "name",
+          "summary": "the program name, using lowercase letters, digits and hyphens"
+        }
+      ]
+    },
+    {
+      "name": "program runs",
+      "summary": "inspect recent run receipts without exposing inputs or outputs",
+      "shape": "document",
+      "operations": [
+        "listWorkspaces",
+        "listProgramRuns"
+      ],
+      "flags": [],
+      "arguments": [
+        {
+          "name": "agent-id",
+          "summary": "the managed agent ID"
+        },
+        {
+          "name": "name",
+          "summary": "the program name, using lowercase letters, digits and hyphens"
+        }
+      ]
+    },
     {
       "name": "routine list",
       "summary": "list accessible routines in this workspace",
@@ -1050,6 +1226,7 @@
     }
   ],
   "error_codes": [
+    "ProgramFileInvalid",
     "WorkspaceSelectionRefused",
     "UsageInvalid",
     "OriginUnreachable",

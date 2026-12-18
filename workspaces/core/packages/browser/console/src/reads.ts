@@ -280,3 +280,20 @@ export function useExoWakeRequest(data: ConsoleData, request: ReadRequest<'exoWa
 
   return useReadState({ data, request, observation, value: data.routines.wakeRequest(request), records: [] });
 }
+
+type ProgramReadInput<Request, Value> = {
+  readonly data: ConsoleData;
+  readonly request: Request | undefined;
+  readonly read: (request: Request) => Value | undefined;
+};
+
+export function useProgramRead<Request extends ReadRequest<'programs' | 'program' | 'programRuns'>, Value>({
+  data,
+  request,
+  read,
+}: ProgramReadInput<Request, Value>) {
+  const observation = useReadReceipt(data, request);
+  const value = request === undefined ? undefined : read(request);
+
+  return useReadState({ data, request, observation, value, records: [], shouldRetainPrevious: false });
+}

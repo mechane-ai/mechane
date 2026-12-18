@@ -50,7 +50,7 @@ type SendEventsInput = {
 };
 
 async function sendEvents({
-  input: { workerSession, configuration, store, query },
+  input: { workerSession, scope, configuration, store, query },
   batch,
   runtime: { send, resumeFailedInput },
 }: SendEventsInput) {
@@ -66,7 +66,11 @@ async function sendEvents({
     return await resumeFailedInput({ sessionId, failedInputId, events });
   }
 
-  if (!workerSession?.isInstalled) {
+  if (workerSession === undefined) {
+    return await send({ ...batch, senderId: scope.principalId });
+  }
+
+  if (!workerSession.isInstalled) {
     return await send(batch);
   }
 

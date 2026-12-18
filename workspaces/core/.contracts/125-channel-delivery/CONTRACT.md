@@ -79,3 +79,13 @@ Derived from the exo Work wake store and the session admission boundary.
 ## Hosted exo assignments follow the approved execution mode and leave scheduling, retries and completion to exo. {#scheduled-imports}
 
 Derived from the [exo Work handoff](../../docs/notifications.md#authorize-exo-work).
+
+## A program proposal cannot authorize a conversation or complete an exo run. {#program-review}
+
+Derived from the [hosted Todoist exchange](../../docs/notifications.md#program-checks).
+
+Use the active program only for a matching opted-in Todoist check. Pass change IDs, eligibility and changed
+field names only. Require one decision per ID and reject a direction that contradicts the eligible edit.
+Send proposals to exo for validation. Require exo wake authorization for conversational fallback, including
+a missing program, failure or explicit review. Verify that an ambiguous reply or exhausted allowance leaves
+delivery pending without a model turn.

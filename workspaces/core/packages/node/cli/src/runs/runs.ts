@@ -16,6 +16,7 @@ import {
   runServicePrincipalRotate,
   runServicePrincipalShow,
 } from './keys/run-service-principal.ts';
+import { PROGRAM_RUNS } from './programs/program-runs.ts';
 import { runEvalCompare } from './run-eval-compare.ts';
 import { runEvalInspect } from './run-eval-inspect.ts';
 import { runEvalRun } from './run-eval-run.ts';
@@ -54,6 +55,7 @@ export const RUNS: Readonly<Runs> = {
   'service-principal show': documentRun({ run: runServicePrincipalShow }),
   'service-principal rotate': documentRun({ run: runServicePrincipalRotate }),
   'service-principal revoke': documentRun({ run: runServicePrincipalRevoke }),
+  ...PROGRAM_RUNS,
   ...ROUTINE_RUNS,
   ...WORKSPACE_RUNS,
   'eval run': runEvalRun,

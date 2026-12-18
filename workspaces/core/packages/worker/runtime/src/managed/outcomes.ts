@@ -122,7 +122,7 @@ export async function defineManagedOutcome(transaction: Tx, id: string, event: D
     completed_at: null,
     explanation: null,
   });
-  await queueInput(transaction, id, accepted.id);
+  await queueInput({ transaction, id, eventId: accepted.id });
 
   const state = await sessionState(transaction, id);
 
@@ -291,7 +291,7 @@ async function endEvaluation(
   }
 
   if (feedbackResults.has(result)) {
-    await queueInput(transaction, id, end.id);
+    await queueInput({ transaction, id, eventId: end.id });
   }
 }
 
@@ -409,5 +409,5 @@ export async function completeManagedOutcomeTurn(
   record.conversation = grader.id;
 
   await save(transaction, id, { ...current, result: 'evaluating' });
-  await queueInput(transaction, id, start.id);
+  await queueInput({ transaction, id, eventId: start.id });
 }

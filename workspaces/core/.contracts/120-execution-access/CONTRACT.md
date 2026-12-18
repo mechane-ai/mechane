@@ -3,6 +3,9 @@ id: execution-access
 kind: boundary
 owner: mechane
 governs:
+  - "packages/worker/managed-store/src/store/managed/program*.ts"
+  - "packages/worker/server/src/programs/**"
+  - "packages/shared/protocol/src/operations/programs/**"
   - "packages/worker/runtime/**"
   - "packages/worker/server/src/mcp-connections/**"
   - "packages/worker/managed-store/src/store/managed/mcp-*.ts"
@@ -188,3 +191,25 @@ Derived from the [worker loss scenarios](../../packages/worker/runtime/testing/m
 
 Derived from the [personal connection flow](../../docs/console.md#read-from-a-personal-connection) and
 [transient read checks](../../packages/worker/runtime/testing/personal-mcp.ts).
+
+## Only a tested revision of the authorized agent’s program can run live. {#program-authority}
+
+Derived from the [owner workflow](../../docs/notifications.md#program-checks).
+
+Bind program history to the workspace, agent and name. Require the agent creator to retain workspace ownership.
+Compare the expected parent on save. Verify the Git source against its recorded digest and keep the active
+revision separate from the head. Pin the revision for live replay. Reject a stale parent, foreign revision or
+untested activation. Check that a new draft leaves the previous active revision unchanged.
+
+Permit the agent to maintain only its already active `todoist-sync` program on a direct owner turn in the
+approved session. Require the tested head for agent activation. Verify that a source wake, delegated turn,
+disabled program or revoked grant gives no authoring access.
+
+## Program execution exposes only bounded JSON to an isolated function. {#program-isolation}
+
+Derived from the [program loader](../../packages/worker/server/src/programs/loader.ts).
+
+Isolate module initialization and invocation from host bindings, credentials, network access and prior
+invocations. Bound source size, execution time and output. Keep results out of diagnostics and run listings.
+Try a top-level outbound request, a persistent global, oversized output and an exception carrying input text.
+Check that none escapes the invocation.

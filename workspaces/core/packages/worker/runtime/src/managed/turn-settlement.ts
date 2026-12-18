@@ -69,6 +69,7 @@ export async function finishManagedTurn(
   }
 
   state.activeEvent = null;
+  delete state.activeSenderId;
   state.submission = null;
   state.activation = null;
   state.waiting = null;

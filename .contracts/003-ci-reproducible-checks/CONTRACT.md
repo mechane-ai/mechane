@@ -68,7 +68,8 @@ Use `mise -C workspaces/core run duplicates` for optional jscpd analysis. The pu
 function sizes. Full, product and browser pull requests run `mise run contracts:ceilings` against the selected
 base. Keep this history check separate from offline `contracts:check` validation. Run `contracts:assess` only
 with operator authorization for model review.
-Provider checks run on affected source and during explicit local qualification; `@mechane-ai/elements` builds and
+Source CI checks Go formatting. Run provider tests locally for changes to provider code, dependencies or toolchain.
+The package `@mechane-ai/elements` builds and
 releases from its standalone repository (`mechane-ai/mechane-elements-factory` / `mechane-ai/elements`). The separate public candidate workflow builds after
 the checked publisher assigns a runtime version, or when an operator selects a source commit. Runtime publication
 requires the canonical acceptance of the candidate's exact built artifacts.

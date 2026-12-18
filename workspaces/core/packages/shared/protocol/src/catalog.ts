@@ -5,6 +5,7 @@ import { CREDENTIAL_OPERATIONS } from './operations/credentials/credential-opera
 import { EXECUTION_ACCESS_OPERATIONS } from './operations/execution-access/execution-access-operations.ts';
 import { EXO_IMPORT_OPERATIONS } from './operations/exo-imports/operations.ts';
 import { MCP_CONNECTION_OPERATIONS } from './operations/mcp-connections/operations.ts';
+import { PROGRAM_OPERATIONS } from './operations/programs/operations.ts';
 import { EXO_WAKE_OPERATIONS } from './operations/routines/exo-wake-operations.ts';
 import { REVIEW_CLIENT_OPERATIONS } from './operations/routines/review-client-operations.ts';
 import { ROUTINE_OPERATIONS } from './operations/routines/routine-operations.ts';
@@ -19,6 +20,7 @@ type Catalog = Readonly<Record<string, Operation>>;
 export const catalog = {
   ...AGENT_POLICY_OPERATIONS,
   ...AUTH_OPERATIONS,
+  ...PROGRAM_OPERATIONS,
   ...ROUTINE_OPERATIONS,
   ...EXO_IMPORT_OPERATIONS,
   ...EXO_WAKE_OPERATIONS,

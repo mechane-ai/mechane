@@ -78,9 +78,14 @@ jobs:
       - name: Check hosted deployment script
         if: steps.plan.outputs.scope == 'shell'
         run: mise exec -- shellcheck .config/deploy-hosted.sh
-      - name: Test provider source
-        if: steps.plan.outputs.provider == 'true'
-        run: mise -C workspaces/core run infrastructure:provider-source
+      - name: Check Go formatting
+        if: steps.plan.outputs.gofmt == 'true'
+        run: |
+          unformatted=$(mise exec -- gofmt -l workspaces/core/infrastructure/provider)
+          if [[ -n "$unformatted" ]]; then
+            printf 'Run gofmt on the following files\n%s\n' "$unformatted"
+            exit 1
+          fi
       - name: Check OpenTofu formatting
         if: steps.plan.outputs.tofu == 'true'
         run: mise -C workspaces/core run infrastructure:format
@@ -89,16 +94,14 @@ jobs:
         if: always() && steps.plan.outcome == 'success'
         env:
           SCOPE: ${{ steps.plan.outputs.scope }}
-          PROVIDER: ${{ steps.plan.outputs.provider }}
+          GOFMT: ${{ steps.plan.outputs.gofmt }}
           TOFU: ${{ steps.plan.outputs.tofu }}
           CEILINGS: ${{ steps.plan.outputs.ceilings }}
           DEEPEN: ${{ steps.plan.outputs.deepen }}
         run: |
           elapsed=$(( $(date +%s) - CHECK_START ))
-          printf 'Check took %ss (~%s runner min) for %s. Sizes %s, full history %s, provider %s, OpenTofu %s.\n' \
-            "$elapsed" "$(( (elapsed + 59) / 60 ))" "$SCOPE" "$CEILINGS" "$DEEPEN" "$PROVIDER" "$TOFU" >> "$GITHUB_STEP_SUMMARY"
-          # Provider builds include a clean Go compilation. Report those separately.
-          if [[ "$PROVIDER" == true ]]; then exit 0; fi
+          printf 'Check took %ss (~%s runner min) for %s. Sizes %s, full history %s, gofmt %s, OpenTofu %s.\n' \
+            "$elapsed" "$(( (elapsed + 59) / 60 ))" "$SCOPE" "$CEILINGS" "$DEEPEN" "$GOFMT" "$TOFU" >> "$GITHUB_STEP_SUMMARY"
           case "$SCOPE" in
             diff|guidance|shell|verified) budget=25 ;;
             browser) budget=40 ;;

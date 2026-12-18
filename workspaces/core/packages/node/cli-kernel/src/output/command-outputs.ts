@@ -6,6 +6,11 @@ import {
   CredentialMetadata,
   ExecutionAccessState,
   ManagedAgentPolicy,
+  Program,
+  ProgramDetail,
+  ProgramList,
+  ProgramRun,
+  ProgramRunList,
   Readiness,
   Routine,
   RoutineList,
@@ -20,6 +25,13 @@ import { WORKSPACE_OUTPUTS } from './workspace-outputs.ts';
  * result is one of its records. A command without one fails to compile.
  */
 export const COMMAND_OUTPUTS = {
+  'program list': ProgramList,
+  'program show': ProgramDetail,
+  'program save': Program,
+  'program test': ProgramRun,
+  'program activate': Program,
+  'program disable': Program,
+  'program runs': ProgramRunList,
   'routine list': RoutineList,
   'routine create': Routine,
   'routine show': Routine,

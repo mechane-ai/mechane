@@ -18,6 +18,7 @@ export { hashAuthToken, createAuthToken } from './operations/auth/secrets.ts';
 export { createOperationExecutor } from './operations/execute.ts';
 export type { AuthCaller } from './operations/types.ts';
 export { createManagedAgentRuntime } from './managed/client.ts';
+export type { ProgramAuthor } from './managed/program-tool.ts';
 export { createSessionObject } from './managed/session-object.ts';
 export {
   ManagedEventPageInput,

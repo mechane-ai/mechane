@@ -35,6 +35,7 @@ type SessionState = {
   readonly isReady: boolean;
   readonly next: string | null;
   readonly activeEvent: string | null;
+  readonly activeSenderId?: string | null;
   readonly activation: string | null;
   readonly untrackedActivation?: string | null;
   readonly submission: SubmissionId | null;
@@ -88,7 +89,7 @@ export const Sessions = defineDocFamily<SessionState, null>({
 export const ActiveNativeSessions = actorRecordSet('managed.active-native');
 export const DirtySessions = actorRecordSet('managed.dirty');
 
-export const ThreadInputs = defineDocFamily<{ readonly eventId: string }, null>({
+export const ThreadInputs = defineDocFamily<{ readonly eventId: string; readonly senderId?: string }, null>({
   kind: 'managed.thread-input',
   version: 1,
   scope: 'session',
@@ -210,10 +211,22 @@ export function inputKey(id: string, sequence: number): string {
   return JSON.stringify([id, sequence]);
 }
 
-export async function queueInput(transaction: Tx, id: string, eventId: string): Promise<void> {
+type QueueInput = {
+  readonly transaction: Tx;
+  readonly id: string;
+  readonly eventId: string;
+  readonly senderId?: string | undefined;
+};
+
+export async function queueInput({ transaction, id, eventId, senderId }: QueueInput): Promise<void> {
   const state = await sessionState(transaction, id);
   const next = await transaction.doc(ThreadInputs, inputKey(id, state.pendingTail), null);
   next.eventId = eventId;
+
+  if (senderId !== undefined) {
+    next.senderId = senderId;
+  }
+
   state.pendingTail += 1;
 
   // A message can wait behind a tool. Only the matching result or interrupt can resume that turn.

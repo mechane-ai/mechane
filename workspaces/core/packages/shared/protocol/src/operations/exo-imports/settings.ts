@@ -2,6 +2,8 @@ import type { RecordId } from '@mechane/records';
 import { BYTES_PER_KIBIBYTE } from '@mechane/records';
 import { DateTime, Option, Schema } from 'effect';
 
+export const TODOIST_PROGRAM_NAME = 'todoist-sync';
+
 const providerKind = {
   Gmail: 'gmail',
   Calendar: 'google-calendar',

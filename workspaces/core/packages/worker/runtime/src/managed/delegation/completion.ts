@@ -13,7 +13,7 @@ export async function notifyCoordinator(transaction: Tx, sessionId: string, even
     return;
   }
 
-  await queueInput(transaction, sessionId, eventId);
+  await queueInput({ transaction, id: sessionId, eventId });
 
   if (parent.waiting === null && !parent.isBudgetReached) {
     await transition(transaction, { sessionId, status: 'running' });

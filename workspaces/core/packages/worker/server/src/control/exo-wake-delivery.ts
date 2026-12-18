@@ -4,6 +4,7 @@ import { HttpStatusCode } from '@mechane/records';
 import { checkSkillRun } from '../exo-imports/check.ts';
 import { getSessionRuntime } from '../managed/session-runtime.ts';
 import type { SessionServices } from '../managed/session-runtime.ts';
+import type { ProgramService } from '../programs/service.ts';
 
 type Grant = Awaited<ReturnType<SessionServices['store']['managed']['exoWakes']['reserve']>>;
 
@@ -25,13 +26,39 @@ function renderWakeMessage({ runId, isSkill }: Delivery) {
   return [{ type: 'user.message', content: [{ type: 'text', text }] }];
 }
 
-export async function deliverExoWake(services: SessionServices, delivery: Delivery): Promise<boolean> {
+type WakeServices = SessionServices & { readonly programs: ProgramService };
+
+type CheckAssignmentInput = { readonly services: WakeServices; readonly delivery: Delivery };
+
+async function checkAssignment({ services, delivery }: CheckAssignmentInput) {
+  const { scope, sessionId, grantId, occurrenceId, runId, commandDigest, credentialRevision } = delivery;
+  const target = { workspaceId: scope.workspaceId, sessionId, grantId, credentialRevision };
+  if (commandDigest !== null) throw new KeyUnrecognized({});
+  return await checkSkillRun({
+    grantId,
+    occurrenceId,
+    runId,
+    resolveSkill: async () => {
+      const skill = await services.store.managed.exoImports.skillForWake(target);
+      if (skill === null) throw new KeyUnrecognized({});
+      return skill;
+    },
+    invoke: async (request) => {
+      return await services.programs.invoke({
+        ...request,
+        workspaceId: scope.workspaceId,
+        principalId: scope.principalId,
+        runId,
+        live: { sessionId, grantId, occurrenceId, credentialRevision },
+      });
+    },
+  });
+}
+
+export async function deliverExoWake(services: WakeServices, delivery: Delivery): Promise<boolean> {
   const { scope, sessionId, grantId, occurrenceId, runId, commandDigest, credentialRevision } = delivery;
   if (delivery.isSkill) {
-    const target = { workspaceId: scope.workspaceId, sessionId, grantId, credentialRevision };
-    const skill = await services.store.managed.exoImports.skillForWake(target);
-    if (skill === null || commandDigest !== null) throw new KeyUnrecognized({});
-    const result = await checkSkillRun({ skill, runId });
+    const result = await checkAssignment({ services, delivery });
     if (result === 'complete') return true;
     if (result === 'pending') return false;
   }

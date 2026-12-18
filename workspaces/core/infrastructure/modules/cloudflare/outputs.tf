@@ -21,6 +21,7 @@ output "resources" {
     worker_id               = cloudflare_worker.service.id
     worker_name             = cloudflare_worker.service.name
     worker_version_id       = mechane_cloudflare_worker_release.release.version_id
+    programs_namespace      = local.programs_namespace
     workspace_bucket        = cloudflare_r2_bucket.workspace_files.name
     machine_application_id  = try(mechane_cloudflare_machine_application.machines[0].id, null)
     machine_namespace_id    = mechane_cloudflare_worker_release.release.durable_object_namespaces["MachineObject"]

@@ -121,3 +121,6 @@ export class ConnectionLimitReached extends Schema.TaggedError<ConnectionLimitRe
 export class ToolGrantInvalid extends Schema.TaggedError<ToolGrantInvalid>()('ToolGrantInvalid', {
   connectionId: ConnectionId,
 }) {}
+
+/** A missing program and a revision outside the caller's scope produce the same response. */
+export class ProgramNotFound extends Schema.TaggedError<ProgramNotFound>()('ProgramNotFound', {}) {}

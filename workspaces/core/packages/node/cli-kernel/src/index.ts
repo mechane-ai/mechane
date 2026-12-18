@@ -1,4 +1,5 @@
 export {
+  ProgramFileInvalid,
   WorkspaceSelectionRefused,
   SavedLoginMissing,
   SavedLoginRejected,

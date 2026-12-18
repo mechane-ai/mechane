@@ -57,6 +57,7 @@ export const ManagedFailedInputResume = Schema.Struct({
 export type ManagedFailedInputResume = typeof ManagedFailedInputResume.Type;
 
 export const ManagedSessionSend = Schema.Struct({
+  senderId: Schema.optional(Schema.NonEmptyString),
   routine: Schema.optional(
     Schema.Struct({
       dispatchId: Schema.String.check(Schema.isUUID()),

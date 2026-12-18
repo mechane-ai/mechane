@@ -1,4 +1,5 @@
 export {
+  TODOIST_PROGRAM_NAME,
   ExoGarminKey,
   ExoGarminSettings,
   ExoImportSettings,
@@ -91,6 +92,7 @@ export {
   RequestInvalid,
   RouteNotFound,
   ServiceUnavailable,
+  ProgramNotFound,
   SharingResourceNotFound,
   WorkspaceNotFound,
   WorkspaceOwnerRequired,
@@ -239,3 +241,20 @@ export { BrowserEvidenceProgress } from './operations/evidence/browser-evidence-
 export { sandboxEvidenceContentPath } from './operations/evidence/evidence-service-paths.ts';
 export { SharingGrantDays } from './operations/sharing/constants.ts';
 export { SharingDurationDays } from './operations/sharing/schemas.ts';
+export {
+  Program,
+  ProgramDetail,
+  ProgramInput,
+  ProgramList,
+  ProgramName,
+  ProgramOutput,
+  ProgramRevision,
+  ProgramRevisionId,
+  ProgramRun,
+  ProgramRunList,
+  ProgramRunId,
+  ProgramSource,
+  PROGRAM_INPUT_MAX_BYTES,
+  PROGRAM_OUTPUT_MAX_BYTES,
+  PROGRAM_SOURCE_MAX_BYTES,
+} from './operations/programs/schemas.ts';

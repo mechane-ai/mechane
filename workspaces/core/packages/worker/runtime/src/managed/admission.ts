@@ -1,6 +1,7 @@
 import type { Tx } from '@earendil-works/pi-durable';
 import { failManagedRequest } from '@mechane/model-gateway';
 import { HttpStatusCode } from '@mechane/records';
+import { hasDedicatedBash } from '@mechane/sandbox-wire';
 import { admitChildInput } from './delegation/inputs.ts';
 import { validateManagedInputs } from './event-log/inputs.ts';
 import type { ManagedInputEvent } from './event-log/inputs.ts';
@@ -50,6 +51,7 @@ export function preflightManagedEvents(raw: unknown, isInitial = false) {
 }
 
 type AdmissionScope = ScheduledScope & {
+  readonly senderId?: string | undefined;
   readonly failedInputId?: string;
   readonly isBudgetReached?: boolean | undefined;
   readonly isWorkerRecovery?: boolean;
@@ -103,27 +105,13 @@ export async function acceptInputs({ transaction, scope, inputs }: AcceptInputsI
   }
 
   if (inputs.some((event) => event.type === 'system.message')) {
-    const activity = await readManagedSessionState(transaction, sessionId);
-    const pending = activity.stop_reason?.['event_ids'];
-    const pendingToolIds = new Set<string>();
-
-    if (activity.stop_reason?.['type'] === 'requires_action' && Array.isArray(pending)) {
-      for (const id of pending) {
-        if (typeof id === 'string') {
-          pendingToolIds.add(id);
-        }
-      }
-    }
-
-    validateManagedSystemMessages(inputs, {
-      model: state.model,
-      pendingToolIds,
-      isPrimary: state.id === state.publicSessionId,
-    });
+    await checkSystemMessages({ transaction, state, inputs });
   }
 
   const batch: Array<ManagedEvent> = [];
   const source = { workerLeaseId, isWorkerRecovery };
+  const isDirect = scope.senderId !== undefined && workerLeaseId === undefined && stableKey === undefined;
+  const senderId = isDirect && hasDedicatedBash(JSON.parse(state.tools)) ? scope.senderId : undefined;
 
   for (const event of inputs) {
     if (event.type === 'user.tool_result') {
@@ -136,7 +124,7 @@ export async function acceptInputs({ transaction, scope, inputs }: AcceptInputsI
       }
     }
 
-    const admitted = await admit(transaction, { state, isBudgetReached, stableKey, source }, event);
+    const admitted = await admit(transaction, { state, isBudgetReached, stableKey, source, senderId }, event);
 
     if (admitted !== null) {
       batch.push(admitted);
@@ -146,6 +134,30 @@ export async function acceptInputs({ transaction, scope, inputs }: AcceptInputsI
   return batch;
 }
 
+type CheckSystemMessagesInput = Pick<AcceptInputsInput, 'transaction' | 'inputs'> & {
+  readonly state: AdmissionSession;
+};
+
+async function checkSystemMessages({ transaction, state, inputs }: CheckSystemMessagesInput) {
+  const activity = await readManagedSessionState(transaction, state.id);
+  const pending = activity.stop_reason?.['event_ids'];
+  const pendingToolIds = new Set<string>();
+
+  if (activity.stop_reason?.['type'] === 'requires_action' && Array.isArray(pending)) {
+    for (const id of pending) {
+      if (typeof id === 'string') {
+        pendingToolIds.add(id);
+      }
+    }
+  }
+
+  validateManagedSystemMessages(inputs, {
+    model: state.model,
+    pendingToolIds,
+    isPrimary: state.id === state.publicSessionId,
+  });
+}
+
 const workInputs: ReadonlySet<ManagedInputEvent['type']> = new Set([
   'user.message',
   'system.message',
@@ -153,6 +165,7 @@ const workInputs: ReadonlySet<ManagedInputEvent['type']> = new Set([
 ]);
 
 type Admission = {
+  readonly senderId: string | undefined;
   readonly state: AdmissionSession;
   readonly source: ResultSource;
   readonly isBudgetReached: boolean;
@@ -203,7 +216,7 @@ async function admit(transaction: Tx, context: Admission, event: ManagedInputEve
 
 async function acceptPrimaryInput(
   transaction: Tx,
-  { state, isBudgetReached, stableKey, source }: Admission,
+  { state, isBudgetReached, stableKey, source, senderId }: Admission,
   event: ManagedInputEvent,
 ): Promise<ManagedEvent> {
   switch (event.type) {
@@ -232,7 +245,7 @@ async function acceptPrimaryInput(
         return { ...admitted, processed_at: processedAt };
       }
 
-      await queueInput(transaction, state.id, admitted.id);
+      await queueInput({ transaction, id: state.id, eventId: admitted.id });
 
       return admitted;
     }
@@ -243,7 +256,7 @@ async function acceptPrimaryInput(
 
       const admitted = await appendManagedEvent(transaction, { sessionId: state.id, stableKey }, event);
 
-      await queueInput(transaction, state.id, admitted.id);
+      await queueInput({ transaction, id: state.id, eventId: admitted.id, senderId });
 
       // An interrupt and its following message have distinct public state transitions.
       if (state.interrupt === null) {

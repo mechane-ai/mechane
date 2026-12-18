@@ -20,7 +20,8 @@ export type ManagedToolCall = {
   readonly mcpServerName?: string;
 };
 
-type Dispatch = (call: ManagedToolCall, context: Context) => Promise<ToolExecutionResult>;
+type DispatchInput = { readonly call: ManagedToolCall; readonly context: Context };
+type Dispatch = (input: DispatchInput) => Promise<ToolExecutionResult>;
 
 type ToolDefinition = Pick<ManagedToolCall, 'name' | 'kind' | 'policy' | 'mcpServerName'> & {
   readonly modelName: string;
@@ -117,7 +118,7 @@ export function managedToolExtension({ sessionId, tools, dispatch, discovered = 
       execute: async (args, api, context) => {
         const input = Schema.decodeUnknownSync(ManagedWireObject)(args);
 
-        return await dispatch({ ...call, sessionId, nativeId: String(api.taskId), input }, context);
+        return await dispatch({ call: { ...call, sessionId, nativeId: String(api.taskId), input }, context });
       },
     });
   });

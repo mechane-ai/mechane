@@ -13,6 +13,7 @@ export async function retireManagedFocus(transaction: Tx, sessionId: string): Pr
   state.status = 'terminated';
   state.stopReason = null;
   state.activeEvent = null;
+  delete state.activeSenderId;
   state.activation = null;
   state.submission = null;
   state.interrupt = null;

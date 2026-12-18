@@ -21,6 +21,7 @@ import {
   memoryMigrationSql,
   personalEnvironmentMigrationSql,
   pluggableSandboxMigrationSql,
+  programMigrationSql,
   reviewClientMigrationSql,
   routineMigrationSql,
   sandboxNameMigrationSql,
@@ -132,4 +133,5 @@ $policy$;
   { version: 38, rollout: 'rolling', sql: exoImportBatchMigrationSql },
   { version: 39, rollout: 'rolling', sql: installedRecoveryMigrationSql },
   { version: 40, rollout: 'rolling', sql: exoSkillAccessMigrationSql },
+  { version: 41, rollout: 'rolling', sql: programMigrationSql },
 ] as const;

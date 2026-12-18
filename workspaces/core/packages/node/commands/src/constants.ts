@@ -17,6 +17,7 @@ export const DEFAULT_ORIGIN = 'https://mechane.ai';
  * answered carries the deployment's code instead. A code ships, so the reference lists each one.
  */
 export const ErrorCode = {
+  ProgramFileInvalid: 'ProgramFileInvalid',
   WorkspaceSelectionRefused: 'WorkspaceSelectionRefused',
   UsageInvalid: 'UsageInvalid',
   OriginUnreachable: 'OriginUnreachable',

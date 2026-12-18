@@ -16,6 +16,7 @@ import { startManagedSessionEngine } from './engine.ts';
 import type { ManagedAgentEngine } from './engine.ts';
 import { managedActorUrl, managedInspectionUrl } from './identity.ts';
 import { runManagedOperation } from './operations.ts';
+import type { ProgramAuthor } from './program-tool.ts';
 import type { ManagedAgentScope, ManagedEvent, ManagedSessionMutation, ManagedWireObject } from './protocol.ts';
 import { runManagedReadOperation } from './read-operations.ts';
 import { serveHeldCancellation } from './session-mutation.ts';
@@ -34,12 +35,15 @@ function scopedDelegate(bindings: RuntimeBindings, scope: ManagedAgentScope) {
   };
 }
 
+type OpenHostInput = {
+  readonly state: DurableObjectState;
+  readonly bindings: RuntimeBindings;
+  readonly scheduleInstalled: InstalledWorkerScheduler;
+  readonly authorProgram: ProgramAuthor;
+};
+
 /** Single-session Durable Object host owning one unprefixed native `pi-durable` Harness. */
-export function openManagedSessionHost(
-  state: DurableObjectState,
-  bindings: RuntimeBindings,
-  scheduleInstalled: InstalledWorkerScheduler,
-) {
+export function openManagedSessionHost({ state, bindings, scheduleInstalled, authorProgram }: OpenHostInput) {
   const metaStore = openManagedSessionMeta(state.storage);
   const calls = serialCalls();
   const source = new EventTarget();
@@ -59,13 +63,7 @@ export function openManagedSessionHost(
     }
 
     deletedListeners.add(listener);
-    signal.addEventListener(
-      'abort',
-      () => {
-        deletedListeners.delete(listener);
-      },
-      { once: true },
-    );
+    signal.addEventListener('abort', () => deletedListeners.delete(listener), { once: true });
   }
 
   const cached: { engine?: ManagedAgentEngine; services?: ReturnType<typeof initializeServices>; generation?: number } =
@@ -97,7 +95,7 @@ export function openManagedSessionHost(
 
     const wakeInstalledSession = scheduleInstalled({ configuration, sessions: bindings.SESSIONS, execution: state });
 
-    return { configuration, withControl, wakeInstalledSession };
+    return { configuration, withControl, wakeInstalledSession, authorProgram };
   }
 
   async function loadServices() {

@@ -34,6 +34,8 @@ const USAGE_MESSAGES: Readonly<UsageMessages> = {
  * gathered from the tables of the failures' owners.
  */
 export const FAILURE_MESSAGES: Readonly<FailureMessages<Failure>> = {
+  ProgramFileInvalid: ({ _tag, reason }) =>
+    ownMessage({ code: _tag, status: ExitStatus.InvalidRequest, message: reason, next: Option.none() }),
   WorkspaceSelectionRefused: ({ _tag, workspaceId }) => {
     const next = Option.some(`run ${PROGRAM} workspace list`);
 

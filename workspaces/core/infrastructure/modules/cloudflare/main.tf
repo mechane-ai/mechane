@@ -1,6 +1,7 @@
 locals {
   installation             = jsondecode(file("${path.module}/installation.json"))
   origin                   = "https://${var.domain.hostname}"
+  programs_namespace       = "${var.name}-programs"
   use_cloudflare_sandboxes = var.sandboxes.provider == "cloudflare"
 
   machine_application_name = coalesce(var.sandboxes.application_name, "${var.name}-machines")
@@ -85,6 +86,17 @@ resource "mechane_cloudflare_worker_release" "release" {
       bucket_name  = cloudflare_r2_bucket.workspace_files.name
       jurisdiction = var.storage.jurisdiction == "default" ? null : var.storage.jurisdiction
     }],
+    [
+      {
+        name = "MECHANE_PROGRAM_LOADER"
+        type = "worker_loader"
+      },
+      {
+        name      = "MECHANE_PROGRAMS"
+        type      = "artifacts"
+        namespace = local.programs_namespace
+      },
+    ],
     var.database.hyperdrive_id != null && var.database.hyperdrive_id != "" ? [{
       name = "HYPERDRIVE"
       type = "hyperdrive"

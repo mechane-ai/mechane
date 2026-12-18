@@ -28,6 +28,7 @@ import { managedModelSpans } from './model-spans.ts';
 import { dispatchControl } from './native-dispatch.ts';
 import type { ManagedToolCall } from './pi-tools.ts';
 import { createGenerationRegistry } from './preview-output.ts';
+import type { ProgramAuthor } from './program-tool.ts';
 import { sessionAdmissions } from './protocol.ts';
 import type {
   ManagedAdmission,
@@ -38,8 +39,8 @@ import type {
   ManagedSessionThreadReference,
   ManagedWireObject,
 } from './protocol.ts';
-import { ActiveNativeSessions, choose, Sessions, sessionState } from './scheduler.ts';
-import { createSessionExtensions } from './session-extension.ts';
+import { choose, Sessions, sessionState } from './scheduler.ts';
+import { createSessionExtensions, restoreSessionExtensions } from './session-extension.ts';
 import { createManagedSessionLifecycle } from './session-lifecycle.ts';
 import { createManagedSessionView } from './session-view.ts';
 import { registerManagedPrimary } from './thread-registration.ts';
@@ -51,6 +52,7 @@ import { reconcileWorkerDemand } from './worker-demand.ts';
 
 type StartOptions = {
   readonly storage: Storage;
+  readonly authorProgram: ProgramAuthor;
   readonly localId: string;
   readonly publicSessionId: string;
   readonly scope: ManagedAgentScope;
@@ -77,6 +79,7 @@ export async function startManagedSessionEngine(options: StartOptions) {
 
   const extensions = createSessionExtensions({
     generations,
+    authorProgram: options.authorProgram,
     configuration: options.configuration,
     scope: options.scope,
     withControl: options.withControl,
@@ -120,6 +123,8 @@ export async function startManagedSessionEngine(options: StartOptions) {
 
   try {
     await modelSpans.recover();
+
+    await restoreSessionExtensions({ harness, extensions, onUnbudgeted: (id) => unbudgetedSessions.add(id) });
   } catch (error) {
     await lifetime.close();
     throw error;
@@ -161,18 +166,6 @@ export async function startManagedSessionEngine(options: StartOptions) {
     onSessionDeleted: options.onSessionDeleted,
     resumeBudget: resumeManagedBudget,
   });
-
-  for (const id of await ActiveNativeSessions.all(harness)) {
-    const state = await harness.snapshot(Sessions, id, context);
-
-    if (state !== undefined) {
-      if (state.isUnbudgeted === true) {
-        unbudgetedSessions.add(state.publicSessionId);
-      }
-
-      extensions.install(state, state);
-    }
-  }
 
   async function evaluatePermission(call: ManagedToolCall, toolContext: Context) {
     return await managedToolPermission({
@@ -245,7 +238,7 @@ export async function startManagedSessionEngine(options: StartOptions) {
         mcpDescriptors: '[]',
       };
 
-      const extension = extensions.install({ id: input.sessionId, tools, coordinator }, projection);
+      const extension = extensions.install({ session: { id: input.sessionId, tools, coordinator }, projection });
       const native = await transaction.createConversation({ ownership: { kind: 'ownerless' } });
 
       Object.assign(state, {

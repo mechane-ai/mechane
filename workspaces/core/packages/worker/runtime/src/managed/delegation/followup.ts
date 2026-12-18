@@ -4,13 +4,13 @@ import { failManagedRequest } from '@mechane/model-gateway';
 import { HttpStatusCode } from '@mechane/records';
 import { Schema } from 'effect';
 import { fingerprint } from '../../actor/state.ts';
+import { requireActiveTurn } from '../active-turn.ts';
 import { pauseManagedBudget } from '../budget-resume.ts';
 import { appendManagedEvent } from '../event-log/write.ts';
 import { transition } from '../lifecycle.ts';
 import type { ManagedWireObject } from '../protocol.ts';
 import { ensureManagedSessionAvailable, queueInput, sessionState } from '../scheduler.ts';
 import { requiredThread } from '../thread-records.ts';
-import { requireCoordinatorTurn } from './active-turn.ts';
 import { awaitFollowup } from './followup-fence.ts';
 import { enqueueChild } from './inputs.ts';
 import type { ManagedDelegationOrigin } from './protocol.ts';
@@ -85,7 +85,7 @@ export function followupTool(options: CoordinatorToolOptions) {
           return;
         }
 
-        await requireCoordinatorTurn(transaction, state);
+        await requireActiveTurn({ transaction, state });
 
         const child = await Children.read(transaction, task.thread_id);
 
@@ -156,7 +156,7 @@ export async function acceptFollowup(
     await pauseManagedBudget(transaction, state.id);
   }
 
-  await queueInput(transaction, state.id, admitted.id);
+  await queueInput({ transaction, id: state.id, eventId: admitted.id });
 
   if (state.waiting === null && state.interrupt === null && !state.isBudgetReached) {
     await transition(transaction, { sessionId: state.id, status: 'running' });

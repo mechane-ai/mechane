@@ -5,10 +5,10 @@ import { failManagedRequest } from '@mechane/model-gateway';
 import { HttpStatusCode } from '@mechane/records';
 import { Schema } from 'effect';
 import { fingerprint } from '../../actor/state.ts';
+import { requireActiveTurn } from '../active-turn.ts';
 import type { ManagedAgentScope, ManagedSessionOpen } from '../protocol.ts';
 import { sessionState } from '../scheduler.ts';
 import { registerManagedChild } from '../thread-registration.ts';
-import { requireCoordinatorTurn } from './active-turn.ts';
 import { appendThreadDispatch, followupTool } from './followup.ts';
 import type { ManagedDelegationOrigin } from './protocol.ts';
 import { ActiveChildren, Children, ToolCalls } from './records.ts';
@@ -41,7 +41,7 @@ async function delegate(transaction: Tx, input: Dispatch): Promise<string> {
     return pointer.threadId;
   }
 
-  await requireCoordinatorTurn(transaction, state);
+  await requireActiveTurn({ transaction, state });
 
   const member = input.roster.agents.find((agent) => agent.id === input.task.agent_id);
 

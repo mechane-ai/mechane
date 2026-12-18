@@ -16,7 +16,6 @@ import { QueryClient, QueryObserver } from '@tanstack/query-core';
 import type { QueryFunctionContext, QueryKey } from '@tanstack/query-core';
 import { Duration, MutableRef, Result, Schema } from 'effect';
 import { createApi, createCredentialCommand, readFailureScope } from './api.ts';
-import type { Output } from './api.ts';
 import {
   createCanonicalCollections,
   createCanonicalWriter,
@@ -26,16 +25,14 @@ import {
 } from './collections.ts';
 import type { CanonicalWriter } from './collections.ts';
 import { createExoImportCommand, removeExoImport } from './exo-imports.ts';
-import { containsRemovedResource, purgeManagedResource } from './managed-access.ts';
+import { containsRemovedResource, isArtifactRead, purgeManagedResource } from './managed-access.ts';
 import { createManagedCommands } from './managed-commands.ts';
 import { ManagedSessionUnavailable } from './managed-errors.ts';
-import type { ManagedAttention, ManagedHistoryPage } from './managed-reads.ts';
 import { loadManagedRead } from './managed-reads.ts';
 import { createReadDiagnostics } from './read-diagnostics.ts';
 import { preloadReadTables, waitForRead } from './read-ready.ts';
 import {
   decodeReadRequest,
-  isArtifactRead,
   isManagedDetail,
   isSessionEvidenceRead,
   isTabRead,
@@ -54,10 +51,10 @@ import {
 } from './scope-invalidation.ts';
 import type { InvalidationTarget } from './scope-invalidation.ts';
 import { createComputerRepair } from './session-computer.ts';
-import type { ComputerReport } from './session-computer.ts';
 import type { ViewerSession } from './session.ts';
 import { createSharingCommands } from './sharing-commands.ts';
 import { createTabReader } from './tab-reader.ts';
+import type { TabValues } from './tab-reader.ts';
 
 const CACHE_MS = Duration.toMillis('1 minute');
 // One preceding read can include its HTTP budget and two prepare/accept cache phases.
@@ -118,17 +115,6 @@ function readQueryKey(scope: string, request: ReadRequest): QueryKey {
 
   return [scope, 'read', request.kind, owner, request.id];
 }
-
-type TabValues = {
-  readonly exoImports: Output<'reviewExoImports'>;
-  readonly sessionComputer: ComputerReport;
-  readonly mcpConnections: Output<'listMcpConnections'>;
-  readonly sharingPreview: Output<'previewSharingRequest'>;
-  readonly sharingGrants: Output<'listSharingGrants'>;
-  readonly exoWakeRequest: Output<'getExoWakeRequest'>;
-  readonly attention: ManagedAttention;
-  readonly sessionEvents: ManagedHistoryPage;
-};
 
 type WorkspaceOwner = {
   readonly channel: BroadcastChannel;
@@ -247,6 +233,18 @@ function createOwnerSignals() {
   };
 }
 
+function createQueryClient(scope: string) {
+  const queryClient = new QueryClient({
+    defaultOptions: { queries: { retry: false, staleTime: REFRESH_MS, gcTime: CACHE_MS } },
+  });
+
+  for (const kind of ['sessionComputer', 'programs', 'program', 'programRuns'] as const) {
+    queryClient.setQueryDefaults([scope, 'read', kind], { staleTime: 0, gcTime: 0 });
+  }
+
+  return queryClient;
+}
+
 async function createData(options: CreateConsoleData, workspaceOwner: WorkspaceOwner) {
   const { origin, principalId, workspace, onSessionEnded } = options;
   const scope = JSON.stringify([origin.origin, principalId, workspace.id]);
@@ -260,12 +258,7 @@ async function createData(options: CreateConsoleData, workspaceOwner: WorkspaceO
   const lifetime = new AbortController();
   const signal = AbortSignal.any([lifetime.signal, workspaceOwner.signal]);
 
-  const queryClient = new QueryClient({
-    defaultOptions: { queries: { retry: false, staleTime: REFRESH_MS, gcTime: CACHE_MS } },
-  });
-
-  queryClient.setQueryDefaults([scope, 'read', 'sessionComputer'], { staleTime: 0, gcTime: 0 });
-
+  const queryClient = createQueryClient(scope);
   const listeners = new Set<() => void>();
   const readListeners = new Set<() => void>();
   const readObservers = new Map<string, ReadObservation>();
@@ -1203,6 +1196,7 @@ async function createData(options: CreateConsoleData, workspaceOwner: WorkspaceO
     diagnostics: createReadDiagnostics(queryClient),
     createCredential: createCredentialCommand(api, workspaceId, signal),
     reads: readRequests,
+    programs: { list: tabValue<'programs'>, detail: tabValue<'program'>, runs: tabValue<'programRuns'> },
     sessionComputer: tabValue<'sessionComputer'>,
     repairComputer: createComputerRepair({ ...commands, scope, workspaceId }),
     mcp: {

@@ -92,13 +92,20 @@ export async function installSkill({ context, keyring, input }: Store & { readon
     throw new RequestConflict({ reason: 'Review the dedicated exo agent and its pinned program again.' });
 }
 
-type ActiveSkill = Identity & { readonly access: unknown; readonly active: boolean };
+type ActiveSkill = Identity & {
+  readonly access: unknown;
+  readonly active: boolean;
+  readonly principalId: string;
+  readonly managedAgentId: string;
+  readonly creatorId: string;
+};
 
-export async function resolveSkill({ context, keyring, target }: Store & { readonly target: SkillTarget }) {
+async function readSkill(context: StoreContext, target: SkillTarget) {
   const { workspaceId, sessionId } = target;
   const result = await context.client.query<ActiveSkill>(
     `SELECT i.workspace_id AS "workspaceId",i.session_id AS "sessionId",i.grant_id AS "grantId",
    i.source_id AS "sourceId",i.exo_agent_id AS "agentId",i.skill_access AS access,
+   i.principal_id AS "principalId",s.agent_id AS "managedAgentId",a.creator_id AS "creatorId",
    (g.revoked_at IS NULL AND g.expires_at>clock_timestamp() AND g.command_digest IS NULL
     AND g.issuer_id=i.principal_id AND m.role='owner' AND s.creator_id=i.principal_id
     AND s.archived_at IS NULL AND s.status<>'terminated' AND s.child_runtime_mech_ids='{}'::jsonb
@@ -125,13 +132,27 @@ export async function resolveSkill({ context, keyring, target }: Store & { reado
       'credentialRevision' in target ? target.credentialRevision : null,
     ],
   );
-  const row = result.rows[0];
+  return result.rows[0];
+}
+
+export async function programSkill(context: StoreContext, target: SkillTarget) {
+  const row = await readSkill(context, target);
+  if (!row?.active || row.creatorId !== row.principalId) return null;
+  const access = Schema.decodeUnknownSync(Stored)(row.access);
+  if (access.sourceKind !== 'todoist') return null;
+
+  return { principalId: row.principalId, agentId: row.managedAgentId, sourceId: row.sourceId };
+}
+
+export async function resolveSkill({ context, keyring, target }: Store & { readonly target: SkillTarget }) {
+  const row = await readSkill(context, target);
   if (!row) return null;
   if (!row.active) throw new KeyUnrecognized({});
   const access = Schema.decodeUnknownSync(Stored)(row.access);
   const secret = await decryptCredential(identity({ target: row, binding: access }), keyring, access);
   return {
     sourceKind: access.sourceKind,
+    managedAgentId: row.managedAgentId,
     secret,
     variables: {
       EXO_SOURCE_KIND: access.sourceKind,

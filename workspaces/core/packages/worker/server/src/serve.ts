@@ -19,6 +19,9 @@ import type { ManagedRequest } from './managed/types.ts';
 import { createCallback } from './mcp-connections/authorization.ts';
 import { createMcpOperations } from './mcp-connections/operations.ts';
 import type { Registry } from './mcp-connections/registry.ts';
+import { createProgramOperations } from './programs/operations.ts';
+import { createProgramService } from './programs/service.ts';
+import type { ProgramBindings } from './programs/service.ts';
 import { createReleaseHandler } from './releases/handler.ts';
 import { createSandboxOwnersHandler } from './sandboxes/owners.ts';
 import { destroyExternalSandboxSession } from './sandboxes/reconcile-installed.ts';
@@ -34,6 +37,7 @@ type ServerInput = {
   readonly workspaceFiles?: R2Bucket | undefined;
   readonly configuration: RuntimeConfiguration;
   readonly settings: ServerSettings;
+  readonly programs: ProgramBindings;
   readonly runtimeRevision: string;
 };
 
@@ -54,7 +58,7 @@ async function readReadiness({ store, runtimeRevision, configuration }: Readines
 
 type CreateServerOperationsInput = Pick<
   ServerInput,
-  'store' | 'sessions' | 'workspaceFiles' | 'configuration' | 'settings' | 'runtimeRevision'
+  'store' | 'sessions' | 'workspaceFiles' | 'configuration' | 'settings' | 'runtimeRevision' | 'programs'
 > & { readonly registry: Registry };
 
 function createServerOperations({
@@ -65,8 +69,10 @@ function createServerOperations({
   settings,
   runtimeRevision,
   registry,
+  programs: bindings,
 }: CreateServerOperationsInput) {
   const { authentication } = settings;
+  const programs = createProgramService({ records: store.managed.programs, ...bindings });
 
   return createOperationExecutor({
     sessions,
@@ -81,7 +87,8 @@ function createServerOperations({
     },
     exoImports: createExoImportOperations({ store, configuration, workspaceFiles, keys: settings.exoImportKeys }),
     mcpConnections: createMcpOperations(registry),
-    deliverExoWake: (target) => deliverExoWake({ store, sessions }, target),
+    programs: createProgramOperations(programs),
+    deliverExoWake: (target) => deliverExoWake({ store, sessions, programs }, target),
     deliverRoutine: (workspaceId, routineId, occurrenceId) =>
       deliverRoutine({ store, sessions }, { workspaceId, routineId, occurrenceId }),
     store,
@@ -92,18 +99,9 @@ function createServerOperations({
   });
 }
 
-export function createServer({
-  store,
-  sessions,
-  slots,
-  wakeInstalledCapacity,
-  wakeInstalledSession,
-  scheduleSessionOpen,
-  workspaceFiles,
-  configuration,
-  settings,
-  runtimeRevision,
-}: ServerInput) {
+export function createServer(server: ServerInput) {
+  const { store, sessions, slots, workspaceFiles, configuration, settings } = server;
+  const { wakeInstalledCapacity, wakeInstalledSession, scheduleSessionOpen } = server;
   const authentication = settings.authentication;
 
   async function authenticate(request: Request, peerAddress: string | null = null): Promise<AuthCaller> {
@@ -121,15 +119,7 @@ export function createServer({
     authenticate,
     authorizeMembership: async (input) => await requireWorkspaceMember({ store, ...input }),
   });
-  const executeOperation = createServerOperations({
-    store,
-    sessions,
-    workspaceFiles,
-    configuration,
-    settings,
-    runtimeRevision,
-    registry,
-  });
+  const executeOperation = createServerOperations({ ...server, registry });
 
   const git = createManagedGitHandler({ store, configuration });
 

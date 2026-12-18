@@ -34,6 +34,7 @@ const FAILURE_MESSAGES: Readonly<Partial<Record<ServerFailure['_tag'], string>>>
   KeyRevoked: 'The API key was revoked. Run mechane auth login to replace it.',
   IdentityNotAdmitted: 'This identity is not admitted to the installation.',
   WorkspaceNotFound: 'The workspace is not available to this account.',
+  ProgramNotFound: 'The program or revision is unavailable to this account.',
   WorkspaceOwnerRequired: 'A workspace owner is required for this operation.',
   DeviceApprovalNotFound: 'The device approval expired or was already claimed. Start again in the CLI.',
   ServiceUnavailable: UNAVAILABLE_MESSAGE,

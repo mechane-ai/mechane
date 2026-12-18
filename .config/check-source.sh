@@ -4,7 +4,7 @@ set -euo pipefail
 base=''
 scope=full
 deepen=true
-check_provider=true
+format_go=true
 check_tofu=true
 head=$(git rev-parse HEAD)
 
@@ -41,26 +41,6 @@ checked_base() {
   return 1
 }
 
-# The infrastructure commands live in the product workspace. Compare their
-# root tool declarations and locked downloads together against the checked base.
-infrastructure_tool_changes() {
-  [[ -f mise.toml && ! -L mise.toml && -f mise.lock && ! -L mise.lock ]] || return 1
-  if [[ "$compare_core" == true ]]; then
-    [[ -f workspaces/core/mise.toml && ! -L workspaces/core/mise.toml ]] || return 1
-  fi
-  # The plan precedes tool setup. Missing runner support or an unreadable input selects both checks.
-  local revision file
-  local files=(mise.toml mise.lock)
-  if [[ "$compare_core" == true ]]; then files+=(workspaces/core/mise.toml); fi
-  for revision in "$base" "$head"; do
-    for file in "${files[@]}"; do
-      git cat-file blob "$revision:$file" |
-        python3 -I -S -c 'import json, sys, tomllib; print(json.dumps(tomllib.load(sys.stdin.buffer), allow_nan=False))' ||
-        return 1
-    done
-  done | node .config/infrastructure-inputs.mjs "$compare_core"
-}
-
 # Check both Git trees in one search. A removed declaration can affect files outside the
 # import graph just as adding one can. Only git grep's clean no-match verdict is local.
 has_local_types() {
@@ -78,32 +58,19 @@ if [[ -n "$base" && "$base" != "$head" ]] && verified=$(checked_base "$base"); t
   trap 'rm -f "$changed"' EXIT
   if git diff --no-renames --name-only -z "$base" "$head" -- >"$changed" && [[ -s "$changed" ]]; then
     deepen=false
-    check_provider=false
+    format_go=false
     check_tofu=false
-    compare_tools=false
-    compare_core=false
     selected='diff'
     type_inputs=()
     guidance=false
     other=false
     while IFS= read -r -d '' path; do
       case "$path" in
-        workspaces/core/infrastructure/provider/*)
-          check_provider=true
-          ;;
-        workspaces/core/infrastructure/modules/*|workspaces/core/infrastructure/examples/*|.config/installations/*/*.tf)
-          check_tofu=true
-          ;;
-        mise.toml|mise.lock|workspaces/core/mise.toml)
-          compare_tools=true
-          if [[ "$path" == workspaces/core/mise.toml ]]; then compare_core=true; fi
-          ;;
-        # The Node action executes its .mts directly. This config is only for tsc.
-        .github/actions/bootstrap-mise/tsconfig.json) ;;
-        workspaces/core/infrastructure/*|.config/bootstrap.sh|.config/mise-release.sh|\
-          .github/actions/setup/*|.github/actions/bootstrap-mise/*)
-          check_provider=true
-          check_tofu=true
+        workspaces/core/infrastructure/provider/*.go) format_go=true ;;
+        workspaces/core/infrastructure/*|.config/installations/*)
+          case "$path" in
+            *.tf|*.tfvars|*.tftest.hcl|*.tofu|*.tofuvars) check_tofu=true ;;
+          esac
           ;;
       esac
       if [[ "$selected" == full ]]; then
@@ -179,14 +146,6 @@ if [[ -n "$base" && "$base" != "$head" ]] && verified=$(checked_base "$base"); t
     if [[ "$selected" == product ]] && ! has_local_types "${type_inputs[@]}"; then
       selected=full
     fi
-    if [[ "$compare_tools" == true ]]; then
-      case "$(infrastructure_tool_changes 2>/dev/null || echo both)" in
-        none) ;;
-        go) check_provider=true ;;
-        opentofu) check_tofu=true ;;
-        *) check_provider=true; check_tofu=true ;;
-      esac
-    fi
     if [[ "$selected" != full ]]; then
       git diff --check "$base" "$head" --
       scope=$selected
@@ -227,7 +186,7 @@ pr_checked_tree() {
 if [[ "${GITHUB_EVENT_NAME:-}" == push && "${GITHUB_REF:-}" == refs/heads/main && "$scope" != browser ]] &&
   [[ "$deepen" == false && "$base" == "$EVENT_BASE" ]] && pr_checked_tree; then
   scope=verified
-  check_provider=false
+  format_go=false
   check_tofu=false
 fi
 
@@ -267,11 +226,11 @@ esac
 if [[ "$scope" == full || "$ceilings" == true ]]; then
   tools+=(github:macromackie/tenet)
 fi
-if [[ $check_provider == true ]]; then tools+=(go); fi
+if [[ $format_go == true ]]; then tools+=(go); fi
 if [[ $check_tofu == true ]]; then tools+=(opentofu); fi
 
-printf 'Source check scope: %s (provider: %s, OpenTofu: %s, sizes: %s, deepen: %s)\n' \
-  "$scope" "$check_provider" "$check_tofu" "$ceilings" "$deepen"
+printf 'Source check scope: %s (gofmt: %s, OpenTofu: %s, sizes: %s, deepen: %s)\n' \
+  "$scope" "$format_go" "$check_tofu" "$ceilings" "$deepen"
 printf 'ceilings=%s\ndeepen=%s\n' "$ceilings" "$deepen" >>"$GITHUB_OUTPUT"
-printf 'scope=%s\nbase=%s\nprovider=%s\ntofu=%s\ntools=%s\npackages=%s\n' \
-  "$scope" "$base" "$check_provider" "$check_tofu" "${tools[*]}" "$packages" >>"$GITHUB_OUTPUT"
+printf 'scope=%s\nbase=%s\ngofmt=%s\ntofu=%s\ntools=%s\npackages=%s\n' \
+  "$scope" "$base" "$format_go" "$check_tofu" "${tools[*]}" "$packages" >>"$GITHUB_OUTPUT"

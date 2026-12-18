@@ -42,7 +42,7 @@ async function prepareFocus(owner: FocusOwner, native: Awaited<ReturnType<typeof
     exclusive: owner.exclusive,
   });
 
-  owner.extensions.install(native, projection);
+  await owner.extensions.installForTurn({ session: native, projection });
 
   return true;
 }
@@ -177,6 +177,7 @@ async function submitQueuedInput(transaction: Tx, id: string, conversation: Conv
 
   state.pendingHead += 1;
   state.activeEvent = event.id;
+  state.activeSenderId = queuedInput.senderId ?? null;
   state.activation = crypto.randomUUID();
   state.submission = submission;
 

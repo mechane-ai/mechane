@@ -53,7 +53,7 @@ export async function heldWorker({ testing }: { readonly testing: TestContext })
       managedToolExtension({
         sessionId,
         tools,
-        dispatch: (call, toolContext) =>
+        dispatch: ({ call, context: toolContext }) =>
           waitManagedTool({
             harness,
             call,

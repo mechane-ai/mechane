@@ -13,6 +13,7 @@ import { createInstalledEnvironmentStore } from './installed-environment.ts';
 import { installedProgressStatus, observeInstalledProgress } from './installed-progress.ts';
 import { createMcpConnectionStore } from './mcp-connections.ts';
 import { createManagedMemoryStore } from './memory.ts';
+import { createProgramStore } from './programs.ts';
 import { createReviewClientPairStore } from './review-client-pairs.ts';
 import { createRoutineStore } from './routines.ts';
 import { createManagedSessionStore } from './sessions.ts';
@@ -35,6 +36,7 @@ export function createManagedCatalog(context: StoreContext, keyring: CredentialK
     deployments: createManagedDeploymentStore(context, keyring),
     evidence: createManagedEvidenceStore(context),
     files: createManagedFileStore(context),
+    programs: createProgramStore({ context, keyring }),
     routines: createRoutineStore(context),
     exoImportSessions: createExoImportSessionStore(context, keyring),
     exoImports: createExoImportStore(context, keyring),

@@ -20,6 +20,7 @@ export const MediaType = {
   Zip: 'application/zip',
   OctetStream: 'application/octet-stream',
   GitHubJson: 'application/vnd.github+json',
+  GitReceivePackRequest: 'application/x-git-receive-pack-request',
   EventStream: 'text/event-stream',
   Ndjson: 'application/x-ndjson',
   Html: 'text/html; charset=utf-8',

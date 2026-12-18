@@ -24,8 +24,9 @@ import { useAgentAttention } from '../reads.ts';
 import { pageRead, ResourceView } from '../resource.tsx';
 import type { ConsoleNavigation } from '../types.ts';
 import { useScreenLifetime } from '../use-screen-lifetime.ts';
-import { AgentPage } from './agent-page.tsx';
+import { AgentPage, UnavailableAgent } from './agent-page.tsx';
 import type { AgentRoute } from './agent-page.tsx';
+import { AgentPrograms } from './agent-programs.tsx';
 import { AgentRoutines } from './agent-routines.tsx';
 import { useArchiveAction } from './archive-managed-resource.tsx';
 import { AgentDeployments } from './managed-deployments.tsx';
@@ -157,26 +158,19 @@ function AgentScreen({ data, agentId, location, navigate }: ManagedProps & { rea
 
   if (read.kind === 'failed') {
     // End child reads, commands and open editors when the parent can no longer admit its details.
-    const section = location.view === 'deployments' || location.view === 'routines' ? location.view : 'sessions';
-
-    return (
-      <AgentPage
-        {...route}
-        section={section}
-        body={{ kind: 'single', surface: readingSurface({ sections: [{ body: 'Agent unavailable' }] }) }}
-      />
-    );
+    return <UnavailableAgent {...route} view={location.view} />;
   }
 
-  if (location.view === 'deployments') {
-    return <AgentDeployments {...route} initialPage={location.page ?? null} />;
+  switch (location.view) {
+    case 'programs':
+      return <AgentPrograms {...route} location={location} />;
+    case 'deployments':
+      return <AgentDeployments {...route} initialPage={location.page ?? null} />;
+    case 'routines':
+      return <AgentRoutines {...route} />;
+    default:
+      return <AgentSessions {...route} location={location} />;
   }
-
-  if (location.view === 'routines') {
-    return <AgentRoutines {...route} />;
-  }
-
-  return <AgentSessions {...route} location={location} />;
 }
 
 type AgentProps = AgentRoute & { readonly data: ConsoleData };

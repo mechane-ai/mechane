@@ -1,5 +1,6 @@
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context';
-import { createSession, MemoryStorage } from '@earendil-works/pi-durable';
+import { createModels } from '@earendil-works/pi-ai/models';
+import { createRegistry, createSession, Harness, MemoryStorage } from '@earendil-works/pi-durable';
 import { HttpStatusCode } from '@mechane/records';
 import { Deferred, Effect, Exit, Option, Schema } from 'effect';
 import assert from 'node:assert/strict';
@@ -14,6 +15,7 @@ import { appendManagedEvent } from '../src/managed/event-log/write.ts';
 import { claimWakeCommand } from '../src/managed/exo-command.ts';
 import { transition } from '../src/managed/lifecycle.ts';
 import { recoverLocalWorkerLease } from '../src/managed/local-worker-loss.ts';
+import { prepareProgramTool } from '../src/managed/program-tool.ts';
 import {
   ActiveNativeSessions,
   CallReceipts,
@@ -590,6 +592,63 @@ async function dedicateSession(session: ReturnType<typeof createSession>) {
     ]);
   }, BACKGROUND_CONTEXT);
 }
+
+void test(
+  'an exo wake cannot acquire program authoring by repeating an owner message',
+  { timeout: TEST_TIMEOUT_MS },
+  async () => {
+    const { target } = directTarget();
+    const owner = { sessionId: SESSION_ID, senderId: 'principal_1' };
+    const wake = { ...owner, exoWake: { ...target.exoWake, commandDigest: null } };
+
+    async function offered(scope: typeof owner | typeof wake) {
+      const storage = new MemoryStorage();
+      const session = await openIdleSession(storage);
+      await dedicateSession(session);
+      const inputs = userMessage('Change the sync program to prefer Todoist.');
+
+      await session.commit((transaction) => acceptInputs({ transaction, scope, inputs }), BACKGROUND_CONTEXT);
+
+      const harness = await Harness.open(
+        storage,
+        { registry: createRegistry(), models: createModels() },
+        BACKGROUND_CONTEXT,
+      );
+      try {
+        const state = await harness.snapshot(Sessions, SESSION_ID, BACKGROUND_CONTEXT);
+        assert.ok(state);
+        const tool = await prepareProgramTool({
+          owner: {
+            harness,
+            scope: { workspaceId: WORKSPACE_ID, agentId: 'agent_1' },
+            withControl: async () => assert.fail(),
+            authorProgram: async ({ principalId }) => {
+              if (principalId !== owner.senderId) return null;
+
+              return {
+                name: 'program',
+                description: 'Edit',
+                parameters: { type: 'object' },
+                run: async () => assert.fail(),
+              };
+            },
+            withDispatchAdmission: async () => assert.fail(),
+            exclusive: async () => assert.fail(),
+            wake: () => assert.fail(),
+          },
+          state,
+        });
+
+        return tool !== null;
+      } finally {
+        await harness.close(BACKGROUND_CONTEXT);
+      }
+    }
+
+    assert.equal(await offered(owner), true);
+    assert.equal(await offered(wake), false);
+  },
+);
 
 void test('a direct wake survives restart without a model turn', { timeout: TEST_TIMEOUT_MS }, async () => {
   const storage = new MemoryStorage();

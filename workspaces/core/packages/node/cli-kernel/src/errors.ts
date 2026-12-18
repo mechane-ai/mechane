@@ -162,3 +162,7 @@ export class CredentialsFailed extends Schema.TaggedError<CredentialsFailed>()('
   path: Schema.String,
   reason: Schema.String,
 }) {}
+
+export class ProgramFileInvalid extends Schema.TaggedError<ProgramFileInvalid>()('ProgramFileInvalid', {
+  reason: Schema.String,
+}) {}

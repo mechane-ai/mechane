@@ -20,3 +20,4 @@ export {
 export type { DeploymentItem } from './managed/deployments.tsx';
 export { consoleTimestampOptions, grantExpiryOptions } from './record-time.ts';
 export { exoImportSurface, exoImportTitle } from './exo-imports.tsx';
+export { ProgramRecord, programListSurface } from './managed/programs.tsx';

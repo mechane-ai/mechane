@@ -22,6 +22,12 @@ Required inputs are `account_id`, `domain`, `qualification`, and `secrets`. The 
 `storage`, and `sandboxes` inputs configure application policy, resource names, capacity, and environment tools.
 [Variable declarations](variables.tf) contain the exact types.
 
+Programs use the [Worker Loader](https://developers.cloudflare.com/dynamic-workers/getting-started/) binding
+`MECHANE_PROGRAM_LOADER` and the [Artifacts](https://developers.cloudflare.com/artifacts/api/workers-binding/) binding
+`MECHANE_PROGRAMS`. Reserve the [namespace](https://developers.cloudflare.com/artifacts/concepts/namespaces/)
+`<name>-programs` for this installation. The module reports it as `resources.programs_namespace`. Only the runtime
+manages repositories. Applying or removing the module leaves their contents intact.
+
 `qualification` supplies the local receipt path and independently pinned SHA-256. The provider checks its source,
 artifact inventory, installation digest, complete input categories, and successful check evidence before API requests.
 Worker modules and every Console asset are checked against the installation inventory. Preview metadata is rejected.
