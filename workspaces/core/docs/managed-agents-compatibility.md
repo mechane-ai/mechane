@@ -54,6 +54,17 @@ When switching providers, keep application-owned schedules and completion checks
 depends on direct execution needs a replacement runner on a host without this extension. Changing the SDK base URL alone
 cannot move a grant, an installed command or its secrets.
 
+## Resuming a failed input
+
+When an installed session is idle with `retries_exhausted` after a model error, its creator can request one continuation
+of the latest failed input. This mechane extension requires the same signed OIDC issuer, subject, context ID and source
+timestamp as session creation. Dispatch and budget checks still apply. Worker credentials cannot resume an input.
+
+Send one new `user.message` to `POST /v1/sessions/{session_id}/events?resume_failed_input={event_id}`. Use the original
+failed user message's `sevt_…` ID. The usual `data` array contains the accepted message with a new event ID. If the
+response is lost, repeat the identical request to recover that ID. A changed continuation or an ineligible turn returns
+HTTP 409. Never drop the query parameter on retry. An ordinary send creates a separate input.
+
 ## When workers start
 
 Send the first prompt before waiting for an installed computer. An installed session queues work when a primary or

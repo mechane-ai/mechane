@@ -2,6 +2,7 @@ import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context';
 import { isContextOverflow } from '@earendil-works/pi-ai/utils/overflow';
 import { retryAssistantCall } from '@earendil-works/pi-ai/utils/retry';
 import { createRegistry, Harness, MemoryStorage } from '@earendil-works/pi-durable';
+import type { SubmissionId } from '@earendil-works/pi-durable';
 import { openNodeSqliteStorage } from '@earendil-works/pi-durable/storage/sqlite/node';
 import type { ControlStore } from '@mechane/control-store';
 import { createManagedModels } from '@mechane/model-gateway';
@@ -15,12 +16,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
 import type { TestContext } from 'node:test';
+import { acceptInputs, preflightManagedEvents } from '../src/managed/admission.ts';
 import { resumeManagedBudget } from '../src/managed/budget-resume.ts';
-import { appendManagedEvent } from '../src/managed/event-log/write.ts';
+import { appendManagedEvent, processManagedEvent } from '../src/managed/event-log/write.ts';
 import { createExecutionGate } from '../src/managed/execution-gate.ts';
 import { managedModelAccounting } from '../src/managed/model-accounting.ts';
 import { sessionModels } from '../src/managed/model-dispatch.ts';
-import { choose, Sessions, Slot } from '../src/managed/scheduler.ts';
+import { CallReceipts, choose, Sessions, Slot } from '../src/managed/scheduler.ts';
 import { registerManagedPrimary } from '../src/managed/thread-registration.ts';
 import { WEB_TOOLS_DISABLED } from '../src/managed/tools/web-settings.ts';
 import { settleManagedSubmission } from '../src/managed/turn-settlement.ts';
@@ -317,7 +319,7 @@ async function request(context: TestContext, failure: Failure) {
 
   const model = models.getModel('mechane', offer.id);
 
-  assert.ok(model);
+  assert.ok(model !== undefined);
 
   const result = await retryAssistantCall(
     () =>
@@ -386,7 +388,7 @@ async function interruptedGeneration(context: TestContext, state: ReceiptState) 
   const warm = await open(true);
   try {
     const root = await warm.root(BACKGROUND_CONTEXT, { agent: { model: { provider: 'mechane', modelId: offer.id } } });
-    const id = await warm.commit(async (transaction) => {
+    const { id, failedInputId } = await warm.commit(async (transaction) => {
       const slot = await transaction.doc(Slot);
       slot.owner = localId;
       await registerManagedPrimary(transaction, {
@@ -398,11 +400,6 @@ async function interruptedGeneration(context: TestContext, state: ReceiptState) 
         system: '',
         initialEvents: [],
       });
-      const event = await appendManagedEvent(
-        transaction,
-        { sessionId: localId },
-        { type: 'user.message', content: [{ type: 'text', text: 'first' }] },
-      );
       const session = await transaction.doc(Sessions, localId, null);
       Object.assign(session, {
         id: localId,
@@ -411,21 +408,30 @@ async function interruptedGeneration(context: TestContext, state: ReceiptState) 
         conversation: root.id,
         model: offer.id,
         runtimeMechId: execution.runtimeMechId,
-        activeEvent: event.id,
         activation: execution.activationId,
         status: 'running',
       });
+      const [event] = await acceptInputs({
+        transaction,
+        scope: { sessionId: localId },
+        inputs: [{ type: 'user.message', content: [{ type: 'text', text: 'first' }] }],
+      });
+      assert.ok(event !== undefined);
+      session.pendingHead += 1;
+      session.activeEvent = event.id;
+      await processManagedEvent(transaction, localId, event.id);
       session.submission = await root.submit(transaction, { type: 'input', content: 'first', requestId: event.id });
 
-      return session.submission;
+      return { id: session.submission, failedInputId: event.id };
     }, BACKGROUND_CONTEXT);
     await Effect.runPromise(Deferred.await(receiptSaved), { signal: context.signal });
     const [first] = ledger.dispatches;
-    assert.ok(first);
+    assert.ok(first !== undefined);
     const receipt = await ledger.receipts.getProviderAttempt(first);
     assert.equal(receipt?.state, state === 'pending' ? 'dispatched' : state);
     return {
       id,
+      failedInputId,
       provider,
       releases: ledger.releases,
       receipt: () => ledger.receipts.getProviderAttempt(first),
@@ -452,13 +458,13 @@ for (const [state, expectedState, expectedMicros] of [
       const cold = await reopen();
       try {
         const restored = await cold.submission(id, BACKGROUND_CONTEXT);
-        assert.ok(restored);
+        assert.ok(restored !== undefined);
         const outcome = await restored.wait(BACKGROUND_CONTEXT);
         assert.equal(provider.mock.calls.length, 1);
         assert.deepEqual(releases, []);
         const recovered = await receipt();
         assert.equal(recovered?.state, expectedState);
-        assert.equal(recovered?.actualMicros, expectedMicros);
+        assert.equal(recovered.actualMicros, expectedMicros);
         assert.equal(outcome.status, 'unanswered');
         const conversation = await cold.root(BACKGROUND_CONTEXT);
         const next = await conversation.submit({ type: 'input', content: 'next' }, BACKGROUND_CONTEXT);
@@ -472,28 +478,128 @@ for (const [state, expectedState, expectedMicros] of [
   );
 }
 
+async function settleDispatchedRequest(cold: Harness, id: SubmissionId, isBudgetReached: boolean) {
+  const receipt = await cold.submission(id, BACKGROUND_CONTEXT);
+  assert.ok(receipt !== undefined);
+  const outcome = await receipt.wait(BACKGROUND_CONTEXT);
+  assert.equal(outcome.status, 'unanswered');
+  const conversation = await cold.root(BACKGROUND_CONTEXT);
+
+  await cold.commit(async (transaction) => {
+    const settled = await settleManagedSubmission(transaction, id, {
+      sessionId: execution.sessionId,
+      conversation,
+      boundary: { settled: id, revision: 0 },
+      isBudgetReached,
+    });
+    assert.ok(settled);
+  }, BACKGROUND_CONTEXT);
+}
+
+async function recordWorkerResult(harness: Harness, isWorkerRecovery: boolean) {
+  const sessionId = execution.sessionId;
+
+  await harness.commit(async (transaction) => {
+    const use = await appendManagedEvent(transaction, { sessionId }, { type: 'agent.tool_use' });
+    const session = await transaction.doc(Sessions, sessionId, null);
+    session.waiting = use.id;
+    const call = await transaction.doc(CallReceipts, JSON.stringify([sessionId, use.id]), null);
+    call.eventId = use.id;
+    call.nativeKind = 'worker';
+    await acceptInputs({
+      transaction,
+      scope: { sessionId, isWorkerRecovery },
+      inputs: [{ type: 'user.tool_result', tool_use_id: use.id, is_error: isWorkerRecovery }],
+    });
+  }, BACKGROUND_CONTEXT);
+}
+
+void test('a failed paid input admits one new message across restarts', { timeout: 5000 }, async (context) => {
+  const { id, failedInputId, provider, reopen } = await interruptedGeneration(context, 'dispatched');
+  const sessionId = execution.sessionId;
+  const scope = { sessionId, failedInputId };
+  const events = preflightManagedEvents([{ type: 'user.message', content: [{ type: 'text', text: 'resume' }] }]);
+  const conflict = { status: HttpStatusCode.Conflict };
+
+  async function admitAfterFailure() {
+    const cold = await reopen();
+    try {
+      await recordWorkerResult(cold, false);
+      await settleDispatchedRequest(cold, id, false);
+      await assert.rejects(
+        cold.commit(
+          (tx) => acceptInputs({ transaction: tx, scope: { ...scope, isBudgetReached: true }, inputs: events }),
+          BACKGROUND_CONTEXT,
+        ),
+        conflict,
+      );
+      await assert.rejects(
+        cold.commit(
+          (tx) => acceptInputs({ transaction: tx, scope: { ...scope, failedInputId: 'another' }, inputs: events }),
+          BACKGROUND_CONTEXT,
+        ),
+        conflict,
+      );
+
+      return await cold.commit((tx) => acceptInputs({ transaction: tx, scope, inputs: events }), BACKGROUND_CONTEXT);
+    } finally {
+      await cold.close(BACKGROUND_CONTEXT);
+    }
+  }
+
+  const accepted = await admitAfterFailure();
+  assert.equal(accepted.length, 1);
+  assert.notEqual(accepted[0]?.id, failedInputId);
+
+  const restored = await reopen();
+  try {
+    const replay = await restored.commit(
+      (tx) => acceptInputs({ transaction: tx, scope, inputs: events }),
+      BACKGROUND_CONTEXT,
+    );
+    assert.deepEqual(replay, accepted);
+    const changed = preflightManagedEvents([{ type: 'user.message', content: [{ type: 'text', text: 'other' }] }]);
+    await assert.rejects(
+      restored.commit((tx) => acceptInputs({ transaction: tx, scope, inputs: changed }), BACKGROUND_CONTEXT),
+      conflict,
+    );
+    const session = await restored.snapshot(Sessions, sessionId, BACKGROUND_CONTEXT);
+    assert.ok(session !== undefined);
+    assert.equal(session.pendingTail - session.pendingHead, 1);
+    assert.equal(provider.mock.calls.length, 1);
+  } finally {
+    await restored.close(BACKGROUND_CONTEXT);
+  }
+});
+
+void test('a lost worker effect prevents a new turn after model failure', { timeout: 5000 }, async (context) => {
+  const { id, failedInputId, reopen } = await interruptedGeneration(context, 'dispatched');
+  const sessionId = execution.sessionId;
+  const cold = await reopen();
+
+  try {
+    await recordWorkerResult(cold, true);
+    await settleDispatchedRequest(cold, id, false);
+    const events = preflightManagedEvents([{ type: 'user.message', content: [{ type: 'text', text: 'resume' }] }]);
+    await assert.rejects(
+      cold.commit(
+        (tx) => acceptInputs({ transaction: tx, scope: { sessionId, failedInputId }, inputs: events }),
+        BACKGROUND_CONTEXT,
+      ),
+      { status: HttpStatusCode.Conflict },
+    );
+  } finally {
+    await cold.close(BACKGROUND_CONTEXT);
+  }
+});
+
 void test('removing the budget cannot requeue a request with unknown usage', { timeout: 5000 }, async (context) => {
   const { id, reopen } = await interruptedGeneration(context, 'dispatched');
   const cold = await reopen();
 
   try {
-    const receipt = await cold.submission(id, BACKGROUND_CONTEXT);
-    assert.ok(receipt);
-    const outcome = await receipt.wait(BACKGROUND_CONTEXT);
-    assert.equal(outcome.status, 'unanswered');
-    const conversation = await cold.root(BACKGROUND_CONTEXT);
-    const sessionId = execution.sessionId;
-
-    await cold.commit(async (transaction) => {
-      const settled = await settleManagedSubmission(transaction, id, {
-        sessionId,
-        conversation,
-        boundary: { settled: id, revision: 0 },
-        isBudgetReached: true,
-      });
-      assert.ok(settled);
-    }, BACKGROUND_CONTEXT);
-    await cold.commit((transaction) => resumeManagedBudget(transaction, sessionId), BACKGROUND_CONTEXT);
+    await settleDispatchedRequest(cold, id, true);
+    await cold.commit((transaction) => resumeManagedBudget(transaction, execution.sessionId), BACKGROUND_CONTEXT);
     const ready = await cold.commit(choose, BACKGROUND_CONTEXT);
     assert.equal(ready, null);
   } finally {
@@ -507,8 +613,8 @@ for (const phase of ['late-progress', 'late-messages'] as const) {
 
     assert.equal(writes.length, 1);
     assert.equal(writes[0]?.actualMicros, 7);
-    assert.equal(writes[0]?.upstreamUsage['prompt_tokens'], 3);
-    assert.equal(writes[0]?.upstreamUsage['completion_tokens'], 2);
+    assert.equal(writes[0].upstreamUsage['prompt_tokens'], 3);
+    assert.equal(writes[0].upstreamUsage['completion_tokens'], 2);
   });
 }
 

@@ -20,7 +20,6 @@ import { ManagedDelegationPage } from './delegation/protocol.ts';
 import { isInspection, managedActorUrl, managedInspectionUrl } from './identity.ts';
 import type { ManagedDelegationPreview } from './preview-coordinates.ts';
 import {
-  admissionMethod,
   ManagedAgentScope,
   ManagedEvent,
   ManagedEventPage,
@@ -29,14 +28,13 @@ import {
   ManagedThreadPage,
   ManagedWakeCommand,
   ManagedWireObject,
+  sessionAdmissions,
 } from './protocol.ts';
 import type {
   ManagedEventPageInput,
-  ManagedExoWake,
   ManagedSessionMutation,
   ManagedSessionOpen,
   ManagedSessionReference,
-  ManagedSessionSend,
   ManagedSessionThreadReference,
   ManagedStreamInput,
   ManagedThreadPageInput,
@@ -180,10 +178,9 @@ export function createManagedAgentRuntime(sessions: SessionNamespace, scope: Man
       call({ targetId: input.origin.threadId, method: 'delegateSend', input, output: Schema.Array(ManagedEvent) }),
     open: (input: ManagedSessionOpen) =>
       call({ targetId: input.sessionId, method: 'open', input, output: ManagedSessionState }),
-    send: (input: ManagedSessionSend) =>
-      call({ targetId: input.sessionId, method: admissionMethod(input), input, output: Schema.Array(ManagedEvent) }),
-    exoWake: (input: ManagedExoWake) =>
-      call({ targetId: input.sessionId, method: 'exoWake', input, output: Schema.Array(ManagedEvent) }),
+    ...sessionAdmissions((input, method) =>
+      call({ targetId: input.sessionId, method, input, output: Schema.Array(ManagedEvent) }),
+    ),
     read: (input: ManagedSessionReference) =>
       call({ targetId: input.sessionId, method: 'read', input, output: ManagedSessionState }),
     events: (input: ManagedEventPageInput) =>

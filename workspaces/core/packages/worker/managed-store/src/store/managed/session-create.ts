@@ -104,9 +104,10 @@ async function bindInstalledOrigin(transaction: StoreContext, input: SessionCrea
        UPDATE mechane.managed_sessions s SET installed_recovery_generation=(policy.recovery->>'generation')::integer,
          installed_recovery_context_id=$3,installed_recovery_source_ms=$4
        FROM policy WHERE s.workspace_id=$1 AND s.id=$2 AND s.deployment_id IS NULL AND s.initial_events='[]'::jsonb
-         AND policy.recovery->'agent_ids' ? s.agent_id
-         AND extract(epoch FROM s.created_at)*1000>(policy.recovery->>'since_ms')::bigint
-         AND mechane.matches_installed_origin(policy.recovery,s.oidc_issuer,$4)`,
+         AND (policy.recovery IS NULL OR (
+           policy.recovery->'agent_ids' ? s.agent_id
+           AND extract(epoch FROM s.created_at)*1000>(policy.recovery->>'since_ms')::bigint
+           AND mechane.matches_installed_origin(policy.recovery,s.oidc_issuer,$4)))`,
       [scope.workspaceId, sessionId, origin.contextId, origin.sourceMs],
     );
   }

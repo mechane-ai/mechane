@@ -21,6 +21,7 @@ import type { ManagedAgentScope } from './protocol.ts';
 import {
   admissionMethod,
   ManagedExoWake,
+  ManagedFailedInputResume,
   ManagedSessionMutation,
   ManagedSessionOpen,
   ManagedSessionSend,
@@ -41,6 +42,7 @@ export const managedWriteOperations: ReadonlySet<string> = new Set<keyof Managed
   'open',
   'send',
   'sendWorkerResults',
+  'resumeFailedInput',
   'exoWake',
   'claimWakeCommand',
   'mutateSession',
@@ -101,6 +103,8 @@ export async function runManagedOperation({ method, input, engine, scope }: Oper
     case 'send':
     case 'sendWorkerResults':
       return await admitBatch({ method, input, engine, scope });
+    case 'resumeFailedInput':
+      return Response.json(await engine.resumeFailedInput(decodeManagedInput(ManagedFailedInputResume, input)));
     case 'exoWake':
       return Response.json(await engine.exoWake(decodeManagedInput(ManagedExoWake, input)));
     case 'archiveThread':

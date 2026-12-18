@@ -6,6 +6,7 @@ import { validateManagedInputs } from './event-log/inputs.ts';
 import type { ManagedInputEvent } from './event-log/inputs.ts';
 import { appendManagedEvent, processManagedEvent } from './event-log/write.ts';
 import { settleWakeCommand } from './exo-command.ts';
+import { prepareFailedInputResume } from './failed-input.ts';
 import { acceptManagedToolReply, interruptManagedTurn, pendingManagedCall } from './input-turns.ts';
 import type { AdmissionSession } from './input-turns.ts';
 import { transition } from './lifecycle.ts';
@@ -48,19 +49,28 @@ export function preflightManagedEvents(raw: unknown, isInitial = false) {
   return inputs;
 }
 
-export async function acceptInputs(
-  transaction: Tx,
-  {
+type AdmissionScope = ScheduledScope & {
+  readonly failedInputId?: string;
+  readonly isBudgetReached?: boolean | undefined;
+  readonly isWorkerRecovery?: boolean;
+};
+
+type AcceptInputsInput = {
+  readonly transaction: Tx;
+  readonly scope: AdmissionScope;
+  readonly inputs: ReadonlyArray<ManagedInputEvent>;
+};
+
+export async function acceptInputs({ transaction, scope, inputs }: AcceptInputsInput) {
+  const {
     sessionId,
     threadId,
     workerLeaseId,
-    routine,
-    exoWake,
+    failedInputId,
     isBudgetReached = false,
     isWorkerRecovery = false,
-  }: ScheduledScope & { readonly isBudgetReached?: boolean | undefined; readonly isWorkerRecovery?: boolean },
-  inputs: ReadonlyArray<ManagedInputEvent>,
-) {
+  } = scope;
+
   await ensureManagedSessionAvailable(transaction, sessionId);
 
   if (workerLeaseId !== undefined) {
@@ -69,12 +79,10 @@ export async function acceptInputs(
 
   const state = await sessionState(transaction, sessionId, threadId);
 
-  const prepared = await prepareScheduledAdmission(transaction, {
-    scope: { sessionId, threadId, workerLeaseId, routine, exoWake },
-    inputs,
-    state,
-    isBudgetReached,
-  });
+  const prepared =
+    failedInputId === undefined
+      ? await prepareScheduledAdmission(transaction, { scope, inputs, state, isBudgetReached })
+      : await prepareFailedInputResume({ transaction, failedInputId, inputs, state, isBudgetReached });
 
   if (prepared.events !== undefined) {
     return [...prepared.events];

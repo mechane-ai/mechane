@@ -1,3 +1,4 @@
+import { RESUME_FAILED_INPUT } from '@mechane/managed-protocol';
 import { HttpHeader, HttpStatusCode } from '@mechane/records';
 import {
   ManagedEventPageInput,
@@ -42,13 +43,29 @@ function lastEventIdHeader(request: Request): string | undefined {
   return value;
 }
 
-type Send = Awaited<ReturnType<typeof getSessionRuntime>>['send'];
+type SendEventsInput = {
+  readonly input: ManagedRequest;
+  readonly batch: ManagedSessionSend;
+  readonly runtime: Pick<Awaited<ReturnType<typeof getSessionRuntime>>, 'send' | 'resumeFailedInput'>;
+};
 
-async function sendEvents(
-  { workerSession, configuration, store }: ManagedRequest,
-  batch: ManagedSessionSend,
-  send: Send,
-) {
+async function sendEvents({
+  input: { workerSession, configuration, store, query },
+  batch,
+  runtime: { send, resumeFailedInput },
+}: SendEventsInput) {
+  const failedInputId = query[RESUME_FAILED_INPUT];
+
+  if (failedInputId !== undefined) {
+    const { sessionId, events } = batch;
+
+    if (typeof failedInputId !== 'string' || events.length !== 1 || events[0]?.['type'] !== 'user.message') {
+      throw new ManagedHttpError(HttpStatusCode.BadRequest, 'Resuming a failed input requires one user.message');
+    }
+
+    return await resumeFailedInput({ sessionId, failedInputId, events });
+  }
+
   if (!workerSession?.isInstalled) {
     return await send(batch);
   }
@@ -92,7 +109,7 @@ export async function handleEvents(input: ManagedRequest): Promise<unknown> {
         'Invalid event batch',
       );
 
-      return { data: await sendEvents(input, batch, runtime.send) };
+      return { data: await sendEvents({ input, batch, runtime }) };
     }
     case 'BetaListEvents':
     case 'BetaListSessionThreadEvents': {

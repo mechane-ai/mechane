@@ -7,6 +7,7 @@ import { exportJWK, generateKeyPair, SignJWT } from 'jose';
 import type { JWTPayload } from 'jose';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { decodeManagedQuery } from '../src/managed/request-input.ts';
 import { scopedManagedRequest } from '../src/managed/scope.ts';
 import { authenticateManagedOidc } from '../src/oidc/authenticate.ts';
 import { loadManagedIdentitySettings } from '../src/oidc/settings.ts';
@@ -18,6 +19,8 @@ const ALGORITHM = 'ES256';
 const WORKSPACE_ID = '11111111-1111-4111-8111-111111111111';
 const PRINCIPAL_ID = '22222222-2222-4222-8222-222222222222';
 const CONTEXT_ID = '64387f1c-e13e-4104-915e-7d89236ecff4';
+const ORDINARY_SESSION = 'sesn_ordinary';
+const PROTECTED_SESSION = 'sesn_protected';
 const SOURCE_MS = 1_793_853_821_159;
 const ISSUED_SECONDS = 1_793_853_821;
 const PROOF = { mechane_context_id: CONTEXT_ID, mechane_source_ms: SOURCE_MS } as const;
@@ -80,26 +83,34 @@ void test('protected sessions reject unsigned events and signed configuration ch
   const principal = { workspaceId: WORKSPACE_ID, principalId: PRINCIPAL_ID, isAdmin: true };
   const origin = { issuer: ISSUER, contextId: CONTEXT_ID, sourceMs: SOURCE_MS };
   const producer = { ...principal, origin };
-  const sessionId = 'sesn_protected';
-  const path = ['', 'v1', 'sessions', sessionId].join('/');
+  const path = ['', 'v1', 'sessions', PROTECTED_SESSION].join('/');
   const worker = { tokenScope: async (): Promise<null> => null };
   const dispatch: Dispatch = {
     requireOrigin: async (input) => {
-      if (input.sessionId !== sessionId || input.scope.origin?.contextId !== CONTEXT_ID) {
+      if (input.sessionId === ORDINARY_SESSION && !input.isResumingFailedInput) {
+        return;
+      }
+
+      if (input.sessionId !== PROTECTED_SESSION || input.scope.origin?.contextId !== CONTEXT_ID) {
         throw new ManagedStoreError(HttpStatusCode.UnprocessableEntity, 'Unrelated input');
       }
     },
   };
   const store = { managed: { worker, installed: { dispatch } } };
 
-  async function post({ path: pathname, body, caller }: PostInput): Promise<void> {
+  async function post({ path: target, body, caller }: PostInput): Promise<void> {
     const method = HttpMethod.Post;
     const headers = { [HttpHeader.ContentType]: MediaType.Json };
-    const request = new Request(new URL(pathname, AUDIENCE), { method, headers, body: JSON.stringify(body) });
-    const matched = matchManagedRoute({ method, pathname, isConsole: false });
+    const url = new URL(target, AUDIENCE);
+    const request = new Request(url, { method, headers, body: JSON.stringify(body) });
+    const matched = matchManagedRoute({ method, pathname: url.pathname, isConsole: false });
 
     assert.ok(Option.isSome(matched));
-    await scopedManagedRequest({ base: { request, store }, route: matched.value, authenticate: async () => caller });
+
+    const route = matched.value;
+    const query = decodeManagedQuery({ route, query: [...url.searchParams] });
+
+    await scopedManagedRequest({ base: { request, store, query }, route, authenticate: async () => caller });
   }
 
   const body = { events: [{ type: 'user.message', content: [{ type: 'text', text: 'Follow up' }] }] };
@@ -109,4 +120,12 @@ void test('protected sessions reject unsigned events and signed configuration ch
   await post({ ...delivery, caller: producer });
   await assert.rejects(post({ ...delivery, caller: principal }), rejected);
   await assert.rejects(post({ path, body: { agent: { tools: [] } }, caller: producer }), rejected);
+
+  const followUp = { path: ['', 'v1', 'sessions', ORDINARY_SESSION, 'events'].join('/'), body, caller: principal };
+  const resume = new URL(followUp.path, AUDIENCE);
+
+  resume.searchParams.set('resume_failed_input', 'sevt_original');
+
+  await post(followUp);
+  await assert.rejects(post({ ...followUp, path: resume.href }), rejected);
 });

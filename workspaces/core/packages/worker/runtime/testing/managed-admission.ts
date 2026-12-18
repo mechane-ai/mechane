@@ -141,7 +141,7 @@ void test(
       const events = preflightManagedEvents([event]);
 
       return await session.commit(
-        (transaction) => acceptInputs(transaction, { sessionId, workerLeaseId }, events),
+        (transaction) => acceptInputs({ transaction, scope: { sessionId, workerLeaseId }, inputs: events }),
         BACKGROUND_CONTEXT,
       );
     }
@@ -167,7 +167,11 @@ void test(
 
       const admitted = await session.commit(
         async (transaction) =>
-          await acceptInputs(transaction, { sessionId: SESSION_ID }, userMessage(`follow up during ${nativeKind}`)),
+          await acceptInputs({
+            transaction,
+            scope: { sessionId: SESSION_ID },
+            inputs: userMessage(`follow up during ${nativeKind}`),
+          }),
         BACKGROUND_CONTEXT,
       );
 
@@ -236,7 +240,7 @@ void test(
       await assert.rejects(
         session.commit(
           async (transaction) =>
-            await acceptInputs(transaction, { sessionId: SESSION_ID }, userMessage('should reject')),
+            await acceptInputs({ transaction, scope: { sessionId: SESSION_ID }, inputs: userMessage('should reject') }),
           BACKGROUND_CONTEXT,
         ),
         { status: HttpStatusCode.BadRequest, message: 'Resolve the outstanding tool call before sending a message' },
@@ -257,7 +261,7 @@ void test(
     ]);
 
     const admitted = await queuedSession.commit(
-      async (transaction) => await acceptInputs(transaction, { sessionId: SESSION_ID }, batch),
+      async (transaction) => await acceptInputs({ transaction, scope: { sessionId: SESSION_ID }, inputs: batch }),
       BACKGROUND_CONTEXT,
     );
 
@@ -286,7 +290,11 @@ void test(
 
     const immediate = await emptyQueueSession.commit(
       async (transaction) =>
-        await acceptInputs(transaction, { sessionId: SESSION_ID }, systemMessage('immediate update')),
+        await acceptInputs({
+          transaction,
+          scope: { sessionId: SESSION_ID },
+          inputs: systemMessage('immediate update'),
+        }),
       BACKGROUND_CONTEXT,
     );
 
@@ -499,11 +507,11 @@ void test('a routine retries the same session event after an ambiguous admission
   async function send(id: string) {
     return await session.commit(
       (transaction) =>
-        acceptInputs(
+        acceptInputs({
           transaction,
-          { sessionId: SESSION_ID, routine: { routineId, occurrenceId: id } },
-          userMessage(`Inspect source ${id}`),
-        ),
+          scope: { sessionId: SESSION_ID, routine: { routineId, occurrenceId: id } },
+          inputs: userMessage(`Inspect source ${id}`),
+        }),
       BACKGROUND_CONTEXT,
     );
   }
@@ -537,12 +545,18 @@ void test(
     const next = { sessionId: SESSION_ID, exoWake: { ...initial.exoWake, occurrenceId: crypto.randomUUID() } };
     const events = userMessage('An exo Work run is ready.');
 
-    const first = await session.commit((transaction) => acceptInputs(transaction, initial, events), BACKGROUND_CONTEXT);
+    const first = await session.commit(
+      (transaction) => acceptInputs({ transaction, scope: initial, inputs: events }),
+      BACKGROUND_CONTEXT,
+    );
 
-    const waiting = await session.commit((transaction) => acceptInputs(transaction, next, events), BACKGROUND_CONTEXT);
+    const waiting = await session.commit(
+      (transaction) => acceptInputs({ transaction, scope: next, inputs: events }),
+      BACKGROUND_CONTEXT,
+    );
 
     const replay = await session.commit(
-      (transaction) => acceptInputs(transaction, initial, userMessage('An updated instruction.')),
+      (transaction) => acceptInputs({ transaction, scope: initial, inputs: userMessage('An updated instruction.') }),
       BACKGROUND_CONTEXT,
     );
 
@@ -585,7 +599,10 @@ void test('a direct wake survives restart without a model turn', { timeout: TEST
   const worker = { sessionId, leaseId: crypto.randomUUID() };
 
   async function admit() {
-    return await session.commit((transaction) => acceptInputs(transaction, target, []), BACKGROUND_CONTEXT);
+    return await session.commit(
+      (transaction) => acceptInputs({ transaction, scope: target, inputs: [] }),
+      BACKGROUND_CONTEXT,
+    );
   }
 
   await assert.rejects(admit(), /pre-approved Bash/u);
@@ -594,7 +611,7 @@ void test('a direct wake survives restart without a model turn', { timeout: TEST
 
   await assert.rejects(
     session.commit(
-      (transaction) => acceptInputs(transaction, { ...target, isBudgetReached: true }, []),
+      (transaction) => acceptInputs({ transaction, scope: { ...target, isBudgetReached: true }, inputs: [] }),
       BACKGROUND_CONTEXT,
     ),
     /cannot accept/u,
@@ -622,24 +639,34 @@ void test('a direct wake survives restart without a model turn', { timeout: TEST
     { type: 'user.tool_result', tool_use_id: event.id, content: [{ type: 'text', text: 'Command completed' }] },
   ]);
   await assert.rejects(
-    cold.commit((transaction) => acceptInputs(transaction, { sessionId }, result), BACKGROUND_CONTEXT),
+    cold.commit(
+      (transaction) => acceptInputs({ transaction, scope: { sessionId }, inputs: result }),
+      BACKGROUND_CONTEXT,
+    ),
     /installed worker/u,
   );
   await cold.commit(
-    (transaction) => acceptInputs(transaction, { sessionId, workerLeaseId: worker.leaseId }, result),
+    (transaction) => acceptInputs({ transaction, scope: { sessionId, workerLeaseId: worker.leaseId }, inputs: result }),
     BACKGROUND_CONTEXT,
   );
 
   const renewed = { ...target, exoWake: { ...exoWake, credentialRevision: crypto.randomUUID() } };
-  const replay = await cold.commit((transaction) => acceptInputs(transaction, renewed, []), BACKGROUND_CONTEXT);
+  const replay = await cold.commit(
+    (transaction) => acceptInputs({ transaction, scope: renewed, inputs: [] }),
+    BACKGROUND_CONTEXT,
+  );
   assert.deepEqual(replay, admitted);
 
   const next = { sessionId, exoWake: { ...exoWake, occurrenceId: crypto.randomUUID() } };
-  const commands = await cold.commit((transaction) => acceptInputs(transaction, next, []), BACKGROUND_CONTEXT);
+  const commands = await cold.commit(
+    (transaction) => acceptInputs({ transaction, scope: next, inputs: [] }),
+    BACKGROUND_CONTEXT,
+  );
   const conflict = preflightManagedEvents([{ type: 'user.tool_result', tool_use_id: event.id, is_error: true }]);
   await assert.rejects(
     cold.commit(
-      (transaction) => acceptInputs(transaction, { sessionId, workerLeaseId: worker.leaseId }, conflict),
+      (transaction) =>
+        acceptInputs({ transaction, scope: { sessionId, workerLeaseId: worker.leaseId }, inputs: conflict }),
       BACKGROUND_CONTEXT,
     ),
     { status: HttpStatusCode.Conflict },
@@ -648,7 +675,10 @@ void test('a direct wake survives restart without a model turn', { timeout: TEST
   assert.ok(pending);
   await admitWorkerExposure(cold, worker, commands);
   const interrupt = preflightManagedEvents([{ type: 'user.interrupt' }]);
-  await cold.commit((transaction) => acceptInputs(transaction, { sessionId }, interrupt), BACKGROUND_CONTEXT);
+  await cold.commit(
+    (transaction) => acceptInputs({ transaction, scope: { sessionId }, inputs: interrupt }),
+    BACKGROUND_CONTEXT,
+  );
   await assert.rejects(
     cold.commit(
       (transaction) => claimWakeCommand(transaction, { ...worker, toolUseId: pending.id }),
@@ -660,7 +690,7 @@ void test('a direct wake survives restart without a model turn', { timeout: TEST
   assert.equal(interrupted.data[0]?.['tool_use_id'], pending.id);
   assert.equal(interrupted.data[0]?.['is_error'], true);
   assert.deepEqual(
-    await cold.commit((transaction) => acceptInputs(transaction, next, []), BACKGROUND_CONTEXT),
+    await cold.commit((transaction) => acceptInputs({ transaction, scope: next, inputs: [] }), BACKGROUND_CONTEXT),
     commands,
   );
 
@@ -683,7 +713,7 @@ void test(
     const { target } = directTarget();
 
     await dedicateSession(session);
-    await session.commit((transaction) => acceptInputs(transaction, target, []), BACKGROUND_CONTEXT);
+    await session.commit((transaction) => acceptInputs({ transaction, scope: target, inputs: [] }), BACKGROUND_CONTEXT);
     await session.commit((transaction) => enqueue(transaction, target.sessionId), BACKGROUND_CONTEXT);
 
     const restored = createSession(storage);
@@ -708,7 +738,10 @@ void test(
 
     await dedicateSession(session);
 
-    const admitted = await session.commit((transaction) => acceptInputs(transaction, target, []), BACKGROUND_CONTEXT);
+    const admitted = await session.commit(
+      (transaction) => acceptInputs({ transaction, scope: target, inputs: [] }),
+      BACKGROUND_CONTEXT,
+    );
     const [event] = admitted;
 
     assert.ok(event);
@@ -721,7 +754,10 @@ void test(
     const restored = createSession(storage);
 
     async function send(owner: typeof restored, input: typeof target) {
-      return await owner.commit((transaction) => acceptInputs(transaction, input, []), BACKGROUND_CONTEXT);
+      return await owner.commit(
+        (transaction) => acceptInputs({ transaction, scope: input, inputs: [] }),
+        BACKGROUND_CONTEXT,
+      );
     }
 
     async function claim(owner: typeof restored, worker: typeof first) {
@@ -735,7 +771,10 @@ void test(
       const result = preflightManagedEvents([{ type: 'user.tool_result', tool_use_id: toolUseId }]);
       const scope = { sessionId, workerLeaseId: worker.leaseId };
 
-      return await restored.commit((transaction) => acceptInputs(transaction, scope, result), BACKGROUND_CONTEXT);
+      return await restored.commit(
+        (transaction) => acceptInputs({ transaction, scope, inputs: result }),
+        BACKGROUND_CONTEXT,
+      );
     }
 
     assert.deepEqual(await send(restored, next), []);
@@ -827,7 +866,10 @@ void test(
       { type: 'user.tool_confirmation', tool_use_id: TOOL_EVENT_ID, result: 'allow' },
     ]);
 
-    await session.commit((transaction) => acceptInputs(transaction, { sessionId }, confirmation), BACKGROUND_CONTEXT);
+    await session.commit(
+      (transaction) => acceptInputs({ transaction, scope: { sessionId }, inputs: confirmation }),
+      BACKGROUND_CONTEXT,
+    );
 
     const [ready] = await inspect();
 

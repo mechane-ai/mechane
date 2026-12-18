@@ -15,6 +15,7 @@ type EventScope = {
   readonly sessionId: string;
   readonly threadId?: string | null | undefined;
   readonly stableKey?: string | undefined;
+  readonly conflictStatus?: HttpStatusCode;
 };
 
 const EVENT_ID_HEX_CHARACTERS = 32;
@@ -80,7 +81,7 @@ async function write(transaction: Tx, sessionId: string, row: ManagedEventRow): 
 
 export async function appendManagedEvent(
   transaction: Tx,
-  { sessionId, threadId = null, stableKey }: EventScope,
+  { sessionId, threadId = null, stableKey, conflictStatus = HttpStatusCode.BadRequest }: EventScope,
   fields: Fields,
 ): Promise<ManagedEvent> {
   if (Object.hasOwn(fields, 'id') || Object.hasOwn(fields, 'processed_at')) {
@@ -107,7 +108,7 @@ export async function appendManagedEvent(
 
   if (previous !== undefined) {
     if (previous.digest !== digest) {
-      failManagedRequest(HttpStatusCode.BadRequest, 'The event receipt already identifies different content');
+      failManagedRequest(conflictStatus, 'The event receipt already identifies different content');
     }
 
     const row = await sessionEvents(sessionId).describe(transaction, previous.id);

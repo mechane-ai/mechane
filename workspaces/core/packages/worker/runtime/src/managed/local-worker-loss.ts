@@ -56,11 +56,11 @@ export async function clearLostWorkerCall(transaction: Tx, input: ManagedWorkerL
       call.nextWorkerCheckAt = 0;
       hasChanged = true;
     } else if (call.stage === 'result' && result !== null) {
-      await acceptInputs(
+      await acceptInputs({
         transaction,
-        { sessionId: input.sessionId, isBudgetReached: session.isBudgetReached, isWorkerRecovery: true },
-        [result],
-      );
+        scope: { sessionId: input.sessionId, isBudgetReached: session.isBudgetReached, isWorkerRecovery: true },
+        inputs: [result],
+      });
 
       hasChanged = true;
     }

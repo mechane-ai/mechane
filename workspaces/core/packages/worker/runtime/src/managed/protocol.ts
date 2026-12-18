@@ -48,6 +48,14 @@ export const ManagedSessionOpen = Schema.Struct({
 
 export type ManagedSessionOpen = typeof ManagedSessionOpen.Type;
 
+export const ManagedFailedInputResume = Schema.Struct({
+  ...ManagedSessionReference.fields,
+  failedInputId: Schema.NonEmptyString,
+  events: Schema.Array(ManagedWireObject),
+});
+
+export type ManagedFailedInputResume = typeof ManagedFailedInputResume.Type;
+
 export const ManagedSessionSend = Schema.Struct({
   routine: Schema.optional(
     Schema.Struct({
@@ -93,6 +101,17 @@ export const ManagedExoWake = Schema.Struct({
 });
 
 export type ManagedExoWake = typeof ManagedExoWake.Type;
+
+export type ManagedAdmission = ManagedSessionSend | ManagedFailedInputResume | ManagedExoWake;
+type AdmissionMethod = ReturnType<typeof admissionMethod> | 'resumeFailedInput' | 'exoWake';
+
+export function sessionAdmissions<Result>(admit: (input: ManagedAdmission, method: AdmissionMethod) => Result) {
+  return {
+    send: (input: ManagedSessionSend) => admit(input, admissionMethod(input)),
+    resumeFailedInput: (input: ManagedFailedInputResume) => admit(input, 'resumeFailedInput'),
+    exoWake: (input: ManagedExoWake) => admit(input, 'exoWake'),
+  };
+}
 
 export const ManagedEvent = Schema.StructWithRest(
   Schema.Struct({ id: Schema.NonEmptyString, type: Schema.NonEmptyString, processed_at: Schema.NullOr(Schema.String) }),

@@ -165,11 +165,11 @@ export async function receiveDelegationSend(
     const validated = preflightManagedEvents(events);
 
     return async (transaction: Tx, isBudgetReached: boolean) =>
-      await acceptInputs(
+      await acceptInputs({
         transaction,
-        { sessionId: origin.threadId, threadId: origin.threadId, isBudgetReached },
-        validated,
-      );
+        scope: { sessionId: origin.threadId, threadId: origin.threadId, isBudgetReached },
+        inputs: validated,
+      });
   }
 
   const admit = prepareAdmission();

@@ -152,7 +152,7 @@ void test(
     assert.equal(after.data.at(-1)?.type, 'session.status_terminated');
     const message = preflightManagedEvents([{ type: 'user.message', content: [{ type: 'text', text: 'later' }] }]);
     await assert.rejects(
-      cold.commit((transaction) => acceptInputs(transaction, { sessionId }, message), context),
+      cold.commit((transaction) => acceptInputs({ transaction, scope: { sessionId }, inputs: message }), context),
       { status: HttpStatusCode.BadRequest },
     );
     await assertNoDemand({ harness: cold });
@@ -180,7 +180,10 @@ void test(
       { type: 'user.message', content: [{ type: 'text', text: 'next' }] },
       { type: 'user.message', content: [{ type: 'text', text: 'another' }] },
     ]);
-    const accepted = await harness.commit((transaction) => acceptInputs(transaction, { sessionId }, message), context);
+    const accepted = await harness.commit(
+      (transaction) => acceptInputs({ transaction, scope: { sessionId }, inputs: message }),
+      context,
+    );
     const review = await inspectHeldWork({ reader: harness, sessionId, leaseId });
     assert.deepEqual(
       review.pendingEventIds,

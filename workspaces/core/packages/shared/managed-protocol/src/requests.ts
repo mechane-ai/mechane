@@ -31,6 +31,12 @@ const consoleListQueries: Readonly<Partial<Record<string, Declaration['query']>>
   BetaListSessions: { search: searchText },
 };
 
+export const RESUME_FAILED_INPUT = 'resume_failed_input';
+
+const applicationQueries: Readonly<Partial<Record<string, Declaration['query']>>> = {
+  BetaSendEvents: { [RESUME_FAILED_INPUT]: { type: 'string', pattern: '^sevt_[A-Za-z0-9_-]{1,128}$' } },
+};
+
 const routes = generated.routes.map(({ multipart, body, method, path, query, operation }) => {
   const route: Declaration = {
     method,
@@ -109,11 +115,13 @@ export function matchManagedRoute({ method, pathname, isConsole }: RouteInput): 
       const params = matchParams({ segments, actual });
 
       if (Option.isSome(params)) {
-        let query = route.query;
-
         if (isConsole) {
-          query = { ...query, ...consoleListQueries[route.operation] };
+          const query = { ...route.query, ...consoleListQueries[route.operation] };
+
+          return Option.some({ ...route, query, params: params.value });
         }
+
+        const query = { ...route.query, ...applicationQueries[route.operation] };
 
         return Option.some({ ...route, query, params: params.value });
       }

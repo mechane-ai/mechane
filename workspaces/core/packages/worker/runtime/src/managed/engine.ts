@@ -28,13 +28,13 @@ import { managedModelSpans } from './model-spans.ts';
 import { dispatchControl } from './native-dispatch.ts';
 import type { ManagedToolCall } from './pi-tools.ts';
 import { createGenerationRegistry } from './preview-output.ts';
+import { sessionAdmissions } from './protocol.ts';
 import type {
+  ManagedAdmission,
   ManagedAgentScope,
   ManagedEvent,
-  ManagedExoWake,
   ManagedSessionMutation,
   ManagedSessionOpen,
-  ManagedSessionSend,
   ManagedSessionThreadReference,
   ManagedWireObject,
 } from './protocol.ts';
@@ -275,11 +275,11 @@ export async function startManagedSessionEngine(options: StartOptions) {
       });
 
       if (events.length > 0) {
-        await acceptInputs(
+        await acceptInputs({
           transaction,
-          { sessionId: input.sessionId, threadId: input.threadId, isBudgetReached },
-          events,
-        );
+          scope: { sessionId: input.sessionId, threadId: input.threadId, isBudgetReached },
+          inputs: events,
+        });
       } else if (input.isArchived === true) {
         state.isArchived = true;
         state.status = 'terminated';
@@ -322,7 +322,7 @@ export async function startManagedSessionEngine(options: StartOptions) {
     return reached;
   }
 
-  async function admitMessages(input: ManagedSessionSend | ManagedExoWake) {
+  async function admitMessages(input: ManagedAdmission) {
     const { events: rawEvents, ...admission } = input;
     const events = preflightManagedEvents(rawEvents);
     const target = { ...options.scope, sessionId: input.sessionId };
@@ -342,11 +342,11 @@ export async function startManagedSessionEngine(options: StartOptions) {
         }
       }
 
-      const { routine } = input;
-
-      if (routine === undefined) {
+      if (!('routine' in input) || input.routine === undefined) {
         return await commit();
       }
+
+      const { routine } = input;
 
       return await options.withControl((store) =>
         store.managed.routines.schedule.withAdmission({ ...target, ...routine }, commit),
@@ -365,7 +365,7 @@ export async function startManagedSessionEngine(options: StartOptions) {
 
             return {
               kind: 'admitted' as const,
-              admitted: await acceptInputs(transaction, { ...admission, isBudgetReached: false }, events),
+              admitted: await acceptInputs({ transaction, scope: admission, inputs: events }),
             };
           }
 
@@ -391,7 +391,7 @@ export async function startManagedSessionEngine(options: StartOptions) {
             state.isUnbudgeted = true;
           }
 
-          return await acceptInputs(transaction, { ...admission, isBudgetReached: reached }, events);
+          return await acceptInputs({ transaction, scope: { ...admission, isBudgetReached: reached }, inputs: events });
         }, context),
       );
     }
@@ -480,8 +480,7 @@ export async function startManagedSessionEngine(options: StartOptions) {
     harness,
     options: { ...options, sealErasure },
     open,
-    send: admitMessages,
-    exoWake: admitMessages,
+    ...sessionAdmissions(admitMessages),
     claimWakeCommand: (input: Parameters<typeof claimWakeCommand>[1]) =>
       identity.run(undefined, async (signal) => {
         const claim = await options.withControl((store) =>

@@ -5,7 +5,7 @@ import {
   readGitOperation,
 } from '@mechane/sandbox-wire';
 import { Option } from 'effect';
-import { matchManagedRoute } from './requests.ts';
+import { matchManagedRoute, RESUME_FAILED_INPUT } from './requests.ts';
 
 type WorkerAccess = 'session_read' | 'tool_result' | 'memory' | 'skill' | 'file' | 'work';
 
@@ -61,6 +61,11 @@ export function canForwardManagedWorkerRequest({ request }: WorkerRequest): bool
   }
 
   const url = new URL(request.url);
+
+  if (url.searchParams.has(RESUME_FAILED_INPUT)) {
+    return false;
+  }
+
   const route = matchManagedRoute({ method, pathname: url.pathname, isConsole: false });
 
   if (Option.isSome(route)) {
