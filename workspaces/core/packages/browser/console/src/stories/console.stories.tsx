@@ -27,6 +27,7 @@ import {
   ConsoleSessionEvidenceArtifact,
   EXO_WAKE_LONG_GRANT_DAYS,
   ExoSourceId,
+  ExoWorkId,
   ExoAgentId,
   Routine,
   WorkspaceList,
@@ -161,7 +162,7 @@ function StoryShell({
 type ImportExample = ExoImportSettings & {
   readonly name: string;
   readonly isInstalled?: boolean;
-  readonly isRenewal?: boolean;
+  readonly action?: 'install' | 'update' | 'renew';
 };
 
 function ImportReviewStory({ sources }: { readonly sources: readonly [ImportExample, ...ImportExample[]] }): ReactNode {
@@ -174,7 +175,8 @@ function ImportReviewStory({ sources }: { readonly sources: readonly [ImportExam
     agentId: ExoAgentId.make(`d2385d47-f31f-4306-b1c1-f2d9126aab9${index}`),
     programDigest: `sha256:${'b'.repeat(64)}`,
     isInstalled: source.isInstalled ?? false,
-    isRenewal: source.isRenewal ?? false,
+    isRenewal: source.action === 'renew',
+    ...(source.action === 'update' && { replacesWorkId: ExoWorkId.make('c23e2864-026b-476a-a7cf-dfc0618ee6d7') }),
   }));
   const review = {
     items,
@@ -214,7 +216,7 @@ export const ResumeGmailImports: Story = {
     <ImportReviewStory
       sources={[
         { name: 'Receipts', sourceKind: 'gmail', historyMonths: Option.some(24), isInstalled: true },
-        { name: 'Orders', sourceKind: 'gmail', historyMonths: Option.some(6), isRenewal: true },
+        { name: 'Orders', sourceKind: 'gmail', historyMonths: Option.some(6), action: 'renew' },
         { name: 'Personal', sourceKind: 'gmail', historyMonths: Option.some(24) },
       ]}
     />
@@ -254,7 +256,7 @@ export const GarminImports: Story = {
           sourceKind: 'protected-stream',
           historyMonths: Option.none(),
           garmin: { schema: 'garmin.sleep.v1', fromDate: '2026-01-01', timeZone: 'America/Los_Angeles' },
-          isRenewal: true,
+          action: 'update',
         },
         {
           name: 'Workouts',

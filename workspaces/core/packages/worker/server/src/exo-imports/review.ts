@@ -1,16 +1,24 @@
+import type { ControlStore } from '@mechane/control-store';
 import { catalog, EXO_WAKE_LONG_GRANT_DAYS, RequestConflict, RequestInvalid } from '@mechane/protocol';
 import { Array, DateTime, Option, Schema } from 'effect';
 import { sha256Hex } from '../managed/upload.ts';
 import { EXO_IMPORT_LAUNCHER_FINGERPRINT, fetchImportProgram } from './command.ts';
 import { readManifest } from './handoff.ts';
-import type { ExoManifest, ExoSource, ImportClient } from './handoff.ts';
+import type { ApprovedSource, ExoManifest, ExoSource, ImportClient } from './handoff.ts';
 
-type ReviewInput = { readonly client: ImportClient; readonly principalId: string; readonly sessionId: string };
+type ReviewInput = {
+  readonly client: ImportClient;
+  readonly principalId: string;
+  readonly sessionId: string;
+  readonly reviewUpdate: ControlStore['managed']['exoImports']['reviewUpdate'];
+};
 
 function assertSource(source: ExoSource, workspaceId: string) {
   if (
     (source.sourceKind === 'gmail') !== Option.isSome(source.historyMonths) ||
-    (source.sourceKind === 'protected-stream') !== (source.garmin !== undefined)
+    (source.sourceKind === 'protected-stream') !==
+      (source.garmin !== undefined || source.replaces?.garminSchema !== undefined) ||
+    (source.replaces && (source.replaces.workspaceId !== workspaceId || source.garmin !== undefined))
   ) {
     throw new RequestInvalid({ reason: 'The import settings do not match their source' });
   }
@@ -27,6 +35,12 @@ function assertSource(source: ExoSource, workspaceId: string) {
     return;
   }
 
+  if (
+    source.replaces &&
+    (source.replaces.sessionId !== source.sessionId || source.replaces.tokenHash !== source.previousTokenHash)
+  ) {
+    throw new RequestConflict({ reason: 'Review the current exo assignment again' });
+  }
   if (previous.some((value) => value === null) || source.workspaceId !== workspaceId) {
     throw new RequestConflict({ reason: 'Renew each exo import in its original workspace' });
   }
@@ -56,29 +70,57 @@ function assertManifest(manifest: ExoManifest, { ticket, workspaceId }: ImportCl
 }
 
 async function currentProgram({ items }: ExoManifest) {
-  if (!items.some((source) => source.programDigest === null)) {
+  if (!items.some((source) => source.programDigest === null || source.replaces)) {
     return null;
   }
 
   return await fetchImportProgram(items[0].sourceKind);
 }
 
-function reviewItem(source: ExoSource, program: Awaited<ReturnType<typeof currentProgram>>) {
-  if (source.programDigest !== null) {
-    return { ...source, programDigest: source.programDigest };
-  }
+type ItemInput = {
+  readonly input: ReviewInput;
+  readonly manifest: ExoManifest;
+  readonly source: ExoSource;
+  readonly program: Awaited<ReturnType<typeof currentProgram>>;
+};
 
+async function reviewItem({ input, manifest, source, program }: ItemInput): Promise<ApprovedSource> {
+  const { replaces, sourceId, sourceKind, agentId } = source;
+  if (!replaces && source.programDigest !== null) return { ...source, programDigest: source.programDigest };
   if (program === null) {
     throw new RequestConflict({ reason: 'The import program is unavailable for review' });
   }
 
-  return { ...source, programDigest: `sha256:${program.fingerprint}` };
+  const programDigest = `sha256:${program.fingerprint}`;
+  if (!replaces) return { ...source, programDigest };
+
+  const garmin = await input.reviewUpdate({
+    workspaceId: input.client.workspaceId,
+    principalId: input.principalId,
+    workspace: manifest.exoWorkspaceId,
+    batchId: manifest.batchId,
+    agentId,
+    sourceId,
+    sourceKind,
+    replaces,
+  });
+  const settings = garmin ? { garmin: garmin.settings, savedKeyFingerprint: garmin.fingerprint } : {};
+
+  // Identical bytes keep the installed session. A changed program gets a fresh pinned mount.
+  if (source.programDigest === programDigest) return { ...source, programDigest, ...settings };
+  return {
+    ...source,
+    programDigest,
+    ...settings,
+    workspaceId: null,
+    sessionId: null,
+    grantId: null,
+    previousTokenHash: null,
+  };
 }
 
-type ReviewedSource = ReturnType<typeof reviewItem>;
-
 // Completing one source must not invalidate approval of the remaining sources.
-function approvalFields(source: ReviewedSource) {
+function approvalFields(source: ApprovedSource) {
   return [
     source.sourceId,
     source.agentId,
@@ -90,11 +132,13 @@ function approvalFields(source: ReviewedSource) {
     source.grantId,
     source.previousTokenHash,
     source.programDigest,
+    source.replaces,
+    source.savedKeyFingerprint,
     ...approvalSettings(source),
   ];
 }
 
-function approvalSettings({ garmin }: ReviewedSource) {
+function approvalSettings({ garmin }: ApprovedSource) {
   if (garmin === undefined) {
     return [];
   }
@@ -102,13 +146,17 @@ function approvalSettings({ garmin }: ReviewedSource) {
   return [garmin.schema, garmin.fromDate, garmin.timeZone, garmin.ownerId];
 }
 
-export async function reviewImports({ client, principalId, sessionId }: ReviewInput) {
+export async function reviewImports(input: ReviewInput) {
+  const { client, principalId, sessionId } = input;
   const manifest = await readManifest(client);
 
   assertManifest(manifest, client);
 
   const program = await currentProgram(manifest);
-  const items = Array.map(manifest.items, (source) => reviewItem(source, program));
+  const items = await Promise.all(
+    Array.map(manifest.items, (source) => reviewItem({ input, manifest, source, program })),
+  );
+  if (!Array.isArrayNonEmpty(items)) throw new RequestInvalid({ reason: 'Select a sync to review' });
   const { batchId, exoWorkspaceId } = manifest;
   const expiresAt = DateTime.formatIso(manifest.expiresAt);
   const claim = JSON.stringify([
@@ -140,7 +188,7 @@ export function publicReview({ digest, exoWorkspaceId, items, expiresAt }: Revie
   });
 }
 
-function publicItem(source: ReviewedSource) {
+function publicItem(source: ApprovedSource) {
   const summary = {
     name: source.label,
     sourceId: source.sourceId,
@@ -149,6 +197,7 @@ function publicItem(source: ReviewedSource) {
     sourceKind: source.sourceKind,
     historyMonths: source.historyMonths,
     isRenewal: source.grantId !== null,
+    ...(source.replaces && source.grantId === null && { replacesWorkId: source.replaces.workId }),
     isInstalled: source.isInstalled,
   };
 

@@ -151,7 +151,8 @@ function useInstallation(data: ConsoleData, requestId: string, review: Ready['va
 
       try {
         const input = { requestId, digest: review.digest, sourceId: item.sourceId };
-        const needsKey = item.sourceKind === 'protected-stream' && !item.isRenewal && key !== undefined;
+        const needsKey =
+          item.sourceKind === 'protected-stream' && !item.isRenewal && !item.replacesWorkId && key !== undefined;
         const result = await data.exoImports.install(needsKey ? { ...input, garminKey: key } : input);
 
         if (Result.isFailure(result)) {

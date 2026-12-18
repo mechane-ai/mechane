@@ -1,4 +1,12 @@
-import { HttpMethod, RecordId, SHA256_DIGEST_PATTERN, wireStruct } from '@mechane/records';
+import {
+  HttpMethod,
+  ManagedSessionId,
+  WorkspaceId,
+  RecordId,
+  SHA256_DIGEST_PATTERN,
+  SHA256_PATTERN,
+  wireStruct,
+} from '@mechane/records';
 import { Schema } from 'effect';
 import { KeyUnrecognized, RequestConflict, RequestInvalid, ServiceUnavailable } from '../../errors/errors.ts';
 import { Access } from '../../operation/constants.ts';
@@ -17,6 +25,19 @@ export const ExoAgentId = RecordId.pipe(Schema.brand('ExoAgentId'));
 export type ExoAgentId = typeof ExoAgentId.Type;
 const digest = Schema.String.check(Schema.isPattern(SHA256_DIGEST_PATTERN));
 
+export const ExoWorkId = RecordId.pipe(Schema.brand('ExoWorkId'));
+
+// Only the authenticated exo handoff can select the assignment being replaced.
+export const ExoImportTarget = Schema.Struct({
+  workId: ExoWorkId,
+  workspaceId: WorkspaceId,
+  sessionId: ManagedSessionId,
+  tokenHash: Schema.String.check(Schema.isPattern(SHA256_PATTERN)),
+  commandDigest: Schema.optionalKey(digest),
+  garminSchema: Schema.optionalKey(ExoGarminSettings.fields.schema),
+});
+export type ExoImportTarget = typeof ExoImportTarget.Type;
+
 const item = wireStruct({
   fields: {
     sourceId: ExoSourceId,
@@ -28,6 +49,7 @@ const item = wireStruct({
     garmin: Schema.optionalKey(wireStruct({ fields: ExoGarminSettings.fields })),
     isInstalled: Schema.Boolean,
     isRenewal: Schema.Boolean,
+    replacesWorkId: Schema.optionalKey(ExoWorkId),
   },
 });
 

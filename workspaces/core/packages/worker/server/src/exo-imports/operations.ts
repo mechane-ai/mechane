@@ -30,7 +30,7 @@ export function createExoImportOperations(services: Services) {
 
     const client = { ticket, workspaceId, ownerGithubId: identity.subject, keys };
 
-    return await reviewImports({ client, principalId, sessionId });
+    return await reviewImports({ client, principalId, sessionId, reviewUpdate: store.managed.exoImports.reviewUpdate });
   }
 
   return {

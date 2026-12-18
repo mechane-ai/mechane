@@ -312,6 +312,7 @@
     "POST /api/v1/workspaces/:workspace_id/exo-imports/review output.items[].garmin.owner_id",
     "POST /api/v1/workspaces/:workspace_id/exo-imports/review output.items[].installed",
     "POST /api/v1/workspaces/:workspace_id/exo-imports/review output.items[].renewal",
+    "POST /api/v1/workspaces/:workspace_id/exo-imports/review output.items[].replaces_work_id",
     "POST /api/v1/workspaces/:workspace_id/exo-imports/review output.expires_at",
     "POST /api/v1/workspaces/:workspace_id/exo-imports/install body.ticket",
     "POST /api/v1/workspaces/:workspace_id/exo-imports/install body.source_id",

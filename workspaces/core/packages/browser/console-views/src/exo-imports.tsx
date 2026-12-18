@@ -71,7 +71,9 @@ function sourceLabel({ name, garmin, historyMonths }: Source): string {
     const { schema, fromDate, timeZone, ownerId } = garmin;
     const owner = ownerId === undefined ? '' : ` · Owner ID ${ownerId}`;
 
-    return `${name} · ${metrics[schema]} from ${fromDate} (${timeZone})${owner}`;
+    const metric = metrics[schema];
+    const label = name.toLowerCase() === `garmin ${metric}`.toLowerCase() ? name : `${name} · ${metric}`;
+    return `${label} from ${fromDate} (${timeZone})${owner}`;
   }
 
   if (Option.isSome(historyMonths)) {
@@ -84,7 +86,7 @@ function sourceLabel({ name, garmin, historyMonths }: Source): string {
 }
 
 function sourceReview(item: Source, isInstalled: boolean) {
-  const action = isInstalled ? 'Installed' : item.isRenewal ? 'Renew' : 'Install';
+  const action = isInstalled ? 'Installed' : item.isRenewal ? 'Renew' : item.replacesWorkId ? 'Update' : 'Install';
 
   return (
     <Accordion.Item key={item.sourceId} value={item.sourceId}>
@@ -94,6 +96,7 @@ function sourceReview(item: Source, isInstalled: boolean) {
       <Accordion.Panel>
         <Details
           items={[
+            ...(item.replacesWorkId ? [detailItems.copyId('Schedule ID', item.replacesWorkId)] : []),
             detailItems.copyId('Source ID', item.sourceId),
             detailItems.copyId('exo agent ID', item.agentId),
             detailItems.copyId('Program SHA-256', item.programDigest),
@@ -110,6 +113,7 @@ function ReviewTerms({ workspace, review, hasRenewals }: Terms) {
   const { sourceKind } = review.items[0];
   const provider = providers[sourceKind];
   const skill = isExoSkill(sourceKind);
+  const updating = review.items.some((item) => item.replacesWorkId !== undefined);
   const grant = `${review.grantDays.toLocaleString('en-US')} days`;
 
   return (
@@ -120,6 +124,12 @@ function ReviewTerms({ workspace, review, hasRenewals }: Terms) {
         <Muted>
           The dedicated session can run Bash with a source key. Model turns can incur charges. The trial starts after
           approval.
+        </Muted>
+      )}
+      {updating && (
+        <Muted>
+          Approval replaces the previous runner and its access. exo keeps your schedules and history.
+          {sourceKind === 'protected-stream' && ' Each import keeps its Garmin key, start date and time zone.'}
         </Muted>
       )}
       {hasRenewals && <Muted>Renewal replaces the exo credentials and keeps the same session and program.</Muted>}
@@ -185,7 +195,7 @@ export function exoImportSurface({
   const pending = review.items.filter((item) => !isDone(item));
   const remaining = pending.length;
   const installedCount = review.items.length - remaining;
-  const needsKey = sourceKind === 'protected-stream' && pending.some((item) => !item.isRenewal);
+  const needsKey = sourceKind === 'protected-stream' && pending.some((item) => !item.isRenewal && !item.replacesWorkId);
   const submitLabel = isExoSkill(sourceKind)
     ? 'Approve agent access'
     : remaining === 1

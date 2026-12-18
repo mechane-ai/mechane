@@ -2,6 +2,7 @@ import {
   bearerAuthorization,
   ExoAgentId,
   ExoImportSettings,
+  ExoImportTarget,
   ExoSourceId,
   RequestConflict,
   ServiceUnavailable,
@@ -36,6 +37,7 @@ const source = Schema.Struct({
   agentId: ExoAgentId,
   label: Schema.NonEmptyString,
   isInstalled: Schema.Boolean,
+  replaces: Schema.optionalKey(ExoImportTarget),
   workspaceId: Schema.NullOr(RecordId),
   sessionId: Schema.NullOr(ManagedSessionId),
   grantId: Schema.NullOr(RecordId),
@@ -56,6 +58,7 @@ const claim = Schema.Struct({
 const completion = Schema.Struct({ workId: RecordId });
 
 export type ExoSource = typeof source.Type;
+export type ApprovedSource = ExoSource & { readonly programDigest: string; readonly savedKeyFingerprint?: string };
 export type ExoManifest = typeof manifest.Type;
 export type ImportClient = {
   readonly ticket: string;

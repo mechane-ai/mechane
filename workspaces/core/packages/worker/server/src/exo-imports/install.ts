@@ -99,7 +99,7 @@ export async function installImport({ digest, sourceId, ...request }: Approval) 
     throw new RequestConflict({ reason: 'Review the updated exo imports before approving again' });
   }
 
-  const needsKey = source.sourceKind === 'protected-stream' && source.grantId === null;
+  const needsKey = source.sourceKind === 'protected-stream' && source.grantId === null && !source.replaces;
 
   if (garminKey !== undefined && !needsKey) {
     throw new RequestInvalid({ reason: 'Only a new Garmin import can accept a personal key' });

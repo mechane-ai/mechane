@@ -3,10 +3,10 @@ import type { CredentialValue, ExecutionAccess } from '@mechane/protocol';
 import { SHA256_PATTERN } from '@mechane/records';
 import { Redacted, Schema } from 'effect';
 import { sha256Hex } from '../managed/upload.ts';
-import type { ExoSource } from './handoff.ts';
+import type { ApprovedSource } from './handoff.ts';
 
 type GarminAssignment = {
-  readonly source: ExoSource;
+  readonly source: ApprovedSource;
   readonly grantId: string;
   readonly garminKey: CredentialValue | undefined;
   readonly current: ExecutionAccess | null;
@@ -21,7 +21,11 @@ function personalKeyRef({ source, grantId }: GarminAssignment): string {
   return `garmin-${source.sourceId}-${grantId}-personal`;
 }
 
-async function keyFingerprint({ current, garminKey }: GarminAssignment): Promise<string> {
+async function keyFingerprint({ current, garminKey, source }: GarminAssignment): Promise<string> {
+  if (source.savedKeyFingerprint) {
+    if (garminKey !== undefined) throw new RequestConflict({ reason: 'Use the reviewed Garmin key.' });
+    return source.savedKeyFingerprint;
+  }
   if (current !== null) {
     const existing = current.variables['GARMIN_KEY_SHA256'];
 

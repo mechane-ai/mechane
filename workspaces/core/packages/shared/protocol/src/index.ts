@@ -8,7 +8,13 @@ export {
   exoImportProgramUrl,
   exoImportReturnUrl,
 } from './operations/exo-imports/settings.ts';
-export { ExoImportTicket, ExoSourceId, ExoAgentId } from './operations/exo-imports/operations.ts';
+export {
+  ExoImportTarget,
+  ExoImportTicket,
+  ExoWorkId,
+  ExoSourceId,
+  ExoAgentId,
+} from './operations/exo-imports/operations.ts';
 export {
   REVIEW_CLIENT_PAIR_DAYS,
   ReviewClientDecision,

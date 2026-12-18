@@ -21,7 +21,7 @@ import { Schema } from 'effect';
 import { readTextBody } from '../http/body.ts';
 import { sha256Hex } from '../managed/upload.ts';
 import { garminCommand } from './garmin.ts';
-import type { ExoSource } from './handoff.ts';
+import type { ApprovedSource } from './handoff.ts';
 
 const LAUNCHER_URL = 'https://exo.systems/cli/mechane/hosted-run.sh';
 export const EXO_IMPORT_LAUNCHER_FINGERPRINT = 'bac845055e2878919738fade211a8b87d7f2e2a6af9a827a72e502d461c7955f';
@@ -37,7 +37,7 @@ type ImportAssignment = {
   readonly sessionId: string;
   readonly grantId: string;
   readonly workspace: string;
-  readonly source: ExoSource & { readonly programDigest: string };
+  readonly source: ApprovedSource;
   readonly garminKey: CredentialValue | undefined;
 };
 
@@ -185,7 +185,14 @@ export async function installImportAccess(input: Installation) {
     throw new RequestInvalid({ reason: 'The exo enrollment key is invalid.' });
   }
 
+  const { source, workspace, workspaceId, principalId, batchId } = input;
+  const { sourceKind, agentId, sourceId, replaces } = source;
+  const update =
+    replaces && source.grantId === null
+      ? { workspace, workspaceId, principalId, batchId, sourceKind, agentId, sourceId, replaces }
+      : undefined;
   return await input.store.managed.exoImports.install({
+    ...(update && { update }),
     workspaceId: input.workspaceId,
     principalId: input.principalId,
     managedAgentId: input.managedAgentId,

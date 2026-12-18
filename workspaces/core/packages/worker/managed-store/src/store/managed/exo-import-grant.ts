@@ -3,6 +3,8 @@ import type { CredentialKeyring, StoreContext } from '@mechane/authority-store';
 import { EXO_WAKE_LONG_GRANT_DAYS, RequestConflict, RequestInvalid } from '@mechane/protocol';
 import type { CredentialValue, ExecutionAccess } from '@mechane/protocol';
 import { Record } from 'effect';
+import { retireUpdate, reviewUpdate } from './exo-import-update.ts';
+import type { ImportUpdate } from './exo-import-update.ts';
 import { installSkill, resolveSkill } from './exo-skill-access.ts';
 import type { SkillInstallation } from './exo-skill-access.ts';
 import { insertWakeGrant, lockIssuedGrant, lockWakeOwnerSession, renewWakeGrant } from './exo-wake-grant.ts';
@@ -17,6 +19,7 @@ type Approval = WakeOwnerTarget & {
   readonly previousTokenHash: string | null;
   readonly batchId: string;
   readonly isRenewal: boolean;
+  readonly update?: ImportUpdate;
   readonly enrollment: CredentialValue;
   readonly garminKey: CredentialValue | undefined;
 };
@@ -79,7 +82,10 @@ async function installAccess(context: StoreContext, keyring: CredentialKeyring, 
   });
 }
 
-async function prepareGrant(context: StoreContext, input: Install): Promise<boolean> {
+async function prepareGrant(
+  context: StoreContext,
+  { keyring, input }: { readonly keyring: CredentialKeyring; readonly input: Install },
+) {
   const { workspaceId, sessionId, principalId, grantId, tokenHash, previousTokenHash, isRenewal } = input;
   const grant = {
     workspaceId,
@@ -92,13 +98,20 @@ async function prepareGrant(context: StoreContext, input: Install): Promise<bool
   const current = await lockIssuedGrant(context, grant);
 
   if (current?.token_hash === tokenHash) {
-    return false;
+    return null;
   }
 
   if (current === undefined && !isRenewal && previousTokenHash === null) {
+    const garminKey = input.update
+      ? await retireUpdate({
+          store: { context, keyring },
+          input: input.update,
+          access: 'access' in input ? input.access : null,
+        })
+      : input.garminKey;
     await insertWakeGrant(context, grant);
 
-    return true;
+    return { garminKey };
   }
 
   if (!isRenewal || current === undefined || current.token_hash !== previousTokenHash) {
@@ -107,11 +120,13 @@ async function prepareGrant(context: StoreContext, input: Install): Promise<bool
 
   await renewWakeGrant(context, { ...grant, requestId: input.batchId, revision: current.revision });
 
-  return true;
+  return { garminKey: input.garminKey };
 }
 
 export function createExoImportStore(context: StoreContext, keyring: CredentialKeyring) {
   return {
+    reviewUpdate: (input: ImportUpdate) =>
+      context.atomic(async (transaction) => await reviewUpdate({ store: { context: transaction, keyring }, input })),
     skillForWake: (target: {
       readonly workspaceId: string;
       readonly sessionId: string;
@@ -127,13 +142,14 @@ export function createExoImportStore(context: StoreContext, keyring: CredentialK
         }
 
         // The wake and the exact authority it admits become visible together.
-        if (await prepareGrant(transaction, input)) {
+        const change = await prepareGrant(transaction, { input, keyring });
+        if (change) {
           if ('skill' in input) {
-            if (input.garminKey !== undefined)
+            if (change.garminKey !== undefined)
               throw new RequestInvalid({ reason: 'A skill cannot receive a provider key.' });
             await installSkill({ context: transaction, keyring, input: { ...input, ...input.skill } });
           } else {
-            await installAccess(transaction, keyring, input);
+            await installAccess(transaction, keyring, { ...input, ...change });
           }
         }
 
