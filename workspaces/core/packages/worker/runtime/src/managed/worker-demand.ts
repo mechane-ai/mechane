@@ -31,7 +31,7 @@ async function workerDemand(transaction: Tx): Promise<ReadonlyArray<Demand>> {
   for (const localId of await ActiveNativeSessions.allInTransaction(transaction)) {
     const state = await transaction.doc(Sessions, localId, null);
 
-    if (!state.isArchived && state.waiting !== null) {
+    if (!state.isArchived && state.mutationId === null && state.waiting !== null) {
       const receiptKey = JSON.stringify([localId, state.waiting]);
       const call = await transaction.doc(CallReceipts, receiptKey, null);
 
@@ -74,7 +74,7 @@ export async function reconcileWorkerDemand({
       const nextCheckAt =
         target === 'client'
           ? null
-          : Date.now() + (target?.isRecoveringLease ? LEASE_RECOVERY_RECHECK_MS : WORKER_RECHECK_MS);
+          : Date.now() + (target?.isRecoveringLease === true ? LEASE_RECOVERY_RECHECK_MS : WORKER_RECHECK_MS);
 
       await harness.commit(async (transaction) => {
         const receipt = await transaction.doc(CallReceipts, item.receiptKey, null);

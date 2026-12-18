@@ -1,7 +1,6 @@
 import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context';
 import type { Harness, Tx } from '@earendil-works/pi-durable';
-import { ManagedStoreError } from '@mechane/control-store';
-import type { ControlStore, InstalledSession } from '@mechane/control-store';
+import type { InstalledSession } from '@mechane/control-store';
 import { ManagedRuntimeError } from '@mechane/model-gateway';
 import { serialCalls } from '@mechane/utilities';
 import { Record, Schema } from 'effect';
@@ -9,21 +8,15 @@ import { appendManagedEvent } from './event-log/write.ts';
 import { ManagedWireObject } from './protocol.ts';
 import type { ManagedEvent, ManagedSessionMutation } from './protocol.ts';
 import { ActiveNativeSessions, DirtySessions, enqueue, release, sessionState } from './scheduler.ts';
-import {
-  lifecycleRequest,
-  prepareSessionMutation,
-  releaseSessionMutation,
-  SessionMutation,
-} from './session-lifecycle-records.ts';
+import { lifecycleRequest, releaseSessionMutation, SessionMutation } from './session-lifecycle-records.ts';
+import { applySessionMutation, cancelHeldWork } from './session-mutation.ts';
+import type { MutationOptions } from './session-mutation.ts';
+import { abortRetiredFocus } from './thread-retirement.ts';
 import { readManagedSessionState } from './thread-state.ts';
 import { archiveManagedSessionThreads, updateManagedThreadAgent } from './threads.ts';
 
-type LifecycleOptions = {
+type LifecycleOptions = MutationOptions & {
   readonly harness: Harness;
-  readonly workspaceId: string;
-  readonly withControl: <T>(operation: (store: ControlStore) => Promise<T>) => Promise<T>;
-  readonly forwardMetadata: ReadonlyArray<string>;
-  readonly validateBudgetModels: (agent: ManagedWireObject) => void;
   readonly eraseChildren: (sessionId: string) => Promise<void>;
   readonly destroyInstalledWorkspace: (scope: InstalledSession) => Promise<void>;
   readonly sealErasure: (sessionId: string, mutation?: ManagedSessionMutation) => Promise<void>;
@@ -98,52 +91,14 @@ export function createManagedSessionLifecycle(options: LifecycleOptions) {
   const queue = serialCalls();
 
   async function mutate(input: ManagedSessionMutation): Promise<ManagedWireObject> {
-    const prepared = await harness.commit(
-      (transaction) => prepareSessionMutation(transaction, input),
-      BACKGROUND_CONTEXT,
-    );
+    if (input.kind === 'cancel-held') {
+      const result = await cancelHeldWork({ options, input });
+      await abortRetiredFocus(harness);
 
-    const scope = { workspaceId: options.workspaceId, principalId: input.principalId, isAdmin: input.isAdmin };
+      return result;
+    }
 
-    const operation = {
-      id: input.sessionId,
-      mutationId: input.mutationId,
-      kind: input.kind,
-      scope,
-      changes: input.changes ?? {},
-      validateBudgetModels: options.validateBudgetModels,
-      forwardMetadata: options.forwardMetadata,
-    };
-
-    const response = await options
-      .withControl((store) => store.managed.sessions.applyMutation(operation))
-      .catch(async (error: unknown) => {
-        if (error instanceof ManagedStoreError || error instanceof ManagedRuntimeError) {
-          if (!prepared.isCompleted) {
-            await harness.commit(async (transaction) => {
-              const state = await sessionState(transaction, input.sessionId);
-
-              if (state.mutationId !== input.mutationId) {
-                return;
-              }
-
-              state.mutationId = null;
-
-              await releaseSessionMutation(transaction, input, { isApplied: false });
-
-              if (state.status === 'running') {
-                await enqueue(transaction, input.sessionId);
-              }
-            }, BACKGROUND_CONTEXT);
-          }
-
-          throw new ManagedRuntimeError({ status: error.status, message: error.message });
-        }
-
-        throw error;
-      });
-
-    const document = Schema.decodeUnknownSync(ManagedWireObject)(response.document);
+    const { prepared, document } = await applySessionMutation({ options, input });
 
     if (prepared.isCompleted) {
       if (prepared.status === null) {
@@ -208,12 +163,7 @@ export function createManagedSessionLifecycle(options: LifecycleOptions) {
 
       if (input.kind === 'archive') {
         state.isArchived = true;
-        state.status = 'terminated';
-        state.stopReason = null;
-        state.waiting = null;
-
         await archiveManagedSessionThreads(transaction, input.sessionId);
-        await release(transaction, input.sessionId);
       } else {
         await acceptSessionUpdate(transaction, input, { document, resumeBudget: options.resumeBudget });
 

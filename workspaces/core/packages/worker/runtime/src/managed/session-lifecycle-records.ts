@@ -1,9 +1,11 @@
 import { defineDoc, defineDocFamily } from '@earendil-works/pi-durable';
 import type { Tx } from '@earendil-works/pi-durable';
 import { failManagedRequest } from '@mechane/model-gateway';
+import { sessionMutationIntent } from '@mechane/protocol';
 import { HttpStatusCode } from '@mechane/records';
 import { Schema } from 'effect';
 import { fingerprint } from '../actor/state.ts';
+import { assertHeldWorkCancellation } from './held-work-cancellation.ts';
 import { ManagedSessionMutation } from './protocol.ts';
 import { sessionState } from './scheduler.ts';
 import { readManagedSessionState } from './thread-state.ts';
@@ -32,7 +34,8 @@ export function lifecycleRequest(raw: string) {
 }
 
 export async function prepareSessionMutation(transaction: Tx, input: ManagedSessionMutation) {
-  const digest = await fingerprint(input);
+  const intent = sessionMutationIntent({ mutation: input });
+  const digest = await fingerprint(intent);
   const completed = await transaction.doc(Completed, input.mutationId, null);
 
   if (completed.digest !== '') {
@@ -40,7 +43,7 @@ export async function prepareSessionMutation(transaction: Tx, input: ManagedSess
       failManagedRequest(HttpStatusCode.Conflict, 'Mutation identity has different content');
     }
 
-    return { isCompleted: true, environmentId: '', status: completed.status } as const;
+    return { isCompleted: true, environmentId: '', status: completed.status, changes: input.changes } as const;
   }
 
   const state = await sessionState(transaction, input.sessionId);
@@ -51,7 +54,10 @@ export async function prepareSessionMutation(transaction: Tx, input: ManagedSess
       failManagedRequest(HttpStatusCode.Conflict, 'Another session mutation is pending');
     }
 
-    return { isCompleted: false, environmentId: mutation.environmentId } as const;
+    // An unresolved write still needs the key that authorized its original request.
+    const { changes } = lifecycleRequest(mutation.request);
+
+    return { isCompleted: false, environmentId: mutation.environmentId, changes } as const;
   }
 
   const activity = await readManagedSessionState(transaction, input.sessionId);
@@ -60,7 +66,12 @@ export async function prepareSessionMutation(transaction: Tx, input: ManagedSess
     failManagedRequest(HttpStatusCode.BadRequest, 'Cannot update a terminated session');
   }
 
-  if (activity.status === 'running' && (input.kind !== 'update' || Object.hasOwn(input.changes ?? {}, 'agent'))) {
+  if (input.kind === 'cancel-held') {
+    await assertHeldWorkCancellation({ transaction, input, state });
+  } else if (
+    activity.status === 'running' &&
+    (input.kind !== 'update' || Object.hasOwn(input.changes ?? {}, 'agent'))
+  ) {
     failManagedRequest(HttpStatusCode.BadRequest, 'Interrupt the running session first');
   }
 
@@ -69,7 +80,7 @@ export async function prepareSessionMutation(transaction: Tx, input: ManagedSess
   mutation.environmentId = state.environmentId;
   mutation.digest = digest;
 
-  return { isCompleted: false, environmentId: mutation.environmentId } as const;
+  return { isCompleted: false, environmentId: mutation.environmentId, changes: input.changes } as const;
 }
 
 export async function releaseSessionMutation(
@@ -79,7 +90,8 @@ export async function releaseSessionMutation(
 ): Promise<void> {
   if (result.isApplied) {
     const completed = await transaction.doc(Completed, input.mutationId, null);
-    completed.digest = await fingerprint(input);
+    const mutation = await transaction.doc(SessionMutation);
+    completed.digest = mutation.digest;
     completed.status = result.status;
   }
 

@@ -7,6 +7,7 @@ import { ManagedRuntimeCode, ManagedRuntimeError } from '@mechane/model-gateway'
 import { HttpStatusCode } from '@mechane/records';
 import { Schema } from 'effect';
 import { ManagedAgentScope } from '../protocol.ts';
+import type { ManagedSessionMutation } from '../protocol.ts';
 import { openPassiveSessionStorage } from './passive-session-storage.ts';
 
 const META_KEY = 'managed.session.meta';
@@ -21,6 +22,7 @@ export type SessionRoute = {
   readonly origin: string | null;
   readonly canCreate: boolean;
   readonly isWrite: boolean;
+  readonly cancellation?: ManagedSessionMutation;
   readonly isStream?: boolean;
   readonly terminal?: { readonly receipt: string | null; readonly result: unknown };
 };
@@ -126,6 +128,40 @@ function resolveMeta(prior: SessionMeta | undefined, { scope, route }: AdmitInpu
   );
 }
 
+type Recovery = Pick<SessionMeta, 'revision' | 'at'>;
+type FinishRecoveryInput = Recovery & { readonly storage: SessionMetaStorage };
+
+async function finishRecovery({ storage, revision, at }: FinishRecoveryInput): Promise<void> {
+  await storage.transaction(async (transaction: DurableObjectTransaction) => {
+    const row = decodeMeta(await transaction.get(META_KEY));
+
+    if (row === undefined || row.state !== 'live' || row.revision !== revision) {
+      return;
+    }
+
+    const next: SessionMeta = { ...row, at };
+
+    await transaction.put(META_KEY, next);
+    await syncAlarm(transaction, next.at);
+  });
+}
+
+async function armCancellationRecovery({ storage }: { readonly storage: SessionMetaStorage }) {
+  const recovery = await storage.transaction(async (transaction: DurableObjectTransaction) => {
+    const row = decodeMeta(await transaction.get(META_KEY));
+
+    if (row?.state !== 'live') {
+      return sessionMissing();
+    }
+
+    const armed = await armRecovery(transaction, row);
+
+    return { revision: armed.revision, at: row.at };
+  });
+
+  return () => finishRecovery({ storage, ...recovery });
+}
+
 export function openManagedSessionMeta(storage: SessionMetaStorage) {
   async function openStorage(isPassive = false) {
     if (isPassive) {
@@ -139,6 +175,14 @@ export function openManagedSessionMeta(storage: SessionMetaStorage) {
 
   async function read(): Promise<SessionMeta | undefined> {
     return decodeMeta(await storage.get(META_KEY));
+  }
+
+  async function armCancellation() {
+    return await armCancellationRecovery({ storage });
+  }
+
+  async function finish({ revision, at }: Recovery) {
+    await finishRecovery({ storage, revision, at });
   }
 
   const nextGeneration: () => Promise<number> = () => storage.transaction(allocateGeneration);
@@ -165,21 +209,6 @@ export function openManagedSessionMeta(storage: SessionMetaStorage) {
       }
 
       await armRecovery(transaction, row);
-    });
-  }
-
-  async function finish(revision: number, at: number | null): Promise<void> {
-    await storage.transaction(async (transaction: DurableObjectTransaction) => {
-      const row = decodeMeta(await transaction.get(META_KEY));
-
-      if (row === undefined || row.state !== 'live' || row.revision !== revision) {
-        return;
-      }
-
-      const next: SessionMeta = { ...row, at };
-
-      await transaction.put(META_KEY, next);
-      await syncAlarm(transaction, next.at);
     });
   }
 
@@ -256,5 +285,5 @@ export function openManagedSessionMeta(storage: SessionMetaStorage) {
     });
   }
 
-  return { openStorage, read, nextGeneration, admit, wake, finish, seal, erase, due };
+  return { openStorage, read, nextGeneration, admit, wake, finish, armCancellation, seal, erase, due };
 }

@@ -166,7 +166,15 @@ async function managedSessionRoute(scope: ManagedAgentScope, method: string, inp
     return result;
   }
 
-  const mutation = decodeManagedInput(ManagedSessionMutation, input);
+  return await mutationRoute({ result, mutation: decodeManagedInput(ManagedSessionMutation, input) });
+}
+
+type MutationRouteInput = { readonly result: SessionRoute; readonly mutation: ManagedSessionMutation };
+
+async function mutationRoute({ result, mutation }: MutationRouteInput): Promise<SessionRoute> {
+  if (mutation.kind === 'cancel-held') {
+    return { ...result, isWrite: false, cancellation: mutation };
+  }
 
   if (mutation.kind !== 'delete') {
     return result;
@@ -174,6 +182,6 @@ async function managedSessionRoute(scope: ManagedAgentScope, method: string, inp
 
   return {
     ...result,
-    terminal: { receipt: await fingerprint(mutation), result: { id: sessionId, type: 'session_deleted' } },
+    terminal: { receipt: await fingerprint(mutation), result: { id: result.id, type: 'session_deleted' } },
   };
 }

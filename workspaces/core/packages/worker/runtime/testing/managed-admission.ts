@@ -802,6 +802,7 @@ void test(
     async function inspect() {
       const contacts: Array<string> = [];
       const response = await inspectManagedCalls({
+        method: 'callDiagnostics',
         reader: session,
         meta,
         input: { sessionId, leaseId: null },

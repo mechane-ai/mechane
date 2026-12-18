@@ -1,6 +1,8 @@
 import { createWorkspace } from './create-workspace.ts';
 import {
+  cancelHeldWork,
   finishWorkspaceDispatchRecovery,
+  inspectHeldWork,
   recoverWorkspaceDispatch,
   setWorkspaceDispatch,
   showWorkspaceDispatch,
@@ -24,6 +26,8 @@ export const WORKSPACE_OPERATIONS = {
   showWorkspaceDispatch,
   setWorkspaceDispatch,
   recoverWorkspaceDispatch,
+  inspectHeldWork,
+  cancelHeldWork,
   finishWorkspaceDispatchRecovery,
   showWorkspacePolicy,
   setWorkspacePolicy,

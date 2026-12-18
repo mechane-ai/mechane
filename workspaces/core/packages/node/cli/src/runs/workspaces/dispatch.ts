@@ -94,6 +94,41 @@ export const recoverDispatch = Effect.fn('recoverDispatch')(function* (
   return dispatchResult({ result });
 });
 
+export const inspectHeldWork = Effect.fn('inspectHeldWork')(function* (
+  request: RunInput<'workspace dispatch inspect-held'>,
+): Effect.fn.Return<CommandResult<'workspace dispatch inspect-held'>, RunFailure> {
+  const result = yield* withWorkspace({
+    ...request,
+    use: ({ token, workspaceId }) =>
+      request.call({ name: 'inspectHeldWork', input: { workspaceId, ...request.input }, credential: token }),
+  });
+
+  const lease = Option.getOrElse(result.leaseId, () => 'none');
+  const lines = [
+    `Session ${result.sessionId} at event sequence ${result.sequence}`,
+    `Dispatch revision ${result.revision}`,
+    `Work ${result.workId}`,
+    `Lease ${lease}`,
+    `Pending tool call ${result.toolUseId}`,
+    `Pending events (${result.pendingEventIds.length})`,
+    ...result.pendingEventIds,
+  ];
+
+  return { lines, result };
+});
+
+export const cancelHeldWork = Effect.fn('cancelHeldWork')(function* (
+  request: RunInput<'workspace dispatch cancel-held'>,
+): Effect.fn.Return<CommandResult<'workspace dispatch cancel-held'>, RunFailure> {
+  const result = yield* withWorkspace({
+    ...request,
+    use: ({ token, workspaceId }) =>
+      request.call({ name: 'cancelHeldWork', input: { workspaceId, ...request.input.review }, credential: token }),
+  });
+
+  return { lines: [`Accepted cancellation of session ${result.sessionId} and work ${result.workId}`], result };
+});
+
 export const finishDispatchRecovery = Effect.fn('finishDispatchRecovery')(function* (
   request: RunInput<'workspace dispatch finish-recovery'>,
 ): Effect.fn.Return<DispatchResult, RunFailure> {

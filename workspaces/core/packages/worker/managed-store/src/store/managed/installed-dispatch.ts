@@ -3,6 +3,7 @@ import type { StoreContext, WorkspaceActor } from '@mechane/authority-store';
 import { RequestConflict, RequestInvalid, WorkspaceDispatch, WorkspaceDispatchChange } from '@mechane/protocol';
 import type { DispatchRecoveryRequest } from '@mechane/protocol';
 import { Option, Schema } from 'effect';
+import { createHeldWorkTargets } from './cancel-held-work.ts';
 import { requireOrigin } from './installed-origin.ts';
 import type { SessionWork } from './work-records.ts';
 
@@ -180,6 +181,7 @@ export function createInstalledDispatchStore(context: StoreContext) {
   }
 
   return {
+    ...createHeldWorkTargets({ context }),
     isHeld: (input: SessionWork) => isHeld(context, input),
     requireOrigin: (input: Parameters<typeof requireOrigin>[1]) => requireOrigin(context, input),
     withAdmission: <T>(input: SessionWork, commit: () => Promise<T>) =>

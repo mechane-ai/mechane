@@ -1,6 +1,7 @@
 import { managedSessionName } from '@mechane/agent-slot';
-import { ManagedRuntimeError, ManagedRuntimeFailureWire } from '@mechane/model-gateway';
-import { HttpHeader, HttpMethod, MediaType } from '@mechane/records';
+import { failManagedRequest, ManagedRuntimeError, ManagedRuntimeFailureWire } from '@mechane/model-gateway';
+import { HeldWorkReview } from '@mechane/protocol';
+import { HttpHeader, HttpMethod, HttpStatusCode, MediaType } from '@mechane/records';
 import { captureBefore } from '@mechane/utilities';
 import { Duration, Option, Result, Schema } from 'effect';
 import { inspectionStub } from '../actor/identity.ts';
@@ -54,7 +55,7 @@ type FetchMethodInput = {
 
 type CallMethodInput<T> = FetchMethodInput & { readonly output: Schema.Codec<T, unknown> };
 
-type DiagnosticInput<T> = CallMethodInput<T> & { readonly span: Duration.Duration; readonly unavailable: T };
+type DiagnosticInput<T> = CallMethodInput<T> & { readonly span: Duration.Duration; readonly unavailable: () => T };
 
 const INSPECTION_TIMEOUT = Duration.seconds(3);
 // Leave the public session time to return its other threads when a child is unreachable.
@@ -109,13 +110,22 @@ function diagnosticClient(call: ReturnType<typeof actorClient>['call']) {
     if (Option.isNone(outcome)) {
       stop.abort();
 
-      return unavailable;
+      return unavailable();
     }
 
-    return Result.getOrElse(outcome.value, () => unavailable);
+    return Result.getOrElse(outcome.value, unavailable);
   }
 
   return {
+    inspectHeldWork: (input: CallInspection) =>
+      inspect({
+        targetId: input.sessionId,
+        method: 'inspectHeldWork',
+        input,
+        output: HeldWorkReview,
+        span: INSPECTION_TIMEOUT,
+        unavailable: () => failManagedRequest(HttpStatusCode.Conflict, 'The held worker wait could not be verified'),
+      }),
     callDiagnostics: (input: CallInspection) =>
       inspect({
         targetId: input.sessionId,
@@ -123,7 +133,7 @@ function diagnosticClient(call: ReturnType<typeof actorClient>['call']) {
         input,
         output: Schema.NonEmptyArray(CallSnapshot),
         span: INSPECTION_TIMEOUT,
-        unavailable: [unknownCall({ thread: 'primary', threadId: null })],
+        unavailable: () => [unknownCall({ thread: 'primary', threadId: null })] as const,
       }),
     delegateCallDiagnostic: (input: ManagedDelegationOrigin) =>
       inspect({
@@ -132,7 +142,7 @@ function diagnosticClient(call: ReturnType<typeof actorClient>['call']) {
         input,
         output: CallSnapshot,
         span: CHILD_INSPECTION_TIMEOUT,
-        unavailable: unknownCall({ thread: 'delegated', threadId: input.threadId }),
+        unavailable: () => unknownCall({ thread: 'delegated', threadId: input.threadId }),
       }),
   };
 }

@@ -182,6 +182,11 @@ export { ServerFailure } from './errors/server-failure.errors.ts';
 export { WorkspacePolicy } from './operations/workspaces/policy.schemas.ts';
 export {
   DispatchRecoveryRequest,
+  HeldWorkCancellation,
+  HeldWorkCancellationChanges,
+  HeldWorkReview,
+  HeldWorkTarget,
+  sessionMutationIntent,
   WorkspaceDispatch,
   WorkspaceDispatchChange,
 } from './operations/workspaces/dispatch.ts';

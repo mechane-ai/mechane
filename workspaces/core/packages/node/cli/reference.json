@@ -1,7 +1,7 @@
 {
   "schema_version": 4,
   "program": "mechane",
-  "release": "0.33.183",
+  "release": "0.33.184",
   "flags": [
     {
       "name": "origin",
@@ -714,6 +714,60 @@
           "name": "agent-ids",
           "kind": "text",
           "summary": "a nonempty JSON array of distinct Managed Agent IDs",
+          "required": true
+        }
+      ],
+      "arguments": []
+    },
+    {
+      "name": "workspace dispatch inspect-held",
+      "summary": "review the pending tool call and event IDs for one held session before cancellation",
+      "shape": "document",
+      "operations": [
+        "listWorkspaces",
+        "inspectHeldWork"
+      ],
+      "flags": [
+        {
+          "name": "revision",
+          "kind": "text",
+          "summary": "the current revision from workspace dispatch show",
+          "required": true
+        },
+        {
+          "name": "session-id",
+          "kind": "text",
+          "summary": "the reviewed pending session ID",
+          "required": true
+        },
+        {
+          "name": "work-id",
+          "kind": "text",
+          "summary": "the unstarted assignment ID for that session",
+          "required": true
+        },
+        {
+          "name": "lease-id",
+          "kind": "text",
+          "summary": "required for an expired start, omitted for queued work",
+          "required": false
+        }
+      ],
+      "arguments": []
+    },
+    {
+      "name": "workspace dispatch cancel-held",
+      "summary": "end the reviewed session and cancel its unstarted work while preserving history",
+      "shape": "document",
+      "operations": [
+        "listWorkspaces",
+        "cancelHeldWork"
+      ],
+      "flags": [
+        {
+          "name": "review",
+          "kind": "text",
+          "summary": "the complete result object from inspect-held --output json",
           "required": true
         }
       ],

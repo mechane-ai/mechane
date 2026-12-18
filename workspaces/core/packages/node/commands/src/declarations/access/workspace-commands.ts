@@ -1,4 +1,10 @@
-import { DispatchRecoveryRequest, MembershipRole, NoFields } from '@mechane/protocol';
+import {
+  DispatchRecoveryRequest,
+  HeldWorkCancellation,
+  HeldWorkTarget,
+  MembershipRole,
+  NoFields,
+} from '@mechane/protocol';
 import { ManagedSessionId, PrincipalId, RecordName, renamedWireStruct, WorkspaceId } from '@mechane/records';
 import { Schema } from 'effect';
 import { CommandShape, FlagKind } from '../../constants.ts';
@@ -12,6 +18,7 @@ const PRINCIPAL_ARGUMENT = {
 const OptionalWorkspaceId = Schema.optionalKey(WorkspaceId);
 const MemberRole = Schema.Enum(MembershipRole);
 const recoveryFields = DispatchRecoveryRequest.to.fields;
+const targetFields = HeldWorkTarget.to.fields;
 const Revision = Schema.fromJsonString(recoveryFields.revision);
 const revision = { kind: FlagKind.Text, summary: 'the current revision from workspace dispatch show' } as const;
 const HoldInput = renamedWireStruct({
@@ -105,6 +112,35 @@ export const WORKSPACE_COMMANDS = {
       },
       renames: { trustedIssuer: 'trusted-issuer', agentIds: 'agent-ids' },
     }),
+  },
+  'workspace dispatch inspect-held': {
+    shape: CommandShape.Document,
+    arguments: [],
+    summary: 'review the pending tool call and event IDs for one held session before cancellation',
+    operations: ['listWorkspaces', 'inspectHeldWork'],
+    flags: {
+      revision,
+      'session-id': { kind: FlagKind.Text, summary: 'the reviewed pending session ID' },
+      'work-id': { kind: FlagKind.Text, summary: 'the unstarted assignment ID for that session' },
+      'lease-id': { kind: FlagKind.Text, summary: 'required for an expired start, omitted for queued work' },
+    },
+    input: renamedWireStruct({
+      fields: {
+        revision: Revision,
+        sessionId: targetFields.sessionId,
+        workId: targetFields.workId,
+        leaseId: Schema.OptionFromOptionalKey(targetFields.leaseId.to.value),
+      },
+      renames: { sessionId: 'session-id', workId: 'work-id', leaseId: 'lease-id' },
+    }),
+  },
+  'workspace dispatch cancel-held': {
+    shape: CommandShape.Document,
+    arguments: [],
+    summary: 'end the reviewed session and cancel its unstarted work while preserving history',
+    operations: ['listWorkspaces', 'cancelHeldWork'],
+    flags: { review: { kind: FlagKind.Text, summary: 'the complete result object from inspect-held --output json' } },
+    input: Schema.Struct({ review: Schema.fromJsonString(HeldWorkCancellation) }),
   },
   'workspace dispatch finish-recovery': {
     ...reviewedDispatch,

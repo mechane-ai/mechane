@@ -5,13 +5,13 @@ import { HttpStatusCode } from '@mechane/records';
 import { findSession } from './session-records.ts';
 
 type OriginInput = { readonly scope: ManagedScope; readonly sessionId: string };
-type OriginDecision = { readonly isAllowed: boolean };
+type OriginDecision = { readonly isAllowed: boolean; readonly isTerminated: boolean };
 
 /** Never acknowledge fresh delivery into a held backlog or mix unverified input into an admitted conversation. */
 export async function requireOrigin(context: StoreContext, { scope, sessionId }: OriginInput): Promise<void> {
   const { workspaceId, principalId, isAdmin, actorIdentity, origin } = scope;
   const result = await context.client.query<OriginDecision>(
-    `SELECT CASE
+    `SELECT s.status='terminated' AS "isTerminated",CASE
          WHEN NOT e.is_installed OR space.installed_dispatch_recovery IS NULL THEN true
          WHEN s.installed_recovery_generation=(space.installed_dispatch_recovery->>'generation')::integer THEN
            (s.creator_id=$3 AND s.oidc_issuer=$5 AND s.oidc_subject=$6
@@ -38,6 +38,10 @@ export async function requireOrigin(context: StoreContext, { scope, sessionId }:
 
   if (decision === undefined) {
     throw new ManagedStoreError(HttpStatusCode.NotFound, 'Session not found');
+  }
+
+  if (origin !== undefined && decision.isTerminated) {
+    throw new ManagedStoreError(HttpStatusCode.BadRequest, 'The session has ended');
   }
 
   if (!decision.isAllowed) {

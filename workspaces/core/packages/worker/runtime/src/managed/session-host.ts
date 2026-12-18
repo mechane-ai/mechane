@@ -9,14 +9,16 @@ import { fingerprint } from '../actor/state.ts';
 import type { InstalledWorkerScheduler, RuntimeBindings } from '../actor/types.ts';
 import { loadRuntimeConfiguration, resolveRuntimeEnvironment } from '../config.ts';
 import { writeActorOperationFailure } from '../output/write-actor-diagnostic.ts';
+import { assertManagedBudgetModels } from './budget-models.ts';
 import { inspectManagedCalls } from './call-diagnostics.ts';
 import { createManagedAgentRuntime } from './client.ts';
 import { startManagedSessionEngine } from './engine.ts';
 import type { ManagedAgentEngine } from './engine.ts';
 import { managedActorUrl, managedInspectionUrl } from './identity.ts';
 import { runManagedOperation } from './operations.ts';
-import type { ManagedAgentScope, ManagedEvent, ManagedSessionMutation } from './protocol.ts';
+import type { ManagedAgentScope, ManagedEvent, ManagedSessionMutation, ManagedWireObject } from './protocol.ts';
 import { runManagedReadOperation } from './read-operations.ts';
+import { serveHeldCancellation } from './session-mutation.ts';
 import { createSessionObserver } from './session-observer.ts';
 import { openManagedSessionReader } from './session-reader.ts';
 import type { ManagedSessionReader } from './session-reader.ts';
@@ -25,12 +27,6 @@ import { openManagedSessionMeta, sessionMissing } from './store/session-meta.ts'
 import type { SessionMeta } from './store/session-meta.ts';
 
 type SessionRequest = Awaited<ReturnType<typeof resolveSessionRequest>>;
-
-type RuntimeServices = {
-  readonly configuration: ReturnType<typeof loadRuntimeConfiguration>;
-  readonly withControl: <T>(operation: (store: ControlStore) => Promise<T>) => Promise<T>;
-  readonly wakeInstalledSession: ReturnType<InstalledWorkerScheduler>;
-};
 
 function scopedDelegate(bindings: RuntimeBindings, scope: ManagedAgentScope) {
   return function delegate(agentId: string) {
@@ -72,7 +68,8 @@ export function openManagedSessionHost(
     );
   }
 
-  const cached: { engine?: ManagedAgentEngine; services?: Promise<RuntimeServices>; generation?: number } = {};
+  const cached: { engine?: ManagedAgentEngine; services?: ReturnType<typeof initializeServices>; generation?: number } =
+    {};
   const counters = { streams: 0, isPumpScheduled: false };
   const observer = createSessionObserver(readObserved);
 
@@ -80,20 +77,9 @@ export function openManagedSessionHost(
     return createAgentSlotClient({ namespace: bindings.AGENT_SLOTS, scope });
   }
 
-  async function initializeServices(): Promise<RuntimeServices> {
-    async function loadConfiguration(): Promise<ReturnType<typeof loadRuntimeConfiguration>> {
-      try {
-        const environment = await resolveRuntimeEnvironment({ environment: bindings });
-
-        return loadRuntimeConfiguration({ environment });
-      } catch (failure) {
-        delete cached.services;
-
-        throw failure;
-      }
-    }
-
-    const configuration = await loadConfiguration();
+  async function initializeServices() {
+    const environment = await resolveRuntimeEnvironment({ environment: bindings });
+    const configuration = loadRuntimeConfiguration({ environment });
 
     async function withControl<T>(operation: (store: ControlStore) => Promise<T>): Promise<T> {
       const store = await openControlStore({
@@ -114,8 +100,11 @@ export function openManagedSessionHost(
     return { configuration, withControl, wakeInstalledSession };
   }
 
-  async function loadServices(): Promise<RuntimeServices> {
-    cached.services ??= initializeServices();
+  async function loadServices() {
+    cached.services ??= initializeServices().catch((error: unknown) => {
+      delete cached.services;
+      throw error;
+    });
 
     return await cached.services;
   }
@@ -261,13 +250,13 @@ export function openManagedSessionHost(
     await metaStore.erase();
   }
 
-  async function pump(): Promise<void> {
+  async function pump({ isAlarm }: { readonly isAlarm: boolean }): Promise<void> {
     await serialize(async () => {
       counters.isPumpScheduled = false;
 
-      const row = await metaStore.read();
+      const row = isAlarm ? await metaStore.due() : await metaStore.read();
 
-      if (row === undefined || row.state === 'erased') {
+      if (row == null || row.state === 'erased') {
         return;
       }
 
@@ -294,12 +283,12 @@ export function openManagedSessionHost(
 
       if (isIdle && (await owner.canPark())) {
         await closeEngine();
-        await metaStore.finish(row.revision, null);
+        await metaStore.finish({ revision: row.revision, at: null });
 
         return;
       }
 
-      await metaStore.finish(row.revision, at);
+      await metaStore.finish({ revision: row.revision, at });
     });
   }
 
@@ -307,7 +296,7 @@ export function openManagedSessionHost(
     if (!counters.isPumpScheduled && !retired.signal.aborted) {
       counters.isPumpScheduled = true;
 
-      state.waitUntil(pump());
+      state.waitUntil(pump({ isAlarm: false }));
     }
   }
 
@@ -333,6 +322,18 @@ export function openManagedSessionHost(
   }
 
   async function serveLive(row: SessionMeta, { route, ...operation }: SessionRequest, signal: AbortSignal) {
+    if (route.cancellation !== undefined) {
+      const { withControl, configuration } = await loadServices();
+      const services = { arm: metaStore.armCancellation, withReader, withControl, openEngine, schedulePump };
+      const forwardMetadata = configuration.model.credentials.forwardMetadata;
+      function validateBudgetModels(agent: ManagedWireObject) {
+        assertManagedBudgetModels(configuration, agent);
+      }
+
+      const host = { ...services, forwardMetadata, validateBudgetModels };
+      return await serveHeldCancellation({ host, row, input: route.cancellation });
+    }
+
     const onStreamClose = holdStream(route.isStream === true);
 
     try {
@@ -390,27 +391,14 @@ export function openManagedSessionHost(
 
     try {
       const resolved = await resolveSessionRequest({ state, bindings, request });
-      const { scope, input, route } = resolved;
+      const { scope, method, input, route } = resolved;
+      const guarded = isPassive || route.cancellation !== undefined;
 
       return await serialize(async () => {
         const row = await metaStore.admit({ scope, route });
 
-        if (isPassive) {
-          if (row.state !== 'live') {
-            return sessionMissing();
-          }
-
-          const delegate = scopedDelegate(bindings, scope);
-
-          return await withReader(
-            row,
-            (reader) => inspectManagedCalls({ reader: reader.harness, meta: row, delegate, input }),
-            isPassive,
-          );
-        }
-
         if (row.state !== 'live') {
-          if (row.state === 'sealed') {
+          if (!guarded && row.state === 'sealed') {
             await retire(row);
           }
 
@@ -421,20 +409,22 @@ export function openManagedSessionHost(
           return sessionMissing();
         }
 
+        if (isPassive) {
+          const delegate = scopedDelegate(bindings, scope);
+
+          return await withReader(
+            row,
+            (reader) => inspectManagedCalls({ reader: reader.harness, meta: row, delegate, method, input }),
+            isPassive,
+          );
+        }
+
         return await serveLive(row, resolved, request.signal);
-      }, isPassive);
+      }, guarded);
     } catch (failure) {
       return sessionRequestFailure(failure);
     }
   }
 
-  async function alarm(): Promise<void> {
-    const row = await metaStore.due();
-
-    if (row !== null) {
-      await pump();
-    }
-  }
-
-  return { fetch, alarm };
+  return { fetch, alarm: () => pump({ isAlarm: true }) };
 }

@@ -177,7 +177,7 @@ export const ManagedSessionMutation = Schema.Struct({
   mutationId: Schema.NonEmptyString,
   principalId: Schema.NonEmptyString,
   isAdmin: Schema.Boolean,
-  kind: Schema.Literals(['update', 'archive', 'delete']),
+  kind: Schema.Literals(['update', 'archive', 'delete', 'cancel-held']),
   changes: Schema.optional(ManagedWireObject),
 });
 

@@ -8,6 +8,7 @@ import { delegatedCalls } from './delegation/inputs.ts';
 import { Origins } from './delegation/receiver-origin.ts';
 import { Children } from './delegation/records.ts';
 import { sessionEvents } from './event-log/payload-storage.ts';
+import { inspectHeldWork } from './held-work-cancellation.ts';
 import { ActiveNativeSessions, CallReceipts, Sessions } from './scheduler.ts';
 import type { SessionMeta } from './store/session-meta.ts';
 import { liveThreadIds } from './thread-records.ts';
@@ -17,6 +18,7 @@ import { readWorkerExposure } from './worker-exposure.ts';
 type Delegate = (agentId: string) => Pick<ManagedAgentRuntime, 'delegateCallDiagnostic'>;
 
 type Inspection = {
+  readonly method: string;
   readonly reader: ActorRecordReader;
   readonly meta: SessionMeta;
   readonly delegate: Delegate;
@@ -168,7 +170,7 @@ async function withExposure({ reader, request, call }: PublicCall): Promise<Call
   return { ...call, exposure: 'unexposed' };
 }
 
-export async function inspectManagedCalls({ reader, meta, delegate, input }: Inspection): Promise<Response> {
+export async function inspectManagedCalls({ reader, meta, delegate, method, input }: Inspection): Promise<Response> {
   if (meta.origin !== null) {
     const owner = await reader.snapshot(Origins, meta.id, BACKGROUND_CONTEXT);
     const identity = { thread: 'delegated', threadId: meta.id } as const;
@@ -181,6 +183,10 @@ export async function inspectManagedCalls({ reader, meta, delegate, input }: Ins
   }
 
   const request = decodeManagedInput(CallInspection, input);
+  if (method === 'inspectHeldWork') {
+    return Response.json(await inspectHeldWork({ reader, ...request }));
+  }
+
   const primary = await localCall({ reader, meta, thread: 'primary', threadId: null });
 
   if (primary.threadId === null) {

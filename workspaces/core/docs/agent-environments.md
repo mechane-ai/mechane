@@ -280,6 +280,39 @@ releases may reject `trusted_source_group`, admit unsigned input or start models
 release or fix forward. If any writer admitted unverified input, keep the workspace paused and inspect affected
 sessions. Retire that generation under the full hold. Start a new generation only after every writer is safe.
 
+### Cancel one obsolete request
+
+During active recovery, a workspace owner can end a held session whose computer request predates recovery and never
+started. Use this only when the owner has decided to abandon the original task and any queued input. Cancellation keeps
+the session history, files, usage and receipts. It leaves the recovery policy and other sessions alone. It cannot undo
+earlier actions or close tasks in an external system.
+
+Sign in to the CLI as a workspace owner. Cancellation requires a current owner key, including when recovery resumes an
+interrupted write. Read the current revision and identify the exact session and work request in the installation
+records. For an expired start, also supply `--lease-id "$LEASE_ID"`. Omit that flag for a queued request.
+
+```sh
+umask 077
+mechane --workspace "$WORKSPACE" --output json workspace dispatch inspect-held \
+  --revision "$REVISION" --session-id "$SESSION" --work-id "$WORK_ID" > review.json
+jq .result review.json
+```
+
+Compare the tool call and **every pending event ID** with the originating system. Check for later assignments and
+commands with an uncertain result. Keep the session held if anything is unclear. An empty pending list means no
+additional inputs were waiting when you inspected the call.
+
+```sh
+mechane --workspace "$WORKSPACE" --output json workspace dispatch cancel-held \
+  --review "$(jq -ce .result review.json)"
+```
+
+The command checks the original request and session again before ending them. A change to the session or its inputs
+invalidates the review. After a conflict, inspect the request again and reconcile the difference. After a timeout, retry
+with the same review and owner account to retrieve the receipt, even after rotating your key.
+
+Confirm that the session ended and its request stayed stopped. Check the dispatch revision again.
+
 ### Return to ordinary dispatch
 
 Reconcile the original commands, files and external effects with their owners. Keep recovery in place while an outcome

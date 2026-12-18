@@ -4,5 +4,5 @@ export const managedActorUrl = 'https://mech.internal/managed-agents';
 export const managedInspectionUrl = 'https://mech.internal/managed-agents/inspection';
 
 export function isInspection(method: string): boolean {
-  return method === 'callDiagnostics' || method === 'delegateCallDiagnostic';
+  return method === 'callDiagnostics' || method === 'delegateCallDiagnostic' || method === 'inspectHeldWork';
 }

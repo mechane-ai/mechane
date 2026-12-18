@@ -1,5 +1,13 @@
 import { documentRun } from '../document-run.ts';
-import { finishDispatchRecovery, holdDispatch, recoverDispatch, resumeDispatch, showDispatch } from './dispatch.ts';
+import {
+  cancelHeldWork,
+  finishDispatchRecovery,
+  holdDispatch,
+  inspectHeldWork,
+  recoverDispatch,
+  resumeDispatch,
+  showDispatch,
+} from './dispatch.ts';
 import { runAllowanceShow } from './run-allowance-show.ts';
 import { runWorkspaceCreate } from './run-workspace-create.ts';
 import { runWorkspaceList } from './run-workspace-list.ts';
@@ -17,6 +25,8 @@ export const WORKSPACE_RUNS = {
   'workspace dispatch show': documentRun({ run: showDispatch }),
   'workspace dispatch hold': documentRun({ run: holdDispatch }),
   'workspace dispatch recover': documentRun({ run: recoverDispatch }),
+  'workspace dispatch inspect-held': documentRun({ run: inspectHeldWork }),
+  'workspace dispatch cancel-held': documentRun({ run: cancelHeldWork }),
   'workspace dispatch finish-recovery': documentRun({ run: finishDispatchRecovery }),
   'workspace dispatch resume': documentRun({ run: resumeDispatch }),
   'workspace member set': documentRun({ run: runWorkspaceMemberSet }),

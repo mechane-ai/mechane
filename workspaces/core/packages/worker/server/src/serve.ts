@@ -69,6 +69,7 @@ function createServerOperations({
   const { authentication } = settings;
 
   return createOperationExecutor({
+    sessions,
     isRecoveryIssuer: ({ workspaceId, trustedIssuer }) => {
       if (workspaceId !== authentication.bootstrapWorkspaceId) {
         return false;

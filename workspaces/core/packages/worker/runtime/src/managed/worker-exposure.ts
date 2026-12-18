@@ -6,7 +6,7 @@ import { HttpStatusCode } from '@mechane/records';
 import { pendingChildCalls } from './delegation/inputs.ts';
 import { sessionEvents } from './event-log/payload-storage.ts';
 import type { ManagedEvent, ManagedWireObject, ManagedWorkerLease } from './protocol.ts';
-import { Sessions } from './scheduler.ts';
+import { ensureManagedSessionAvailable, Sessions } from './scheduler.ts';
 import { liveThreadIds } from './thread-records.ts';
 
 const workerToolEvents: ReadonlySet<string> = new Set(['agent.tool_use', 'agent.custom_tool_use']);
@@ -108,6 +108,7 @@ export async function admitWorkerExposure(
   events: ReadonlyArray<ManagedEvent>,
 ) {
   await session.commit(async (transaction) => {
+    await ensureManagedSessionAvailable(transaction, lease.sessionId);
     await ensureOpen(transaction, lease);
 
     const observations = events.map(observedCall).filter((observation) => observation !== null);
