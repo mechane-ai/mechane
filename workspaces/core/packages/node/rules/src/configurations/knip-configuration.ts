@@ -109,6 +109,10 @@ function memberWorkspace({ member }: MemberWorkspaceInput): MemberWorkspace {
     return posix.join(root, PROJECT_FILES);
   });
 
+  if (member.entry.kind === PackageKind.Scenarios) {
+    entry.push('clients/*.mjs!');
+  }
+
   if (roots.includes(TEST_FOLDER)) {
     entry.push('testing/*.ts');
   }

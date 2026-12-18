@@ -30,7 +30,6 @@ export const ASSET_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]+$/;
 export const QUALIFICATION_SHARDS = [
   'auth',
   'managed-core',
-  'managed-deployments',
   'managed-advanced',
   'lifecycle-context',
   'lifecycle-core',
@@ -52,7 +51,6 @@ export type QualificationShard = (typeof QUALIFICATION_SHARDS)[number];
 export const CONTAINER_FREE_SHARDS: ReadonlySet<QualificationShard> = new Set([
   'auth',
   'managed-core',
-  'managed-deployments',
   'managed-advanced',
   'lifecycle-context',
   'lifecycle-core',

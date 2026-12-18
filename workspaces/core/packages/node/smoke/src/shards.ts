@@ -5,7 +5,6 @@ const HALF_DIVISOR = 2;
 export const SMOKE_SHARDS = [
   'auth',
   'managed-core',
-  'managed-deployments',
   'managed-advanced',
   'lifecycle-context',
   'lifecycle-core',
@@ -45,8 +44,6 @@ const LIFECYCLE_CORE_NAMES: ReadonlySet<string> = new Set([
   'credentialsStayOutOfDurableExecution',
   'remoteToolGrantsHonorPolicy',
 ]);
-
-const MANAGED_DEPLOYMENTS_NAMES: ReadonlySet<string> = new Set(['managedDeploymentsScheduleAndRun']);
 
 const COMPUTE_INSTALLED_NAMES: ReadonlySet<string> = new Set(['installedWorkerRecoversInterruptedCommand']);
 
@@ -88,7 +85,7 @@ export function parseSmokeShard(value: string): SmokeShard {
 }
 
 function scenariosForShard({ catalog, shard }: ShardSelectionInput): ReadonlyArray<Scenario> {
-  const managed = catalog.filter(({ family, run }) => family === 'managed' && !MANAGED_DEPLOYMENTS_NAMES.has(run.name));
+  const managed = catalog.filter(({ family }) => family === 'managed');
   const managedMidpoint = Math.ceil(managed.length / HALF_DIVISOR);
 
   switch (shard) {
@@ -96,8 +93,6 @@ function scenariosForShard({ catalog, shard }: ShardSelectionInput): ReadonlyArr
       return catalog.filter(({ family }) => family === 'auth');
     case 'managed-core':
       return managed.slice(0, managedMidpoint);
-    case 'managed-deployments':
-      return catalog.filter(({ run }) => MANAGED_DEPLOYMENTS_NAMES.has(run.name));
     case 'managed-advanced':
       return managed.slice(managedMidpoint);
     case 'lifecycle-context':

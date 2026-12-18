@@ -106,10 +106,10 @@ cutover. A UTC schedule avoids the clock change and shifts relative to local tim
 
 The [SDK lifecycle scenario](../packages/node/smoke/src/managed-agents/managed-agent-lifecycle.ts) exercises normal
 agent and session requests. The
-[files scenario](../packages/node/smoke/src/managed-agents/managed-files-and-sdk-drop-in.ts) and
-[deployment scenario](../packages/node/smoke/src/managed-agents/managed-deployments.ts) exercise resource handling and
-scheduling. Run the [migration example](migrate-managed-agents.md#run-the-same-application) against the specific
-destinations you intend to use.
+[files scenario](../packages/node/smoke/src/managed-agents/managed-files-and-sdk-drop-in.ts) covers resource handling.
+The [delivery checks](../packages/worker/server/testing/managed-deployments.ts) cover duplicate prevention, automatic
+pausing and retries. To verify a real scheduled run, use the
+[migration example](migrate-managed-agents.md#run-the-same-application) in a disposable workspace.
 
 [Hosted Managed Agents](https://platform.claude.com/docs/en/managed-agents/overview) ·
 [Anthropic self-hosted differences](https://platform.claude.com/docs/en/managed-agents/self-hosted/differences)

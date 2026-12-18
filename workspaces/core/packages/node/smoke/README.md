@@ -68,11 +68,14 @@ published guide documents the differences between hosted and self-hosted deploym
 
 ### Compare hosted Claude Managed Agents with mechane
 
-For a release candidate or SDK upgrade, run the migration example against two isolated workspaces. Use a hosted
-Anthropic environment and a mechane environment prepared for the same workload. Set `HOSTED_API_KEY`,
-`HOSTED_ENVIRONMENT_ID`, `HOSTED_MODEL`, `MECHANE_ORIGIN`, `MECHANE_API_KEY`, `MECHANE_ENVIRONMENT_ID`, and
-`MECHANE_MODEL`. Supply `HOSTED_WORKSPACE_ID` or `MECHANE_WORKSPACE_ID` when the installation requires a workspace
-header. From the repository root run:
+For scheduled delivery changes, run the
+[local SDK example](../../../docs/migrate-managed-agents.md#run-the-same-application) once with a disposable
+environment. Real cron ticks are outside automated checks and release qualification.
+
+When an operator requests a cross-provider comparison, use two isolated workspaces. Use a hosted Anthropic environment
+and a mechane environment prepared for the same workload. Set `HOSTED_API_KEY`, `HOSTED_ENVIRONMENT_ID`, `HOSTED_MODEL`,
+`MECHANE_ORIGIN`, `MECHANE_API_KEY`, `MECHANE_ENVIRONMENT_ID`, and `MECHANE_MODEL`. Supply `HOSTED_WORKSPACE_ID` or
+`MECHANE_WORKSPACE_ID` when the installation requires a workspace header. From the repository root run:
 
 ```sh
 mise -C workspaces/core run migration:compare

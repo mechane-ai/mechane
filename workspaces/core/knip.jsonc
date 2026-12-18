@@ -72,7 +72,7 @@
     "packages/node/rule-shapes": { "project": ["src/**/*.{ts,tsx}!"] },
     "packages/node/rules": { "project": ["src/**/*.{ts,tsx}!"] },
     "packages/node/sandbox-docker": { "project": ["src/**/*.{ts,tsx}!"] },
-    "packages/node/smoke": { "entry": ["src/**/main.ts!"], "project": ["src/**/*.{ts,tsx}!"] },
+    "packages/node/smoke": { "entry": ["src/**/main.ts!", "clients/*.mjs!"], "project": ["src/**/*.{ts,tsx}!"] },
     "packages/node/stack": { "entry": ["src/**/main.ts!"], "project": ["src/**/*.{ts,tsx}!"] },
     "packages/node/testing": { "project": ["src/**/*.{ts,tsx}!"] },
     "packages/node/worker-agent": { "entry": ["src/**/main.ts!"], "project": ["src/**/*.{ts,tsx}!"] },
