@@ -12,7 +12,7 @@ export { rejectRedirect } from './http.ts';
 export { managedOfferAliases, resolveManagedModel } from './managed-offers.ts';
 export { managedModelSettings, pinnedModelSettings } from './managed-options.ts';
 export { supportsManagedSystemMessages } from './managed-system-message.ts';
-export { managedModelError, parseModelRefusal } from './model-error.ts';
+export { managedModelError, parseModelRefusal, transientRejection } from './model-error.ts';
 export type { ManagedEffort } from './model-effort.ts';
 export { assertDistinctModelIdentifiers, OffersSchema } from './offers.ts';
 export type { ModelOffer } from './offers.ts';

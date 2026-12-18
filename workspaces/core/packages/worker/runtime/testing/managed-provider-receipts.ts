@@ -23,6 +23,7 @@ import { createExecutionGate } from '../src/managed/execution-gate.ts';
 import { managedModelAccounting } from '../src/managed/model-accounting.ts';
 import { sessionModels } from '../src/managed/model-dispatch.ts';
 import { CallReceipts, choose, Sessions, Slot } from '../src/managed/scheduler.ts';
+import { createManagedSessionView } from '../src/managed/session-view.ts';
 import { registerManagedPrimary } from '../src/managed/thread-registration.ts';
 import { WEB_TOOLS_DISABLED } from '../src/managed/tools/web-settings.ts';
 import { settleManagedSubmission } from '../src/managed/turn-settlement.ts';
@@ -80,6 +81,7 @@ const uncertainResponses = [
   'mixed-overflow',
 ] as const;
 type Failure =
+  | 'credential'
   | 'reserve-once'
   | 'reserve-locked'
   | 'mark'
@@ -217,6 +219,10 @@ function fixture(context: TestContext, failure: Failure | ReceiptState) {
   const body = `data: ${JSON.stringify(chunk)}\n\ndata: [DONE]\n\n`;
   const headers = { [HttpHeader.ContentType]: MediaType.EventStream };
   const provider = context.mock.method(globalThis, 'fetch', async () => {
+    if (failure === 'credential') {
+      return new Response(null, { status: HttpStatusCode.Unauthorized });
+    }
+
     if (failure === 'fetch' || (failure === 'dispatched' && ledger.dispatches.length === 1)) {
       throw new Error('Connection lost');
     }
@@ -337,7 +343,7 @@ async function request(context: TestContext, failure: Failure) {
   return { ...ledger, expectedReceipt, calls: provider.mock.calls.length, result };
 }
 
-async function interruptedGeneration(context: TestContext, state: ReceiptState) {
+async function persistedGeneration(context: TestContext, state: ReceiptState | 'credential') {
   const { ledger, provider, configuration } = fixture(context, state);
   const directory = await mkdtemp(join(tmpdir(), 'managed-receipt-'));
   context.after(() => rm(directory, { recursive: true }));
@@ -385,7 +391,7 @@ async function interruptedGeneration(context: TestContext, state: ReceiptState) 
     return harness;
   }
 
-  const warm = await open(true);
+  const warm = await open(state !== 'credential');
   try {
     const root = await warm.root(BACKGROUND_CONTEXT, { agent: { model: { provider: 'mechane', modelId: offer.id } } });
     const { id, failedInputId } = await warm.commit(async (transaction) => {
@@ -424,11 +430,17 @@ async function interruptedGeneration(context: TestContext, state: ReceiptState) 
 
       return { id: session.submission, failedInputId: event.id };
     }, BACKGROUND_CONTEXT);
-    await Effect.runPromise(Deferred.await(receiptSaved), { signal: context.signal });
+    if (state === 'credential') {
+      const submission = await warm.submission(id, BACKGROUND_CONTEXT);
+      assert.ok(submission !== undefined);
+      await submission.wait(BACKGROUND_CONTEXT);
+    } else {
+      await Effect.runPromise(Deferred.await(receiptSaved), { signal: context.signal });
+    }
     const [first] = ledger.dispatches;
     assert.ok(first !== undefined);
     const receipt = await ledger.receipts.getProviderAttempt(first);
-    assert.equal(receipt?.state, state === 'pending' ? 'dispatched' : state);
+    assert.equal(receipt?.state, state === 'settled' ? 'settled' : 'dispatched');
     return {
       id,
       failedInputId,
@@ -454,7 +466,7 @@ for (const [state, expectedState, expectedMicros] of [
     `a reopened ${state} generation cannot resend or block the next turn`,
     { timeout: 5000 },
     async (context) => {
-      const { id, provider, receipt, releases, reopen } = await interruptedGeneration(context, state);
+      const { id, provider, receipt, releases, reopen } = await persistedGeneration(context, state);
       const cold = await reopen();
       try {
         const restored = await cold.submission(id, BACKGROUND_CONTEXT);
@@ -478,11 +490,20 @@ for (const [state, expectedState, expectedMicros] of [
   );
 }
 
-async function settleDispatchedRequest(cold: Harness, id: SubmissionId, isBudgetReached: boolean) {
+async function settleDispatchedRequest(
+  cold: Harness,
+  id: SubmissionId,
+  isBudgetReached: boolean,
+  workerResult?: 'completed' | 'lost',
+) {
   const receipt = await cold.submission(id, BACKGROUND_CONTEXT);
   assert.ok(receipt !== undefined);
   const outcome = await receipt.wait(BACKGROUND_CONTEXT);
   assert.equal(outcome.status, 'unanswered');
+  if (workerResult !== undefined) {
+    await recordWorkerResult(cold, workerResult === 'lost');
+  }
+
   const conversation = await cold.root(BACKGROUND_CONTEXT);
 
   await cold.commit(async (transaction) => {
@@ -514,8 +535,20 @@ async function recordWorkerResult(harness: Harness, isWorkerRecovery: boolean) {
   }, BACKGROUND_CONTEXT);
 }
 
+async function stopReason(harness: Harness) {
+  const view = createManagedSessionView({
+    harness,
+    workspaceId: 'workspace',
+    withControl: unexpected,
+    flushUsage: async () => undefined,
+  });
+  const session = await view.read({ sessionId: execution.sessionId });
+
+  return session.stop_reason;
+}
+
 void test('a failed paid input admits one new message across restarts', { timeout: 5000 }, async (context) => {
-  const { id, failedInputId, provider, reopen } = await interruptedGeneration(context, 'dispatched');
+  const { id, failedInputId, provider, reopen } = await persistedGeneration(context, 'dispatched');
   const sessionId = execution.sessionId;
   const scope = { sessionId, failedInputId };
   const events = preflightManagedEvents([{ type: 'user.message', content: [{ type: 'text', text: 'resume' }] }]);
@@ -524,8 +557,8 @@ void test('a failed paid input admits one new message across restarts', { timeou
   async function admitAfterFailure() {
     const cold = await reopen();
     try {
-      await recordWorkerResult(cold, false);
-      await settleDispatchedRequest(cold, id, false);
+      await settleDispatchedRequest(cold, id, false, 'completed');
+      assert.deepEqual(await stopReason(cold), { type: 'retries_exhausted', can_resume_failed_input: true });
       await assert.rejects(
         cold.commit(
           (tx) => acceptInputs({ transaction: tx, scope: { ...scope, isBudgetReached: true }, inputs: events }),
@@ -572,14 +605,31 @@ void test('a failed paid input admits one new message across restarts', { timeou
   }
 });
 
+void test('a rejected credential cannot authorize another model turn', { timeout: 5000 }, async (context) => {
+  const { id, failedInputId, reopen } = await persistedGeneration(context, 'credential');
+  const cold = await reopen();
+
+  try {
+    await settleDispatchedRequest(cold, id, false);
+    assert.deepEqual(await stopReason(cold), { type: 'retries_exhausted' });
+    const inputs = preflightManagedEvents([{ type: 'user.message', content: [{ type: 'text', text: 'resume' }] }]);
+    const scope = { sessionId: execution.sessionId, failedInputId };
+    await assert.rejects(
+      cold.commit((transaction) => acceptInputs({ transaction, scope, inputs }), BACKGROUND_CONTEXT),
+      { status: HttpStatusCode.Conflict },
+    );
+  } finally {
+    await cold.close(BACKGROUND_CONTEXT);
+  }
+});
+
 void test('a lost worker effect prevents a new turn after model failure', { timeout: 5000 }, async (context) => {
-  const { id, failedInputId, reopen } = await interruptedGeneration(context, 'dispatched');
+  const { id, failedInputId, reopen } = await persistedGeneration(context, 'dispatched');
   const sessionId = execution.sessionId;
   const cold = await reopen();
 
   try {
-    await recordWorkerResult(cold, true);
-    await settleDispatchedRequest(cold, id, false);
+    await settleDispatchedRequest(cold, id, false, 'lost');
     const events = preflightManagedEvents([{ type: 'user.message', content: [{ type: 'text', text: 'resume' }] }]);
     await assert.rejects(
       cold.commit(
@@ -594,7 +644,7 @@ void test('a lost worker effect prevents a new turn after model failure', { time
 });
 
 void test('removing the budget cannot requeue a request with unknown usage', { timeout: 5000 }, async (context) => {
-  const { id, reopen } = await interruptedGeneration(context, 'dispatched');
+  const { id, reopen } = await persistedGeneration(context, 'dispatched');
   const cold = await reopen();
 
   try {

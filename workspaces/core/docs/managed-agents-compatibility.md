@@ -56,9 +56,13 @@ cannot move a grant, an installed command or its secrets.
 
 ## Resuming a failed input
 
-When an installed session is idle with `retries_exhausted` after a model error, its creator can request one continuation
-of the latest failed input. This mechane extension requires the same signed OIDC issuer, subject, context ID and source
-timestamp as session creation. Dispatch and budget checks still apply. Worker credentials cannot resume an input.
+The creator of an installed session can request one continuation of the latest failed input after a transient model
+rejection or unconfirmed delivery. Check `GET /v1/sessions/{session_id}` before requesting a continuation. Only proceed
+when `status` is `idle`, `stop_reason.type` is `retries_exhausted` and `stop_reason.can_resume_failed_input` is `true`.
+
+This mechane extension requires the same signed OIDC issuer, subject, context ID and source timestamp as session
+creation. Worker credentials cannot resume an input. The flag identifies the model failure only. Admission still checks
+the current turn, tool receipts, dispatch authority and budget. An unconfirmed request may have incurred a charge.
 
 Send one new `user.message` to `POST /v1/sessions/{session_id}/events?resume_failed_input={event_id}`. Use the original
 failed user message's `sevt_…` ID. The usual `data` array contains the accepted message with a new event ID. If the

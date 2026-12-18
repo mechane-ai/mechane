@@ -2,6 +2,7 @@ import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context';
 import type { Session, Tx } from '@earendil-works/pi-durable';
 import type { WithControl } from '../actor/types.ts';
 import { managedEventSequence } from './event-log/write.ts';
+import { resumableModelInput } from './failed-input.ts';
 import { outcomeRecords } from './outcomes.ts';
 import type {
   ManagedSessionReference,
@@ -24,8 +25,17 @@ type Options = {
 async function sessionSnapshot(transaction: Tx, sessionId: string) {
   const state = await readManagedSessionState(transaction, sessionId);
   const outcomes = await outcomeRecords(sessionId).allInTransaction(transaction);
+  const snapshot = { ...state, outcome_evaluations: outcomes };
 
-  return { ...state, outcome_evaluations: outcomes };
+  if (state.stop_reason?.['type'] === 'retries_exhausted') {
+    const session = await sessionState(transaction, sessionId);
+
+    if ((await resumableModelInput({ transaction, state: session })) !== null) {
+      return { ...snapshot, stop_reason: { ...state.stop_reason, can_resume_failed_input: true } };
+    }
+  }
+
+  return snapshot;
 }
 
 export function createManagedSessionView({ harness, workspaceId, withControl, flushUsage }: Options) {

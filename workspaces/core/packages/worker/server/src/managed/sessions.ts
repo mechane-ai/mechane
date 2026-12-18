@@ -113,6 +113,37 @@ const resourceOperations: ReadonlySet<string> = new Set([
 
 const lifecycleMutations = { BetaArchiveSession: 'archive', BetaDeleteSession: 'delete' } as const;
 
+type SessionBinding = Awaited<ReturnType<typeof bindSessionRuntime>>;
+
+async function getSession({
+  input,
+  id,
+  binding,
+}: {
+  readonly input: ManagedRequest;
+  readonly id: string;
+  readonly binding: SessionBinding;
+}) {
+  const { runtime, isInstalled } = binding;
+  const state = await runtime.read({ sessionId: id });
+  const session = await input.store.managed.sessions.get({ scope: input.scope, id });
+  const current = {
+    ...session,
+    status: state.status,
+    outcome_evaluations: state.outcome_evaluations ?? session['outcome_evaluations'],
+  };
+
+  if (input.workerSession !== undefined) {
+    return workerSessionSkills(current);
+  }
+
+  if (isInstalled && state.stop_reason?.['type'] === 'retries_exhausted') {
+    return { ...current, stop_reason: state.stop_reason };
+  }
+
+  return current;
+}
+
 export async function handleSessions(input: ManagedRequest): Promise<unknown> {
   const { operation, scope, store } = input;
   const sessions = store.managed.sessions;
@@ -135,26 +166,12 @@ export async function handleSessions(input: ManagedRequest): Promise<unknown> {
     return await sessionResources(input, id);
   }
 
-  const { runtime, environmentId, isInstalled } = await bindSessionRuntime(input, id);
-  const target = { scope, id };
+  const binding = await bindSessionRuntime(input, id);
+  const { runtime, environmentId, isInstalled } = binding;
 
   switch (operation) {
-    case 'BetaGetSession': {
-      const state = await runtime.read({ sessionId: id });
-      const session = await sessions.get(target);
-
-      const current = {
-        ...session,
-        status: state.status,
-        outcome_evaluations: state.outcome_evaluations ?? session['outcome_evaluations'],
-      };
-
-      if (input.workerSession !== undefined) {
-        return workerSessionSkills(current);
-      }
-
-      return current;
-    }
+    case 'BetaGetSession':
+      return await getSession({ input, id, binding });
     case 'BetaUpdateSession': {
       const changes = { ...input.body };
 

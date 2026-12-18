@@ -1,6 +1,6 @@
 import { InboxDoc, LiveDoc } from '@earendil-works/pi-durable';
 import type { Tx } from '@earendil-works/pi-durable';
-import { failManagedRequest } from '@mechane/model-gateway';
+import { failManagedRequest, transientRejection } from '@mechane/model-gateway';
 import { HttpStatusCode } from '@mechane/records';
 import { refusedForBudget } from './budget-resume.ts';
 import { ActiveChildren } from './delegation/records.ts';
@@ -75,44 +75,54 @@ async function assertIdle({ transaction, state }: FailedInput) {
   }
 }
 
-async function assertModelFailure({ transaction, state, failedInputId }: FailedInput) {
+export async function resumableModelInput({
+  transaction,
+  state,
+}: Pick<FailedInput, 'transaction' | 'state'>): Promise<string | null> {
   const { conversation } = state;
 
   if (conversation === null) {
-    conflict();
+    return null;
   }
 
   const live = await transaction.doc(LiveDoc, conversation);
-  const inbox = await transaction.doc(InboxDoc, conversation);
   const failure = live.runFailure;
 
+  if (failure?.reason !== 'model_error' || failure.inputs.length !== 1) {
+    return null;
+  }
+
+  if (!transientRejection(failure.detail) && failure.detail !== 'model_delivery_unconfirmed') {
+    return null;
+  }
+
+  const inbox = await transaction.doc(InboxDoc, conversation);
+
   if (inbox.items.length !== 0 || live.run !== undefined || live.generation !== undefined) {
-    conflict();
+    return null;
   }
 
   if (live.tools !== undefined || live.nestedTools !== undefined || live.compactions !== undefined) {
-    conflict();
-  }
-
-  if (failure?.reason !== 'model_error' || failure.inputs.length !== 1) {
-    conflict();
+    return null;
   }
 
   const submission = failure.inputs[0];
 
   if (submission === undefined || (await refusedForBudget(transaction, live, submission))) {
-    conflict();
+    return null;
   }
 
   const original = await transaction.submission(submission);
 
   if (original?.type !== 'input' || original.status !== 'unanswered' || original.reason !== 'model_error') {
-    conflict();
+    return null;
   }
 
-  if (original.conversationId !== conversation || original.requestId !== failedInputId) {
-    conflict();
+  if (original.conversationId !== conversation) {
+    return null;
   }
+
+  return original.requestId ?? null;
 }
 
 async function assertLastInput({ transaction, state, failedInputId }: FailedInput) {
@@ -228,7 +238,11 @@ export async function prepareFailedInputResume({ inputs, isBudgetReached, ...fai
   }
 
   await assertIdle(failure);
-  await assertModelFailure(failure);
+
+  if ((await resumableModelInput(failure)) !== failedInputId) {
+    conflict();
+  }
+
   await assertLastInput(failure);
   await assertTurnHistory(failure);
 
