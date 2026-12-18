@@ -55,7 +55,11 @@ For any proposed Playwright or Chromium check, verify that the change explains w
 
 Use one runner for source checks. Summarize selected checks, elapsed seconds and estimated runner minutes.
 Keep Tenet, Knip, reference generation and whole-repository dependency analysis out of automatic product and full
-checks. Run `mise run check:static` locally to audit these boundaries.
+checks. Run `mise run check:static` locally to audit these boundaries. Keep local audits out of automatic
+setup and release jobs too. This includes commands reached through task dependencies.
+Before adding an automatic check, name the escaped defect, explain why existing checks and local verification
+miss it, and record the added runtime against the budget. Restoring a local audit to CI requires maintainer
+approval and a change to this contract.
 Warn on overruns. Source Check runs only pinned gofmt for provider Go edits and the pinned OpenTofu formatter
 for configuration edits. Select both formatters when there is no verified baseline. Tooling changes alone
 keep static checks without either formatter. Keep Go module downloads, compilation and tests out of source CI.
