@@ -4,10 +4,10 @@ import { createAuthToken, hashAuthToken } from '../auth/secrets.ts';
 import { requireAuthenticated, validatedOperation } from '../validated-operation.ts';
 import type { ConfigurationOperationsInput } from './types.ts';
 
-export function createExoWakeOperations({ store, deliverExoWake }: ConfigurationOperationsInput) {
+export function createExoWakeOperations(services: ConfigurationOperationsInput) {
+  const { store } = services;
   const wakes = store.managed.exoWakes;
   const requests = store.managed.exoWakeRequests;
-
   return {
     listExoWakes: validatedOperation({
       operation: catalog.listExoWakes,
@@ -85,6 +85,14 @@ export function createExoWakeOperations({ store, deliverExoWake }: Configuration
         return await requests.approve({ ...input, principalId: caller.principalId });
       },
     }),
+    ...deliveryOperations(services),
+  };
+}
+
+function deliveryOperations({ store, deliverExoWake }: ConfigurationOperationsInput) {
+  const wakes = store.managed.exoWakes;
+
+  return {
     inspectExoWake: validatedOperation({
       operation: catalog.inspectExoWake,
       run: async ({ input, caller }) => {
@@ -113,7 +121,9 @@ export function createExoWakeOperations({ store, deliverExoWake }: Configuration
 
         const admissionId = delivery.admissionId ?? (await wakes.acknowledge(target));
 
-        return { ...receipt, admission_id: admissionId, event_id: await exoWakeEventId(input), status: 'admitted' };
+        // An idle skill can commit a receipt before a message event is needed.
+        const event = delivery.isSkill ? {} : { event_id: await exoWakeEventId(input) };
+        return { ...receipt, admission_id: admissionId, ...event, status: 'admitted' };
       },
     }),
   };

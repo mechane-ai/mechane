@@ -23,6 +23,7 @@ type Stop = Parameters<Checkpoint['worker']['stop']>[0];
 type Observation = { readonly response: Response; readonly stops: ReadonlyArray<Stop> };
 
 const grant = {
+  hasSkill: false,
   workspaceId: '11111111-1111-4111-8111-111111111111',
   environmentId: 'env_test',
   sessionId: 'sesn_test',

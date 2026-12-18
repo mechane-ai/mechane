@@ -6,6 +6,7 @@
 export const NodeType = {
   Identifier: 'Identifier',
   ArrayExpression: 'ArrayExpression',
+  SpreadElement: 'SpreadElement',
   CallExpression: 'CallExpression',
   Literal: 'Literal',
   ImportDeclaration: 'ImportDeclaration',

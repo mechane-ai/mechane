@@ -8,7 +8,20 @@ import { storeHashes } from './store-hashes.ts';
 
 /** Product schema steps retain their original lock namespace after moving the control owner. */
 const STORE_MIGRATIONS = {
-  Runtime: { path: 'packages/worker/control-store/src/store/schema.ts', declaration: 'DOMAIN_MIGRATIONS' },
+  Runtime: {
+    path: 'packages/worker/control-store/src/store/schema.ts',
+    declaration: 'DOMAIN_MIGRATIONS',
+    prefixes: [
+      {
+        path: 'packages/worker/control-store/src/store/migrations/initial-schema.ts',
+        declaration: 'INITIAL_MIGRATIONS',
+      },
+      {
+        path: 'packages/worker/control-store/src/store/migrations/early-runtime.ts',
+        declaration: 'EARLY_RUNTIME_MIGRATIONS',
+      },
+    ],
+  },
   SandboxObject: { path: 'packages/worker/sandbox-store/src/migrations.ts', declaration: 'MIGRATIONS' },
 } as const;
 
@@ -18,7 +31,8 @@ const WRANGLER_KEY = 'wrangler';
 /** A store's class, and the entry of each of its schema steps. */
 type StoreEntry = readonly [string, ReadonlyArray<string>];
 
-type StoreEntryInput = { readonly store: string; readonly path: string; readonly declaration: string };
+type MigrationFile = { readonly path: string; readonly declaration: string };
+type StoreEntryInput = MigrationFile & { readonly store: string; readonly prefixes?: ReadonlyArray<MigrationFile> };
 
 /**
  * Each schema step that will run in production, as the source declares it now. A store's `MIGRATIONS` entry stands
@@ -28,7 +42,7 @@ type StoreEntryInput = { readonly store: string; readonly path: string; readonly
 export const migrationHashes = Effect.fn('migrationHashes')(function* (): Effect.fn.Return<Lock, InputUnreadable> {
   const stores = yield* Effect.forEach(
     Record.toEntries(STORE_MIGRATIONS),
-    ([store, { path, declaration }]) => storeEntry({ store, path, declaration }),
+    ([store, file]) => storeEntry({ store, ...file }),
     { concurrency: 1 },
   );
 
@@ -48,8 +62,14 @@ const storeEntry = Effect.fn('storeEntry')(function* ({
   store,
   path,
   declaration,
+  prefixes = [],
 }: StoreEntryInput): Effect.fn.Return<StoreEntry, InputUnreadable> {
   const text = yield* readText({ path });
 
-  return [store, storeHashes({ path, text, declaration })];
+  const sources = [];
+  for (const file of prefixes) {
+    const contents = yield* readText({ path: file.path });
+    sources.push({ ...file, text: contents });
+  }
+  return [store, storeHashes({ path, text, declaration, prefixes: sources })];
 });

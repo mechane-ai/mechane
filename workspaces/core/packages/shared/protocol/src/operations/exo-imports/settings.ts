@@ -1,7 +1,13 @@
 import { BYTES_PER_KIBIBYTE } from '@mechane/records';
 import { DateTime, Option, Schema } from 'effect';
 
-const providerKind = { Gmail: 'gmail', Calendar: 'google-calendar', Garmin: 'protected-stream' } as const;
+const providerKind = {
+  Gmail: 'gmail',
+  Calendar: 'google-calendar',
+  Garmin: 'protected-stream',
+  Todoist: 'todoist',
+  Librarian: 'file-library',
+} as const;
 const metric = {
   Sleep: 'garmin.sleep.v1',
   Steps: 'garmin.steps.v1',
@@ -18,14 +24,24 @@ type Provider = { readonly sourceKind: ExoImportSourceKind };
 const providers = {
   [providerKind.Gmail]: { program: 'google/gmail-sync.mjs', destination: '?provider=gmail' },
   [providerKind.Calendar]: { program: 'google/google-calendar-sync.mjs', destination: '' },
+  [providerKind.Todoist]: { program: 'todoist/agent.mjs', destination: '?provider=todoist' },
+  [providerKind.Librarian]: { program: 'librarian/agent.mjs', destination: '' },
   [providerKind.Garmin]: { program: 'garmin/garmin-sync.mjs', destination: '?provider=garmin' },
 } as const;
+
+export const ExoSkillKind = Schema.Literals([providerKind.Todoist, providerKind.Librarian]);
+export type ExoSkillKind = typeof ExoSkillKind.Type;
+export const isExoSkill = Schema.is(ExoSkillKind);
 
 export function exoImportProgramUrl({ sourceKind }: Provider): string {
   return `https://exo.systems/cli/${providers[sourceKind].program}`;
 }
 
 export function exoImportReturnUrl({ sourceKind }: Partial<Provider>): string {
+  if (sourceKind === providerKind.Librarian) {
+    return 'https://exo.systems/work-items';
+  }
+
   const destination = sourceKind === undefined ? '' : providers[sourceKind].destination;
 
   return `https://exo.systems/connections${destination}`;

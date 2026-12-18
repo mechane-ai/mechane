@@ -3,7 +3,7 @@ import type { CredentialValue } from '@mechane/protocol';
 import { hashAuthToken } from '@mechane/runtime';
 import { Duration, Redacted, Schema } from 'effect';
 import { createHmac } from 'node:crypto';
-import { installImportCommand, prepareImportCommand } from './command.ts';
+import { installImportAccess, prepareImportAccess } from './command.ts';
 import { claimEnrollment, completeImport } from './handoff.ts';
 import type { Review } from './review.ts';
 import { ensureImportSession } from './session.ts';
@@ -63,7 +63,7 @@ function wakeCredential(review: Review, target: Awaited<ReturnType<typeof assign
 async function enroll(assignment: Assignment) {
   const { source, review } = assignment;
   const target = await assign(assignment);
-  const prepared = await prepareImportCommand(target);
+  const prepared = await prepareImportAccess(target);
   const credential = wakeCredential(review, target);
   const { grantId, sessionId } = target;
   const handoff = { client: review.client, sourceId: source.sourceId, grantId, sessionId };
@@ -76,7 +76,7 @@ async function enroll(assignment: Assignment) {
     expiresAt: new Date(Date.now() + GRANT_MS).toISOString(),
   });
 
-  const grant = await installImportCommand({
+  const grant = await installImportAccess({
     ...target,
     prepared,
     enrollmentKey,
@@ -85,7 +85,7 @@ async function enroll(assignment: Assignment) {
   });
 
   if (grant.commandDigest !== prepared.commandDigest) {
-    throw new RequestConflict({ reason: 'Check the installed command before scheduling exo imports' });
+    throw new RequestConflict({ reason: 'Check the approved assignment before scheduling exo imports' });
   }
 
   await completeImport(handoff);

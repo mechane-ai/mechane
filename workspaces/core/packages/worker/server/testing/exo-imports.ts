@@ -1,7 +1,8 @@
-import { HttpMethod } from '@mechane/records';
+import { HttpMethod, HttpStatusCode } from '@mechane/records';
 import { Redacted } from 'effect';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { checkSkillRun } from '../src/exo-imports/check.ts';
 import { publicReview, reviewImports } from '../src/exo-imports/review.ts';
 
 const client = {
@@ -70,3 +71,34 @@ void test(
     assert.notEqual(await approvalDigest(), approval);
   },
 );
+
+void test('a hosted skill never starts a model on a mismatched or uncertain check', async (context) => {
+  const runId = '44444444-4444-4444-8444-444444444444';
+  const sourceId = '55555555-5555-4555-8555-555555555555';
+  const sessionId = '66666666-6666-4666-8666-666666666666';
+  const variables = {
+    EXO_AGENT_SESSION: sessionId,
+    EXO_SOURCE_ID: sourceId,
+    EXO_WORKSPACE: 'personal',
+    EXO_AGENT_ID: '33333333-3333-4333-8333-333333333333',
+    EXO_SOURCE_KIND: 'todoist',
+    EXO_IMPORTER_SHA256: 'reviewed',
+  } as const;
+  const skill = { sourceKind: 'todoist' as const, secret: Redacted.make('synthetic-credential'), variables };
+  const proof = { sourceId, runId, state: 'complete' };
+  const replies = [
+    Response.json({ ...proof, sourceId: runId, state: 'review' }),
+    Response.json({ ...proof, runId: sourceId, state: 'review' }),
+    new Response('not JSON'),
+    new Response(null, { status: HttpStatusCode.Unavailable }),
+    Response.json(proof),
+    Response.json({ ...proof, state: 'review' }),
+  ];
+  context.mock.method(globalThis, 'fetch', async (_url: RequestInfo | URL, init?: RequestInit) => {
+    assert.equal(init?.body, JSON.stringify({ sessionId }));
+    return replies.shift();
+  });
+  for (const outcome of ['pending', 'pending', 'pending', 'pending', 'complete', 'review']) {
+    assert.equal(await checkSkillRun({ skill, runId }), outcome);
+  }
+});

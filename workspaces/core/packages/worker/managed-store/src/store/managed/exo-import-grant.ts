@@ -3,24 +3,28 @@ import type { CredentialKeyring, StoreContext } from '@mechane/authority-store';
 import { EXO_WAKE_LONG_GRANT_DAYS, RequestConflict, RequestInvalid } from '@mechane/protocol';
 import type { CredentialValue, ExecutionAccess } from '@mechane/protocol';
 import { Record } from 'effect';
+import { installSkill, resolveSkill } from './exo-skill-access.ts';
+import type { SkillInstallation } from './exo-skill-access.ts';
 import { insertWakeGrant, lockIssuedGrant, lockWakeOwnerSession, renewWakeGrant } from './exo-wake-grant.ts';
 import type { WakeOwnerTarget } from './exo-wake-grant.ts';
 import { createExoWakeStore } from './exo-wakes.ts';
 import { computeExecutionAccessDigest, createInstalledCommandAccess } from './installed-command-access.ts';
 
-type Install = WakeOwnerTarget & {
+type Approval = WakeOwnerTarget & {
   readonly managedAgentId: string;
   readonly grantId: string;
   readonly tokenHash: string;
   readonly previousTokenHash: string | null;
   readonly batchId: string;
   readonly isRenewal: boolean;
-  readonly access: ExecutionAccess;
   readonly enrollment: CredentialValue;
   readonly garminKey: CredentialValue | undefined;
 };
 
-function importReferences(input: Install) {
+type Direct = Approval & { readonly access: ExecutionAccess };
+type Install = Direct | (Approval & { readonly skill: SkillInstallation });
+
+function importReferences(input: Direct) {
   const command = input.access.restrictedCommand;
 
   if (command?.exoWakeGrantId !== input.grantId || command.sessionId !== input.sessionId) {
@@ -43,7 +47,7 @@ function importReferences(input: Install) {
   return { enrollment, garmin };
 }
 
-async function installAccess(context: StoreContext, keyring: CredentialKeyring, input: Install) {
+async function installAccess(context: StoreContext, keyring: CredentialKeyring, input: Direct) {
   const { workspaceId, principalId, managedAgentId, access, enrollment, garminKey, isRenewal } = input;
   const references = importReferences(input);
   const credentials = createCredentialStore(context, keyring);
@@ -108,6 +112,12 @@ async function prepareGrant(context: StoreContext, input: Install): Promise<bool
 
 export function createExoImportStore(context: StoreContext, keyring: CredentialKeyring) {
   return {
+    skillForWake: (target: {
+      readonly workspaceId: string;
+      readonly sessionId: string;
+      readonly grantId: string;
+      readonly credentialRevision: string;
+    }) => resolveSkill({ context, keyring, target }),
     install: (input: Install) =>
       context.atomic(async (transaction) => {
         const session = await lockWakeOwnerSession(transaction, input);
@@ -116,13 +126,19 @@ export function createExoImportStore(context: StoreContext, keyring: CredentialK
           throw new RequestConflict({ reason: 'The exo import session no longer matches its owner and agent.' });
         }
 
-        // A fresh grant must never be visible as an unpinned conversational wake.
+        // The wake and the exact authority it admits become visible together.
         if (await prepareGrant(transaction, input)) {
-          await installAccess(transaction, keyring, input);
+          if ('skill' in input) {
+            if (input.garminKey !== undefined)
+              throw new RequestInvalid({ reason: 'A skill cannot receive a provider key.' });
+            await installSkill({ context: transaction, keyring, input: { ...input, ...input.skill } });
+          } else {
+            await installAccess(transaction, keyring, input);
+          }
         }
 
         const installed = await createExoWakeStore(transaction).inspect(input);
-        const commandDigest = computeExecutionAccessDigest(input.access);
+        const commandDigest = 'skill' in input ? null : computeExecutionAccessDigest(input.access);
 
         if (installed.grant_id !== input.grantId || installed.command_digest !== commandDigest) {
           throw new RequestConflict({ reason: 'The installed command differs from the approved exo import.' });

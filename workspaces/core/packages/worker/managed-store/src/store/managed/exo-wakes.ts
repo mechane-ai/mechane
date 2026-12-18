@@ -32,18 +32,21 @@ type Admission = SessionTarget & {
 };
 type Receipt = { readonly admission_id: string };
 type Occurrence = { readonly is_admitted: boolean; readonly admission_id: string | null };
-type AuthorizedGrant = GrantRow & { readonly issuer_id: string; readonly revision: string };
+type AuthorizedGrant = GrantRow & { readonly skill: boolean; readonly issuer_id: string; readonly revision: string };
 
 async function lockWakeCredential(context: StoreContext, input: WakeCredential) {
   await lockWakeWorkspace(context, input.workspaceId);
 
   const result = await context.client.query<AuthorizedGrant>(
-    `SELECT g.id AS grant_id,g.issuer_id,coalesce(g.credential_revision,g.id) AS revision,g.grant_days,g.expires_at::text
+    `SELECT g.id AS grant_id,g.issuer_id,coalesce(g.credential_revision,g.id) AS revision,g.grant_days,g.expires_at::text,
+     i.skill_access IS NOT NULL AS skill
      FROM mechane.exo_wake_grants g
      JOIN mechane.managed_sessions s ON (s.workspace_id,s.id)=(g.workspace_id,g.session_id)
+     LEFT JOIN mechane.exo_import_sessions i ON (i.workspace_id,i.session_id)=(g.workspace_id,g.session_id)
      JOIN mechane.memberships m ON (m.workspace_id,m.principal_id)=(g.workspace_id,g.issuer_id)
      JOIN mechane.workspaces w ON w.id=g.workspace_id
      WHERE g.workspace_id=$1 AND g.session_id=$2 AND g.token_hash=$3
+     AND (i.skill_access IS NULL OR (g.id=i.grant_id AND g.command_digest IS NULL))
      AND g.revoked_at IS NULL AND g.expires_at>clock_timestamp() AND m.role='owner' AND s.archived_at IS NULL AND s.status<>'terminated'
      AND NOT coalesce((w.policy->>'isSuspended')::boolean,false) FOR SHARE OF g,s,m`,
     [input.workspaceId, input.sessionId, input.tokenHash],
@@ -63,6 +66,48 @@ async function lockWakeCredential(context: StoreContext, input: WakeCredential) 
 async function lockWakeWorkspace(context: StoreContext, workspaceId: string) {
   // Provider budget admission takes the workspace before locking the same session.
   await context.client.query('SELECT id FROM mechane.workspaces WHERE id=$1 FOR SHARE', [workspaceId]);
+}
+
+async function reserveWake({ transaction, input }: { readonly transaction: StoreContext; readonly input: WakeInput }) {
+  const { grant, commandDigest } = await lockWakeCredential(transaction, input);
+
+  if ((input.commandDigest ?? null) !== commandDigest) {
+    throw new RequestConflict({ reason: 'The wake command differs from the approved installation' });
+  }
+
+  const key = [input.occurrenceId, grant.grant_id, input.runId, commandDigest];
+
+  await transaction.client.query(
+    `INSERT INTO mechane.exo_wake_occurrences (id,grant_id,work_run_id,command_digest)
+           VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING`,
+    key,
+  );
+
+  const occurred = await transaction.client.query<Occurrence>(
+    `SELECT admitted_at IS NOT NULL AS is_admitted,admission_id
+           FROM mechane.exo_wake_occurrences WHERE id=$1 AND grant_id=$2 AND work_run_id=$3
+           AND command_digest IS NOT DISTINCT FROM $4`,
+    key,
+  );
+
+  const occurrence = occurred.rows[0];
+
+  if (occurrence === undefined) {
+    throw new RequestConflict({ reason: 'The wake occurrence conflicts with existing work' });
+  }
+
+  const scope = { workspaceId: input.workspaceId, principalId: grant.issuer_id, isAdmin: true };
+
+  return {
+    scope,
+    grantId: grant.grant_id,
+    credentialRevision: grant.revision,
+    sessionId: input.sessionId,
+    commandDigest,
+    isSkill: grant.skill,
+    isAdmitted: occurrence.is_admitted,
+    admissionId: occurrence.admission_id,
+  };
 }
 
 export function createExoWakeStore(context: StoreContext) {
@@ -109,47 +154,7 @@ export function createExoWakeStore(context: StoreContext) {
           command_digest: commandDigest,
         };
       }),
-    reserve: (input: WakeInput) =>
-      context.atomic(async (transaction) => {
-        const { grant, commandDigest } = await lockWakeCredential(transaction, input);
-
-        if ((input.commandDigest ?? null) !== commandDigest) {
-          throw new RequestConflict({ reason: 'The wake command differs from the approved installation' });
-        }
-
-        const key = [input.occurrenceId, grant.grant_id, input.runId, commandDigest];
-
-        await transaction.client.query(
-          `INSERT INTO mechane.exo_wake_occurrences (id,grant_id,work_run_id,command_digest)
-           VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING`,
-          key,
-        );
-
-        const occurred = await transaction.client.query<Occurrence>(
-          `SELECT admitted_at IS NOT NULL AS is_admitted,admission_id
-           FROM mechane.exo_wake_occurrences WHERE id=$1 AND grant_id=$2 AND work_run_id=$3
-           AND command_digest IS NOT DISTINCT FROM $4`,
-          key,
-        );
-
-        const occurrence = occurred.rows[0];
-
-        if (occurrence === undefined) {
-          throw new RequestConflict({ reason: 'The wake occurrence conflicts with existing work' });
-        }
-
-        const scope = { workspaceId: input.workspaceId, principalId: grant.issuer_id, isAdmin: true };
-
-        return {
-          scope,
-          grantId: grant.grant_id,
-          credentialRevision: grant.revision,
-          sessionId: input.sessionId,
-          commandDigest,
-          isAdmitted: occurrence.is_admitted,
-          admissionId: occurrence.admission_id,
-        };
-      }),
+    reserve: (input: WakeInput) => context.atomic((transaction) => reserveWake({ transaction, input })),
     withAdmission: <Result>(input: Admission, commit: () => Promise<Result>) =>
       context.atomic(async (transaction) => {
         await lockWakeWorkspace(transaction, input.workspaceId);

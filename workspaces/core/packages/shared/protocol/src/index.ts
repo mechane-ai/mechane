@@ -3,6 +3,8 @@ export {
   ExoGarminSettings,
   ExoImportSettings,
   ExoImportSourceKind,
+  ExoSkillKind,
+  isExoSkill,
   exoImportProgramUrl,
   exoImportReturnUrl,
 } from './operations/exo-imports/settings.ts';

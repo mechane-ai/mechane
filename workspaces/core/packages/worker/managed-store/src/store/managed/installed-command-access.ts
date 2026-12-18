@@ -21,7 +21,7 @@ import { hasDedicatedBash } from '@mechane/sandbox-wire';
 import { Record, Schema } from 'effect';
 import type { Redacted } from 'effect';
 import { createHash } from 'node:crypto';
-import { authorizeInstalledWork } from './installed-work-grant.ts';
+import { authorizeCommand } from './installed-work-grant.ts';
 
 type Target = { readonly scope: ManagedScope; readonly agentId: string; readonly granteePrincipalId: string };
 type GrantRow = { readonly access: unknown };
@@ -447,22 +447,20 @@ export function createInstalledCommandAccess(context: StoreContext, keyring: Cre
       }),
     resolve: (input: ResolveAccess): Promise<WorkerAccess> =>
       context.atomic(async (transaction) => {
-        const allocation = await authorizeInstalledWork(transaction, { ...input, access: 'tool' });
-
-        if (allocation === null) {
-          throw new ManagedStoreError(
-            HttpStatusCode.Forbidden,
-            'The workspace or worker lease does not allow this sandbox command',
-          );
-        }
-
-        const { workspaceId, agentId, sessionId } = allocation;
-
-        const identity = {
-          MECHANE_WORKSPACE_ID: workspaceId,
-          MECHANE_AGENT_ID: agentId,
-          MECHANE_SESSION_ID: sessionId,
-        };
+        const { workspaceId, sessionId, identity, skill } = await authorizeCommand({
+          transaction,
+          keyring,
+          input,
+          isDirect: input.wakeCommand !== undefined,
+        });
+        if (skill)
+          return {
+            workspaceId,
+            environment: {
+              variables: { ...identity, ...skill.variables },
+              secrets: { EXO_ENROLLMENT_KEY: skill.secret },
+            },
+          };
 
         const result = await transaction.client.query<GrantRow>(
           `SELECT g.access FROM mechane.managed_sessions s

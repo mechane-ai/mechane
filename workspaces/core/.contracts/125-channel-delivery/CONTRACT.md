@@ -34,12 +34,14 @@ Keep output authorization and uncertain-delivery reconciliation with the tool's 
 identities for repeated calls. A delivery failure cannot rerun completed application work. Current destination policy
 still governs retry, and a rendered button or remembered destination cannot grant authority.
 
-For new and migrated hosted exo imports, accept a run reference for the
-[approved installed command](../120-execution-access/CONTRACT.md).
-Do not create a routine, deployment or model turn for the import. exo Work owns the schedule, run, claims and
-retries. The assigned agent's program drives collection through the source integration. Keep provider logic and source
-payloads out of the wake protocol. Only the source receipt in exo proves completion. Preserve existing calendar and
-sleep message assignments until their owners migrate them. Conversational work can still use message delivery.
+exo owns each schedule, run, claim, retry and source receipt. Accept a run reference under the
+[reviewed grant](../120-execution-access/CONTRACT.md). Never create a second timer or carry provider data in the
+wake. A direct collector runs its approved command without a model. Preserve existing message assignments until
+their owners replace them.
+
+For a hosted skill, check that run in exo with the dedicated source credential before delivering a message.
+Only a matching request for review permits the model turn. An empty run can finish in exo without a session event.
+If the result is ambiguous, leave delivery pending. An admission ID alone cannot establish completion.
 
 ### Checks
 
@@ -74,6 +76,6 @@ Derived from the exo Work renewal scenarios in `packages/node/smoke/src/auth/ver
 
 Derived from the exo Work wake store and the session admission boundary.
 
-## New and migrated hosted exo imports run directly, leaving scheduling, retries and completion to exo. {#scheduled-imports}
+## Hosted exo assignments follow the approved execution mode and leave scheduling, retries and completion to exo. {#scheduled-imports}
 
 Derived from the [exo Work handoff](../../docs/notifications.md#authorize-exo-work).

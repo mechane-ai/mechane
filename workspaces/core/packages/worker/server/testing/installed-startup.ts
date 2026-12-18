@@ -30,29 +30,31 @@ const fixture = `
     return new Response();
   } };`;
 
+// Compile the fixture before timing the Worker startup and both retry paths.
+const bundle = await build({
+  stdin: { resolveDir: import.meta.dirname, contents: fixture },
+  bundle: true,
+  format: 'esm',
+  platform: 'browser',
+  conditions: ['workerd', 'worker', 'browser'],
+  banner: { js: "import { createRequire } from 'node:module'; const require = createRequire('/worker.mjs');" },
+  external: ['cloudflare:*', 'node:*', ...builtinModules],
+  write: false,
+});
+const [worker] = bundle.outputFiles;
+assert.ok(worker !== undefined);
+const contents = worker.text;
+
 void test(
   'either startup claimant retries a transient refusal with the original work identity',
   { timeout: 15000 },
   async (context) => {
-    const bundle = await build({
-      stdin: { resolveDir: import.meta.dirname, contents: fixture },
-      bundle: true,
-      format: 'esm',
-      platform: 'browser',
-      conditions: ['workerd', 'worker', 'browser'],
-      banner: { js: "import { createRequire } from 'node:module'; const require = createRequire('/worker.mjs');" },
-      external: ['cloudflare:*', 'node:*', ...builtinModules],
-      write: false,
-    });
-    const [worker] = bundle.outputFiles;
-    assert.ok(worker !== undefined);
-
     const starts: Array<unknown> = [];
     const options = convertV4MiniflareOptions({
       cf: {},
       compatibilityDate: '2026-10-28',
       compatibilityFlags: ['nodejs_compat'],
-      modules: [{ type: 'ESModule', path: 'worker.mjs', contents: worker.text }],
+      modules: [{ type: 'ESModule', path: 'worker.mjs', contents }],
       outboundService: async (request) => {
         if (request.method === HttpMethod.Head) {
           return new Response(null, {

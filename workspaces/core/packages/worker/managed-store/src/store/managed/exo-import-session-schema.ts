@@ -20,3 +20,7 @@ ALTER TABLE mechane.exo_import_sessions
   ADD PRIMARY KEY (session_id),
   ADD CONSTRAINT exo_import_sessions_batch_key
     UNIQUE NULLS NOT DISTINCT (workspace_id,principal_id,source_id,exo_agent_id,batch_id);`;
+
+// Older assignments keep their existing execution grants. Only new skill approvals set this column.
+export const exoSkillAccessMigrationSql = `
+ALTER TABLE mechane.exo_import_sessions ADD COLUMN skill_access jsonb;`;

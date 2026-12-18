@@ -2,12 +2,13 @@ import { computeExecutionAccessDigest } from '@mechane/control-store';
 import type { ControlStore } from '@mechane/control-store';
 import {
   CredentialValue,
+  isExoSkill,
   exoImportProgramUrl,
   RequestConflict,
   RequestInvalid,
   ServiceUnavailable,
 } from '@mechane/protocol';
-import type { ExecutionAccess, ExoImportSourceKind } from '@mechane/protocol';
+import type { ExecutionAccess, ExoImportSourceKind, ExoSkillKind } from '@mechane/protocol';
 import {
   BYTES_PER_KIBIBYTE,
   BYTES_PER_MEBIBYTE,
@@ -40,7 +41,18 @@ type ImportAssignment = {
   readonly garminKey: CredentialValue | undefined;
 };
 
-type PreparedCommand = { readonly access: ExecutionAccess; readonly commandDigest: string };
+type PreparedCommand =
+  | { readonly access: ExecutionAccess; readonly commandDigest: string }
+  | {
+      readonly commandDigest: null;
+      readonly skill: {
+        readonly sourceKind: ExoSkillKind;
+        readonly workspace: string;
+        readonly agentId: string;
+        readonly sourceId: string;
+        readonly programDigest: string;
+      };
+    };
 type Installation = ImportAssignment & {
   readonly prepared: PreparedCommand;
   readonly enrollmentKey: string;
@@ -134,7 +146,11 @@ async function importAccess(
   };
 }
 
-export async function prepareImportCommand(input: ImportAssignment): Promise<PreparedCommand> {
+export async function prepareImportAccess(input: ImportAssignment): Promise<PreparedCommand> {
+  const { sourceKind, agentId, sourceId, programDigest } = input.source;
+  if (isExoSkill(sourceKind)) {
+    return { commandDigest: null, skill: { sourceKind, agentId, sourceId, programDigest, workspace: input.workspace } };
+  }
   if (input.source.grantId === null) {
     const launcher = await downloadImportAsset(LAUNCHER_URL, LAUNCHER_MAX_BYTES);
     const access = await importAccess(input, launcher, null);
@@ -162,7 +178,7 @@ export async function prepareImportCommand(input: ImportAssignment): Promise<Pre
   return { access, commandDigest };
 }
 
-export async function installImportCommand(input: Installation) {
+export async function installImportAccess(input: Installation) {
   const credential = Schema.decodeUnknownResult(CredentialValue)(input.enrollmentKey);
 
   if (credential._tag === 'Failure') {
@@ -179,7 +195,7 @@ export async function installImportCommand(input: Installation) {
     previousTokenHash: input.source.previousTokenHash,
     isRenewal: input.source.grantId !== null,
     batchId: input.batchId,
-    access: input.prepared.access,
+    ...('skill' in input.prepared ? { skill: input.prepared.skill } : { access: input.prepared.access }),
     enrollment: credential.success,
     garminKey: input.garminKey,
   });

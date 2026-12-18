@@ -652,6 +652,8 @@
     "POST /api/v1/workspaces/:workspace_id/exo-imports/review output.items[].source_kind=gmail",
     "POST /api/v1/workspaces/:workspace_id/exo-imports/review output.items[].source_kind=google-calendar",
     "POST /api/v1/workspaces/:workspace_id/exo-imports/review output.items[].source_kind=protected-stream",
+    "POST /api/v1/workspaces/:workspace_id/exo-imports/review output.items[].source_kind=todoist",
+    "POST /api/v1/workspaces/:workspace_id/exo-imports/review output.items[].source_kind=file-library",
     "POST /api/v1/workspaces/:workspace_id/exo-imports/review output.items[].history_months=1",
     "POST /api/v1/workspaces/:workspace_id/exo-imports/review output.items[].history_months=6",
     "POST /api/v1/workspaces/:workspace_id/exo-imports/review output.items[].history_months=12",

@@ -8,12 +8,19 @@ import type { Expression, VariableDeclarator } from 'oxc-parser';
 const SOURCE_METADATA: ReadonlySet<string> = new Set(['start', 'end', 'loc', 'range', 'raw']);
 
 /** A store's migrations file, by its path, and its text. */
-type StoreHashesInput = { readonly path: string; readonly text: string; readonly declaration: string };
+type Source = { readonly path: string; readonly text: string; readonly declaration: string };
+type StoreHashesInput = Source & { readonly prefixes?: ReadonlyArray<Source> };
 
 type ExpressionInput = { readonly expression: Expression };
 
 /** Each declared step is hashed without source positions, retaining string and SQL contents exactly. */
-export function storeHashes({ path, text, declaration }: StoreHashesInput): ReadonlyArray<string> {
+type Prefix = { readonly declaration: string; readonly entries: ReadonlyArray<string> };
+function migrationSteps({
+  path,
+  text,
+  declaration,
+  prefixes,
+}: Source & { readonly prefixes?: ReadonlyArray<Prefix> }): ReadonlyArray<string> {
   const { program } = parseSync(path, text, { sourceType: 'module', lang: 'ts' });
   const steps: Array<string> = [];
 
@@ -32,13 +39,33 @@ export function storeHashes({ path, text, declaration }: StoreHashesInput): Read
 
     const elements = Array.getSomes(expression.elements.map(Option.fromNullishOr));
 
-    const serialized = elements.map((element) => JSON.stringify(element, omitSourceMetadata));
-
-    steps.push(...serialized);
+    // Only a declared prefix at its original position can supply historical steps.
+    for (const [index, element] of elements.entries()) {
+      const prefix = prefixes?.[index];
+      if (
+        prefix &&
+        element.type === NodeType.SpreadElement &&
+        element.argument.type === NodeType.Identifier &&
+        element.argument.name === prefix.declaration
+      ) {
+        steps.push(...prefix.entries);
+      } else {
+        steps.push(JSON.stringify(element, omitSourceMetadata));
+      }
+    }
   };
 
   new Visitor({ VariableDeclarator: keepSteps }).visit(program);
 
+  return steps;
+}
+
+export function storeHashes(input: StoreHashesInput): ReadonlyArray<string> {
+  const { prefixes = [], ...source } = input;
+  const steps = migrationSteps({
+    ...source,
+    prefixes: prefixes.map((file) => ({ declaration: file.declaration, entries: migrationSteps(file) })),
+  });
   const stepEntry: (step: string, index: number) => string = (step, index) =>
     `${index} ${sha256Hex({ contents: step })}`;
 

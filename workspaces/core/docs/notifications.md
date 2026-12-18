@@ -49,8 +49,9 @@ and timezone, then list deployment runs to find the session created for each occ
 
 ## Authorize exo work
 
-Schedule hosted imports only in exo Work. Each dedicated session runs its approved command without a model turn. Leave
-mechane routines and deployments unset for these jobs.
+Schedule hosted imports in **Agent schedules** in exo. Leave mechane routines and deployments unset. Google and Garmin
+use a reviewed command with no model. A hosted skill checks for changes first. Only work that needs judgment goes to the
+model.
 
 ### Approve hosted imports together
 
@@ -58,11 +59,13 @@ Start in exo Connections. Review one provider at a time. Each source gets its ow
 wake grant. The [registered exo client](self-hosting.md#register-exo-for-read-only-automation-sharing) lets you install
 imports without sharing automations.
 
-| Import                                                    | Check before approval                                  | Schedule in exo Work |
-| --------------------------------------------------------- | ------------------------------------------------------ | -------------------- |
-| [Gmail](https://exo.systems/connections?provider=gmail)   | Mailboxes and history windows                          | Hourly               |
-| [Google Calendar](https://exo.systems/connections)        | Calendars and destinations                             | Every 15 minutes     |
-| [Garmin](https://exo.systems/connections?provider=garmin) | Sources, start dates, time zones and activity owner ID | Daily                |
+| Import                                                      | Check before approval                                  | Schedule in exo Work |
+| ----------------------------------------------------------- | ------------------------------------------------------ | -------------------- |
+| [Gmail](https://exo.systems/connections?provider=gmail)     | Mailboxes and history windows                          | Hourly               |
+| [Google Calendar](https://exo.systems/connections)          | Calendars and destinations                             | Every 15 minutes     |
+| [Garmin](https://exo.systems/connections?provider=garmin)   | Sources, start dates, time zones and activity owner ID | Daily                |
+| [Todoist](https://exo.systems/connections?provider=todoist) | Projects and two-way edits                             | Hourly               |
+| [Librarian](https://exo.systems/work-items)                 | Folder, file contents and organization permissions     | Daily                |
 
 1. Choose your sources in exo and continue to mechane. Authorize Google accounts in exo, which keeps the Google
    credentials.
@@ -70,13 +73,15 @@ imports without sharing automations.
    capacity. Use your personal workspace for private imports.
 3. Check both workspaces, the sources, the importer and the 1,095-day term. For new Garmin imports, enter your Garmin
    Personal API key once in the Console. mechane stores a separate encrypted copy for each new source.
-4. Approve the listed imports together. Check each trial in exo Work. **Installed** means the command is ready. exo
-   starts each schedule after its matching trial receipt commits.
+4. For a skill, review the data the model can see and edit. Bash runs with a key for that source. A trial or later
+   review can incur model charges.
+5. Approve the listed imports. **Installed** means the assignment is ready. Check the trial in **Agent schedules**. exo
+   starts the schedule after the matching receipt commits.
 
 If setup stops partway through, retry the remaining imports in the same tab. If the request expires, return to exo for a
 new review. A completed installation stays in place.
 
-Renew from exo to rotate the enrollment and wake credentials for the same session and pinned command. Renewal keeps the
+Renew from exo to rotate the enrollment and wake credentials for the same session and pinned program. Renewal keeps the
 Garmin key. Revoke one session's wake grant in **exo Work access** to stop new deliveries to it. Pause its schedule in
 exo Work.
 
@@ -198,8 +203,9 @@ exo work run show "$RUN_ID" --json
 exo work check "$WORK_ID" --run-id "$RUN_ID" --json
 ```
 
-`pending` reserves delivery. `admitted` confirms a session event. A successful direct tool result confirms the command
-exited successfully. Only a matching source receipt or checkpoint confirms the import, even when nothing changed.
+`pending` reserves delivery. `admitted` confirms admission. A hosted skill returns an admission ID without an
+`event_id`. An empty check can finish without a message. For a direct command, its tool result shows the exit status.
+Only a matching source receipt or checkpoint in exo confirms the import, even when nothing changed.
 
 ### Review wake requests in a paired chat
 

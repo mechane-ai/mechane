@@ -229,6 +229,22 @@ export const GoogleCalendarImports: Story = {
   ),
 };
 
+export const TodoistSync: Story = {
+  render: () => (
+    <ImportReviewStory
+      sources={[{ name: 'Inbox and private projects', sourceKind: 'todoist', historyMonths: Option.none() }]}
+    />
+  ),
+};
+
+export const FileLibrarian: Story = {
+  render: () => (
+    <ImportReviewStory
+      sources={[{ name: 'Private receipts', sourceKind: 'file-library', historyMonths: Option.none() }]}
+    />
+  ),
+};
+
 export const GarminImports: Story = {
   render: () => (
     <ImportReviewStory

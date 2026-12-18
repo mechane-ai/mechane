@@ -7,7 +7,7 @@ type ExoWakeGrant = Awaited<ReturnType<ControlStore['managed']['exoWakes']['rese
 
 type ExoWakeDelivery = Pick<
   ExoWakeGrant,
-  'scope' | 'sessionId' | 'grantId' | 'credentialRevision' | 'commandDigest'
+  'scope' | 'sessionId' | 'grantId' | 'credentialRevision' | 'commandDigest' | 'isSkill'
 > & { readonly occurrenceId: string; readonly runId: string };
 
 type IsRecoveryIssuerInput = Pick<DispatchRecoveryRequest, 'trustedIssuer'> & { readonly workspaceId: WorkspaceId };

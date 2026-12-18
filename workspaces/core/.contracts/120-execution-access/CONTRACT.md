@@ -109,12 +109,17 @@ Leave Google credentials in exo. Accept the Garmin key only in the Console insta
 source. Store it encrypted under a separate reference per grant. Bind its fingerprint to the restricted command.
 Keep the key out of exo, URLs, session history and logs. Renewal retains the existing key.
 
-Give each source its own agent, session, credential reference and wake grant. Verify the launcher and reviewed
-program bytes. Commit the grant and restricted command together. Reuse the session when retrying the same assignment
-in one batch. A replacement gets a new session even if the exo agent ID stays the same. Renewal preserves the
-grant ID, session and command digest and cannot revive a revoked grant.
+Give each source its own agent, session, enrollment credential and wake grant. Verify the reviewed program bytes.
+Commit the grant and its execution access together. Reuse the session on retry within a batch. A replacement gets
+a new session even if the exo agent ID stays the same. Renewal preserves the grant ID, session, execution mode and
+program. It cannot revive a revoked grant.
 
-Release the run UUID only once per admitted tool call. If the worker dies before claiming the command, a
+A skill approval must disclose model access, edit scope, Bash access and cost. Bind its encrypted enrollment to the
+exact assignment. Release it only to the authenticated run check and the dedicated session's leased shell. Check
+current ownership, grant, session and program before use. Never substitute a skill for a direct command or fall back
+to a workspace credential. A skill cannot receive a provider key.
+
+For direct commands, verify the launcher and release the run UUID only once per admitted tool call. If the worker dies before claiming the command, a
 replacement lease can claim the same pending call. An interrupt prevents a new dispatch. After the claim,
 report a missing result as uncertain. Never start another command for that admission.
 

@@ -107,7 +107,7 @@ type Assignment = {
 };
 
 type Claim = Assignment & {
-  readonly commandDigest: string;
+  readonly commandDigest: string | null;
   readonly programDigest: string;
   readonly credential: string;
   readonly expiresAt: string;
