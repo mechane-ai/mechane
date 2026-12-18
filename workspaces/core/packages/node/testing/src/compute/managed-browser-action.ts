@@ -26,10 +26,14 @@ export async function runInstalledBrowserAction(
 
   assert.equal(answer.origin.actionId, actionId);
   assert.equal(answer.origin.sessionId, context.session.id);
+  assert.equal(answer.origin.environmentId, context.environment.id);
+  assert.equal(answer.origin.workspaceId, context.stack.bootstrapWorkspaceId);
 
   if (answer.progress._tag !== 'Ready') {
     throw new Error(`Browser action did not settle: ${answer.progress._tag}`);
   }
+
+  assert.equal(answer.progress.response.requestId, actionId);
 
   return { result: answer.progress.response.result, evidence: answer.evidence };
 }
