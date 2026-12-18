@@ -85,7 +85,8 @@ The pins check of `mise -C workspaces/core run checks` fails when the bootstrap'
 `mise run check` runs contract validation, formatting, actionlint, ShellCheck, type checks, `rules:check` with the registry's files and ast-grep examples, oxlint, ast-grep, Knip, and the owned checks with their dependency-cruiser graph and rule examples.
 The same graph builds the production Worker, Console assets (consuming published `@mechane-ai/elements` from npm), the compiled CLI, and the sandbox guest. It checks the command reference, runs Go provider checks and OpenTofu validation, then drives that Worker through the retained smoke suite against celld, verified-TLS local Postgres, real containers, and deterministic external-service fixtures. The application and environment hosts load the same Worker artifact with their declared bindings.
 Its existing `fingerprint` task checks every role's bundle using the Worker's platform modules and resolution conditions.
-`mise run check:fast` is the inner loop and never the publication gate. It runs changed static checks, then selects
+Use the [quick checks](../010-verification-budget/CONTRACT.md#latency-budget) and a focused test while editing.
+Reserve `mise run check:fast` for integration checks. It runs changed static checks, then selects
 affected smoke and infrastructure targets from each target's successful result. Reuse requires the same target
 and guarantee declaration, complete source/import/package inventory, fixture/toolchain/configuration inputs, and actual
 artifact bytes. Record a result only after that target completes normally; a planned selection is not evidence.

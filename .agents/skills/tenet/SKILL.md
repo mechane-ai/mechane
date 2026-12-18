@@ -26,10 +26,23 @@ Run `mise -C workspaces/core run routes:generate` before a full check. The liter
 lets Tenet read the ignored `workspaces/core/packages/browser/console/src/routeTree.gen.ts` from disk for imports
 and TypeScript. Regenerate after route changes. Tenet cannot tell whether the file is current.
 
-Run `mise run contracts:check` for offline validation. Coding agents must run
-`mise exec -- tenet check --base origin/main` locally with `OPENROUTER_API_KEY` (for example via `nexus tokens exec`)
-before merging. CI does not run `tenet check` as a PR gate; CI runs only offline `contracts:check` and
-`contracts:ceilings`.
+Run `mise run contracts:check` for offline validation. CI runs offline contract and size checks.
+
+### Sensitive change review
+
+Classify the whole change by its effect. Paid review is required when a change affects authentication,
+authorization, credentials, private data access or erasure, persistent data migrations, billing, or
+production release and deployment controls. Include changes to the checks that protect those boundaries.
+For example, changing an agent grant requires paid review. Moving its status label does not.
+Treat a mixed change as sensitive if any part meets these criteria.
+
+For a sensitive change, run `mise exec -- tenet check --base origin/main` locally with
+`OPENROUTER_API_KEY` before merging. Start it alongside the affected checks once the diff is ready.
+For other changes, review the affected contracts and run the offline checks without a model call.
+Investigate confirmed findings. For incomplete assessments, review the missing evidence directly and
+report any remaining uncertainty. A model assessment cannot replace required tests or deployment proof.
+
+### Commands and results
 
 `tenet check` and `tenet ask` are OpenRouter-only (`OPENROUTER_API_KEY`), including replay, and fail fast with exit `3`
 when `OPENROUTER_API_KEY` is unset. Use `tenet check` for working tree changes against HEAD,

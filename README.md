@@ -77,10 +77,11 @@ Load `@mechane-ai/elements/styles.css` once and import the families you use, suc
 `workspaces/core` contains the product. Its [package map](workspaces/core/dependencies.json) declares packages and
 layers. Read the [repository contracts](.contracts/index.md) before contributing.
 
-Use `mise run check:fast` while editing; it reuses successful target results only while their inputs match. Runtime
-releases use one [candidate acceptance](workspaces/core/packages/node/distribution/README.md) against built artifacts.
-Checks use deterministic providers without cloud accounts or paid models. This public source builds independently and
-preserves required third-party attribution.
+While editing, use `mise -C workspaces/core run check:ui` for Console work or `mise -C workspaces/core run check:quick`
+for other source changes, then run a focused test. Use `mise run check:fast` for affected integration checks, which may
+start containers. Runtime releases use one [candidate acceptance](workspaces/core/packages/node/distribution/README.md)
+against built artifacts. Checks use deterministic providers without cloud accounts or paid models. This public source
+builds independently and preserves required third-party attribution.
 
 ## License
 

@@ -8,11 +8,10 @@ changing code. The product lives in `workspaces/core`. Its rule registry generat
 blocks; edit the registry instead of generated files. For recurring mistakes,
 [fix the shared default](workspaces/core/skills/fix-shared-defaults/SKILL.md).
 
-Use [Tenet](.agents/skills/tenet/SKILL.md) and [contract curation](.agents/skills/tenet-contract-curation/SKILL.md).
-Validate contracts offline with `mise run contracts:check`. Before merging, run
-`mise exec -- tenet check --base origin/main` locally with `OPENROUTER_API_KEY`; CI runs no `tenet check` PR gate.
-`tenet check` and `tenet ask` require `OPENROUTER_API_KEY` (exit `3` when unset); `tenet status` and `tenet sync` stay
-offline.
+Use [Tenet](.agents/skills/tenet/SKILL.md) and [contract curation](.agents/skills/tenet-contract-curation/SKILL.md). Run
+`mise run contracts:check` offline. Follow the
+[sensitive change review](.agents/skills/tenet/SKILL.md#sensitive-change-review) before merging. Only sensitive changes
+require a local paid Tenet review. CI uses offline Tenet checks.
 
 ## Commands
 
@@ -20,7 +19,9 @@ Follow [setup instructions](README.md#start) on fresh checkouts. Run pinned tool
 
 - `mise run setup` installs locked dependencies.
 - `mise run check:static` checks source; `mise run check` adds runtime builds and smoke checks.
-- `mise run check:fast` checks changed files and reuses matching results.
+- While editing, use `mise -C workspaces/core run check:ui` for Console work or
+  `mise -C workspaces/core run check:quick` for other source changes, then run a focused test.
+- Reserve `mise run check:fast` for affected integration checks. It may start containers.
 - `mise run fix` regenerates config and applies fixers.
 - `mise run dev` starts the local fixture with reload; `mise run start` runs a retained installation from source.
 - `mise run dev -- reset --confirm` deletes an inactive local installation after shutdown.
