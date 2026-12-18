@@ -43,20 +43,13 @@ it does not accept a handwritten qualification request. Run
 receipt. Publication includes that qualification and every referenced file, then promotes the same candidate bytes under
 the public tag. Installation requires the selected qualification digest.
 
-The GitHub candidate runs source checks alongside the build, then verifies the shipped artifacts and required smoke
-shards using the exact build inventory. Automatic releases run only `compute-installed` against the packaged CLI, Worker
-and guest. Local acceptance and explicit full dispatch run the whole catalog. All profiles record their coverage and
-seal the same artifact identities. Failed-job retries reuse the verified build and completed receipts from that run.
-Promotion retrieves and verifies the same-run guest archive separately.
+The GitHub candidate uses `distribution:accept-package` on fresh build outputs. It verifies the complete asset
+inventory, extracted Worker, CLI manifests, OCI guest and shipped formats. Its v1 `artifact-scenarios` report identifies
+package coverage, zero runtime scenarios and no recovery assertion. Only explicit local acceptance starts services and
+runs the catalog. Use `verify-qualified` to recheck an existing seal.
 
 Cached development results do not replace final acceptance. Hosted-only behavior retains separate provider evidence;
 local celld does not qualify Cloudflare routing or containment. Controlled database commands use only their declared
 bindings and remain separate from the runtime role. Run an import only when actual retained data requires it.
 
 Building and qualification never publish. Registry credentials and publication identities remain outside this package.
-
-Release and compute acceptance can use the signed published provider when the infrastructure inputs are unchanged from a
-qualified ancestor and the immutable tag and exported provider source match the checkout. The receipt identifies the
-published provider version and source commit. OpenTofu validates the candidate's extracted module and runs configuration
-tests fresh, and shipped-format checks run for every candidate. Provider source changes, full and local acceptance run
-the Go source checks. CI falls back to source verification whenever it cannot prove or install the signed provider.

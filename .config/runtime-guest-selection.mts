@@ -102,10 +102,7 @@ async function selectGuest(): Promise<void> {
     for (const file of input) required.add(file.path);
   for (const check of sealed.checks) required.add(check.evidence.path);
   download(required);
-  appendFileSync(
-    resultFile,
-    `directory=${directory}\nqualification=${qualification}\nbase_commit=${sealed.public_commit}\n`,
-  );
+  appendFileSync(resultFile, `directory=${directory}\nqualification=${qualification}\n`);
 }
 
 await selectGuest();

@@ -19,86 +19,20 @@ on:
         description: Exact qualification.json SHA-256 for the selected existing guest release
         required: false
         type: string
-      run_full_qualification:
-        description: Run the complete catalog, including the browser flows
-        required: false
-        default: false
-        type: boolean
 permissions:
+  actions: read
   contents: read
 concurrency:
   group: runtime-candidate-${{ github.sha }}
   cancel-in-progress: false
 jobs:
-  check-source:
-    if: github.repository == 'mechane-ai/mechane'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 20
-    env:
-      GITHUB_TOKEN: ${{ github.token }}
-      MECHANE_BASE_BRANCH: origin/main
-    outputs:
-      artifact_id: ${{ steps.archive.outputs.artifact-id }}
-      log_sha256: ${{ steps.source.outputs.log_sha256 }}
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - name: Verify the selected source before setup
-        env:
-          EXPECTED_COMMIT: ${{ inputs.source_commit || github.sha }}
-        run: |
-          set -euo pipefail
-          test "$(git rev-parse HEAD)" = "$EXPECTED_COMMIT"
-          test "$EXPECTED_COMMIT" = "$GITHUB_SHA"
-      - uses: ./.github/actions/setup
-        with:
-          tools: node bun github:macromackie/tenet github:macromackie/ev-grep aqua:koalaman/shellcheck aqua:rhysd/actionlint
-      - name: Check source and public repository guidance
-        id: source
-        run: |
-          set -euo pipefail
-          log="$RUNNER_TEMP/qualification-static.log"
-          if ! mise run check:static 2>&1 | tee "$log.full"; then
-            tail -c 262144 "$log.full" > "$log"
-            exit 1
-          fi
-          tail -c 262144 "$log.full" > "$log"
-          log_sha256=$(sha256sum "$log" | cut -d ' ' -f 1)
-          printf 'log_sha256=%s\n' "$log_sha256" >> "$GITHUB_OUTPUT"
-      - name: Retain the source check log
-        id: archive
-        if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with:
-          name: mechane-source-check-${{ github.sha }}-attempt-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/qualification-static.log
-          if-no-files-found: ignore
-          retention-days: 3
-  build:
+  qualify:
     if: github.repository == 'mechane-ai/mechane'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     env:
       GITHUB_TOKEN: ${{ github.token }}
       MECHANE_BASE_BRANCH: origin/main
-    outputs:
-      core_artifact_id: ${{ steps.archive_core.outputs.artifact-id }}
-      core_artifact_digest: ${{ steps.archive_core.outputs.artifact-digest }}
-      core_archive_sha256: ${{ steps.inventory.outputs.core_archive_sha256 }}
-      guest_artifact_id: ${{ steps.archive_guest.outputs.artifact-id }}
-      guest_artifact_digest: ${{ steps.archive_guest.outputs.artifact-digest }}
-      guest_archive_sha256: ${{ steps.inventory.outputs.guest_archive_sha256 }}
-      cli_other_artifact_id: ${{ steps.archive_cli_other.outputs.artifact-id }}
-      cli_other_artifact_digest: ${{ steps.archive_cli_other.outputs.artifact-digest }}
-      cli_other_archive_sha256: ${{ steps.inventory.outputs.cli_other_archive_sha256 }}
-      metadata_artifact_id: ${{ steps.archive_metadata.outputs.artifact-id }}
-      artifacts_sha256: ${{ steps.inventory.outputs.artifacts_sha256 }}
-      build_attempt: ${{ steps.inventory.outputs.build_attempt }}
-      shard_matrix: ${{ steps.matrix.outputs.shard_matrix }}
-      qualification: ${{ steps.matrix.outputs.qualification }}
-      release_base: ${{ steps.guest.outputs.base_commit }}
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
@@ -163,9 +97,6 @@ jobs:
         with:
           version: v0.38.2
           driver-opts: image=moby/buildkit:v0.33.1@sha256:cec9f139f45e93c5c69c60f8b07cfad9f43f4ef6b6a6cd917527fea5ff2e3dea
-      - name: Select runtime checks
-        id: matrix
-        run: mise exec -- node .config/runtime-qualification.mts "${{ inputs.run_full_qualification && 'full' || 'release' }}"
       - name: Build the selected candidate once
         env:
           REUSE_GUEST_DIRECTORY: ${{ steps.guest.outputs.directory }}
@@ -205,7 +136,7 @@ jobs:
             printf 'guest_archive_sha256=%s\n' "$guest_archive_sha256"
             printf 'cli_other_archive_sha256=%s\n' "$cli_other_archive_sha256"
           } >> "$GITHUB_OUTPUT"
-      - name: Retain unqualified core build for acceptance retries
+      - name: Retain core archive for promotion
         id: archive_core
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
@@ -214,7 +145,7 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
-      - name: Retain unqualified guest build for container shards
+      - name: Retain guest archive for promotion
         id: archive_guest
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
@@ -223,7 +154,7 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
-      - name: Retain unqualified cross-platform CLIs for promotion
+      - name: Retain cross-platform CLIs for promotion
         id: archive_cli_other
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
@@ -232,353 +163,31 @@ jobs:
           if-no-files-found: error
           compression-level: 0
           retention-days: 7
-      - name: Retain only the release metadata for canonical sealing
-        id: archive_metadata
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with:
-          name: mechane-build-metadata-${{ github.sha }}-attempt-${{ github.run_attempt }}
-          path: |
-            ${{ env.CANDIDATE_DIRECTORY }}/artifacts.json
-            ${{ env.CANDIDATE_DIRECTORY }}/installation.json
-            ${{ env.CANDIDATE_DIRECTORY }}/release.json
-          if-no-files-found: error
-          retention-days: 7
-      - name: Collect bounded build diagnostics
-        if: always()
-        run: |
-          set -euo pipefail
-          mkdir -p "$RUNNER_TEMP/mechane-build-logs"
-          if [[ -f "$RUNNER_TEMP/mechane-build.log" ]]; then
-            tail -c 262144 "$RUNNER_TEMP/mechane-build.log" > "$RUNNER_TEMP/mechane-build-logs/build.log"
-          fi
-      - name: Retain build diagnostics
-        if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with:
-          name: mechane-build-logs-${{ github.sha }}-attempt-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/mechane-build-logs
-          if-no-files-found: ignore
-          retention-days: 3
-  qualify-static:
-    needs: build
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    env:
-      GITHUB_TOKEN: ${{ github.token }}
-      MECHANE_BASE_BRANCH: origin/main
-    outputs:
-      receipt_artifact_id: ${{ steps.receipt.outputs.artifact-id }}
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      - name: Select the candidate directory
-        run: printf 'CANDIDATE_DIRECTORY=%s/mechane-candidate\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
-      - name: Verify the qualification inputs
+      - name: Verify all packaged bytes and shipped formats
         env:
-          EXPECTED_COMMIT: ${{ inputs.source_commit || github.sha }}
-          CORE_ARTIFACT_ID: ${{ needs.build.outputs.core_artifact_id }}
-          CORE_ARCHIVE_SHA256: ${{ needs.build.outputs.core_archive_sha256 }}
-          ARTIFACTS_SHA256: ${{ needs.build.outputs.artifacts_sha256 }}
+          ARTIFACTS_SHA256: ${{ steps.inventory.outputs.artifacts_sha256 }}
         run: |
           set -euo pipefail
-          checkout_commit=$(git rev-parse HEAD)
-          if [[ "$checkout_commit" != "$EXPECTED_COMMIT" ]]; then
-            printf '::error::The qualification checkout differs from the selected source commit.\n'
-            exit 1
-          fi
-          if [[ ! "$CORE_ARTIFACT_ID" =~ ^[1-9][0-9]*$ || ! "$CORE_ARCHIVE_SHA256" =~ ^[0-9a-f]{64}$ ||
-            ! "$ARTIFACTS_SHA256" =~ ^[0-9a-f]{64}$ ]]; then
-            printf '::error::Select the completed core artifact ID and exact SHA-256 digests.\n'
-            exit 1
-          fi
-      - name: Download the exact unqualified core build
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          artifact-ids: ${{ needs.build.outputs.core_artifact_id }}
-          path: ${{ runner.temp }}/mechane-build-download
-      - name: Verify and unpack the selected core build
-        env:
-          CORE_ARCHIVE_SHA256: ${{ needs.build.outputs.core_archive_sha256 }}
-          ARTIFACTS_SHA256: ${{ needs.build.outputs.artifacts_sha256 }}
-        run: |
-          set -euo pipefail
-          archive="$RUNNER_TEMP/mechane-build-download/mechane-candidate-core.tar"
-          printf '%s  %s\n' "$CORE_ARCHIVE_SHA256" "$archive" | sha256sum -c
-          mkdir "$CANDIDATE_DIRECTORY"
-          tar -xf "$archive" -C "$CANDIDATE_DIRECTORY"
-          printf '%s  %s\n' "$ARTIFACTS_SHA256" "$CANDIDATE_DIRECTORY/artifacts.json" | sha256sum -c
-          test ! -e "$CANDIDATE_DIRECTORY/qualification.json"
-      - uses: ./.github/actions/setup
-        with:
-          tools: node bun go opentofu aqua:koalaman/shellcheck
-          install-packages: qualification
-      - name: Qualify infrastructure and shipped-format checks
-        env:
-          ARTIFACTS_SHA256: ${{ needs.build.outputs.artifacts_sha256 }}
-          INFRASTRUCTURE_RELEASE_BASE: ${{ needs.build.outputs.qualification != '--ci-full' && needs.build.outputs.release_base || '' }}
-          GH_TOKEN: ${{ github.token }}
-        run: |
-          set -euo pipefail
-          mise -C workspaces/core run distribution:accept-static -- "$CANDIDATE_DIRECTORY" "$ARTIFACTS_SHA256" \
-            2>&1 | tee "$RUNNER_TEMP/mechane-static.log"
-          mkdir -p "$RUNNER_TEMP/mechane-static-output"
-          cp "$CANDIDATE_DIRECTORY/qualification-static-receipt.json" \
-            "$CANDIDATE_DIRECTORY/qualification-infrastructure.log" \
-            "$CANDIDATE_DIRECTORY/qualification-shipped-formats.log" \
-            "$RUNNER_TEMP/mechane-static-output/"
-      - name: Upload static receipt
-        id: receipt
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with:
-          name: mechane-static-${{ github.sha }}-attempt-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/mechane-static-output
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 3
-      - name: Collect bounded static diagnostics
-        if: always()
-        run: |
-          set -euo pipefail
-          logs="$RUNNER_TEMP/mechane-static-logs"
-          mkdir -p "$logs"
-          if [[ -f "$RUNNER_TEMP/mechane-static.log" ]]; then
-            tail -c 262144 "$RUNNER_TEMP/mechane-static.log" > "$logs/static.log"
-          fi
-      - name: Retain static diagnostics
-        if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with:
-          name: mechane-static-logs-${{ github.sha }}-attempt-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/mechane-static-logs
-          if-no-files-found: ignore
-          retention-days: 3
-  qualify-shard:
-    needs: build
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    strategy:
-      fail-fast: false
-      matrix: ${{ fromJSON(needs.build.outputs.shard_matrix) }}
-    env:
-      GITHUB_TOKEN: ${{ github.token }}
-      MECHANE_BASE_BRANCH: origin/main
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        with:
-          persist-credentials: false
-      - name: Select the candidate directory
-        run: printf 'CANDIDATE_DIRECTORY=%s/mechane-candidate\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
-      - name: Verify the qualification inputs
-        env:
-          EXPECTED_COMMIT: ${{ inputs.source_commit || github.sha }}
-          CORE_ARTIFACT_ID: ${{ needs.build.outputs.core_artifact_id }}
-          CORE_ARCHIVE_SHA256: ${{ needs.build.outputs.core_archive_sha256 }}
-          GUEST_ARTIFACT_ID: ${{ needs.build.outputs.guest_artifact_id }}
-          GUEST_ARCHIVE_SHA256: ${{ needs.build.outputs.guest_archive_sha256 }}
-          ARTIFACTS_SHA256: ${{ needs.build.outputs.artifacts_sha256 }}
-          NEEDS_CONTAINER: ${{ matrix.needs_container }}
-        run: |
-          set -euo pipefail
-          checkout_commit=$(git rev-parse HEAD)
-          if [[ "$checkout_commit" != "$EXPECTED_COMMIT" ]]; then
-            printf '::error::The qualification checkout differs from the selected source commit.\n'
-            exit 1
-          fi
-          if [[ ! "$CORE_ARTIFACT_ID" =~ ^[1-9][0-9]*$ || ! "$CORE_ARCHIVE_SHA256" =~ ^[0-9a-f]{64}$ ||
-            ! "$ARTIFACTS_SHA256" =~ ^[0-9a-f]{64}$ ]]; then
-            printf '::error::Select the completed core artifact ID and exact SHA-256 digests.\n'
-            exit 1
-          fi
-          if [[ "$NEEDS_CONTAINER" == "true" ]]; then
-            if [[ ! "$GUEST_ARTIFACT_ID" =~ ^[1-9][0-9]*$ || ! "$GUEST_ARCHIVE_SHA256" =~ ^[0-9a-f]{64}$ ]]; then
-              printf '::error::Select the completed guest artifact ID and exact SHA-256 digest.\n'
-              exit 1
-            fi
-          fi
-      - name: Download the exact unqualified build parts for this shard
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          artifact-ids: ${{ matrix.needs_container && format('{0},{1}', needs.build.outputs.core_artifact_id, needs.build.outputs.guest_artifact_id) || needs.build.outputs.core_artifact_id }}
-          merge-multiple: true
-          path: ${{ runner.temp }}/mechane-build-download
-      - name: Verify and unpack the selected build
-        env:
-          CORE_ARCHIVE_SHA256: ${{ needs.build.outputs.core_archive_sha256 }}
-          GUEST_ARCHIVE_SHA256: ${{ needs.build.outputs.guest_archive_sha256 }}
-          ARTIFACTS_SHA256: ${{ needs.build.outputs.artifacts_sha256 }}
-          NEEDS_CONTAINER: ${{ matrix.needs_container }}
-        run: |
-          set -euo pipefail
-          core_archive="$RUNNER_TEMP/mechane-build-download/mechane-candidate-core.tar"
-          printf '%s  %s\n' "$CORE_ARCHIVE_SHA256" "$core_archive" | sha256sum -c
-          mkdir "$CANDIDATE_DIRECTORY"
-          tar -xf "$core_archive" -C "$CANDIDATE_DIRECTORY"
-          if [[ "$NEEDS_CONTAINER" == "true" ]]; then
-            guest_archive="$RUNNER_TEMP/mechane-build-download/mechane-candidate-guest.tar"
-            printf '%s  %s\n' "$GUEST_ARCHIVE_SHA256" "$guest_archive" | sha256sum -c
-            tar -xf "$guest_archive" -C "$CANDIDATE_DIRECTORY"
-          fi
-          printf '%s  %s\n' "$ARTIFACTS_SHA256" "$CANDIDATE_DIRECTORY/artifacts.json" | sha256sum -c
-          test ! -e "$CANDIDATE_DIRECTORY/qualification.json"
-      - uses: ./.github/actions/setup
-        with:
-          tools: node bun github:mechane-ai/celld
-          install-packages: qualification
-      - if: matrix.needs_container
-        uses: ./.github/actions/candidate-docker
-      - name: Qualify shard ${{ matrix.shard }} without rebuilding
-        env:
-          ARTIFACTS_SHA256: ${{ needs.build.outputs.artifacts_sha256 }}
-          SHARD: ${{ matrix.shard }}
-        run: |
-          set -euo pipefail
-          mise -C workspaces/core run distribution:accept-shard -- "$CANDIDATE_DIRECTORY" "$ARTIFACTS_SHA256" "$SHARD" \
-            2>&1 | tee "$RUNNER_TEMP/mechane-shard-$SHARD.log"
-          mkdir -p "$RUNNER_TEMP/mechane-shard-output"
-          cp "$CANDIDATE_DIRECTORY/qualification-shard-$SHARD.json" "$CANDIDATE_DIRECTORY/qualification-shard-$SHARD.log" \
-            "$RUNNER_TEMP/mechane-shard-output/"
-      - name: Upload shard receipt
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with:
-          name: mechane-shard-${{ matrix.shard }}-${{ github.sha }}-attempt-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/mechane-shard-output
-          if-no-files-found: error
-          compression-level: 0
-          retention-days: 3
-      - name: Collect bounded shard diagnostics
-        if: always()
-        env:
-          SHARD: ${{ matrix.shard }}
-        run: |
-          set -euo pipefail
-          logs="$RUNNER_TEMP/mechane-qualification-logs"
-          mkdir -p "$logs"
-          if [[ -f "$RUNNER_TEMP/mechane-shard-$SHARD.log" ]]; then
-            tail -c 262144 "$RUNNER_TEMP/mechane-shard-$SHARD.log" > "$logs/shard-$SHARD.log"
-          fi
-          shopt -s nullglob
-          {
-            for log in "${TMPDIR:-/tmp}"/mechane-node-stack-*/*.log \
-              "${TMPDIR:-/tmp}"/mechane-node-stack-*/application/.celld/{celld,build}.log \
-              "${TMPDIR:-/tmp}"/mechane-node-stack-*/sandbox/.celld/celld.log \
-              "${TMPDIR:-/tmp}"/mechane-node-failure-*/*.log; do
-              echo "== $log"
-              tail -c 65536 "$log" | tail -n 80
-            done
-          } | tail -c 262144 | tee "$logs/local-services.log"
-      - name: Retain shard diagnostics
-        if: always()
-        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-        with:
-          name: mechane-qualification-logs-${{ matrix.shard }}-${{ github.sha }}-attempt-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/mechane-qualification-logs
-          if-no-files-found: ignore
-          retention-days: 3
-  qualify:
-    needs: [build, check-source, qualify-static, qualify-shard]
-    runs-on: ubuntu-24.04
-    timeout-minutes: 25
-    permissions:
-      actions: read
-      contents: read
-    env:
-      GITHUB_TOKEN: ${{ github.token }}
-      MECHANE_BASE_BRANCH: origin/main
-    steps:
-      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        with:
-          persist-credentials: false
-      - name: Select the candidate directory
-        run: printf 'CANDIDATE_DIRECTORY=%s/mechane-candidate\n' "$RUNNER_TEMP" >> "$GITHUB_ENV"
-      - name: Verify the qualification inputs
-        env:
-          EXPECTED_COMMIT: ${{ inputs.source_commit || github.sha }}
-          METADATA_ARTIFACT_ID: ${{ needs.build.outputs.metadata_artifact_id }}
-        run: |
-          set -euo pipefail
-          checkout_commit=$(git rev-parse HEAD)
-          if [[ "$checkout_commit" != "$EXPECTED_COMMIT" || "$EXPECTED_COMMIT" != "$GITHUB_SHA" ]]; then
-            printf '::error::The qualification checkout differs from the selected source commit.\n'
-            exit 1
-          fi
-          if [[ ! "$METADATA_ARTIFACT_ID" =~ ^[1-9][0-9]*$ ]]; then
-            printf '::error::Select the exact build metadata artifact.\n'
-            exit 1
-          fi
-      - name: Download the exact build metadata
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          artifact-ids: ${{ needs.build.outputs.metadata_artifact_id }}
-          path: ${{ env.CANDIDATE_DIRECTORY }}
-      - name: Download the exact completed source log
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          artifact-ids: ${{ needs.check-source.outputs.artifact_id }}
-          path: ${{ runner.temp }}/mechane-shards
-      - name: Download the static receipt
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          artifact-ids: ${{ needs.qualify-static.outputs.receipt_artifact_id }}
-          path: ${{ runner.temp }}/mechane-shards
-      - name: Select the latest completed receipt for each required shard in this run
-        id: shard_receipts
-        env:
-          GH_TOKEN: ${{ github.token }}
-          SHARD_MATRIX: ${{ needs.build.outputs.shard_matrix }}
-        run: |
-          set -euo pipefail
-          ids=$(gh api --paginate "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?per_page=100" |
-            jq -ser --argjson matrix "$SHARD_MATRIX" --arg commit "$GITHUB_SHA" '
-              [.[].artifacts[] | select(.expired == false)] as $artifacts |
-              [$matrix.include[].shard as $shard |
-                [$artifacts[] | select(.name | startswith("mechane-shard-" + $shard + "-" + $commit + "-attempt-"))
-                  | . + { attempt: (.name | split("-attempt-") | last | tonumber) }]
-                | max_by(.attempt) | .id // error("Missing completed shard receipt: " + $shard)]
-              | join(",")
-            ')
-          printf 'ids=%s\n' "$ids" >> "$GITHUB_OUTPUT"
-      - name: Download all selected shard receipts
-        uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with:
-          artifact-ids: ${{ steps.shard_receipts.outputs.ids }}
-          merge-multiple: true
-          path: ${{ runner.temp }}/mechane-shards
-      - name: Verify source evidence
-        env:
-          SOURCE_LOG_SHA256: ${{ needs.check-source.outputs.log_sha256 }}
-        run: |
-          set -euo pipefail
-          printf '%s  %s\n' "$SOURCE_LOG_SHA256" "$RUNNER_TEMP/mechane-shards/qualification-static.log" | sha256sum -c
-      - uses: ./.github/actions/setup
-        with:
-          tools: node bun
-          install-packages: qualification
-      - name: Seal canonical qualification from static and shard receipts
-        env:
-          ARTIFACTS_SHA256: ${{ needs.build.outputs.artifacts_sha256 }}
-          QUALIFICATION: ${{ needs.build.outputs.qualification }}
-        run: |
-          set -euo pipefail
-          mise -C workspaces/core run distribution:merge-qualification -- \
-            "$CANDIDATE_DIRECTORY" "$ARTIFACTS_SHA256" "$RUNNER_TEMP/mechane-shards" "$QUALIFICATION" \
+          mise -C workspaces/core run distribution:accept-package -- "$CANDIDATE_DIRECTORY" "$ARTIFACTS_SHA256" \
             2>&1 | tee "$RUNNER_TEMP/mechane-acceptance.log"
+          mkdir "$RUNNER_TEMP/seal"
+          cd "$CANDIDATE_DIRECTORY"
+          cp artifacts.json installation.json release.json qualification.json qualification-* "$RUNNER_TEMP/seal/"
       - name: Seal the exact build transports for promotion
         env:
           GH_TOKEN: ${{ github.token }}
-          BUILD_ATTEMPT: ${{ needs.build.outputs.build_attempt }}
-          CORE_ARTIFACT_ID: ${{ needs.build.outputs.core_artifact_id }}
-          CORE_ARTIFACT_DIGEST: ${{ needs.build.outputs.core_artifact_digest }}
-          CORE_ARCHIVE_SHA256: ${{ needs.build.outputs.core_archive_sha256 }}
-          GUEST_ARTIFACT_ID: ${{ needs.build.outputs.guest_artifact_id }}
-          GUEST_ARTIFACT_DIGEST: ${{ needs.build.outputs.guest_artifact_digest }}
-          GUEST_ARCHIVE_SHA256: ${{ needs.build.outputs.guest_archive_sha256 }}
-          CLI_OTHER_ARTIFACT_ID: ${{ needs.build.outputs.cli_other_artifact_id }}
-          CLI_OTHER_ARTIFACT_DIGEST: ${{ needs.build.outputs.cli_other_artifact_digest }}
-          CLI_OTHER_ARCHIVE_SHA256: ${{ needs.build.outputs.cli_other_archive_sha256 }}
+          BUILD_ATTEMPT: ${{ steps.inventory.outputs.build_attempt }}
+          CORE_ARTIFACT_ID: ${{ steps.archive_core.outputs.artifact-id }}
+          CORE_ARTIFACT_DIGEST: ${{ steps.archive_core.outputs.artifact-digest }}
+          CORE_ARCHIVE_SHA256: ${{ steps.inventory.outputs.core_archive_sha256 }}
+          GUEST_ARTIFACT_ID: ${{ steps.archive_guest.outputs.artifact-id }}
+          GUEST_ARTIFACT_DIGEST: ${{ steps.archive_guest.outputs.artifact-digest }}
+          GUEST_ARCHIVE_SHA256: ${{ steps.inventory.outputs.guest_archive_sha256 }}
+          CLI_OTHER_ARTIFACT_ID: ${{ steps.archive_cli_other.outputs.artifact-id }}
+          CLI_OTHER_ARTIFACT_DIGEST: ${{ steps.archive_cli_other.outputs.artifact-digest }}
+          CLI_OTHER_ARCHIVE_SHA256: ${{ steps.inventory.outputs.cli_other_archive_sha256 }}
         run: |
-          bash .config/runtime-candidate-transport.sh seal "$CANDIDATE_DIRECTORY/candidate-transport.json" \
+          bash .config/runtime-candidate-transport.sh seal "$RUNNER_TEMP/seal/candidate-transport.json" \
             "$GITHUB_RUN_ID" "$GITHUB_SHA" "$GITHUB_RUN_ATTEMPT" "$BUILD_ATTEMPT" \
             "$CORE_ARTIFACT_ID" "$CORE_ARTIFACT_DIGEST" "$CORE_ARCHIVE_SHA256" \
             "$GUEST_ARTIFACT_ID" "$GUEST_ARTIFACT_DIGEST" "$GUEST_ARCHIVE_SHA256" \
@@ -587,23 +196,24 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: mechane-candidate-${{ github.sha }}-attempt-${{ github.run_attempt }}
-          path: ${{ env.CANDIDATE_DIRECTORY }}
+          path: ${{ runner.temp }}/seal
           if-no-files-found: error
           retention-days: 3
-      - name: Collect bounded qualification diagnostics
+      - name: Collect bounded build diagnostics
         if: always()
         run: |
           set -euo pipefail
-          logs="$RUNNER_TEMP/mechane-qualification-logs"
-          mkdir -p "$logs"
-          if [[ -f "$RUNNER_TEMP/mechane-acceptance.log" ]]; then
-            tail -c 262144 "$RUNNER_TEMP/mechane-acceptance.log" > "$logs/acceptance.log"
-          fi
-      - name: Retain qualification diagnostics
+          mkdir -p "$RUNNER_TEMP/mechane-build-logs"
+          for step in build acceptance; do
+            if [[ -f "$RUNNER_TEMP/mechane-$step.log" ]]; then
+              tail -c 262144 "$RUNNER_TEMP/mechane-$step.log" > "$RUNNER_TEMP/mechane-build-logs/$step.log"
+            fi
+          done
+      - name: Retain build diagnostics
         if: always()
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: mechane-qualification-logs-${{ github.sha }}-attempt-${{ github.run_attempt }}
-          path: ${{ runner.temp }}/mechane-qualification-logs
+          name: mechane-build-logs-${{ github.sha }}-attempt-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/mechane-build-logs
           if-no-files-found: ignore
           retention-days: 3

@@ -1,9 +1,6 @@
 import type { LocalStack } from '@mechane/stack';
 import type { Scenario } from '@mechane/testing';
-import { Record } from 'effect';
 import type { ScenarioFamily } from './catalog.ts';
-import { selectShardScenarios, SMOKE_SHARDS } from './shards.ts';
-import type { SmokeShard } from './shards.ts';
 
 type ScenarioSelection = {
   readonly catalog: ReadonlyArray<Scenario>;
@@ -12,7 +9,6 @@ type ScenarioSelection = {
 };
 
 type RunScenariosInput = Pick<ScenarioSelection, 'catalog'> & { readonly stack: LocalStack };
-type ShardSummaryInput = Pick<ScenarioSelection, 'catalog'> & { readonly shard: SmokeShard };
 
 const SCENARIO_DEADLINE_MS = 180_000;
 const CONCURRENT_SCENARIOS_MAX = 4;
@@ -32,24 +28,9 @@ export function writeFamilies({ catalog }: Pick<RunScenariosInput, 'catalog'>): 
 }
 
 export function writeCatalogSummary({ catalog }: Pick<RunScenariosInput, 'catalog'>): void {
-  const shards = Record.fromEntries(
-    SMOKE_SHARDS.map((shard) => {
-      const scenarios = selectShardScenarios({ catalog, shard });
-      const summary = summarizeScenarios({ catalog: scenarios });
-
-      return [shard, summary];
-    }),
-  );
-
-  const summary = { shards, ...summarizeScenarios({ catalog }) };
+  const summary = summarizeScenarios({ catalog });
 
   process.stdout.write(`SMOKE_CATALOG_SUMMARY ${JSON.stringify(summary)}\n`);
-}
-
-export function writeShardSummary({ shard, catalog }: ShardSummaryInput): void {
-  const summary = { shard, ...summarizeScenarios({ catalog }) };
-
-  process.stdout.write(`SMOKE_SHARD_SUMMARY ${JSON.stringify(summary)}\n`);
 }
 
 export function selectScenarios({ catalog, match, family }: ScenarioSelection): ReadonlyArray<Scenario> {

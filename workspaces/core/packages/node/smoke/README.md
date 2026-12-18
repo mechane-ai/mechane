@@ -1,7 +1,7 @@
 # @mechane/smoke
 
 The maintained integration catalog checks user guarantees against the source CLI and compiled Worker, with real celld
-durability, local TLS Postgres, and Docker guests. Artifact acceptance runs the same catalog against selected built
+durability, local TLS Postgres, and Docker guests. Full local acceptance runs the same catalog against selected built
 Worker, Console, guest, and CLI bytes. Each scenario names the regression it prevents.
 
 Layer 6 · node lane · plain dialect · no consumers
@@ -14,7 +14,7 @@ runs from source. No provider account or paid model is required. The model and G
 local HTTP services; mechane's implementation is never mocked.
 
 Run `mise -C workspaces/core run smoke:evals` explicitly to exercise grading isolation, invalid scores and resume
-behavior with the local provider fixtures. The regular smoke catalog, fast checks and release shards exclude this
+behavior with the local provider fixtures. The regular smoke catalog, fast checks and local acceptance exclude this
 scenario. A release receipt covers only the scenarios it executed.
 
 The sandbox service runs on a separate celld host and executes real commands in Docker containers. Restarting the
@@ -32,7 +32,7 @@ contains the scenarios for its guarantees.
 
 `@mechane/stack` owns retained development sessions through `runDevelopment`. Smoke supplies its catalog callback; only
 explicitly marked fixture cases reuse retained state, and other cases use isolation. Generic session control does not
-import the smoke catalog. Final candidate acceptance always runs the complete artifact catalog.
+import the smoke catalog. Automatic package inspection runs no runtime scenarios.
 
 The history scenario creates a separate database from a frozen, checksummed schema 3 fixture. The current compiled
 migration and import commands upgrade and transfer its records into a quiesced actor. Repeating the import checks

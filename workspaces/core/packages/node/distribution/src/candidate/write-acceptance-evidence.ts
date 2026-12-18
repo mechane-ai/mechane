@@ -6,7 +6,7 @@ import { QUALIFICATION_FORMAT_VERSION, SOURCE_FOLDER } from '../constants.ts';
 import { qualificationInputDigest } from '../qualification.ts';
 import type { QualificationEvidence, QualificationRequest, QualifiedFile } from '../qualification.ts';
 import type { FileDigest } from '../types.ts';
-import type { CandidateChecks } from './shard-schema.ts';
+import type { CandidateChecks } from './candidate-checks.ts';
 
 const GUEST_RECOVERY_GUARANTEES: ReadonlyArray<string> = [
   'an installed session recovers a single confirmed command result after acknowledgement loss, restart, and guest loss',
@@ -63,7 +63,7 @@ export async function writeAcceptanceEvidence({
   );
   inputs.fixtures.push(
     await put('qualification-fixtures.json', {
-      fixture_only: true,
+      fixture_only: checked.coverage === 'full',
       public_commit: source,
       coverage: checked.coverage,
       catalog: checked.catalog,
@@ -100,25 +100,51 @@ export async function writeAcceptanceEvidence({
     inputs_sha256: qualificationInputDigest({ inputs }),
   } as const;
 
-  const hasGuestRecoveryProof = GUEST_RECOVERY_GUARANTEES.every((guarantee) =>
-    checked.catalog.guarantees.includes(guarantee),
-  );
+  const reports = acceptanceReports({ binding, checked, workerSha256 });
+  const checks: Array<QualificationRequest['checks'][number]> = [];
 
-  const reports: ReadonlyArray<QualificationEvidence> = [
+  for (const report of reports) {
+    checks.push({
+      name: report.name,
+      outcome: 'passed',
+      evidence: await put(`qualification-${report.name}.json`, report),
+    });
+  }
+
+  return { inputs, checks };
+}
+
+function acceptanceReports({
+  binding,
+  checked,
+  workerSha256,
+}: Pick<WriteEvidenceInput, 'checked' | 'workerSha256'> & {
+  readonly binding: Omit<QualificationEvidence, 'name' | 'details'>;
+}): ReadonlyArray<QualificationEvidence> {
+  const hasGuestRecoveryProof =
+    checked.coverage === 'full' &&
+    GUEST_RECOVERY_GUARANTEES.every((guarantee) => checked.catalog.guarantees.includes(guarantee));
+
+  return [
     {
       ...binding,
       name: 'complete',
-      details: {
-        command: ['mise', 'run', 'check:static'],
-        infrastructure: checked.publishedProvider ?? 'infrastructure:verify',
-        module_validation: 'tofu validate',
-        configuration_tests: 'tofu test',
-      },
+      details:
+        checked.coverage === 'package'
+          ? { scope: 'complete artifact inventory and source identity' }
+          : {
+              command: ['mise', 'run', 'check:static'],
+              infrastructure: 'infrastructure:verify',
+              module_validation: 'tofu validate',
+              configuration_tests: 'tofu test',
+            },
     },
     {
       ...binding,
+      // The v1 installer reads this report for both package inspection and local runtime evidence.
       name: 'artifact-scenarios',
       details: {
+        scope: 'extracted Worker files, CLI manifests and OCI guest digests',
         coverage: checked.coverage,
         catalog: checked.catalog,
         worker_sha256: workerSha256,
@@ -133,16 +159,4 @@ export async function writeAcceptanceEvidence({
       details: { scope: 'current installation inventory and migration integrity' },
     },
   ];
-
-  const checks: Array<QualificationRequest['checks'][number]> = [];
-
-  for (const report of reports) {
-    checks.push({
-      name: report.name,
-      outcome: 'passed',
-      evidence: await put(`qualification-${report.name}.json`, report),
-    });
-  }
-
-  return { inputs, checks };
 }

@@ -351,17 +351,9 @@ run = "node packages/node/distribution/src/main.ts candidate"
 description = "Qualify an existing candidate by its selected artifact inventory digest"
 run = "node packages/node/distribution/src/main.ts accept"
 
-[tasks."distribution:accept-shard"]
-description = "Qualify one smoke shard of an existing candidate by its selected artifact inventory digest"
-run = "node packages/node/distribution/src/main.ts accept-shard"
-
-[tasks."distribution:accept-static"]
-description = "Qualify infrastructure and shipped-format checks of an existing candidate in parallel with smoke shards"
-run = "node packages/node/distribution/src/main.ts accept-static"
-
-[tasks."distribution:merge-qualification"]
-description = "Seal one canonical qualification.json from completed parallel shard receipts"
-run = "node packages/node/distribution/src/main.ts merge-qualification"
+[tasks."distribution:accept-package"]
+description = "Verify and seal the built inventory and shipped formats without starting runtime services"
+run = "node packages/node/distribution/src/main.ts accept-package"
 
 [tasks."distribution:verify-qualified"]
 description = "Verify candidate bytes and their explicit qualification digest"

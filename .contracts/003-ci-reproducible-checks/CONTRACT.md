@@ -52,7 +52,7 @@ A cache hit does not prove the input closure, so confirm that a changed input in
 
 ### Local adaptations
 
-Exercise installed guest crash recovery in the existing command-recovery and file-restoration scenarios against
+For recovery changes, exercise installed guest crash recovery locally in the existing command-recovery and file-restoration scenarios against
 the built candidate. Give each failure one owning check. A PR proposing recurring coverage elsewhere must identify
 the distinct regression that the existing check misses and why that stage can observe it. Use the hosted deploy for
 release identity, readiness, linked assets and changed provider behavior. Keep timing investigations and repeated
@@ -62,14 +62,13 @@ Run commands from the factory root after `.config/bootstrap.sh`. `mise run check
 runtime artifacts; `mise run check:fast` selects affected behavior; `mise run check` runs the complete source graph.
 Automatic Check selects the source checks described in
 [Check trust](../004-ci-check-trust/CONTRACT.md). Full static checks run complete lint and one Knip pass.
-Use `mise -C workspaces/core run duplicates` for optional jscpd analysis. The public candidate checks the exact
-source in parallel with its build.
+Use `mise -C workspaces/core run duplicates` for optional jscpd analysis. The public Check workflow owns source checks. Candidate packaging verifies the selected commit.
 
 [Verification budget](../010-verification-budget/CONTRACT.md) limits the Tenet pull request gate to file and
 function sizes. Full, product and browser pull requests run `mise run contracts:ceilings` against the selected
 base. Keep this history check separate from offline `contracts:check` validation. Run `contracts:assess` only
 with operator authorization for model review.
-The provider checks run through their local commands and release qualification; `@mechane-ai/elements` builds and
+Provider checks run on affected source and during explicit local qualification; `@mechane-ai/elements` builds and
 releases from its standalone repository (`mechane-ai/mechane-elements-factory` / `mechane-ai/elements`). The separate public candidate workflow builds after
 the checked publisher assigns a runtime version, or when an operator selects a source commit. Runtime publication
 requires the canonical acceptance of the candidate's exact built artifacts.
@@ -100,12 +99,10 @@ sweep. Fast selection does not bundle every program merely to decide whether any
 conservatively invalidate their owning target. Added, renamed and deleted inputs participate in identities.
 The check needs a local container engine and package, tool and fixture-image downloads. It needs no cloud account, deployment credential or paid model. Publication, installation and cloud qualification remain explicit operator tasks outside the check graph.
 
-Runtime candidate acceptance runs full static checks, infrastructure validation, shipped-format checks and the
-single `compute-installed` scenario against exact built bytes. Only explicit full dispatch and full local
-acceptance run the entire catalog. The qualification binds the coverage profile and executed guarantees to
-the selected source, artifact inventory, installation, inputs, and actual reports. Hosted-only guarantees require
-their declared provider target. The public workflow runs source checks alongside the build and retains the completed
-build independently so failed acceptance jobs can retry against the same selected bytes.
+One public job builds the runtime and verifies its entire inventory, extracted module, guest and CLI identities,
+wire descriptors and migration ledger. It seals the same bytes and records zero runtime scenarios. Reserve
+`distribution:candidate` for explicit local full acceptance. Only completed recovery scenarios may attest recovery.
+A package seal alone cannot authorize automatic replacement of a hosted guest.
 Reuse a loaded guest by its selected OCI manifest and platform. A source replay also compares the current guest
 build inputs with the selected build record.
 

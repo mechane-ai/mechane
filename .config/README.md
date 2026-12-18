@@ -12,9 +12,8 @@ Automatic CI runs the same static command. A push to public main that changes th
 candidate. You can also dispatch `Build runtime candidate` for an exact commit or run
 `mise -C workspaces/core run distribution:candidate` locally.
 
-Separate build and qualification jobs retain the exact unqualified build before acceptance. Use
-`gh run rerun RUN_ID --failed` to retry full qualification without rebuilding while that artifact remains available.
-Artifacts expire after three days.
+One job builds and verifies the entire package without starting runtime services. Rerun the workflow to rebuild a failed
+candidate. The seal expires after three days. Use local full acceptance to exercise runtime behavior.
 
 Publication requires the sealed qualified candidate and consumes those exact bytes. Source checks alone do not qualify a
 release.

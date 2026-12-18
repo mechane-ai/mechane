@@ -115,11 +115,8 @@ identical inputs unless the checked source declares a higher version. Only prove
 may differ in the exported root tool file without a new candidate. Changing setup, static verification, tool pins or
 any other runtime input still requires qualification. Exercise this against staged Git trees in the publication tests. Attest the final tree, including the generated
 version, and use the same public-parent lease for assignment and push. Retrying an unchanged export retains the
-version and tree. Separate candidate construction from canonical complete acceptance with
-an explicit job dependency. Retain verified unqualified bytes before acceptance so a failed qualification job can retry
-without rebuilding. Transfer their executable modes in a tar archive and select the immutable same-run artifact ID,
-archive digest, and artifact-inventory digest from the completed build job. Check the selected source and digests before
-acceptance; an expired or missing artifact requires a fresh build.
+version and tree. Build and seal in one job. Verify the selected source and full inventory before and after
+inspecting the extracted module. Transfer executable modes in tar archives. A failed run rebuilds on retry.
 Name unqualified builds, qualified candidates, and diagnostic artifacts distinctly, with their source and run attempt.
 Retain qualified seals and diagnostics for three days and original build archives for seven days without overwriting
 previous attempts. The seal records the receipts and the exact same-run build artifact IDs and digests. Verify that

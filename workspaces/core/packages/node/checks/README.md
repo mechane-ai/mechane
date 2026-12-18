@@ -48,8 +48,8 @@ invalidated. The filter skips the full dependency and artifact scan because a pa
 filter with no matches fails before changing the receipts.
 
 Affected smoke families run separately; selecting every family runs the complete catalog once. A successful complete
-smoke can populate family receipts, but a planned declaration cannot. Local receipts never qualify publication. Final
-release acceptance runs the complete retained catalog against one frozen artifact candidate.
+smoke can populate family receipts, but a planned declaration cannot. Local receipts never qualify publication. Explicit
+local acceptance runs the complete retained catalog against one frozen artifact candidate.
 
 The existing minified `fingerprint` task remains available for mechanical source changes and the complete source graph.
 Worker roles use the production compiler's platform modules and resolution conditions. It does not perform fast

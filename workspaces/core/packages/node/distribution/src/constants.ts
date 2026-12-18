@@ -26,50 +26,12 @@ export const DURABLE_EXPORT = { type: 'durable-object', storage: 'sqlite', state
 /** Plain filenames accepted by both the artifact receipt and GitHub uploads. */
 export const ASSET_PATTERN = /^[A-Za-z0-9][A-Za-z0-9._-]+$/;
 
-/** The ordered shard names partitioning the smoke scenario catalog for parallel candidate qualification. */
-export const QUALIFICATION_SHARDS = [
-  'auth',
-  'managed-core',
-  'managed-advanced',
-  'lifecycle-context',
-  'lifecycle-core',
-  'lifecycle-recovery',
-  'console',
-  'compute-installed',
-  'compute-installed-work',
-  'compute-execution',
-  'compute-capacity',
-  'compute-browser',
-  'compute-drain',
-  'compute-recovery',
-  'compute-restore',
-] as const;
-
-export type QualificationShard = (typeof QUALIFICATION_SHARDS)[number];
-
-/** Shards whose scenarios do not touch the container sandbox and qualify without loading the guest image. */
-export const CONTAINER_FREE_SHARDS: ReadonlySet<QualificationShard> = new Set([
-  'auth',
-  'managed-core',
-  'managed-advanced',
-  'lifecycle-context',
-  'lifecycle-core',
-  'lifecycle-recovery',
-]);
-
-export type QualificationCoverage = 'release' | 'full';
-
-/** The shard that exercises browser Console flows and requires Playwright Chromium installation. */
-export const CONSOLE_SHARD: QualificationShard = 'console';
-
 /** The artifact operations available to a publisher or an offline check. */
 export const DistributionMode = {
   Build: 'build',
   Candidate: 'candidate',
   Accept: 'accept',
-  AcceptShard: 'accept-shard',
-  AcceptStatic: 'accept-static',
-  MergeQualification: 'merge-qualification',
+  AcceptPackage: 'accept-package',
   Verify: 'verify',
   Preview: 'preview-module',
   VerifyQualified: 'verify-qualified',

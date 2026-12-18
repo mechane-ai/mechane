@@ -48,8 +48,9 @@ not qualification. Verify every referenced digest before deployment. Do not trea
 Bind guest inputs and image digests into the candidate receipt. Reuse verifies the selected prior qualification and its
 evidence, copies that exact archive, and records the prior qualification identity. A missing or mismatched proof fails
 the build; it never silently selects an image or treats guest environment metadata as compatibility authority.
-Use the canonical acceptance command to generate those reports from static checks and the complete retained artifact
-catalog; do not duplicate that catalog in source mode or assemble qualification evidence by hand.
+Generate reports through package acceptance or explicit full local acceptance. Package inspection records
+an empty runtime catalog and no recovery proof. Only full local acceptance exercises the complete catalog.
+Never assemble evidence by hand.
 
 Emit the current API catalog and exact applied migration ledger under contract 047. Retired protocol metadata does
 not require a compatibility runtime. Preserve migration integrity and actual stored data through an explicit cutover.

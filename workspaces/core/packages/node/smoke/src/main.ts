@@ -1,17 +1,10 @@
 import { runStackProgram } from '@mechane/stack';
 import type { StackOptions } from '@mechane/stack';
-import type { Scenario } from '@mechane/testing';
 import { join } from 'node:path';
 import { CATALOG, LOCAL_EVALS } from './catalog.ts';
-import {
-  runScenarios,
-  selectScenarios,
-  writeCatalogSummary,
-  writeFamilies,
-  writeShardSummary,
-} from './run-scenarios.ts';
+import { runScenarios, selectScenarios, writeCatalogSummary, writeFamilies } from './run-scenarios.ts';
+import { scenarioNeedsContainer } from './scenario-needs-container.ts';
 import { smokeSettings } from './settings.ts';
-import { scenarioNeedsContainer, selectShardScenarios } from './shards.ts';
 
 const UNUSED_SANDBOX_ORIGIN = 'http://127.0.0.1:1';
 const UNUSED_SANDBOX_KEY = 'unused-local-sandbox-key';
@@ -25,15 +18,8 @@ async function main(): Promise<void> {
     return;
   }
 
-  const catalog: ReadonlyArray<Scenario> = (() => {
-    if (settings.shard !== undefined) {
-      return selectShardScenarios({ catalog: CATALOG, shard: settings.shard });
-    }
-
-    const { match, family } = settings;
-
-    return selectScenarios({ catalog: family === 'evals' ? LOCAL_EVALS : CATALOG, match, family });
-  })();
+  const { match, family } = settings;
+  const catalog = selectScenarios({ catalog: family === 'evals' ? LOCAL_EVALS : CATALOG, match, family });
 
   if (settings.isFamilyListOnly) {
     writeFamilies({ catalog });
@@ -61,7 +47,7 @@ async function main(): Promise<void> {
     };
 
     if (settings.artifacts === undefined) {
-      const isConsoleDevelopment = catalog.some(({ family }) => family === 'console');
+      const isConsoleDevelopment = catalog.some((scenario) => scenario.family === 'console');
 
       if (!needsContainer) {
         return { ...shared, ...containerFree, isSource: true, isConsoleDevelopment };
@@ -96,9 +82,7 @@ async function main(): Promise<void> {
     },
   });
 
-  if (settings.shard !== undefined) {
-    writeShardSummary({ shard: settings.shard, catalog });
-  } else if (settings.match === undefined && settings.family === undefined) {
+  if (settings.match === undefined && settings.family === undefined) {
     writeCatalogSummary({ catalog });
   }
 }

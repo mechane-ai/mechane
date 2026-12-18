@@ -1,7 +1,6 @@
 import { CliTarget, releaseBinaryName } from '@mechane/releases';
 import { inspectGuestImage } from '@mechane/stack';
 import { Effect, Schema } from 'effect';
-import { existsSync } from 'node:fs';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { arch, homedir, platform, tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -16,12 +15,12 @@ import type { ArtifactQualification } from '../qualification.ts';
 import { RuntimeRelease } from '../runtime-artifact.ts';
 import { InstallationManifest } from '../schemas.ts';
 import type { ArtifactReceipt } from '../schemas.ts';
-import type { DistributionSettings, FileDigest, VerificationScope } from '../types.ts';
+import type { DistributionSettings, FileDigest } from '../types.ts';
 import { verifyDistribution } from '../verify/verify-distribution.ts';
-import { verifyQualifiedDistribution } from '../verify/verify-qualified-distribution.ts';
-import type { PublishedProvider } from './published-provider.ts';
-import type { CandidateChecks, QualificationTools } from './shard-schema.ts';
+import type { CandidateChecks, QualificationTools } from './candidate-checks.ts';
 import { writeAcceptanceEvidence } from './write-acceptance-evidence.ts';
+
+type VerifyCandidateInput = { readonly settings: DistributionSettings };
 
 export type VerifiedCandidate = {
   readonly source: string;
@@ -31,13 +30,7 @@ export type VerifiedCandidate = {
   readonly release: RuntimeRelease;
 };
 
-type VerifyCandidateInput = { readonly settings: DistributionSettings; readonly scope?: VerificationScope | undefined };
-
-type VerifyUnchangedInput = {
-  readonly settings: DistributionSettings;
-  readonly candidate: VerifiedCandidate;
-  readonly scope?: VerificationScope | undefined;
-};
+type VerifyUnchangedInput = { readonly settings: DistributionSettings; readonly candidate: VerifiedCandidate };
 
 type VerifyRuntimeInput = { readonly module: string; readonly manifest: InstallationManifest };
 
@@ -67,7 +60,6 @@ type StaticChecksInput = {
   readonly settings: DistributionSettings;
   readonly module: string;
   readonly temporary: string;
-  readonly publishedProvider?: PublishedProvider | undefined;
 };
 
 type WithModuleInput<T> = {
@@ -77,23 +69,8 @@ type WithModuleInput<T> = {
   readonly run: (input: ExtractedModuleInput) => Promise<T>;
 };
 
-export const existingQualification = Effect.fn('existingQualification')(function* ({
-  settings,
-}: VerifyCandidateInput): Effect.fn.Return<ArtifactQualification | null, DistributionFailed> {
-  const qualificationPath = join(settings.folder, 'qualification.json');
-
-  if (!existsSync(qualificationPath)) {
-    return null;
-  }
-
-  const qualification = yield* fileDigest({ path: qualificationPath });
-
-  return yield* verifyQualifiedDistribution({ settings: { ...settings, argument: qualification.sha256 } });
-});
-
 export const verifyAcceptanceCandidate = Effect.fn('verifyAcceptanceCandidate')(function* ({
   settings,
-  scope = 'complete',
 }: VerifyCandidateInput): Effect.fn.Return<VerifiedCandidate, DistributionFailed> {
   const selected = yield* fileDigest({ path: join(settings.folder, 'artifacts.json') });
 
@@ -105,7 +82,7 @@ export const verifyAcceptanceCandidate = Effect.fn('verifyAcceptanceCandidate')(
   }
 
   const source = yield* readPublicSource({ settings });
-  const receipt = yield* verifyDistribution({ settings, scope });
+  const receipt = yield* verifyDistribution({ settings });
 
   if (receipt.public_commit !== source) {
     return yield* new DistributionFailed({
@@ -134,9 +111,8 @@ export const verifyAcceptanceCandidate = Effect.fn('verifyAcceptanceCandidate')(
 export const verifyCandidateUnchanged = Effect.fn('verifyCandidateUnchanged')(function* ({
   settings,
   candidate,
-  scope = 'complete',
 }: VerifyUnchangedInput): Effect.fn.Return<UnchangedCandidate, DistributionFailed> {
-  yield* verifyDistribution({ settings, scope });
+  yield* verifyDistribution({ settings });
 
   const unchanged = yield* readPublicSource({ settings });
   const artifacts = yield* fileDigest({ path: join(settings.folder, 'artifacts.json') });
@@ -298,26 +274,29 @@ export async function runStaticAndFormatChecks({
   settings,
   module,
   temporary,
-  publishedProvider,
 }: StaticChecksInput): Promise<ReadonlyArray<RetainedLog>> {
-  const args = ['-C', CORE_FOLDER, 'run', 'infrastructure:verify', '--'];
-
-  if (publishedProvider !== undefined) {
-    args.push('--published-provider');
-  }
-
-  args.push(module);
-
+  const args = ['-C', CORE_FOLDER, 'run', 'infrastructure:verify', '--', module];
   const staticLog = await executeDistributionCommand({ settings, command: 'mise', args });
 
+  const formats = await checkShippedFormats({ settings, temporary });
+  return [
+    { name: 'qualification-infrastructure.log', contents: sanitizeCandidateLog({ contents: staticLog, temporary }) },
+    formats,
+  ];
+}
+
+export async function checkShippedFormats({
+  settings,
+  temporary,
+}: Pick<StaticChecksInput, 'settings' | 'temporary'>): Promise<RetainedLog> {
   const formats = await executeDistributionCommand({
     settings,
     command: settings.nodeExecutable,
     args: [join(CORE_FOLDER, 'packages/node/distribution/testing/main.ts'), join(settings.folder, 'installation.json')],
   });
 
-  return [
-    { name: 'qualification-infrastructure.log', contents: sanitizeCandidateLog({ contents: staticLog, temporary }) },
-    { name: 'qualification-shipped-formats.log', contents: sanitizeCandidateLog({ contents: formats, temporary }) },
-  ];
+  return {
+    name: 'qualification-shipped-formats.log',
+    contents: sanitizeCandidateLog({ contents: formats, temporary }),
+  };
 }

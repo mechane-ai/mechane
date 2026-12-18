@@ -5,7 +5,6 @@ import { Effect, Option, Record, Schema } from 'effect';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DistributionMode, DistributionStep } from './constants.ts';
-import type { QualificationCoverage } from './constants.ts';
 import { DistributionFailed } from './errors.ts';
 import type { DistributionSettings } from './types.ts';
 
@@ -23,31 +22,13 @@ const INHERITED_NAMES = [
   'MISE_TRUSTED_CONFIG_PATHS',
 ] as const;
 
-function readInfrastructureReleaseBase(mode: DistributionMode): string | undefined {
-  const isRuntimeCandidate =
-    process.env['GITHUB_WORKFLOW_REF']?.split('@')[0] === 'mechane-ai/mechane/.github/workflows/runtime-candidate.yml';
-
-  if (mode !== DistributionMode.AcceptStatic || process.env['GITHUB_ACTIONS'] !== 'true' || !isRuntimeCandidate) {
-    return undefined;
-  }
-
-  return process.env['INFRASTRUCTURE_RELEASE_BASE'];
-}
-
 const OUTPUT_URL: Readonly<URL> = new URL('../../../../dist/distribution', import.meta.url);
 const OUTPUT_FOLDER = fileURLToPath(OUTPUT_URL);
 
 const ARGUMENT_MODES: ReadonlySet<DistributionMode> = new Set([
   DistributionMode.Accept,
-  DistributionMode.AcceptShard,
-  DistributionMode.AcceptStatic,
-  DistributionMode.MergeQualification,
+  DistributionMode.AcceptPackage,
   DistributionMode.VerifyQualified,
-]);
-
-const SHARD_TARGET_MODES: ReadonlySet<DistributionMode> = new Set([
-  DistributionMode.AcceptShard,
-  DistributionMode.MergeQualification,
 ]);
 
 const DEFAULT_FOLDER_MODES: ReadonlySet<DistributionMode> = new Set([
@@ -58,26 +39,7 @@ const DEFAULT_FOLDER_MODES: ReadonlySet<DistributionMode> = new Set([
 const REUSE_MODES: ReadonlySet<DistributionMode> = new Set([DistributionMode.Build, DistributionMode.Candidate]);
 
 const USAGE_MESSAGE =
-  'use candidate [OUTPUT], accept OUTPUT ARTIFACTS_SHA256, accept-shard OUTPUT ARTIFACTS_SHA256 SHARD, accept-static OUTPUT ARTIFACTS_SHA256, merge-qualification OUTPUT ARTIFACTS_SHA256 SHARDS_DIR [--ci-release|--ci-full], build [OUTPUT], verify OUTPUT, preview-module OUTPUT, or verify-qualified OUTPUT SHA256';
-
-const COVERAGE_BY_FLAG: ReadonlyMap<string, QualificationCoverage> = new Map([
-  ['--ci-release', 'release'],
-  ['--ci-full', 'full'],
-]);
-
-function readCoverage({
-  mode,
-  flag,
-}: {
-  readonly mode: DistributionMode;
-  readonly flag: string | undefined;
-}): QualificationCoverage | undefined {
-  if (mode === DistributionMode.MergeQualification && flag !== undefined) {
-    return COVERAGE_BY_FLAG.get(flag);
-  }
-
-  return undefined;
-}
+  'use candidate [OUTPUT], accept OUTPUT ARTIFACTS_SHA256, accept-package OUTPUT ARTIFACTS_SHA256, build [OUTPUT], verify OUTPUT, preview-module OUTPUT, or verify-qualified OUTPUT SHA256';
 
 /** The staging folder provided by the guest bundler contains one module graph for each output file. */
 export function guestNoticesDirectory(): string {
@@ -101,26 +63,12 @@ export const loadDistributionSettings = Effect.fn('loadDistributionSettings')(fu
   const selectedFolder = Option.fromNullishOr(destination);
   const isMissingFolder = Option.isNone(selectedFolder);
   const needsArgument = ARGUMENT_MODES.has(mode);
-  const needsShardTarget = SHARD_TARGET_MODES.has(mode);
   const permitsDefaultFolder = DEFAULT_FOLDER_MODES.has(mode);
   const isMissingRequiredFolder = !permitsDefaultFolder && isMissingFolder;
   const isReuse = REUSE_MODES.has(mode) && argument === '--reuse-guest';
 
-  const ciQualification = readCoverage({ mode, flag: fifthArgument });
-
-  const hasExtraArguments: boolean = (() => {
-    if (needsShardTarget) {
-      const hasUnrecognizedFlag = fifthArgument !== undefined && ciQualification === undefined;
-
-      return hasUnrecognizedFlag || extra.length > 0;
-    }
-
-    return fourthArgument !== undefined || fifthArgument !== undefined || extra.length > 0;
-  })();
-
-  const hasWrongPrimaryArgument = needsArgument !== (argument !== undefined);
-  const hasWrongShardTarget = needsShardTarget !== (fourthArgument !== undefined);
-  const hasArgumentMismatch = hasExtraArguments || hasWrongPrimaryArgument || hasWrongShardTarget;
+  const hasExtraArguments = fourthArgument !== undefined || fifthArgument !== undefined || extra.length > 0;
+  const hasArgumentMismatch = hasExtraArguments || needsArgument !== (argument !== undefined);
   const hasWrongArguments = !isReuse && hasArgumentMismatch;
 
   if (isMissingRequiredFolder || hasWrongArguments) {
@@ -180,9 +128,6 @@ export const loadDistributionSettings = Effect.fn('loadDistributionSettings')(fu
     inherited: Record.fromEntries(entries),
     nodeExecutable: distributionNodeExecutable(),
     argument,
-    shardTarget: fourthArgument,
-    ciQualification,
-    infrastructureReleaseBase: readInfrastructureReleaseBase(mode),
     reuseGuest: Option.none(),
   };
 });
