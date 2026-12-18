@@ -129,18 +129,25 @@ export async function saveProgram(input: SaveProgram): Promise<ProgramCommit> {
   const digest = createHash('sha256').update(source).digest('hex');
   // Postgres chooses the head. A failed transaction can retry the same immutable tag
   // without orphaning another writer's accepted revision or advancing a Git branch.
-  const ref = `refs/tags/${name}/${parentCommitId ?? 'root'}-${digest}`;
+  const tag = `${name}/${parentCommitId ?? 'root'}-${digest}`;
   const timestampSeconds = Math.floor(Date.now() / MILLISECONDS_PER_SECOND);
 
   return await withRepository({
     open: () => openRepository({ git, repository: repositoryName(input) }),
     operation: async (repository) => {
-      const { body, treeHash } = programPack({ path: modulePath(name), source, parentCommitId, timestampSeconds, ref });
+      const { body, treeHash } = programPack({
+        path: modulePath(name),
+        source,
+        parentCommitId,
+        timestampSeconds,
+        ref: `refs/tags/${tag}`,
+      });
 
       await push({ repository, body });
 
-      // Git also returns HTTP 200 for a refused ref update, including a concurrent retry.
-      const [stored] = await repository.log({ ref, limit: 1 });
+      // A rejected retry can also return HTTP 200. Verify the winning commit by short tag,
+      // since hosted Artifacts returns an empty log for the full refs/tags/ path.
+      const [stored] = await repository.log({ ref: tag, limit: 1 });
 
       if (stored?.treeHash !== treeHash || !isCommit(stored.hash)) {
         throw unavailable();
