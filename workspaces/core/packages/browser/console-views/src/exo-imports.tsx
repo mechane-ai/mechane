@@ -113,7 +113,7 @@ function ReviewTerms({ workspace, review, hasRenewals }: Terms) {
   const { sourceKind } = review.items[0];
   const provider = providers[sourceKind];
   const skill = isExoSkill(sourceKind);
-  const updating = review.items.some((item) => item.replacesWorkId !== undefined);
+  const updating = review.items.some((item) => !item.isRenewal && item.replacesWorkId !== undefined);
   const grant = `${review.grantDays.toLocaleString('en-US')} days`;
 
   return (
@@ -128,7 +128,7 @@ function ReviewTerms({ workspace, review, hasRenewals }: Terms) {
       )}
       {updating && (
         <Muted>
-          Approval replaces the previous runner and its access. exo keeps your schedules and history.
+          Updated imports move to a new session. The previous grant ends. exo keeps your schedules and history.
           {sourceKind === 'protected-stream' && ' Each import keeps its Garmin key, start date and time zone.'}
         </Muted>
       )}

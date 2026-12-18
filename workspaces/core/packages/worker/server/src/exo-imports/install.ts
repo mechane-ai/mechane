@@ -28,6 +28,7 @@ async function assign({ review, source, services, garminKey }: Assignment) {
     sourceId,
     agentId,
     sourceKind,
+    garminSchema: source.garmin?.schema,
     fingerprint: programDigest.slice('sha256:'.length),
     collector: review.program?.collector ?? null,
     renewSessionId: source.sessionId,

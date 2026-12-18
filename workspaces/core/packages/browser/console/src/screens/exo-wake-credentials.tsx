@@ -3,7 +3,7 @@ import { detailItems, Details, DetailsPlaceholder } from '@mechane-ai/elements/c
 import { Field, FormStatus, Input, SelectControl } from '@mechane-ai/elements/forms';
 import { Dialog } from '@mechane-ai/elements/overlays';
 import type { ConsoleData } from '@mechane/console-data';
-import { consoleTimestampOptions } from '@mechane/console-views';
+import { grantExpiryOptions } from '@mechane/console-views';
 import { EXO_WAKE_LONG_GRANT_DAYS, EXO_WAKE_SHORT_GRANT_DAYS } from '@mechane/protocol';
 import type { ExoWakeGrantDays } from '@mechane/protocol';
 import { ManagedSessionId } from '@mechane/records';
@@ -70,7 +70,7 @@ export function ExoWakeCredentials({ data, sessionId, isLive }: Props): ReactNod
               <Details
                 items={[
                   detailItems.text('Grant duration', `${issued.grantDays} days`),
-                  detailItems.timestamp('Expires', DateTime.toEpochMillis(issued.expiresAt), consoleTimestampOptions),
+                  detailItems.timestamp('Expires', DateTime.toEpochMillis(issued.expiresAt), grantExpiryOptions),
                 ]}
               />
             </Stack>
@@ -168,7 +168,7 @@ function WakeGrantRow({
       <Details
         items={[
           detailItems.copyId('Grant ID', grant.grantId),
-          detailItems.timestamp('Expires', DateTime.toEpochMillis(grant.expiresAt), consoleTimestampOptions),
+          detailItems.timestamp('Expires', DateTime.toEpochMillis(grant.expiresAt), grantExpiryOptions),
         ]}
       />
       <Button tone="danger" disabled={isPending} onClick={onRevoke}>

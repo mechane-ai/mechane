@@ -81,12 +81,12 @@ imports without sharing automations.
 If setup stops partway through, retry the remaining imports in the same tab. If the request expires, return to exo for a
 new review. A completed installation stays in place.
 
-For an existing Todoist or Garmin schedule, choose **Update sync** in exo and use the original mechane workspace. Check
-the schedule ID and the settings for each source. Garmin keeps the key, date range and time zone for each import. You
-only need to enter a key when adding a source.
+Use the original mechane workspace when exo offers an update or renewal. Check the listed schedules and sources. Garmin
+keeps the key, start date and time zone for each import. Enter a key only when adding a source.
 
-- **Update** installs the reviewed program in a dedicated session and retires the previous grant. The exo schedule,
-  source and run history stay in place.
+- **Update** installs the reviewed program in a new session and retires the previous grant. mechane archives a
+  dedicated, idle agent it provisioned for that assignment and removes unused Garmin credentials specific to that grant.
+  Manually configured agents, shared resources, sessions and run history stay in place.
 - **Renew** rotates access for the same session when the program is unchanged.
 
 Revoke a session's wake grant in **exo Work access** to stop deliveries to it. Pause its schedule in exo Work.

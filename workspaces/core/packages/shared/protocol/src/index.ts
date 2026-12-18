@@ -5,6 +5,8 @@ export {
   ExoImportSourceKind,
   ExoSkillKind,
   isExoSkill,
+  exoGarminReference,
+  exoWriterReference,
   exoImportProgramUrl,
   exoImportReturnUrl,
 } from './operations/exo-imports/settings.ts';

@@ -1,7 +1,7 @@
 import { SandboxWebAccess } from '@mechane/deployment';
 import { managedModelSettings } from '@mechane/model-gateway';
 import { exoImportProgramUrl, isExoSkill, RequestConflict, ServiceUnavailable } from '@mechane/protocol';
-import type { ExoImportSourceKind } from '@mechane/protocol';
+import type { ExoGarminSettings, ExoImportSourceKind } from '@mechane/protocol';
 import { MediaType } from '@mechane/records';
 import { resolveManagedToolsets } from '@mechane/runtime';
 import { DEFAULT_WORKER_SETTING } from '@mechane/sandbox-wire';
@@ -12,7 +12,11 @@ import { removeBucketObject, storeManagedFile } from '../managed/upload.ts';
 type Services = Pick<ManagedRequest, 'store' | 'configuration' | 'workspaceFiles'>;
 type SessionStore = Services['store']['managed']['exoImportSessions'];
 type ImportTarget = Parameters<SessionStore['find']>[0];
-type ImportInput = Omit<ImportTarget, 'mountPath'> & { readonly env: Services; readonly collector: Uint8Array | null };
+type ImportInput = Omit<ImportTarget, 'mountPath'> & {
+  readonly env: Services;
+  readonly garminSchema: ExoGarminSettings['schema'] | undefined;
+  readonly collector: Uint8Array | null;
+};
 type ImportSession = Pick<Awaited<ReturnType<SessionStore['ensure']>>, 'managedAgentId' | 'sessionId' | 'grantId'>;
 
 const SOURCE_LABEL_LENGTH = 8;
@@ -23,6 +27,26 @@ const titles: Readonly<Record<ExoImportSourceKind, string>> = {
   'google-calendar': 'Google Calendar',
   'protected-stream': 'Garmin',
 };
+
+const garminTitles: Readonly<Record<ExoGarminSettings['schema'], string>> = {
+  'garmin.sleep.v1': 'sleep',
+  'garmin.steps.v1': 'steps',
+  'garmin.vo2max.v1': 'VO₂ max',
+  'garmin.activities.v1': 'activities',
+};
+
+function importTitle({
+  sourceKind,
+  sourceId,
+  garminSchema,
+}: Pick<ImportInput, 'sourceKind' | 'sourceId' | 'garminSchema'>) {
+  const label = `exo · ${titles[sourceKind]}`;
+  if (garminSchema) return `${label} ${garminTitles[garminSchema]}`;
+  // Several Google accounts can share a workspace. Keep the distinction without publishing an address.
+  return sourceKind === 'gmail' || sourceKind === 'google-calendar'
+    ? `${label} · ${sourceId.slice(0, SOURCE_LABEL_LENGTH)}`
+    : label;
+}
 
 const bashOnly = [
   {
@@ -86,6 +110,7 @@ function installation({
 export async function ensureImportSession({
   env: services,
   collector,
+  garminSchema,
   sourceKind,
   ...identity
 }: ImportInput): Promise<ImportSession> {
@@ -105,7 +130,7 @@ export async function ensureImportSession({
     throw new RequestConflict({ reason: 'The original import session is unavailable' });
   }
 
-  const title = `exo ${titles[sourceKind]} ${target.sourceId.slice(0, SOURCE_LABEL_LENGTH)}`;
+  const title = importTitle({ sourceKind, sourceId: target.sourceId, garminSchema });
   const settings = installation({ configuration, title, sourceKind, hostname: program.hostname });
   const scope = { workspaceId: target.workspaceId, principalId: target.principalId, isAdmin: true };
   const uploaded = { filename, mimeType: MediaType.OctetStream, bytes: collector, expiresAt: null };

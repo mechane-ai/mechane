@@ -1,4 +1,10 @@
-import { ExoGarminKey, ExoGarminSettings, RequestConflict, RequestInvalid } from '@mechane/protocol';
+import {
+  exoGarminReference,
+  ExoGarminKey,
+  ExoGarminSettings,
+  RequestConflict,
+  RequestInvalid,
+} from '@mechane/protocol';
 import type { CredentialValue, ExecutionAccess } from '@mechane/protocol';
 import { SHA256_PATTERN } from '@mechane/records';
 import { Redacted, Schema } from 'effect';
@@ -16,10 +22,6 @@ type GarminCommand = {
   readonly variables: ExecutionAccess['variables'];
   readonly secrets: { readonly GARMIN_PERSONAL_KEY: string };
 };
-
-function personalKeyRef({ source, grantId }: GarminAssignment): string {
-  return `garmin-${source.sourceId}-${grantId}-personal`;
-}
 
 async function keyFingerprint({ current, garminKey, source }: GarminAssignment): Promise<string> {
   if (source.savedKeyFingerprint) {
@@ -64,5 +66,8 @@ export async function garminCommand(input: GarminAssignment): Promise<GarminComm
     variables['GARMIN_OWNER_ID'] = garmin.ownerId;
   }
 
-  return { variables, secrets: { GARMIN_PERSONAL_KEY: personalKeyRef(input) } };
+  return {
+    variables,
+    secrets: { GARMIN_PERSONAL_KEY: exoGarminReference({ sourceId: input.source.sourceId, grantId: input.grantId }) },
+  };
 }

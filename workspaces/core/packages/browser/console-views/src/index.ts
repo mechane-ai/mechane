@@ -18,5 +18,5 @@ export {
   DeploymentRunsPlaceholder,
 } from './managed/deployments.tsx';
 export type { DeploymentItem } from './managed/deployments.tsx';
-export { consoleTimestampOptions } from './record-time.ts';
+export { consoleTimestampOptions, grantExpiryOptions } from './record-time.ts';
 export { exoImportSurface, exoImportTitle } from './exo-imports.tsx';

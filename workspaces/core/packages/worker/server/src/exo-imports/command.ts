@@ -4,6 +4,7 @@ import {
   CredentialValue,
   isExoSkill,
   exoImportProgramUrl,
+  exoWriterReference,
   RequestConflict,
   RequestInvalid,
   ServiceUnavailable,
@@ -141,7 +142,7 @@ async function importAccess(
       sessionId: ManagedSessionId.make(sessionId),
       exoWakeGrantId: grantId,
       script: launcher,
-      secrets: { EXO_ENROLLMENT_KEY: `${sourceKind}-${sourceId}-${grantId}-writer`, ...provider.secrets },
+      secrets: { EXO_ENROLLMENT_KEY: exoWriterReference({ sourceKind, sourceId, grantId }), ...provider.secrets },
     },
   };
 }

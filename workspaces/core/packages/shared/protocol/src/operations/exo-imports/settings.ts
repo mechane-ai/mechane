@@ -1,3 +1,4 @@
+import type { RecordId } from '@mechane/records';
 import { BYTES_PER_KIBIBYTE } from '@mechane/records';
 import { DateTime, Option, Schema } from 'effect';
 
@@ -32,6 +33,16 @@ const providers = {
 export const ExoSkillKind = Schema.Literals([providerKind.Todoist, providerKind.Librarian]);
 export type ExoSkillKind = typeof ExoSkillKind.Type;
 export const isExoSkill = Schema.is(ExoSkillKind);
+
+type Assignment = { readonly sourceId: RecordId; readonly grantId: RecordId };
+
+export function exoWriterReference({ sourceKind, sourceId, grantId }: Provider & Assignment): string {
+  return `${sourceKind}-${sourceId}-${grantId}-writer`;
+}
+
+export function exoGarminReference({ sourceId, grantId }: Assignment): string {
+  return `garmin-${sourceId}-${grantId}-personal`;
+}
 
 export function exoImportProgramUrl({ sourceKind }: Provider): string {
   return `https://exo.systems/cli/${providers[sourceKind].program}`;

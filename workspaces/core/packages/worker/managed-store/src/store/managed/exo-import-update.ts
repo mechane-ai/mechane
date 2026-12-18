@@ -1,9 +1,10 @@
 import { lockWorkspaceAuthority, readWorkspaceCredentialValues } from '@mechane/authority-store';
 import type { CredentialKeyring, StoreContext, WorkspaceActor } from '@mechane/authority-store';
-import { ExoGarminKey, ExoGarminSettings, isExoSkill, RequestConflict } from '@mechane/protocol';
+import { exoGarminReference, ExoGarminKey, ExoGarminSettings, isExoSkill, RequestConflict } from '@mechane/protocol';
 import type { ExoImportSourceKind, ExoImportTarget, ExecutionAccess } from '@mechane/protocol';
 import { Record, Redacted, Schema } from 'effect';
 import { createHash } from 'node:crypto';
+import { retireImportResources } from './exo-import-retirement.ts';
 import { createExoWakeStore } from './exo-wakes.ts';
 import { createInstalledCommandAccess, readWakeCommandDigest } from './installed-command-access.ts';
 
@@ -80,7 +81,7 @@ function garminSettings({
   if (
     !sleep &&
     reference !== `garmin-${input.sourceId}-personal` &&
-    reference !== `garmin-${input.sourceId}-${session.grantId}-personal`
+    reference !== exoGarminReference({ sourceId: input.sourceId, grantId: session.grantId })
   )
     changed();
   const schema = sleep ? 'garmin.sleep.v1' : variables['GARMIN_SCHEMA'];
@@ -97,7 +98,7 @@ function garminSettings({
     !Schema.is(ExoGarminSettings)(settings)
   )
     changed();
-  return { settings, reference, pin: variables['GARMIN_KEY_SHA256'] };
+  return { settings, reference, writer, pin: variables['GARMIN_KEY_SHA256'] };
 }
 
 async function savedGarmin({
@@ -116,13 +117,13 @@ async function savedGarmin({
     agentId: session.agentId,
     granteePrincipalId: principalId,
   });
-  const { settings, reference, pin } = garminSettings({ input, session, access });
+  const { settings, reference, writer, pin } = garminSettings({ input, session, access });
   const values = await readWorkspaceCredentialValues(context, keyring, { workspaceId, references: [reference] });
   const value = values.get(reference);
   if (!value || !Schema.is(ExoGarminKey)(value)) changed();
   const fingerprint = createHash('sha256').update(Redacted.value(value)).digest('hex');
   if (pin !== undefined && pin !== fingerprint) changed();
-  return { settings, value, fingerprint };
+  return { settings, value, fingerprint, reference, writer };
 }
 
 type Assignment = { readonly store: Store; readonly input: ImportUpdate };
@@ -174,5 +175,6 @@ export async function retireUpdate({ store, input, access }: Assignment & { read
     sessionId: session.sessionId,
     grantId: session.grantId,
   });
+  await retireImportResources({ store, input, session, garmin });
   return garmin?.value;
 }
