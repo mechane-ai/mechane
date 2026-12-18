@@ -15,13 +15,13 @@ require a local paid Tenet review. CI uses offline Tenet checks.
 
 ## Commands
 
-Follow [setup instructions](README.md#start) on fresh checkouts. Run pinned tools through mise from the root:
+Follow [setup](README.md#start). Run pinned tools from the root.
 
 - `mise run setup` installs locked dependencies.
-- `mise run check:static` checks source; `mise run check` adds runtime builds and smoke checks.
+- `mise run check:static` checks source. `mise run check` adds builds and smoke tests.
 - While editing, use `mise -C workspaces/core run check:ui` for Console work or
   `mise -C workspaces/core run check:quick` for other source changes, then run a focused test.
-- Reserve `mise run check:fast` for affected integration checks. It may start containers.
+- Assign one owner to `mise run check:fast` before merging. It reuses results and may start containers.
 - `mise run fix` regenerates config and applies fixers.
 - `mise run dev` starts the local fixture with reload; `mise run start` runs a retained installation from source.
 - `mise run dev -- reset --confirm` deletes an inactive local installation after shutdown.
@@ -52,8 +52,8 @@ Retain checks for consequential failures under [test curation](.contracts/001-te
 coverage and follow approval requirements before changing the scenario catalog. Repository checks call no paid models or
 cloud accounts.
 
-Runtime candidate acceptance runs its coverage profile against one immutable build. The full catalog remains available
-locally and on demand. Promotion reuses qualified bytes. Cached development results do not replace final acceptance.
+Qualify each immutable release candidate once. Run the full catalog locally or on demand. Promote the qualified bytes.
+Cached development results cannot replace final acceptance.
 
 Keep secrets and installation state outside source. Publishing artifacts, live product model runs, and deploying
 services require explicit operator authorization.

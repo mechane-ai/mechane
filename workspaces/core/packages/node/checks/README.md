@@ -39,7 +39,9 @@ executable.
 
 Each target wrapper captures inputs after its build prerequisites, runs the check, and records success only if those
 same identities still hold afterward. It invalidates old evidence before rerunning. A later unrelated target failure
-does not erase an earlier success. Filtered scenario arguments are forwarded structurally and remain uncached.
+does not erase an earlier success. For filtered runs the smoke runner identifies the matching families before startup.
+Only those receipts are invalidated. The filter skips the full dependency and artifact scan because a partial run cannot
+certify any family. A filter with no matches fails before changing the receipts.
 
 Affected smoke families run separately; selecting every family runs the complete catalog once. A successful complete
 smoke can populate family receipts, but a planned declaration cannot. Local receipts never qualify publication. Final

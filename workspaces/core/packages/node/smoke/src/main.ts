@@ -3,7 +3,13 @@ import type { StackOptions } from '@mechane/stack';
 import type { Scenario } from '@mechane/testing';
 import { join } from 'node:path';
 import { CATALOG, LOCAL_EVALS } from './catalog.ts';
-import { runScenarios, selectScenarios, writeCatalogSummary, writeShardSummary } from './run-scenarios.ts';
+import {
+  runScenarios,
+  selectScenarios,
+  writeCatalogSummary,
+  writeFamilies,
+  writeShardSummary,
+} from './run-scenarios.ts';
 import { smokeSettings } from './settings.ts';
 import { scenarioNeedsContainer, selectShardScenarios } from './shards.ts';
 
@@ -28,6 +34,12 @@ async function main(): Promise<void> {
 
     return selectScenarios({ catalog: family === 'evals' ? LOCAL_EVALS : CATALOG, match, family });
   })();
+
+  if (settings.isFamilyListOnly) {
+    writeFamilies({ catalog });
+
+    return;
+  }
 
   const needsContainer = catalog.some(scenarioNeedsContainer);
 

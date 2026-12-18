@@ -17,6 +17,7 @@ type SmokeSettings = {
   readonly family: ScenarioFamily | undefined;
   readonly shard: SmokeShard | undefined;
   readonly isCatalogSummaryOnly: boolean;
+  readonly isFamilyListOnly: boolean;
   readonly nodeExecutable: string;
   readonly inherited: Readonly<Record<string, string>>;
   readonly artifacts: ArtifactSettings | undefined;
@@ -35,6 +36,7 @@ export function smokeSettings(): SmokeSettings {
       'family': { type: 'string' },
       'shard': { type: 'string' },
       'catalog-summary': { type: 'boolean', default: false },
+      'list-families': { type: 'boolean', default: false },
       'artifact-directory': { type: 'string' },
       'guest-image': { type: 'string' },
       'cli-executable': { type: 'string' },
@@ -77,6 +79,7 @@ export function smokeSettings(): SmokeSettings {
     family,
     shard,
     isCatalogSummaryOnly: values['catalog-summary'],
+    isFamilyListOnly: values['list-families'],
     nodeExecutable: process.env['MECHANE_NODE_EXECUTABLE'] ?? process.execPath,
     inherited,
     artifacts,

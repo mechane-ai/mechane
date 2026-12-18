@@ -3,6 +3,14 @@
 [env]
 _.path = ["{{config_root}}/node_modules/.bin"]
 WRANGLER_SEND_METRICS = "false"
+# Worktrees share local branches. A sibling checkout can leave main far behind the fetched base.
+MECHANE_BASE_BRANCH = '''
+{%- if env.MECHANE_BASE_BRANCH is defined -%}
+  {{ env.MECHANE_BASE_BRANCH }}
+{%- else -%}
+  {{ exec(command="git show-ref --verify --quiet refs/remotes/origin/main && echo refs/remotes/origin/main || echo main") }}
+{%- endif -%}
+'''
 # Wrangler writes a debug log per run; keep it in the app's ignored .wrangler folder instead of the home directory.
 WRANGLER_LOG_PATH = "{{config_root}}/packages/worker/server/.wrangler/logs"
 
@@ -160,7 +168,7 @@ wait_for = ["build:server", "build:cli", "build:guest"]
 run = ["node packages/node/rule-generator/src/main.ts check", "ast-grep test --skip-snapshot-tests"]
 
 [tasks."rules:check:affected"]
-description = "Run rules:check when rule sources, lint files, contracts, or dependency boundaries changed (or when no base branch is set)"
+description = "Run rules:check when rule sources, lint files, contracts, or dependency boundaries changed"
 wait_for = ["build:server", "build:cli", "build:guest"]
 run = """
 set -eu
@@ -387,11 +395,12 @@ run = "./infrastructure/check.sh"
 
 [tasks."browser:install"]
 description = "Install Chromium and its native dependencies for the retained Console browser flows"
+env = { PLAYWRIGHT_SKIP_BROWSER_GC = "1" }
 run = "bun run --cwd packages/node/testing playwright install --with-deps chromium"
 
 [tasks.smoke]
 description = "Drive the source CLI and Worker against celld, Postgres, and deterministic external fixtures"
-depends = ["smoke:prepare", "browser:install"]
+depends = ["smoke:prepare"]
 # A full check settles static failures before starting disposable services; standalone smoke runs only its builds.
 wait_for = [
   "format:check",
@@ -449,7 +458,7 @@ depends = ["smoke:prepare"]
 run = "node packages/node/checks/src/main.ts run-target smoke:security"
 
 [tasks."smoke:console"]
-depends = ["smoke:prepare", "browser:install"]
+depends = ["smoke:prepare"]
 run = "node packages/node/checks/src/main.ts run-target smoke:console"
 
 [tasks.dev]

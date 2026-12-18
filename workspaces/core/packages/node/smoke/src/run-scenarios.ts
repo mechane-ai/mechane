@@ -25,6 +25,12 @@ function summarizeScenarios({ catalog }: Pick<RunScenariosInput, 'catalog'>) {
   };
 }
 
+export function writeFamilies({ catalog }: Pick<RunScenariosInput, 'catalog'>): void {
+  const { families } = summarizeScenarios({ catalog });
+
+  process.stdout.write(JSON.stringify(families));
+}
+
 export function writeCatalogSummary({ catalog }: Pick<RunScenariosInput, 'catalog'>): void {
   const shards = Record.fromEntries(
     SMOKE_SHARDS.map((shard) => {

@@ -8,14 +8,14 @@ import {
   workspaceMembers,
   writeTextFile,
 } from '@mechane/checks-kernel';
-import type { ChecksFailure, Finding, InheritedInput, ReadInput } from '@mechane/checks-kernel';
+import type { ChecksFailure, Finding, InheritedInput } from '@mechane/checks-kernel';
 import { writeDiagnostic } from '@mechane/program';
 import { Effect, Option, Schema } from 'effect';
-import { existsSync } from 'node:fs';
 import { join } from 'node:path';
 import { bundleEntries } from '../fingerprint/bundle-entries.ts';
 import { checkTargets } from './check-targets.ts';
-import { CheckTask, SMOKE_TASK_PREFIX } from './constants.ts';
+import { CheckTask, CONSOLE_FAMILY, SMOKE_TASK_PREFIX } from './constants.ts';
+import { filteredSmokeTasks, smokeArguments } from './filtered-smoke.ts';
 import { runTargetCommand } from './run-target-command.ts';
 import { smokeCatalog } from './smoke-catalog.ts';
 import { smokeDependencies } from './smoke-dependencies.ts';
@@ -37,9 +37,9 @@ const Qualification = Schema.Struct({
 
 type Qualification = typeof Qualification.Type;
 
-const ABSENT_QUALIFICATION = Option.none<Qualification>();
-
 type RunTargetInput = InheritedInput & { readonly task: Option.Option<string>; readonly args: ReadonlyArray<string> };
+
+type SelectedTasksInput = InheritedInput & { readonly tasks: ReadonlyArray<string> };
 
 type RecordedQualificationsInput = { readonly current: ReadonlyArray<Qualification> };
 
@@ -103,51 +103,40 @@ export const runQualifiedTarget = Effect.fn('runQualifiedTarget')(function* ({
   }
 
   const selectedTask = task.value;
-  const before = yield* currentQualifications({ inherited });
 
-  const selected = before.filter((qualification) => {
+  if (args.length > 0) {
+    const command = smokeArguments({ selectedTask, args });
+    const tasks = yield* filteredSmokeTasks({ selectedTask, command, inherited });
+
+    yield* prepareTargets({ tasks, inherited });
+    yield* runTargetCommand({ command: 'node', args: command, inherited });
+
+    return [];
+  }
+
+  const before = yield* currentQualifications({ inherited });
+  const selected = before.filter(({ task: name }) => {
     if (selectedTask === CheckTask.Smoke) {
-      return qualification.task.startsWith(SMOKE_TASK_PREFIX);
+      return name.startsWith(SMOKE_TASK_PREFIX);
     }
 
-    return qualification.task === selectedTask;
+    return name === selectedTask;
   });
 
   if (selected.length === 0) {
     return yield* new InputUnreadable({ path: selectedTask, reason: 'name a declared check target' });
   }
 
-  if (selectedTask === CheckTask.Infrastructure && args.length > 0) {
-    return yield* new InputUnreadable({
-      path: selectedTask,
-      reason: 'the infrastructure target accepts no scenario filter',
-    });
-  }
+  const tasks = selected.map(({ task: name }) => name);
 
-  for (const qualification of selected) {
-    const path = qualificationPath({ task: qualification.task });
-
-    yield* removePath({ path });
-  }
+  yield* prepareTargets({ tasks, inherited });
 
   if (selectedTask === CheckTask.Infrastructure) {
     yield* runTargetCommand({ command: 'mise', args: ['run', 'infrastructure:verify'], inherited });
   } else {
-    const smokeArguments = ['packages/node/smoke/src/main.ts'];
+    const command = smokeArguments({ selectedTask, args });
 
-    if (selectedTask !== CheckTask.Smoke) {
-      const family = selectedTask.slice(SMOKE_TASK_PREFIX.length);
-
-      smokeArguments.push('--family', family);
-    }
-
-    yield* runTargetCommand({ command: 'node', args: [...smokeArguments, ...args], inherited });
-  }
-
-  if (args.length > 0) {
-    writeDiagnostic({ program: CHECKS_PROGRAM, line: `leave filtered ${selectedTask} unqualified` });
-
-    return [];
+    yield* runTargetCommand({ command: 'node', args: command, inherited });
   }
 
   const after = yield* currentQualifications({ inherited });
@@ -170,6 +159,21 @@ export const runQualifiedTarget = Effect.fn('runQualifiedTarget')(function* ({
   }
 
   return [];
+});
+
+const prepareTargets = Effect.fn('prepareTargets')(function* ({
+  tasks,
+  inherited,
+}: SelectedTasksInput): Effect.fn.Return<void, ChecksFailure> {
+  for (const task of tasks) {
+    const path = qualificationPath({ task });
+
+    yield* removePath({ path });
+  }
+
+  if (tasks.includes(SMOKE_TASK_PREFIX + CONSOLE_FAMILY)) {
+    yield* runTargetCommand({ command: 'mise', args: ['run', 'browser:install'], inherited });
+  }
 });
 
 const currentQualifications = Effect.fn('currentQualifications')(function* ({
@@ -227,7 +231,7 @@ const targetQualification = Effect.fn('targetQualification')(function* ({
 
 const recordedQualifications = Effect.fn('recordedQualifications')(function* ({
   current,
-}: RecordedQualificationsInput): Effect.fn.Return<ReadonlyArray<Qualification>, InputUnreadable> {
+}: RecordedQualificationsInput): Effect.fn.Return<ReadonlyArray<Qualification>> {
   const recorded = yield* Effect.forEach(current, ({ task }) => recordedQualification({ task }), { concurrency: 1 });
 
   return recorded.flat();
@@ -235,30 +239,19 @@ const recordedQualifications = Effect.fn('recordedQualifications')(function* ({
 
 const recordedQualification = Effect.fn('recordedQualification')(function* ({
   task,
-}: QualificationPathInput): Effect.fn.Return<ReadonlyArray<Qualification>, InputUnreadable> {
+}: QualificationPathInput): Effect.fn.Return<ReadonlyArray<Qualification>> {
   const path = qualificationPath({ task });
 
-  if (!existsSync(path)) {
-    return [];
-  }
-
-  const qualification = yield* readQualification({ path }).pipe(
-    Effect.catchTags({ InputUnreadable: () => Effect.succeed(ABSENT_QUALIFICATION) }),
+  // A missing or unreadable receipt requires the same fresh run.
+  const receipt = yield* decodeFile({ path, schema: Qualification }).pipe(
+    Effect.catchTags({ InputUnreadable: () => Effect.succeed(undefined) }),
   );
 
-  if (Option.isNone(qualification)) {
+  if (receipt === undefined) {
     return [];
   }
 
-  return [qualification.value];
-});
-
-const readQualification = Effect.fn('readQualification')(function* ({
-  path,
-}: ReadInput): Effect.fn.Return<Option.Option<Qualification>, InputUnreadable> {
-  const qualification = yield* decodeFile({ path, schema: Qualification });
-
-  return Option.some(qualification);
+  return [receipt];
 });
 
 const recordQualification = Effect.fn('recordQualification')(function* ({

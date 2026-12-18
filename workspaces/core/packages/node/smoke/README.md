@@ -24,9 +24,11 @@ credentials. Cloudflare platform behavior still requires hosted qualification.
 `src/main.ts` owns one stack and always stops it. `src/catalog.ts` orders checks that share this stack; authentication
 limits run first and credential leak checks run last. `src/run-scenarios.ts` applies a bounded deadline and can select
 one scenario by its exported function name or a guarantee substring. For example,
-`mise -C workspaces/core run smoke -- managedAgentLifecycle` selects the SDK resource lifecycle guarantee. Full smoke
-runs the complete catalog. Failed scenarios retain private runtime and sandbox logs at the printed path; review and
-remove that folder afterward. Each resource folder contains the scenarios for its guarantees.
+`mise -C workspaces/core run smoke -- managedAgentLifecycle` selects the SDK resource lifecycle guarantee. Add
+`--list-families` after `--` to see which families match without starting the stack or changing saved results. Only
+selections that include Console prepare local Chromium. Full smoke runs the complete catalog. Failed scenarios retain
+private runtime and sandbox logs at the printed path; review and remove that folder afterward. Each resource folder
+contains the scenarios for its guarantees.
 
 `@mechane/stack` owns retained development sessions through `runDevelopment`. Smoke supplies its catalog callback; only
 explicitly marked fixture cases reuse retained state, and other cases use isolation. Generic session control does not
