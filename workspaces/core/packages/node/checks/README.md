@@ -38,10 +38,14 @@ smoke import shapes include all smoke sources conservatively. Selection reads de
 executable.
 
 Each target wrapper captures inputs after its build prerequisites, runs the check, and records success only if those
-same identities still hold afterward. It invalidates old evidence before rerunning. A later unrelated target failure
-does not erase an earlier success. For filtered runs the smoke runner identifies the matching families before startup.
-Only those receipts are invalidated. The filter skips the full dependency and artifact scan because a partial run cannot
-certify any family. A filter with no matches fails before changing the receipts.
+same identities still hold afterward. Both scans use the dependency graph available at startup and reread the files and
+artifacts. If a static check creates the graph mid-run, the cold run still checks the whole tree. The next plan uses the
+new graph and reuses a receipt only if the inputs match.
+
+The runner invalidates old evidence before rerunning. A later unrelated target failure does not erase an earlier
+success. For filtered runs the smoke runner identifies the matching families before startup. Only those receipts are
+invalidated. The filter skips the full dependency and artifact scan because a partial run cannot certify any family. A
+filter with no matches fails before changing the receipts.
 
 Affected smoke families run separately; selecting every family runs the complete catalog once. A successful complete
 smoke can populate family receipts, but a planned declaration cannot. Local receipts never qualify publication. Final

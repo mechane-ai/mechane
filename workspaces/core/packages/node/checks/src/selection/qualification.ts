@@ -8,7 +8,7 @@ import {
   workspaceMembers,
   writeTextFile,
 } from '@mechane/checks-kernel';
-import type { ChecksFailure, Finding, InheritedInput } from '@mechane/checks-kernel';
+import type { ChecksFailure, Finding, InheritedInput, ModuleGraph } from '@mechane/checks-kernel';
 import { writeDiagnostic } from '@mechane/program';
 import { Effect, Option, Schema } from 'effect';
 import { join } from 'node:path';
@@ -39,30 +39,31 @@ type Qualification = typeof Qualification.Type;
 
 type RunTargetInput = InheritedInput & { readonly task: Option.Option<string>; readonly args: ReadonlyArray<string> };
 
-type SelectedTasksInput = InheritedInput & { readonly tasks: ReadonlyArray<string> };
+type CurrentQualificationsInput = InheritedInput & {
+  readonly task: Option.Option<string>;
+  readonly cruised: ModuleGraph;
+};
 
-type RecordedQualificationsInput = { readonly current: ReadonlyArray<Qualification> };
+type QualificationPlan = {
+  readonly current: ReadonlyArray<Qualification>;
+  readonly selected: ReadonlyArray<Qualification>;
+};
+
+type SelectedTasksInput = InheritedInput & { readonly tasks: ReadonlyArray<string> };
 
 type TargetQualificationInput = TargetInputsInput & { readonly environment: string; readonly tools: string };
 
 type QualificationPathInput = { readonly task: string };
 
-type RecordQualificationInput = { readonly qualification: Qualification };
+type QualificationInput = { readonly qualification: Qualification };
 
-type SelectedQualificationsInput = {
-  readonly current: ReadonlyArray<Qualification>;
-  readonly recorded: ReadonlyArray<Qualification>;
-};
-
-type SameQualificationInput = { readonly left: Qualification; readonly right: Qualification };
+type MatchingEvidenceInput = { readonly left: Qualification; readonly right: Qualification };
 
 /** Planning reads inputs and existing artifacts; it never builds an executable merely to select a check. */
 export const affectedChecks = Effect.fn('affectedChecks')(function* ({
   inherited,
 }: InheritedInput): Effect.fn.Return<ReadonlyArray<string>, InputUnreadable> {
-  const current = yield* currentQualifications({ inherited });
-  const recorded = yield* recordedQualifications({ current });
-  const selected = selectedQualifications({ current, recorded });
+  const { selected } = yield* qualificationPlan({ inherited });
 
   return selected.map(({ task }) => task);
 });
@@ -70,9 +71,7 @@ export const affectedChecks = Effect.fn('affectedChecks')(function* ({
 export const runAffectedChecks = Effect.fn('runAffectedChecks')(function* ({
   inherited,
 }: InheritedInput): Effect.fn.Return<ReadonlyArray<Finding>, ChecksFailure> {
-  const current = yield* currentQualifications({ inherited });
-  const recorded = yield* recordedQualifications({ current });
-  const selected = selectedQualifications({ current, recorded });
+  const { current, selected } = yield* qualificationPlan({ inherited });
   const smoke = selected.filter(({ task }) => task.startsWith(SMOKE_TASK_PREFIX));
   const families = current.filter(({ task }) => task.startsWith(SMOKE_TASK_PREFIX));
   const independent = selected.filter(({ task }) => !task.startsWith(SMOKE_TASK_PREFIX)).map(({ task }) => task);
@@ -114,14 +113,10 @@ export const runQualifiedTarget = Effect.fn('runQualifiedTarget')(function* ({
     return [];
   }
 
-  const before = yield* currentQualifications({ inherited });
-  const selected = before.filter(({ task: name }) => {
-    if (selectedTask === CheckTask.Smoke) {
-      return name.startsWith(SMOKE_TASK_PREFIX);
-    }
-
-    return name === selectedTask;
-  });
+  // A concurrent static check can populate the dependency cache while a cold run covers the whole tree.
+  const cruised = yield* readModuleGraph();
+  const scan = { inherited, task, cruised };
+  const selected = yield* currentQualifications(scan);
 
   if (selected.length === 0) {
     return yield* new InputUnreadable({ path: selectedTask, reason: 'name a declared check target' });
@@ -139,17 +134,10 @@ export const runQualifiedTarget = Effect.fn('runQualifiedTarget')(function* ({
     yield* runTargetCommand({ command: 'node', args: command, inherited });
   }
 
-  const after = yield* currentQualifications({ inherited });
+  const after = yield* currentQualifications(scan);
 
   for (const qualification of selected) {
-    const found = after.find(({ task: currentTask }) => currentTask === qualification.task);
-    const current = Option.fromNullishOr(found);
-
-    if (Option.isNone(current)) {
-      return yield* changedQualification({ qualification });
-    }
-
-    if (!current.value.isComplete || !sameQualification({ left: qualification, right: current.value })) {
+    if (!after.some((current) => matchingEvidence({ left: qualification, right: current }))) {
       return yield* changedQualification({ qualification });
     }
   }
@@ -176,17 +164,38 @@ const prepareTargets = Effect.fn('prepareTargets')(function* ({
   }
 });
 
+const qualificationPlan = Effect.fn('qualificationPlan')(function* ({
+  inherited,
+}: InheritedInput): Effect.fn.Return<QualificationPlan, InputUnreadable> {
+  const cruised = yield* readModuleGraph();
+  const current = yield* currentQualifications({ inherited, task: Option.none(), cruised });
+  const selected = yield* Effect.filter(current, (qualification) => needsRun({ qualification }), { concurrency: 1 });
+
+  return { current, selected };
+});
+
 const currentQualifications = Effect.fn('currentQualifications')(function* ({
   inherited,
-}: InheritedInput): Effect.fn.Return<ReadonlyArray<Qualification>, InputUnreadable> {
+  task,
+  cruised,
+}: CurrentQualificationsInput): Effect.fn.Return<ReadonlyArray<Qualification>, InputUnreadable> {
   const files = yield* selectionFiles({ inherited });
   const members = yield* workspaceMembers();
-  const cruised = yield* readModuleGraph();
   const graph = yield* smokeDependencies({ files, graph: cruised });
   const workspaceFiles = files.filter((path) => !path.startsWith('../'));
   const bundles = yield* bundleEntries({ files: workspaceFiles, members });
   const catalog = yield* smokeCatalog();
-  const targets = checkTargets({ bundles, catalog });
+  const targets = checkTargets({ bundles, catalog }).filter(({ task: name }) => {
+    if (Option.isNone(task)) {
+      return true;
+    }
+
+    if (task.value === CheckTask.Smoke) {
+      return name.startsWith(SMOKE_TASK_PREFIX);
+    }
+
+    return name === task.value;
+  });
   const environment = qualificationEnvironment({ inherited });
   const tools = yield* toolchain({ inherited });
 
@@ -229,17 +238,8 @@ const targetQualification = Effect.fn('targetQualification')(function* ({
   };
 });
 
-const recordedQualifications = Effect.fn('recordedQualifications')(function* ({
-  current,
-}: RecordedQualificationsInput): Effect.fn.Return<ReadonlyArray<Qualification>> {
-  const recorded = yield* Effect.forEach(current, ({ task }) => recordedQualification({ task }), { concurrency: 1 });
-
-  return recorded.flat();
-});
-
-const recordedQualification = Effect.fn('recordedQualification')(function* ({
-  task,
-}: QualificationPathInput): Effect.fn.Return<ReadonlyArray<Qualification>> {
+const needsRun = Effect.fn('needsRun')(function* ({ qualification }: QualificationInput): Effect.fn.Return<boolean> {
+  const { task } = qualification;
   const path = qualificationPath({ task });
 
   // A missing or unreadable receipt requires the same fresh run.
@@ -247,16 +247,20 @@ const recordedQualification = Effect.fn('recordedQualification')(function* ({
     Effect.catchTags({ InputUnreadable: () => Effect.succeed(undefined) }),
   );
 
-  if (receipt === undefined) {
-    return [];
+  if (receipt !== undefined && matchingEvidence({ left: qualification, right: receipt })) {
+    writeDiagnostic({ program: CHECKS_PROGRAM, line: `reuse successful target evidence for ${task}` });
+
+    return false;
   }
 
-  return [receipt];
+  writeDiagnostic({ program: CHECKS_PROGRAM, line: `run ${task}` });
+
+  return true;
 });
 
 const recordQualification = Effect.fn('recordQualification')(function* ({
   qualification,
-}: RecordQualificationInput): Effect.fn.Return<void, ChecksFailure> {
+}: QualificationInput): Effect.fn.Return<void, ChecksFailure> {
   const path = qualificationPath({ task: qualification.task });
   const text = JSON.stringify(qualification);
 
@@ -270,34 +274,13 @@ function qualificationPath({ task }: QualificationPathInput): string {
   return join(QUALIFICATION_FOLDER, `${name}.json`);
 }
 
-function changedQualification({ qualification }: RecordQualificationInput): InputUnreadable {
+function changedQualification({ qualification }: QualificationInput): InputUnreadable {
   return new InputUnreadable({
     path: qualification.task,
     reason: 'check inputs or artifacts changed during execution or remain incomplete',
   });
 }
 
-function sameQualification({ left, right }: SameQualificationInput): boolean {
-  return JSON.stringify(left) === JSON.stringify(right);
-}
-
-function selectedQualifications({ current, recorded }: SelectedQualificationsInput): ReadonlyArray<Qualification> {
-  const selected = current.filter(
-    (qualification) =>
-      !qualification.isComplete || !recorded.some((green) => sameQualification({ left: green, right: qualification })),
-  );
-
-  for (const qualification of current) {
-    const action: string = (() => {
-      if (selected.includes(qualification)) {
-        return 'run';
-      }
-
-      return 'reuse successful target evidence for';
-    })();
-
-    writeDiagnostic({ program: CHECKS_PROGRAM, line: `${action} ${qualification.task}` });
-  }
-
-  return selected;
+function matchingEvidence({ left, right }: MatchingEvidenceInput): boolean {
+  return left.isComplete && right.isComplete && JSON.stringify(left) === JSON.stringify(right);
 }

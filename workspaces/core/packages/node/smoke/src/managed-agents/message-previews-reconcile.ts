@@ -87,7 +87,7 @@ export async function messagePreviewsReconcile({ stack }: ScenarioInput) {
   ];
 
   try {
-    await client.beta.sessions.events.send(session.id, {
+    const receipt = await client.beta.sessions.events.send(session.id, {
       events: [{ type: 'user.message', content: [{ type: 'text', text: marker }] }],
     });
 
@@ -114,6 +114,11 @@ export async function messagePreviewsReconcile({ stack }: ScenarioInput) {
     const [events, baseline, late] = await Promise.all(reads);
 
     assert.ok(events !== undefined && baseline !== undefined && late !== undefined);
+
+    const input = baseline.find((frame) => frame.type === 'user.message');
+
+    assert.ok(input !== undefined);
+    assert.equal(input.id, receipt.data?.[0]?.id);
 
     const message = events.find((frame) => frame.type === 'agent.message');
 

@@ -1,10 +1,12 @@
 import Anthropic, { toFile } from '@anthropic-ai/sdk';
+import type { DeploymentRunListParams } from '@anthropic-ai/sdk/resources/beta/deployment-runs';
 import type { BetaManagedAgentsDeployment } from '@anthropic-ai/sdk/resources/beta/deployments';
 import { HttpHeader, HttpMethod, HttpStatusCode, MediaType } from '@mechane/records';
 import { createAccount, requireFixtures, waitFor } from '@mechane/testing';
 import type { ScenarioInput } from '@mechane/testing';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { setTimeout } from 'node:timers/promises';
 import { runMigration } from './migration-application.ts';
 
 const GIT_HOST = 'scm.example.test';
@@ -212,6 +214,32 @@ async function verifyPauseAndManualRun(fixtures: DeploymentFixtures, deploymentI
   return manualRun.id;
 }
 
+type ScheduledRunsInput = {
+  readonly name: string;
+  readonly owner: Anthropic;
+  readonly deployment: BetaManagedAgentsDeployment;
+  readonly filter: Pick<DeploymentRunListParams, 'trigger_type' | 'has_error'>;
+};
+
+async function scheduledRuns({ name, owner, deployment, filter }: ScheduledRunsInput) {
+  const next = deployment.schedule?.upcoming_runs_at?.[0];
+
+  assert.ok(next !== undefined);
+
+  // The scheduler cannot deliver before the advertised tick plus the minimum jitter.
+  const delayMs = Math.max(0, Date.parse(next) + MINIMUM_SCHEDULE_JITTER_MS - Date.now());
+
+  assert.ok(delayMs < SCHEDULE_TICK_TIMEOUT_MS, 'Expected an upcoming minute tick');
+  await setTimeout(delayMs);
+
+  return await waitFor({
+    name,
+    timeoutMs: SCHEDULE_TICK_TIMEOUT_MS - delayMs,
+    read: () => owner.beta.deploymentRuns.list({ deployment_id: deployment.id, ...filter }),
+    accept: (page) => page.data.length > 0,
+  });
+}
+
 async function verifyScheduledTickAndAutoPause(
   fixtures: DeploymentFixtures,
   deploymentId: string,
@@ -227,11 +255,11 @@ async function verifyScheduledTickAndAutoPause(
 
   assert.equal(frequent.schedule?.expression, EVERY_MINUTE_CRON);
 
-  const scheduledPage = await waitFor({
+  const scheduledPage = await scheduledRuns({
     name: 'scheduled deployment run to fire on celld cron tick',
-    timeoutMs: SCHEDULE_TICK_TIMEOUT_MS,
-    read: () => fixtures.owner.beta.deploymentRuns.list({ deployment_id: deploymentId, trigger_type: 'schedule' }),
-    accept: (page) => page.data.length > 0,
+    owner: fixtures.owner,
+    deployment: frequent,
+    filter: { trigger_type: 'schedule' },
   });
 
   assert.equal(scheduledPage.data.length, 1);
@@ -285,11 +313,11 @@ async function verifyScheduledTickAndAutoPause(
     { status: HttpStatusCode.BadRequest },
   );
 
-  const failedPage = await waitFor({
+  const failedPage = await scheduledRuns({
     name: 'scheduled deployment run to record agent_archived_error and auto-pause',
-    timeoutMs: SCHEDULE_TICK_TIMEOUT_MS,
-    read: () => fixtures.owner.beta.deploymentRuns.list({ deployment_id: deploymentId, has_error: true }),
-    accept: (page) => page.data.length > 0,
+    owner: fixtures.owner,
+    deployment: afterScheduled,
+    filter: { has_error: true },
   });
 
   const [failedRun] = failedPage.data;
@@ -385,8 +413,6 @@ export async function managedDeploymentsScheduleAndRun({ stack }: ScenarioInput)
   try {
     const environment = await owner.beta.environments.create({ name: marker, config: { type: 'self_hosted' } });
 
-    await runMigration({ client: owner, model: 'claude-haiku-5-5', environmentId: environment.id });
-
     const child = await owner.beta.agents.create({ name: `child-${marker}`, model: 'claude-haiku-5-5' });
 
     const agent = await owner.beta.agents.create({
@@ -429,7 +455,22 @@ export async function managedDeploymentsScheduleAndRun({ stack }: ScenarioInput)
       await verifyReadListAndUpdate(fixtures, created);
 
       const manualRunId = await verifyPauseAndManualRun(fixtures, created.id);
-      const { scheduledRunId, failedRunId, lastRunAt } = await verifyScheduledTickAndAutoPause(fixtures, created.id);
+
+      // Independent agents can share a cron tick. Both must finish before we tear down their environment.
+      const [delivery, migration] = await Promise.allSettled([
+        verifyScheduledTickAndAutoPause(fixtures, created.id),
+        runMigration({ client: owner, model: 'claude-haiku-5-5', environmentId: environment.id }),
+      ]);
+
+      if (delivery.status === 'rejected') {
+        throw delivery.reason;
+      }
+
+      if (migration.status === 'rejected') {
+        throw migration.reason;
+      }
+
+      const { scheduledRunId, failedRunId, lastRunAt } = delivery.value;
 
       await verifyArchiveAndHistory(fixtures, {
         deploymentId: created.id,

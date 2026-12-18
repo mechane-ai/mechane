@@ -119,7 +119,13 @@ export async function runMigration({ client, model, environmentId }: Destination
 
       await withCleanup(
         async () => {
+          const next = deployment.schedule?.upcoming_runs_at?.[0];
+
           const scheduled = await observe('the first scheduled run', async () => {
+            if (next !== undefined && Date.now() < Date.parse(next)) {
+              return;
+            }
+
             const page = await deploymentRuns.list({ deployment_id: deployment.id });
 
             return page.data.find((run) => run.trigger_context.type === 'schedule');
