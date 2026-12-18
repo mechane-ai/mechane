@@ -163,27 +163,9 @@ jobs:
         with:
           version: v0.38.2
           driver-opts: image=moby/buildkit:v0.33.1@sha256:cec9f139f45e93c5c69c60f8b07cfad9f43f4ef6b6a6cd917527fea5ff2e3dea
-      - name: Select the release or full qualification shards
+      - name: Select runtime checks
         id: matrix
-        env:
-          RUN_FULL: ${{ inputs.run_full_qualification || false }}
-          RELEASE_BASE: ${{ steps.guest.outputs.base_commit }}
-        run: |
-          set -euo pipefail
-          COVERAGE=compute
-          if [[ "$RUN_FULL" == true ]]; then
-            COVERAGE=full
-          elif [[ "$RELEASE_BASE" =~ ^[0-9a-f]{40}$ ]] &&
-            git merge-base --is-ancestor "$RELEASE_BASE" HEAD &&
-            git diff --quiet "$RELEASE_BASE" HEAD -- . \
-              ':(exclude,glob)workspaces/core/packages/browser/**' \
-              ':(exclude,glob)workspaces/core/docs/**/*.md' \
-              ':(exclude)workspaces/core/packages/shared/releases/src/release.ts' \
-              ':(exclude)workspaces/core/packages/node/cli/reference.json' &&
-            git diff --quiet "$RELEASE_BASE" HEAD -- ':(glob)workspaces/core/packages/browser/**/package.json'; then
-            COVERAGE=release
-          fi
-          mise exec -- node .config/runtime-qualification.mts "$COVERAGE"
+        run: mise exec -- node .config/runtime-qualification.mts "${{ inputs.run_full_qualification && 'full' || 'release' }}"
       - name: Build the selected candidate once
         env:
           REUSE_GUEST_DIRECTORY: ${{ steps.guest.outputs.directory }}

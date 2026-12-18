@@ -60,6 +60,10 @@ Run the repository's lint and this contract's `assets/` configuration over its t
 
 ### Local adaptations
 
+Check timing, scale and recovery behavior once on the affected change. Record the observed outcome in the PR.
+Retaining a local scenario never enrolls it in automatic release checks. Prefer a deterministic unit test for the
+underlying state transition when it guards a distinct regression.
+
 The retained suite is `workspaces/core/packages/node/smoke/src/main.ts`. It drives the compiled Worker and
 built CLI against native Pi, celld, and verified-TLS Postgres. Both application and environment hosts load the same
 Worker artifact; compute cases use real containers and the guest execution boundary. For UI verification, static AST

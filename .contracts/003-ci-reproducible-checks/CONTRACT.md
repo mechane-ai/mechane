@@ -101,9 +101,8 @@ conservatively invalidate their owning target. Added, renamed and deleted inputs
 The check needs a local container engine and package, tool and fixture-image downloads. It needs no cloud account, deployment credential or paid model. Publication, installation and cloud qualification remain explicit operator tasks outside the check graph.
 
 Runtime candidate acceptance runs full static checks, infrastructure validation, shipped-format checks and the
-required artifact scenarios against exact built bytes. The release profile covers browser and product documentation changes from an
-immutable released ancestor with the same guest inputs. Other changes and unknown ancestry also run extended compute scenarios. Full local acceptance and explicit full qualification dispatch run the entire
-retained catalog, including browser flows. The qualification binds the coverage profile and executed guarantees to
+single `compute-installed` scenario against exact built bytes. Only explicit full dispatch and full local
+acceptance run the entire catalog. The qualification binds the coverage profile and executed guarantees to
 the selected source, artifact inventory, installation, inputs, and actual reports. Hosted-only guarantees require
 their declared provider target. The public workflow runs source checks alongside the build and retains the completed
 build independently so failed acceptance jobs can retry against the same selected bytes.

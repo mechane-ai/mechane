@@ -44,11 +44,10 @@ receipt. Publication includes that qualification and every referenced file, then
 the public tag. Installation requires the selected qualification digest.
 
 The GitHub candidate runs source checks alongside the build, then verifies the shipped artifacts and required smoke
-shards using the exact build inventory. Browser-only changes with an identical qualified guest run the release profile.
-Other changes also run extended compute scenarios. Console and guest browser flows run in the full catalog, available
-through local acceptance or explicit full qualification dispatch. All profiles record their coverage and seal the same
-artifact identities. Failed-job retries reuse the verified build and completed receipts from that run. Promotion
-retrieves and verifies the same-run guest archive separately.
+shards using the exact build inventory. Automatic releases run only `compute-installed` against the packaged CLI, Worker
+and guest. Local acceptance and explicit full dispatch run the whole catalog. All profiles record their coverage and
+seal the same artifact identities. Failed-job retries reuse the verified build and completed receipts from that run.
+Promotion retrieves and verifies the same-run guest archive separately.
 
 Cached development results do not replace final acceptance. Hosted-only behavior retains separate provider evidence;
 local celld does not qualify Cloudflare routing or containment. Controlled database commands use only their declared

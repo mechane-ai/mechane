@@ -57,7 +57,7 @@ export const CONTAINER_FREE_SHARDS: ReadonlySet<QualificationShard> = new Set([
   'lifecycle-recovery',
 ]);
 
-export type QualificationCoverage = 'release' | 'compute' | 'full';
+export type QualificationCoverage = 'release' | 'full';
 
 /** The shard that exercises browser Console flows and requires Playwright Chromium installation. */
 export const CONSOLE_SHARD: QualificationShard = 'console';

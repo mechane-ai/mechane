@@ -58,11 +58,10 @@ const DEFAULT_FOLDER_MODES: ReadonlySet<DistributionMode> = new Set([
 const REUSE_MODES: ReadonlySet<DistributionMode> = new Set([DistributionMode.Build, DistributionMode.Candidate]);
 
 const USAGE_MESSAGE =
-  'use candidate [OUTPUT], accept OUTPUT ARTIFACTS_SHA256, accept-shard OUTPUT ARTIFACTS_SHA256 SHARD, accept-static OUTPUT ARTIFACTS_SHA256, merge-qualification OUTPUT ARTIFACTS_SHA256 SHARDS_DIR [--ci-release|--ci-compute|--ci-full], build [OUTPUT], verify OUTPUT, preview-module OUTPUT, or verify-qualified OUTPUT SHA256';
+  'use candidate [OUTPUT], accept OUTPUT ARTIFACTS_SHA256, accept-shard OUTPUT ARTIFACTS_SHA256 SHARD, accept-static OUTPUT ARTIFACTS_SHA256, merge-qualification OUTPUT ARTIFACTS_SHA256 SHARDS_DIR [--ci-release|--ci-full], build [OUTPUT], verify OUTPUT, preview-module OUTPUT, or verify-qualified OUTPUT SHA256';
 
 const COVERAGE_BY_FLAG: ReadonlyMap<string, QualificationCoverage> = new Map([
   ['--ci-release', 'release'],
-  ['--ci-compute', 'compute'],
   ['--ci-full', 'full'],
 ]);
 

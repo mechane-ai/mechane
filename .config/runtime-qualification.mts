@@ -4,8 +4,8 @@ import { CONTAINER_FREE_SHARDS } from '../workspaces/core/packages/node/distribu
 
 const coverage = process.argv[2];
 const output = process.env.GITHUB_OUTPUT;
-if (!output || (coverage !== 'release' && coverage !== 'compute' && coverage !== 'full')) {
-  throw new Error('Select release, compute or full coverage and set GITHUB_OUTPUT.');
+if (!output || (coverage !== 'release' && coverage !== 'full')) {
+  throw new Error('Select release or full coverage and set GITHUB_OUTPUT.');
 }
 
 const include = qualificationShards(coverage).map((shard) => ({

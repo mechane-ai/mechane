@@ -74,6 +74,10 @@ is an explicit exception to lint admission. It limits new or growing excess whil
 immutable migrations. Run only Tenet's two ceiling clauses within the pull request budget. They launch no native
 tools and stay outside both five-second local loops. This decision authorizes no other style or extraction quotas.
 
+Keep PR checks to source analysis and deterministic tests. Automatic candidate acceptance adds artifact and
+infrastructure verification and one installed command scenario. Adding an automatic scenario requires a budget
+change approved by the maintainer that names the escaped defect and explains why a smaller check cannot catch it.
+
 See [Verification philosophy](../../.context/design/verification-philosophy.md) for the three-tier verification model and measurement benchmarks.
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
