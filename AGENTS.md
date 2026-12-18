@@ -11,7 +11,8 @@ blocks; edit the registry instead of generated files. For recurring mistakes,
 Use [Tenet](.agents/skills/tenet/SKILL.md) and [contract curation](.agents/skills/tenet-contract-curation/SKILL.md). Run
 `mise run contracts:check` offline. Follow the
 [sensitive change review](.agents/skills/tenet/SKILL.md#sensitive-change-review) before merging. Only sensitive changes
-require a local paid Tenet review. CI uses offline Tenet checks.
+require a local paid Tenet review. Run `TENET_BASE=origin/main mise run contracts:ceilings` locally for production
+source or size policy edits.
 
 ## Commands
 

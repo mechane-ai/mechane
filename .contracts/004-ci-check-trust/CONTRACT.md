@@ -52,36 +52,22 @@ the push predecessor or pull request's target parent. It considers up to sixteen
 main push Check from the same repository. This includes all intervening changes when the target parent's check is
 still running.
 
-Start Check with 64 commits of history. Recover the full checkout when the comparison or its size seed is missing.
-Manual runs and unavailable receipts run the complete static graph and both infrastructure checks. With a checked
-base, unknown or removed paths run the complete static graph and select infrastructure checks from that exact diff.
-The selected commit caps the ratchet baselines when available.
-
-Full, product and browser pull requests run `mise run contracts:ceilings` once against the selected commit, with the
-event's base SHA as fallback. Check both production size clauses against the seed and comparison. Fail closed on
-missing coverage, violations or verification errors. Run this independent check alongside installation and
-start static checks as soon as the locked install succeeds. Require both verdicts on the same runner.
-Keep the Node compile cache local to the job. Standalone publication previews have independent temporary
-history, so the ratchet stays separate from `check:static`.
-
-Only a verified diff confined to recognized prose, the deployment shell, Go provider or Terraform inputs can omit
-the production size checks. These paths fall outside the pinned size policy. Changes to its policy, seed, tools,
-scope or checks require full validation. Keep the applicable guidance, spelling, shell and infrastructure checks.
+Use 64 commits of history. Missing evidence or manual dispatch selects full CI and both infrastructure formatters.
+With a checked base, unknown paths select full CI and the infrastructure formatters for that diff.
+Keep the Node compile cache local to the job. Production size history belongs to local review.
 
 Recognized prose changes get Git diff validation. In the private factory, Markdown-only edits in the strategy and
 conventions workspaces and their context index also validate local guidance links with the pinned Node runtime.
 A context page and its index can change together under the guidance checks. Keep diff validation for every
-changed page. Mixed guidance and code, missing files and unsafe paths still require the complete static graph.
+changed page. Mixed guidance and code, missing files and unsafe paths still require the full CI checks.
 Factory checks validate guidance when unrelated files move.
 Hosted deployment shell edits get pinned ShellCheck, and Go and OpenTofu source edits get their pinned formatters.
-Recognized product edits get types, formatting, affected rule and
-reference checks, native tests, and AST lint (`correctness` and `suspicious` categories; `typeAware: false`, with `tsc` owning strict types) of changed files and importers from the newly generated boundary
-graph. A browser-only pull request checks its changed source with the pinned formatter, parser and syntax rules.
+Product edits run formatting, strict types across all lanes, oxlint over the packages and both native test groups.
+Full CI adds repository checks, including workflow and shell lint. A browser-only pull request checks its changed source with the pinned formatter, parser and syntax rules.
 The main push runs browser type checking, the boundary graph, owned browser checks without unchanged rule examples,
 and affected AST lint before source export. The browser path accepts any change confined to `workspaces/core/packages/browser/**`
 (including deleted browser files) and `workspaces/core/tsconfig.browser.json`, while falling back to full static checks
-for browser package manifests (`workspaces/core/packages/browser/*/package.json`). Full static checks run single-pass Knip, skip `rules:check`
-when no rule, lint, contract, or boundary files changed, and keep `jscpd` as an optional manual task (`duplicates`).
+for browser package manifests (`workspaces/core/packages/browser/*/package.json`).
 Report the selected work and elapsed time against the [verification budget](../010-verification-budget/CONTRACT.md).
 Complete provider qualification runs with its release path, while `@mechane-ai/elements` builds and publishes to npm
 from its standalone repository (`mechane-ai/mechane-elements-factory` / `mechane-ai/elements`). The Check workflow

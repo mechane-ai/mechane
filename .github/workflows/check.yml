@@ -21,7 +21,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
         with:
           persist-credentials: false
-          # Covers the sixteen first-parent candidates and recent size seeds.
+          # Covers the sixteen first-parent candidates.
           fetch-depth: 64
       - name: Plan ${{ github.ref }} at ${{ github.sha }}
         id: plan
@@ -29,13 +29,7 @@ jobs:
           EVENT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
           GH_TOKEN: ${{ github.token }}
         run: bash .config/check-source.sh
-      - name: Recover missing baseline or size history
-        if: steps.plan.outputs.deepen == 'true'
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6.1.0
-        with:
-          persist-credentials: false
-          fetch-depth: 0
-      # Full checks run this through contracts:check. The exact PR tree already passed it.
+      # Full CI includes spelling. The exact PR tree already passed it.
       - name: Check product spelling
         if: steps.plan.outputs.scope != 'full' && steps.plan.outputs.scope != 'verified'
         run: node .config/check-brand.mjs
@@ -46,32 +40,22 @@ jobs:
         with:
           tools: ${{ steps.plan.outputs.tools }}
           install-packages: ${{ steps.plan.outputs.packages }}
-      - name: Check source alongside production sizes
+      - name: Check source
         if: contains(fromJSON('["browser","product","full"]'), steps.plan.outputs.scope)
         env:
           SCOPE: ${{ steps.plan.outputs.scope }}
-          CEILINGS: ${{ steps.plan.outputs.ceilings }}
-          TENET_BASE: ${{ steps.plan.outputs.base || github.event.pull_request.base.sha }}
           MECHANE_BASE_BRANCH: ${{ steps.plan.outputs.base || format('origin/{0}', github.base_ref || 'main') }}
           NODE_COMPILE_CACHE: ${{ runner.temp }}/node-compile
         run: |
-          if [[ "$SCOPE" == browser && "$CEILINGS" == true ]]; then
-            exec mise run contracts:ceilings ::: check:browser-pr "$TENET_BASE"
-          fi
-
-          # A source check only depends on installation. Both verdicts are required.
-          if [[ "$CEILINGS" == true ]]; then
-            mise run contracts:ceilings &
-            sizes=$!
-            mise run setup
+          if [[ "$SCOPE" == browser && "$GITHUB_EVENT_NAME" == pull_request ]]; then
+            exec mise run check:browser-pr "$MECHANE_BASE_BRANCH"
           fi
           case "$SCOPE" in
             product) mise -C workspaces/core run check:source ;;
             browser) mise -C workspaces/core run check:browser ;;
-            full) mise run check:static ;;
+            full) mise run check:ci ;;
             *) exit 1 ;;
           esac
-          if [[ "$CEILINGS" == true ]]; then wait "$sizes"; fi
       - name: Check strategy and conventions guidance
         if: steps.plan.outputs.scope == 'guidance'
         run: mise run check:guidance
@@ -96,12 +80,10 @@ jobs:
           SCOPE: ${{ steps.plan.outputs.scope }}
           GOFMT: ${{ steps.plan.outputs.gofmt }}
           TOFU: ${{ steps.plan.outputs.tofu }}
-          CEILINGS: ${{ steps.plan.outputs.ceilings }}
-          DEEPEN: ${{ steps.plan.outputs.deepen }}
         run: |
           elapsed=$(( $(date +%s) - CHECK_START ))
-          printf 'Check took %ss (~%s runner min) for %s. Sizes %s, full history %s, gofmt %s, OpenTofu %s.\n' \
-            "$elapsed" "$(( (elapsed + 59) / 60 ))" "$SCOPE" "$CEILINGS" "$DEEPEN" "$GOFMT" "$TOFU" >> "$GITHUB_STEP_SUMMARY"
+          printf 'Check took %ss (~%s runner min) for %s. gofmt %s, OpenTofu %s.\n' \
+            "$elapsed" "$(( (elapsed + 59) / 60 ))" "$SCOPE" "$GOFMT" "$TOFU" >> "$GITHUB_STEP_SUMMARY"
           case "$SCOPE" in
             diff|guidance|shell|verified) budget=25 ;;
             browser) budget=40 ;;

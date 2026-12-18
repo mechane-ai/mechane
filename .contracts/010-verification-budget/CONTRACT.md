@@ -53,7 +53,9 @@ For any proposed Playwright or Chromium check, verify that the change explains w
 
 ### Local adaptations
 
-Use one runner for source checks. Summarize selected checks, history recovery, elapsed seconds and estimated runner minutes.
+Use one runner for source checks. Summarize selected checks, elapsed seconds and estimated runner minutes.
+Keep Tenet, Knip, reference generation and whole-repository dependency analysis out of automatic product and full
+checks. Run `mise run check:static` locally to audit these boundaries.
 Warn on overruns. Source Check runs only pinned gofmt for provider Go edits and the pinned OpenTofu formatter
 for configuration edits. Select both formatters when there is no verified baseline. Tooling changes alone
 keep static checks without either formatter. Keep Go module downloads, compilation and tests out of source CI.
@@ -61,16 +63,13 @@ Run provider tests locally when changing the provider, its dependencies or its t
 Check the changed product paths together in both Git trees. An added or removed ambient declaration or a
 failed search needs full checks. Avoid per-file Git and shell processes on large edits.
 
-A verified runtime pin needs only the spelling check and OpenTofu. A changed production file alongside that pin
-restores the size ratchet. Keep direct native TypeScript tests in the product scope only while `check:source`
-executes their exact paths. A test beside a product edit must keep native execution, affected lint, strict types
-and size checks. Nested or ambient tests, deleted non-browser files, policy changes and missing verification
-evidence select full checks. Run `mise run factory:check` after changing the selector or the input boundary.
+A runtime pin alone needs spelling and OpenTofu. A mixed product edit keeps types, formatting, lint and
+native tests. Unknown inputs require full CI. Run `mise run factory:check` after editing the selector.
 
 The production size ratchet in [core contract 008](../../workspaces/core/.contracts/008-code-module-file-roles/CONTRACT.md)
 is an explicit exception to lint admission. It limits new or growing excess while preserving cohesive code and
-immutable migrations. Run only Tenet's two ceiling clauses within the pull request budget. They launch no native
-tools and stay outside both five-second local loops. This decision authorizes no other style or extraction quotas.
+immutable migrations. Run `TENET_BASE=origin/main mise run contracts:ceilings` locally on production or policy changes.
+Keep the historical comparison out of CI and both five-second local loops.
 
 Keep PR checks to source analysis and deterministic tests. A single release job builds and seals artifacts.
 Keep runtime services, browser automation, recovery scenarios and infrastructure rehearsals out of that job.

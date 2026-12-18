@@ -41,6 +41,13 @@ description = "Run every repository and product check"
 depends = ["contracts:check", "repository:check"]
 run = "mise -C workspaces/core run check"
 
+[tasks."check:ci"]
+description = "Run repository checks and the same product checks as a source edit"
+depends = ["check:brand", "repository:check", "product:ci"]
+
+[tasks."product:ci"]
+run = "mise -C workspaces/core run check:source"
+
 [tasks."check:static"]
 description = "Check repository guidance and source before canonical artifact acceptance"
 depends = ["contracts:check", "repository:check", "product:static"]

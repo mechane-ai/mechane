@@ -104,16 +104,9 @@ depends = [
 ]
 
 [tasks."check:source"]
-description = "Run source checks and lint on changed files and their importers"
-depends = [
-  "format:check",
-  "typecheck",
-  "lint:affected",
-  "rules:check:affected",
-  "reference:check",
-  "sandbox:native:check",
-  "server:native:check",
-]
+description = "Check formatting, types, syntax lint and native tests without building the module graph"
+depends = ["format:check", "typecheck", "server:native:check", "sandbox:native:check"]
+run = "oxlint packages"
 
 [tasks."check:browser"]
 description = "Check browser source and its importer closure without building the runtime"

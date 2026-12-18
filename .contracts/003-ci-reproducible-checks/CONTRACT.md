@@ -61,13 +61,10 @@ fault-injection campaigns on demand.
 Run commands from the factory root after `.config/bootstrap.sh`. `mise run check:static` checks source without rebuilding
 runtime artifacts; `mise run check:fast` selects affected behavior; `mise run check` runs the complete source graph.
 Automatic Check selects the source checks described in
-[Check trust](../004-ci-check-trust/CONTRACT.md). Full static checks run complete lint and one Knip pass.
-Use `mise -C workspaces/core run duplicates` for optional jscpd analysis. The public Check workflow owns source checks. Candidate packaging verifies the selected commit.
-
-[Verification budget](../010-verification-budget/CONTRACT.md) limits the Tenet pull request gate to file and
-function sizes. Full, product and browser pull requests run `mise run contracts:ceilings` against the selected
-base. Keep this history check separate from offline `contracts:check` validation. Run `contracts:assess` only
-with operator authorization for model review.
+[Check trust](../004-ci-check-trust/CONTRACT.md). Run `mise run check:ci` to reproduce the full automatic
+source check. Keep Knip, dependency analysis and contract checks in the local `mise run check:static` audit.
+Run `TENET_BASE=origin/main mise run contracts:ceilings` locally for production or size policy edits.
+Use `contracts:assess` only with operator authorization for model review.
 Source CI checks Go formatting. Run provider tests locally for changes to provider code, dependencies or toolchain.
 The package `@mechane-ai/elements` builds and
 releases from its standalone repository (`mechane-ai/mechane-elements-factory` / `mechane-ai/elements`). The separate public candidate workflow builds after

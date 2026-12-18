@@ -26,7 +26,7 @@ Run `mise -C workspaces/core run routes:generate` before a full check. The liter
 lets Tenet read the ignored `workspaces/core/packages/browser/console/src/routeTree.gen.ts` from disk for imports
 and TypeScript. Regenerate after route changes. Tenet cannot tell whether the file is current.
 
-Run `mise run contracts:check` for offline validation. CI runs offline contract and size checks.
+Run `mise run contracts:check` for offline validation. Agents own contract and size checks locally.
 
 ### Sensitive change review
 
@@ -50,8 +50,8 @@ when `OPENROUTER_API_KEY` is unset. Use `tenet check` for working tree changes a
 Choose `--json` for a structured report or `--github` for annotations and a job summary. Run only trusted repository
 commands.
 
-Run `TENET_BASE=origin/main mise run contracts:ceilings` for offline size checks. Pull requests use the selected
-comparison commit or the event's base SHA. Use a checkout with both that history and the repository's own seed.
+Run `TENET_BASE=origin/main mise run contracts:ceilings` for production or size policy changes before opening a PR.
+Use a checkout with both the comparison history and the repository’s own seed.
 A standalone publication preview has neither.
 
 Core contract 008's `code-module-file-roles#concept-cohesion` authorizes file and function debt only in
