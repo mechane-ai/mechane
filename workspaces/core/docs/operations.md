@@ -57,9 +57,9 @@ cancellation by holder alone. It cannot fence a stale caller.
 ## Guest image updates
 
 On Cloudflare's Durable Object scheduling policy, a same-owner update selects the target digest at the next machine
-start. Running guests keep the image they started with. An installation can enable this rollout after observing a
-physical guest loss and successful recovery on the hosted provider, with that proof bound to the qualified release and
-guest digest. Each changed target must also pass the artifact recovery scenarios on its own release bytes.
+start. Running guests keep the image they started with. An installation can rely on this rollout after observing a
+physical guest loss and successful recovery on its hosted provider. A changed guest then deploys like any other release.
+Full local acceptance exercises the recovery scenarios on a candidate's own bytes for a deliberate audit.
 
 Let a busy legacy guest finish on its original image or request its normal checkpoint and stop. Use the installed work
 [replacement request](../packages/shared/sandbox-wire/src/managed-work.ts) when an installation operator needs to
