@@ -34,7 +34,7 @@ type Receipt = { readonly admission_id: string };
 type Occurrence = { readonly is_admitted: boolean; readonly admission_id: string | null };
 type AuthorizedGrant = GrantRow & { readonly skill: boolean; readonly issuer_id: string; readonly revision: string };
 
-async function lockWakeCredential(context: StoreContext, input: WakeCredential) {
+export async function lockWakeCredential(context: StoreContext, input: WakeCredential) {
   await lockWakeWorkspace(context, input.workspaceId);
 
   const result = await context.client.query<AuthorizedGrant>(

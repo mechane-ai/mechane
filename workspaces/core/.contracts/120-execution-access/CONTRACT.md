@@ -10,6 +10,8 @@ governs:
   - "packages/worker/server/src/mcp-connections/**"
   - "packages/worker/managed-store/src/store/managed/mcp-*.ts"
   - "packages/worker/managed-store/src/store/managed/exo-import*.ts"
+  - "packages/worker/managed-store/src/store/managed/exo-run*.ts"
+  - "packages/worker/server/src/control/exo-run-start.ts"
   - "packages/worker/server/src/exo-imports/**"
   - "packages/shared/protocol/src/operations/exo-imports/**"
   - "packages/browser/console-data/src/exo-imports.ts"
@@ -117,6 +119,20 @@ Commit the grant and its execution access together. Reuse the session on retry w
 a new session even if the exo agent ID stays the same. Renewal preserves the grant ID, session, execution mode and
 program. It cannot revive a revoked grant.
 
+An owner's live exo wake grant also admits sealed exo runs in its workspace. This includes grants issued before this
+rule and hosted import grants. A grant bound to an installed command digest admits none. The anchoring session only locates the grant and receives nothing. mechane writes the run
+definition, not exo. A sealed run pins an agent version with one `mcp_toolset` for the server `exo` whose default
+policy is `always_allow`. That version has one MCP server, `exo`, and no other tool, skill or callable agent. Its
+installed environment allocates no computer for model-only turns. Report the digest of the version the new session
+pins, as the [worked run exchange](../../docs/notifications.md#start-a-sealed-exo-run) defines it.
+
+Keep the run bearer only in the tier vault's single static bearer credential for the exo MCP URL. Keep it out of the run
+record, deployment, session, events and logs. One occurrence starts at most one session, and a replay returns it. A
+paused tier deployment refuses new runs. A running session of the tier refuses the next run, so its bearer is never
+replaced mid-run. Each run sets the deployment budget, at most 50 cents. That budget, the workspace allowance and grant
+revocation bound spend. Archiving a tier deployment does not stop runs, because the next run recreates it. Pausing it or
+revoking the grant does.
+
 A skill approval must disclose model access, edit scope, Bash access and cost. Bind its encrypted enrollment to the
 exact assignment. Release it only to the authenticated run check and the dedicated session's leased shell. Check
 current ownership, grant, session and program before use. Never substitute a skill for a direct command or fall back
@@ -146,6 +162,9 @@ Try supplying a Garmin key on a renewal and on a Google import. Check that both 
 Exercise the packaged API and command path with current and revoked grants, a foreign workspace, a reused execution ID,
 and a lost response. Inspect emitted output and persisted records for fixture secrets. A new-notification refusal must
 leave no execution, credential-issuance, or machine-acquisition effect.
+
+Start a sealed run in a Personal workspace with sandboxes off. Check the pinned tools, the digest, the model-only
+turn, the replay, the paused refusal and the revoked grant. Inspect storage and logs for the run bearer.
 
 Run a CLI command under the admitted agent and principal. Rotate and revoke the referenced credential between
 commands. Check the shell and retained output. Repeat with a different session creator and a replaced worker lease.
@@ -186,6 +205,11 @@ Derived from the direct admission and replay scenarios in [managed admission](..
 ## A replacement lease can recover only an unclaimed, uninterrupted direct wake. {#wake-recovery}
 
 Derived from the [worker loss scenarios](../../packages/worker/runtime/testing/managed-admission.ts).
+
+## An exo wake grant starts no run but a sealed exo run, whose bearer stays in the tier vault. {#sealed-exo-runs}
+
+Derived from the [worked run exchange](../../docs/notifications.md#start-a-sealed-exo-run) and the
+[sealed run check](../../packages/node/smoke/src/compute/verify-exo-run.ts).
 
 ## A personal MCP read requires its owner's current consent and leaves no durable content. {#personal-consent}
 

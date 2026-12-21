@@ -55,7 +55,10 @@ export function ExoWakeCredentials({ data, sessionId, isLive }: Props): ReactNod
       <Dialog.Backdrop />
       <Dialog.Popup>
         <Dialog.Title>exo Work access</Dialog.Title>
-        <Dialog.Description>Authorize exo to wake this session when scheduled work is ready.</Dialog.Description>
+        <Dialog.Description>
+          Authorize exo to wake this session when scheduled work is ready and to start sealed exo runs in this
+          workspace.
+        </Dialog.Description>
         <Stack>
           <Details
             items={[detailItems.copyId('Workspace ID', data.workspace.id), detailItems.copyId('Session ID', sessionId)]}

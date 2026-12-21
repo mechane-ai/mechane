@@ -71,8 +71,8 @@ export function ExoWakeApproval({ data, session, agentId, requestId, close }: Ap
                 {notice}
                 {wake.status === 'pending' && (
                   <Muted>
-                    Compare this request ID with the one in the CLI. Approval lets exo wake this session. You can revoke
-                    the grant in exo Work access.
+                    Compare this request ID with the one in the CLI. Approval lets exo wake this session and start
+                    sealed exo runs in this workspace. You can revoke the grant in exo Work access.
                   </Muted>
                 )}
                 {wake.status === 'pending' && wake.renewGrantId !== undefined && (

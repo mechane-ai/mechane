@@ -34,6 +34,8 @@ export {
   EXO_WAKE_LONG_GRANT_DAYS,
   EXO_WAKE_SHORT_GRANT_DAYS,
   ExoWakeGrantDays,
+  ExoRunTier,
+  ExoRunTiers,
   ExoWakeRequestStatus,
 } from './operations/routines/exo-wake-operations.ts';
 export { catalog } from './catalog.ts';
@@ -87,6 +89,8 @@ export {
   KeyUnrecognized,
   KeyNotFound,
   KeyRevoked,
+  ExoRunRefusal,
+  ExoRunUnavailable,
   RateLimited,
   RequestConflict,
   RequestInvalid,

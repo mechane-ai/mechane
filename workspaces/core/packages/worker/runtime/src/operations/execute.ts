@@ -16,6 +16,7 @@ export type OperationExecutorOptions = Pick<
   'deliverExoWake' | 'isRecoveryIssuer' | 'sessions'
 > & {
   readonly exoImports: Pick<OperationHandlers, 'reviewExoImports' | 'installExoImport'>;
+  readonly exoRuns: Pick<OperationHandlers, 'startExoRun'>;
   readonly programs: Pick<
     OperationHandlers,
     | 'listPrograms'
@@ -43,6 +44,7 @@ export function createOperationExecutor(options: OperationExecutorOptions) {
 
   const handlers: OperationHandlers = {
     ...options.exoImports,
+    ...options.exoRuns,
     ...options.mcpConnections,
     ...options.programs,
     ...createSharingOperations({ store, authentication }),

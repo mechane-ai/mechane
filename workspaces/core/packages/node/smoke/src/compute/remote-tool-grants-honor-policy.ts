@@ -8,6 +8,7 @@ import type { ScenarioInput } from '@mechane/testing';
 import { Schema } from 'effect';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
+import { verifyExoRun } from './verify-exo-run.ts';
 
 const RpcMethod = Schema.Struct({ method: Schema.String, id: Schema.optionalKey(Schema.Unknown) });
 
@@ -166,6 +167,16 @@ export async function remoteToolGrantsHonorPolicy({ stack }: ScenarioInput): Pro
       } finally {
         discovered.release();
       }
+
+      await verifyExoRun({
+        stack,
+        account,
+        model,
+        mcpUrl: server.origin,
+        authorize: (authorization) => {
+          expectedAuthorization = authorization;
+        },
+      });
     } finally {
       await client.beta.vaults.delete(vault.id);
     }

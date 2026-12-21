@@ -268,6 +268,59 @@ exo work check "$WORK_ID" --run-id "$RUN_ID" --json
 `event_id`. An empty check can finish without a message. For a direct command, its tool result shows the exit status.
 Only a matching source receipt or checkpoint in exo confirms the import, even when nothing changed.
 
+### Start a sealed exo run
+
+A message grant also starts a sealed exo run in a new session. Send the wake credential as a bearer token in a `POST` to
+`/api/v1/workspaces/:workspace_id/sessions/:session_id/exo-runs`. A command grant cannot start runs.
+
+```json
+{
+  "occurrence_id": "45e63425-80b5-4999-b343-117e50136d04",
+  "run_id": "d0b529c2-adfa-48ca-87cb-eb0452f369fe",
+  "tier": "fast",
+  "agent": { "model": "anthropic/claude-haiku-5.5", "system": "Call the exo context tool first." },
+  "mcp": { "url": "https://exo.systems/v1/mcp", "bearer": "exo_run_…" },
+  "budget_cents": 25,
+  "prompt": "Start the run."
+}
+```
+
+mechane keeps one on-demand deployment per tier, `exo-fast` or `exo-deep`, in the shared installed environment
+`exo-runs`. It writes the agent itself. The agent has one MCP server and one `mcp_toolset`, both named `exo`, with the
+`always_allow` policy. It has no other tools, skills or callable agents. The run bearer replaces the static bearer in
+the tier vault. It is not stored anywhere else. The deployment budget caps the run's list cost.
+
+```json
+{
+  "session_id": "sesn_582a28fed98246af920c6f70227687d9",
+  "deployment_id": "depl_0b7c5d3e9a2f4c18b6e1d4a7f9c2e5b3",
+  "deployment_run_id": "drun_5e1f0c9a7b3d4e2f8a6c1b9d0e7f3a24",
+  "sealed_digest": "sha256:8b8ea5720684e163889bd4ba15c64503ccd9ca4ce53f45138611e5d9d70454c7",
+  "replayed": false
+}
+```
+
+The digest is computed from the pinned agent version. It is `sha256:` and the lowercase hex SHA-256 of this UTF-8 JSON,
+with no spaces: model ID, system prompt or `null`, each tool as type, MCP server name and policy, each MCP server as
+name and URL, then the skill and callable agent counts. The example above hashes this text.
+
+```json
+[
+  "anthropic/claude-haiku-5.5",
+  "Call the exo context tool first.",
+  [["mcp_toolset", "exo", "always_allow"]],
+  [["exo", "https://exo.systems/v1/mcp"]],
+  0,
+  0
+]
+```
+
+Repeating an occurrence returns the same session with `"replayed": true`. A different run or tier for that occurrence
+returns HTTP 409. A missing, revoked or command bearer returns 401. A host without this extension returns 404. Too many
+attempts return 429. HTTP 409 with `error.type` set to `paused` means the owner paused the tier's deployment. `busy`
+means the tier's previous run is still working. Archive a stuck session to clear `busy`. `environment_unavailable` means
+the environment cannot be created. A model without pricing or an MCP host outside the allowed list returns 400.
+
 ### Review wake requests in a paired chat
 
 Pair from the local CLI environment that will relay choices from your chat. Sign in to mechane once with a workspace

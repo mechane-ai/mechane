@@ -47,8 +47,11 @@ credential rotation and revocation. It reads the earlier result again after revo
 A client using Claude Managed Agents can use the supported SDK operations without configuring exo. The
 [exo wake exchange](notifications.md#worked-wake-exchange) is an optional mechane extension under
 `/api/v1/workspaces/…`. It requires a separate session grant. A wake either delivers a message to that session or
-invokes an [approved command](self-hosting.md#run-exo-work-without-a-model-turn) with no model turn. exo keeps the
-schedule, retries and source result. Use one scheduler for a given job.
+invokes an [approved command](self-hosting.md#run-exo-work-without-a-model-turn) with no model turn. A message grant can
+also [start a sealed exo run](notifications.md#start-a-sealed-exo-run) through the `exo-fast` or `exo-deep` deployment.
+Pause that deployment to stop runs. Archiving it does not stop them, because the next run recreates it. Each run sets
+the deployment budget, at most 50 cents. exo keeps the schedule, retries and source result. Use one scheduler for a
+given job.
 
 When switching providers, keep application-owned schedules and completion checks in the application. An integration that
 depends on direct execution needs a replacement runner on a host without this extension. Changing the SDK base URL alone

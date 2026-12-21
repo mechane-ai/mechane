@@ -4,6 +4,7 @@ import { createManagedDeploymentStore } from './deployments.ts';
 import { createManagedEvidenceStore } from './evidence-store.ts';
 import { createExoImportStore } from './exo-import-grant.ts';
 import { createExoImportSessionStore } from './exo-import-sessions.ts';
+import { createExoRunStore } from './exo-runs.ts';
 import { createExoWakeRequestStore } from './exo-wake-requests.ts';
 import { createExoWakeStore } from './exo-wakes.ts';
 import { createManagedFileStore } from './files.ts';
@@ -41,6 +42,7 @@ export function createManagedCatalog(context: StoreContext, keyring: CredentialK
     exoImportSessions: createExoImportSessionStore(context, keyring),
     exoImports: createExoImportStore(context, keyring),
     exoWakes: createExoWakeStore(context),
+    exoRuns: createExoRunStore(context, keyring),
     reviewClientPairs: createReviewClientPairStore(context),
     exoWakeRequests: createExoWakeRequestStore(context),
     sessions: createManagedSessionStore(context, keyring),

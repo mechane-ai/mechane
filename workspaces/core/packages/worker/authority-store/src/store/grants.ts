@@ -29,7 +29,7 @@ BEGIN
   EXECUTE format('GRANT INSERT,UPDATE ON mechane.managed_routines,mechane.managed_routine_occurrences TO %I',role_name);
   EXECUTE format('GRANT INSERT,UPDATE,DELETE ON mechane.exo_wake_requests,mechane.review_client_pairs,mechane.mcp_connections TO %I',role_name);
   EXECUTE format('GRANT INSERT,UPDATE ON mechane.exo_wake_grants,mechane.exo_wake_occurrences TO %I',role_name);
-  EXECUTE format('GRANT INSERT ON mechane.audit_events,mechane.exo_import_sessions TO %I',role_name);
+  EXECUTE format('GRANT INSERT ON mechane.audit_events,mechane.exo_import_sessions,mechane.exo_runs TO %I',role_name);
   EXECUTE format('GRANT UPDATE(skill_access) ON mechane.exo_import_sessions TO %I',role_name);
   EXECUTE format('GRANT INSERT,UPDATE ON mechane.provider_attempts TO %I',role_name);
   EXECUTE format('GRANT INSERT,UPDATE ON mechane.managed_agents,mechane.managed_skills TO %I',role_name);

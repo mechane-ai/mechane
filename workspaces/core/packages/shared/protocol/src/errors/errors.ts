@@ -24,6 +24,18 @@ export class RequestConflict extends Schema.TaggedError<RequestConflict>()('Requ
   reason: Schema.String,
 }) {}
 
+/** Why a sealed exo run cannot start now: a paused deployment, a running tier session, or no usable environment. */
+export const ExoRunRefusal = {
+  Paused: 'paused',
+  Busy: 'busy',
+  EnvironmentUnavailable: 'environment_unavailable',
+} as const;
+
+/** The owner's controls or the tier's running session prevent starting a sealed exo run now. */
+export class ExoRunUnavailable extends Schema.TaggedError<ExoRunUnavailable>()('ExoRunUnavailable', {
+  type: Schema.Enum(ExoRunRefusal),
+}) {}
+
 /** The server cannot start a required dependency with its configured settings. */
 export class ServerMisconfigured extends Schema.TaggedError<ServerMisconfigured>()('ServerMisconfigured', {
   reason: Schema.String,

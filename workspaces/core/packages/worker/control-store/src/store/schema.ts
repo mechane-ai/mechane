@@ -5,6 +5,7 @@ import {
   deploymentMigrationSql,
   exoImportBatchMigrationSql,
   exoImportSessionMigrationSql,
+  exoRunMigrationSql,
   exoSkillAccessMigrationSql,
   exoWakeGrantDaysMigrationSql,
   exoWakeMigrationSql,
@@ -134,4 +135,5 @@ $policy$;
   { version: 39, rollout: 'rolling', sql: installedRecoveryMigrationSql },
   { version: 40, rollout: 'rolling', sql: exoSkillAccessMigrationSql },
   { version: 41, rollout: 'rolling', sql: programMigrationSql },
+  { version: 42, rollout: 'rolling', sql: exoRunMigrationSql },
 ] as const;

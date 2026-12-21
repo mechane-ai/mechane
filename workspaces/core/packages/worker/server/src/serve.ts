@@ -9,6 +9,7 @@ import { createApplication } from './application.ts';
 import { authenticateRequest } from './auth/authenticate.ts';
 import { createAuthHandler } from './auth/handler.ts';
 import { limitPublicRequest } from './auth/limit-public-request.ts';
+import { createExoRunOperations } from './control/exo-run-start.ts';
 import { deliverExoWake } from './control/exo-wake-delivery.ts';
 import { deliverRoutine } from './control/routine-delivery.ts';
 import { createExoImportOperations } from './exo-imports/operations.ts';
@@ -58,7 +59,14 @@ async function readReadiness({ store, runtimeRevision, configuration }: Readines
 
 type CreateServerOperationsInput = Pick<
   ServerInput,
-  'store' | 'sessions' | 'workspaceFiles' | 'configuration' | 'settings' | 'runtimeRevision' | 'programs'
+  | 'store'
+  | 'sessions'
+  | 'workspaceFiles'
+  | 'configuration'
+  | 'settings'
+  | 'runtimeRevision'
+  | 'programs'
+  | 'scheduleSessionOpen'
 > & { readonly registry: Registry };
 
 function createServerOperations({
@@ -70,6 +78,7 @@ function createServerOperations({
   runtimeRevision,
   registry,
   programs: bindings,
+  scheduleSessionOpen,
 }: CreateServerOperationsInput) {
   const { authentication } = settings;
   const programs = createProgramService({ records: store.managed.programs, ...bindings });
@@ -86,6 +95,7 @@ function createServerOperations({
       );
     },
     exoImports: createExoImportOperations({ store, configuration, workspaceFiles, keys: settings.exoImportKeys }),
+    exoRuns: createExoRunOperations({ store, configuration, scheduleSessionOpen }),
     mcpConnections: createMcpOperations(registry),
     programs: createProgramOperations(programs),
     deliverExoWake: (target) => deliverExoWake({ store, sessions, programs }, target),

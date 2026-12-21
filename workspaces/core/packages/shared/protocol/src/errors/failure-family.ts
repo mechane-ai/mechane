@@ -22,6 +22,7 @@ export const FAILURE_FAMILY: Readonly<Record<ServerFailure['_tag'], ErrorFamily>
   RouteNotFound: ErrorFamily.NotFound,
   RequestConflict: ErrorFamily.Conflict,
   RequestInvalid: ErrorFamily.InvalidRequest,
+  ExoRunUnavailable: ErrorFamily.Conflict,
   ServerMisconfigured: ErrorFamily.Unavailable,
   ProgramNotFound: ErrorFamily.NotFound,
   SharingResourceNotFound: ErrorFamily.NotFound,

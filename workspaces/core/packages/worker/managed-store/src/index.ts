@@ -47,4 +47,5 @@ export {
   exoSkillAccessMigrationSql,
 } from './store/managed/exo-import-session-schema.ts';
 export { exoWakeMigrationSql } from './store/managed/exo-wake-schema.ts';
+export { exoRunMigrationSql } from './store/managed/exo-run-schema.ts';
 export { mcpConnectionMigrationSql } from './store/managed/mcp-connection-schema.ts';

@@ -11,7 +11,13 @@ import {
   WorkspaceId,
 } from '@mechane/records';
 import { Effect, Schema } from 'effect';
-import { KeyUnrecognized, RequestConflict, RequestInvalid, ServiceUnavailable } from '../../errors/errors.ts';
+import {
+  ExoRunUnavailable,
+  KeyUnrecognized,
+  RequestConflict,
+  RequestInvalid,
+  ServiceUnavailable,
+} from '../../errors/errors.ts';
 import { Access } from '../../operation/constants.ts';
 import { NoFields } from '../../operation/schemas.ts';
 import type { Operation } from '../../operation/types.ts';
@@ -24,6 +30,7 @@ const revokePath = '/api/v1/workspaces/:workspace_id/sessions/:session_id/exo-wo
 const requestsPath = '/api/v1/workspaces/:workspace_id/sessions/:session_id/exo-work-wake/requests';
 const requestPath = '/api/v1/workspaces/:workspace_id/sessions/:session_id/exo-work-wake/requests/:request_id';
 const approvePath = '/api/v1/workspaces/:workspace_id/sessions/:session_id/exo-work-wake/requests/:request_id/approve';
+const runPath = '/api/v1/workspaces/:workspace_id/sessions/:session_id/exo-runs';
 const params = wireStruct({ fields: { workspaceId: WorkspaceId, sessionId: ManagedSessionId } });
 
 const declaration = {
@@ -89,6 +96,33 @@ export const ExoWakeRequestStatus = {
 
 const requestStatus = Schema.Enum(ExoWakeRequestStatus);
 const requestReceipt = wireStruct({ fields: { ...requestFields, status: requestStatus } });
+
+const EXO_RUN_ID_MAX_CHARS = 128;
+const EXO_RUN_TEXT_MAX_CHARS = 4000;
+const EXO_RUN_MODEL_MAX_CHARS = 256;
+const EXO_RUN_URL_MAX_CHARS = 2048;
+const EXO_RUN_BUDGET_MAX_CENTS = 50;
+
+/** The two exo run tiers. Each tier has its own agent, vault and on-demand deployment per workspace. */
+export const ExoRunTiers = { Fast: 'fast', Deep: 'deep' } as const;
+export const ExoRunTier = Schema.Enum(ExoRunTiers);
+export type ExoRunTier = typeof ExoRunTier.Type;
+
+/** An exo run credential. It reaches only the sealed vault credential for the exo MCP server. */
+const EXO_RUN_BEARER_PATTERN = /^exo_run_[A-Za-z0-9_-]{43}$/u;
+
+const ExoRunId = Schema.String.check(Schema.isBetweenLength(1, EXO_RUN_ID_MAX_CHARS));
+const ExoRunText = Schema.String.check(Schema.isBetweenLength(1, EXO_RUN_TEXT_MAX_CHARS));
+const exoRunAgent = wireStruct({
+  fields: { model: Schema.String.check(Schema.isBetweenLength(1, EXO_RUN_MODEL_MAX_CHARS)), system: ExoRunText },
+});
+const exoRunMcp = wireStruct({
+  fields: {
+    url: Schema.String.check(Schema.isBetweenLength(1, EXO_RUN_URL_MAX_CHARS)),
+    bearer: Schema.String.check(Schema.isPattern(EXO_RUN_BEARER_PATTERN)),
+  },
+});
+const sealedDigest = Schema.String.check(Schema.isPattern(SHA256_DIGEST_PATTERN));
 
 export const EXO_WAKE_OPERATIONS = {
   listExoWakes: {
@@ -168,5 +202,32 @@ export const EXO_WAKE_OPERATIONS = {
       },
     }),
     output: Schema.Union([pending, admitted]),
+  },
+  startExoRun: {
+    ...declaration,
+    path: runPath,
+    method: HttpMethod.Post,
+    access: Access.ExoWake,
+    errors: [...declaration.errors, ExoRunUnavailable],
+    body: wireStruct({
+      fields: {
+        occurrenceId: ExoRunId,
+        runId: ExoRunId,
+        tier: ExoRunTier,
+        agent: exoRunAgent,
+        mcp: exoRunMcp,
+        budgetCents: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: EXO_RUN_BUDGET_MAX_CENTS })),
+        prompt: ExoRunText,
+      },
+    }),
+    output: wireStruct({
+      fields: {
+        sessionId: ManagedSessionId,
+        deploymentId: Schema.NonEmptyString,
+        deploymentRunId: Schema.NonEmptyString,
+        sealedDigest,
+        replayed: Schema.Boolean,
+      },
+    }),
   },
 } as const satisfies Readonly<Record<string, Operation>>;
