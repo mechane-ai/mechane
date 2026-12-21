@@ -45,8 +45,8 @@ the public tag. Installation requires the selected qualification digest.
 
 The GitHub candidate uses `distribution:accept-package` on fresh build outputs. It verifies the complete asset
 inventory, extracted Worker, CLI manifests, OCI guest and shipped formats. Its v1 `artifact-scenarios` report identifies
-package coverage, zero runtime scenarios and no recovery assertion. Only explicit local acceptance starts services and
-runs the catalog. Use `verify-qualified` to recheck an existing seal.
+package coverage and zero runtime scenarios. Only explicit local acceptance starts services and runs the catalog. Use
+`verify-qualified` to recheck an existing seal.
 
 Cached development results do not replace final acceptance. Hosted-only behavior retains separate provider evidence;
 local celld does not qualify Cloudflare routing or containment. Controlled database commands use only their declared

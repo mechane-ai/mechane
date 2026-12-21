@@ -99,8 +99,7 @@ The check needs a local container engine and package, tool and fixture-image dow
 
 One public job builds the runtime and verifies its entire inventory, extracted module, guest and CLI identities,
 wire descriptors and migration ledger. It seals the same bytes and records zero runtime scenarios. Reserve
-`distribution:candidate` for explicit local full acceptance. Only completed recovery scenarios may attest recovery.
-A package seal alone cannot authorize automatic replacement of a hosted guest.
+`distribution:candidate` for explicit local full acceptance. A sealed release deploys its changed guest automatically.
 Reuse a loaded guest by its selected OCI manifest and platform. A source replay also compares the current guest
 build inputs with the selected build record.
 

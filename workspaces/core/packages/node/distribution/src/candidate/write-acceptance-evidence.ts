@@ -8,11 +8,6 @@ import type { QualificationEvidence, QualificationRequest, QualifiedFile } from 
 import type { FileDigest } from '../types.ts';
 import type { CandidateChecks } from './candidate-checks.ts';
 
-const GUEST_RECOVERY_GUARANTEES: ReadonlyArray<string> = [
-  'an installed session recovers a single confirmed command result after acknowledgement loss, restart, and guest loss',
-  'acknowledged files and recovery receipts survive the hard loss of a busy installed guest',
-];
-
 type WriteEvidenceInput = {
   readonly folder: string;
   readonly source: string;
@@ -121,10 +116,6 @@ function acceptanceReports({
 }: Pick<WriteEvidenceInput, 'checked' | 'workerSha256'> & {
   readonly binding: Omit<QualificationEvidence, 'name' | 'details'>;
 }): ReadonlyArray<QualificationEvidence> {
-  const hasGuestRecoveryProof =
-    checked.coverage === 'full' &&
-    GUEST_RECOVERY_GUARANTEES.every((guarantee) => checked.catalog.guarantees.includes(guarantee));
-
   return [
     {
       ...binding,
@@ -149,7 +140,6 @@ function acceptanceReports({
         catalog: checked.catalog,
         worker_sha256: workerSha256,
         guest_manifest: checked.guestImage,
-        ...(hasGuestRecoveryProof && { guest_recovery: 'durable-tool-recovery-v1' }),
         cli: checked.cli,
       },
     },

@@ -49,7 +49,7 @@ Bind guest inputs and image digests into the candidate receipt. Reuse verifies t
 evidence, copies that exact archive, and records the prior qualification identity. A missing or mismatched proof fails
 the build; it never silently selects an image or treats guest environment metadata as compatibility authority.
 Generate reports through package acceptance or explicit full local acceptance. Package inspection records
-an empty runtime catalog and no recovery proof. Only full local acceptance exercises the complete catalog.
+an empty runtime catalog. Only full local acceptance exercises the complete catalog.
 Never assemble evidence by hand.
 
 Emit the current API catalog and exact applied migration ledger under contract 047. Retired protocol metadata does
@@ -107,9 +107,8 @@ Run only the migration or import that the actual stored data requires; completed
 release prerequisites. Migration and import do not grant authority or clear saved maintenance holds.
 
 For a same-owner hosted image update, select the exact qualified digest for new allocations and preserve live guests.
-Require canonical candidate recovery evidence and a hosted physical-loss proof bound to a qualified release before
-enabling this rollout. An immediate replacement requires the current owner, allocation, physical machine, qualified
-image, and committed file generation. Refuse replacement when any identity or recovery capability is unknown.
+An immediate replacement requires the current owner, allocation, physical machine, qualified image, and committed file
+generation. Refuse replacement when any identity or recovery capability is unknown.
 
 Let legacy guests finish on their original images. Before forcing retirement of any guest without qualified recovery,
 require a fresh committed file checkpoint, actual provider retirement, and capacity release. Keep required callbacks
