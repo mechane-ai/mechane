@@ -90,6 +90,11 @@ async function lockWakeCredential(context: StoreContext, input: WakeCredential) 
      JOIN mechane.memberships m ON (m.workspace_id,m.principal_id)=(g.workspace_id,g.issuer_id)
      JOIN mechane.workspaces w ON w.id=g.workspace_id
      WHERE g.workspace_id=$1 AND g.session_id=$2 AND g.token_hash=$3
+     AND (g.pairing_purpose IS NULL OR c.agent_creator_id=c.issuer_id)
+     AND (g.paired_program IS NULL OR EXISTS (
+       SELECT 1 FROM mechane.program_execution_grants b JOIN mechane.programs p USING(workspace_id,agent_id,name)
+       WHERE b.workspace_id=g.workspace_id AND b.agent_id=c.agent_id AND b.name=g.paired_program
+         AND b.grant_id=g.id AND p.active_revision IS NOT NULL))
      AND (i.skill_access IS NULL OR (g.id=i.grant_id AND g.command_digest IS NULL))
      AND g.revoked_at IS NULL AND g.expires_at>clock_timestamp() AND m.role='owner' AND s.archived_at IS NULL AND s.status<>'terminated'
      AND NOT coalesce((w.policy->>'isSuspended')::boolean,false) FOR SHARE OF g,s,m`,
