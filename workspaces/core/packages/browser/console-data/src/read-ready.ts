@@ -32,6 +32,7 @@ const readDefinitions = {
   deploymentRuns: { tables: ['managedDeploymentRuns'], cardinality: 'many' },
   programs: { tables: [], cardinality: 'many' },
   program: { tables: [], cardinality: 'one' },
+  programAccess: { tables: [], cardinality: 'one' },
   programRuns: { tables: [], cardinality: 'many' },
   routines: { tables: ['routines'], cardinality: 'many' },
   managedEnvironments: { tables: ['managedEnvironments'], cardinality: 'many' },

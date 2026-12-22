@@ -11,6 +11,7 @@ type ModelErrorType =
 type ModelFailure = { readonly type: ModelErrorType; readonly message: string };
 
 export const ModelRejection = {
+  SealedRun: 'sealed_run_refused',
   Invalid: 'model_request_invalid',
   Overflow: 'context_length_exceeded',
   Credit: 'provider_credit_exhausted',
@@ -36,6 +37,7 @@ const knownFailures: ReadonlyMap<string, ModelFailure> = new Map([
     { type: failed, message: 'The model request may have been sent. Check its receipt before trying again.' },
   ],
   ['gateway_credential_failed', { type: failed, message: 'The configured gateway credential supplier failed' }],
+  [ModelRejection.SealedRun, { type: failed, message: 'The sealed run cannot authorize another model request' }],
   [ModelRejection.Credit, { type: 'billing_error', message: 'The model gateway ran out of credit' }],
   ['workspace_allowance', { type: 'billing_error', message: 'The workspace reached its model spending limit' }],
   ['mech_allowance', { type: 'billing_error', message: 'The agent reached its model spending limit' }],

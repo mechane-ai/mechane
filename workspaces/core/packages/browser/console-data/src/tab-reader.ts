@@ -5,13 +5,14 @@ import { exoImportTicket } from './exo-imports.ts';
 import { ManagedResourceMismatch } from './managed-errors.ts';
 import { loadManagedAttention, loadManagedHistory } from './managed-reads.ts';
 import type { ManagedAttention, ManagedClient, ManagedHistoryPage } from './managed-reads.ts';
-import type { ReadRequest, TabReadKind } from './requests.ts';
+import type { ProgramReadKind, ReadRequest, TabReadKind } from './requests.ts';
 import { loadSessionComputer } from './session-computer.ts';
 import type { ComputerReport } from './session-computer.ts';
 
 export type TabValues = {
   readonly programs: Output<'listPrograms'>;
   readonly program: Output<'showProgram'>;
+  readonly programAccess: Output<'getProgramAccess'>;
   readonly programRuns: Output<'listProgramRuns'>;
   readonly exoImports: Output<'reviewExoImports'>;
   readonly sessionComputer: ComputerReport;
@@ -31,7 +32,7 @@ type TabReader = {
 };
 
 type ReadProgramInput = Pick<TabReader, 'api' | 'workspaceId'> & {
-  readonly request: ReadRequest<'programs' | 'program' | 'programRuns'>;
+  readonly request: ReadRequest<ProgramReadKind>;
   readonly signal: AbortSignal;
 };
 
@@ -49,6 +50,16 @@ async function readProgram({ api, workspaceId, request, signal }: ReadProgramInp
   }
 
   const target = { workspaceId, agentId, name: request.name };
+
+  if (request.kind === 'programAccess') {
+    const access = await api('getProgramAccess', target, signal);
+
+    if (access.agentId !== agentId || access.name !== request.name) {
+      throw new ManagedResourceMismatch({});
+    }
+
+    return access;
+  }
 
   if (request.kind === 'programRuns') {
     return await api('listProgramRuns', target, signal);
@@ -73,6 +84,7 @@ export function createTabReader({ api, managedClient, workspaceId, scope }: TabR
     switch (request.kind) {
       case 'programs':
       case 'program':
+      case 'programAccess':
       case 'programRuns':
         return await readProgram({ api, workspaceId, request, signal: requestSignal });
       case 'exoWakeRequest': {

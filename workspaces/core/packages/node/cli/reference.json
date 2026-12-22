@@ -1,7 +1,7 @@
 {
   "schema_version": 4,
   "program": "mechane",
-  "release": "0.33.197",
+  "release": "0.33.198",
   "flags": [
     {
       "name": "origin",
@@ -34,6 +34,100 @@
     }
   ],
   "commands": [
+    {
+      "name": "program access",
+      "summary": "list configured author sessions and exo execution grants",
+      "shape": "document",
+      "operations": [
+        "listWorkspaces",
+        "getProgramAccess"
+      ],
+      "flags": [],
+      "arguments": [
+        {
+          "name": "agent-id",
+          "summary": "the managed agent ID"
+        },
+        {
+          "name": "name",
+          "summary": "the program name, using lowercase letters, digits and hyphens"
+        }
+      ]
+    },
+    {
+      "name": "program grant",
+      "summary": "authorize either an author session or an exo message wake grant for one program",
+      "shape": "document",
+      "operations": [
+        "listWorkspaces",
+        "configureProgramAuthor",
+        "configureProgramExecution"
+      ],
+      "flags": [
+        {
+          "name": "session",
+          "kind": "text",
+          "summary": "the dedicated author session ID",
+          "required": false
+        },
+        {
+          "name": "grant",
+          "kind": "text",
+          "summary": "the exo message wake grant UUID for live execution",
+          "required": false
+        },
+        {
+          "name": "activate",
+          "kind": "switch",
+          "summary": "also allow the author to activate the tested head",
+          "required": false
+        }
+      ],
+      "arguments": [
+        {
+          "name": "agent-id",
+          "summary": "the managed agent ID"
+        },
+        {
+          "name": "name",
+          "summary": "the program name, using lowercase letters, digits and hyphens"
+        }
+      ]
+    },
+    {
+      "name": "program revoke",
+      "summary": "remove authoring or execution access for one program",
+      "shape": "document",
+      "operations": [
+        "listWorkspaces",
+        "configureProgramAuthor",
+        "configureProgramExecution"
+      ],
+      "flags": [
+        {
+          "name": "session",
+          "kind": "text",
+          "summary": "the dedicated author session ID",
+          "required": false
+        },
+        {
+          "name": "grant",
+          "kind": "text",
+          "summary": "the exo message wake grant UUID for live execution",
+          "required": false
+        }
+      ],
+      "arguments": [
+        {
+          "name": "agent-id",
+          "summary": "the managed agent ID"
+        },
+        {
+          "name": "name",
+          "summary": "the program name, using lowercase letters, digits and hyphens"
+        }
+      ]
+    },
     {
       "name": "program list",
       "summary": "list programs and their active revisions for an agent",
@@ -112,7 +206,7 @@
     },
     {
       "name": "program test",
-      "summary": "test a saved revision with local JSON input",
+      "summary": "check a saved revision against synthetic input and its expected JSON output",
       "shape": "document",
       "operations": [
         "listWorkspaces",
@@ -128,7 +222,13 @@
         {
           "name": "input",
           "kind": "text",
-          "summary": "path to a UTF-8 JSON file",
+          "summary": "path to synthetic input as UTF-8 JSON",
+          "required": true
+        },
+        {
+          "name": "expected",
+          "kind": "text",
+          "summary": "path to the expected result as UTF-8 JSON",
           "required": true
         }
       ],
@@ -348,6 +448,52 @@
       ]
     },
     {
+      "name": "session sealed-grant",
+      "summary": "allow exo to start paid sealed model sessions in your personal workspace until this grant expires or rotates",
+      "shape": "document",
+      "operations": [
+        "listWorkspaces",
+        "configureExoRuns"
+      ],
+      "flags": [
+        {
+          "name": "grant",
+          "kind": "text",
+          "summary": "your message wake grant UUID for this session",
+          "required": true
+        }
+      ],
+      "arguments": [
+        {
+          "name": "session-id",
+          "summary": "the session you authorized exo to wake"
+        }
+      ]
+    },
+    {
+      "name": "session sealed-revoke",
+      "summary": "block sealed model runs and keep the wake credential active",
+      "shape": "document",
+      "operations": [
+        "listWorkspaces",
+        "configureExoRuns"
+      ],
+      "flags": [
+        {
+          "name": "grant",
+          "kind": "text",
+          "summary": "your message wake grant UUID for this session",
+          "required": true
+        }
+      ],
+      "arguments": [
+        {
+          "name": "session-id",
+          "summary": "the session you authorized exo to wake"
+        }
+      ]
+    },
+    {
       "name": "session wake-authorize",
       "summary": "approve an exo wake credential for this managed session and save it to a new private file",
       "shape": "document",
@@ -380,7 +526,7 @@
         {
           "name": "target-file",
           "kind": "text",
-          "summary": "new private file for exo work create --wake-target @file",
+          "summary": "new private file for the exo wake credential",
           "required": true
         }
       ],

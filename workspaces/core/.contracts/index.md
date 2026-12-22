@@ -127,7 +127,7 @@ from 101 are mechane's own.
 - [Code style](111-code-style/CONTRACT.md): cohesive modules, readable callbacks, and consistent paths, units and HTTP vocabulary.
 - [Installation ownership](112-installation-ownership/CONTRACT.md): immutable releases, one infrastructure owner, and runtime data preserved across applies.
 
-- [Execution access](120-execution-access/CONTRACT.md) covers current grants, grouped import approvals, credential references, direct command recovery and execution receipts.
+- [Execution access](120-execution-access/CONTRACT.md) covers program authoring and execution, sealed run consent and limits, import approvals, credentials, command recovery and receipts.
 - [Developer environments](122-developer-environments/CONTRACT.md): reproducible tools, independent command receipts and file checkpoints, and honest recovery.
 - [Model caching](123-model-caching/CONTRACT.md): provider cache hints, per-session thread context, and conservative spend reservations.
 
@@ -141,7 +141,7 @@ from 101 are mechane's own.
 - [Domain kits](141-ui-domain-kits/CONTRACT.md): domain components composed from the mechane elements families through public entries, with no marks of their own.
 - [Teaching layers](142-ui-teaching-layers/CONTRACT.md): lessons, scenes and articles on one store, one clock and the plot kernel, with states described and motion supplied.
 - [Durable agent runtime](124-durable-agent-runtime/CONTRACT.md): one Pi execution owner, guarded tools, and metered provider attempts.
-- [Notification and communication boundaries](125-channel-delivery/CONTRACT.md) cover authenticated producers, exo import wakes and explicitly addressed communication tools.
+- [Notification and communication boundaries](125-channel-delivery/CONTRACT.md) cover authenticated producers, exo wakes and program proposals, and explicitly addressed communication tools.
 - [Structured presentation](126-structured-presentation/CONTRACT.md): explicit public messages with one bounded catalog and an mechane elements renderer.
 
 - [Managed processes](127-managed-processes/CONTRACT.md): machine-bound processes, checkpoint suspension, and explicit lifetime.

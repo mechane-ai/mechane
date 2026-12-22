@@ -36,8 +36,10 @@ export type ExoRunStart = {
   readonly tier: ExoRunTier;
   readonly agent: ExoRunAgent;
   readonly mcpUrl: string;
-  readonly bearer: Redacted.Redacted<string>;
+  readonly bearer: Redacted.Redacted;
   readonly budgetCents: number;
+  readonly deadline: string | null;
+  readonly requestDigest: string;
   readonly initialEvents: ReadonlyArray<ManagedDocument>;
   readonly environmentDefaults: InstallationRuntimeDefaults;
   readonly validators: ExoRunValidators;
@@ -60,6 +62,7 @@ const TierRow = Schema.Struct({
   agent_version: Schema.Number,
   environment_id: StoredText,
   vault_id: StoredText,
+  is_original_tier: Schema.Boolean,
   budget_cents: Schema.NullOr(StoredText),
   status: Schema.Literals(['active', 'paused']),
   session_status: Schema.NullOr(StoredText),
@@ -75,7 +78,9 @@ const AgentRecord = Schema.Struct({ id: StoredText, version: Schema.Number });
 async function readTier({ transaction, input }: StartInput): Promise<TierRow | undefined> {
   const result = await transaction.client.query(
     `SELECT d.id AS deployment_id,d.agent_id,d.agent_version,d.environment_id,d.vault_ids[1] AS vault_id,
-            d.budget_cents::text AS budget_cents,d.status,s.status AS session_status
+            d.budget_cents::text AS budget_cents,d.status,s.status AS session_status,
+            coalesce(s.configuration#>>'{vault_ids,0}'=v.id AND s.agent_id=d.agent_id
+              AND s.environment_id=d.environment_id AND d.resources='[]'::jsonb,false) AS is_original_tier
        FROM mechane.exo_runs r
        JOIN mechane.managed_deployments d ON (d.workspace_id,d.id)=(r.workspace_id,r.deployment_id)
        JOIN mechane.managed_agents a ON (a.workspace_id,a.id)=(d.workspace_id,d.agent_id)
@@ -163,9 +168,14 @@ async function reuseTier({ transaction, keyring, input, scope, current }: ReuseI
     throw new ExoRunUnavailable({ type: ExoRunRefusal.Paused });
   }
 
-  // A running session resolves the tier's vault on each call, so replacing its bearer would change its identity.
+  // Rotating the vault would cut off a running session's tool calls.
   if (current.session_status === 'running') {
     throw new ExoRunUnavailable({ type: ExoRunRefusal.Busy });
+  }
+
+  // A deployment edit must never redirect the run bearer or attach data outside the assignment.
+  if (!current.is_original_tier) {
+    return await provisionTier({ transaction, keyring, input, scope });
   }
 
   const agent = await createManagedAgentStore(transaction).update({ scope, id: current.agent_id, ...input.agent });
@@ -207,11 +217,20 @@ async function replaceBearer({ transaction, keyring, input, scope, vaultId }: Cr
       display_name: 'exo run',
       auth: { type: 'static_bearer', mcp_server_url: serverUrl, token },
     });
-
-    return;
+  } else {
+    await credentials.update({ scope, vaultId, id: current.id, body: { auth: { type: 'static_bearer', token } } });
   }
 
-  await credentials.update({ scope, vaultId, id: current.id, body: { auth: { type: 'static_bearer', token } } });
+  // A resumed session still names the same vault. Commit the new bearer and its sole caller together.
+  const bound = await transaction.client.query(
+    `UPDATE mechane.managed_vault_credentials SET exo_occurrence_id=$4
+       WHERE workspace_id=$1 AND vault_id=$2 AND mcp_server_url=$3 AND archived_at IS NULL`,
+    [input.workspaceId, vaultId, serverUrl, input.occurrenceId],
+  );
+
+  if (bound.rowCount !== 1) {
+    throw new ExoRunUnavailable({ type: ExoRunRefusal.EnvironmentUnavailable });
+  }
 }
 
 /** Ensures the tier's deployment, agent and vault for this run, and returns the deployment to start. */

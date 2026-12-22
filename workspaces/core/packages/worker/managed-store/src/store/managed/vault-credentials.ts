@@ -183,18 +183,14 @@ export function createVaultCredentials(context: StoreContext, keyring: Credentia
         throw new ManagedStoreError(HttpStatusCode.BadRequest, 'mcp_server_url is immutable');
       }
 
-      let name = current.display_name;
-
-      if (Object.hasOwn(body, 'display_name')) {
-        name = optionalName(body['display_name']);
-      }
-
+      const name = Object.hasOwn(body, 'display_name') ? optionalName(body['display_name']) : current.display_name;
       const metadata = patchMetadata(current.metadata, body['metadata']);
-      const token = auth['token'];
-      const envelope = await rotateToken({ keyring, scope, id, vaultId, token });
+      const envelope = await rotateToken({ keyring, scope, id, vaultId, token: auth['token'] });
 
+      // Only the sealed run transaction can bind a replacement token to an occurrence.
       const result = await transaction.client.query(
         `UPDATE mechane.managed_vault_credentials SET display_name=$3,metadata=$4,
+        exo_occurrence_id=CASE WHEN $7::text IS NULL THEN exo_occurrence_id END,
         key_version=coalesce($5,key_version),nonce=coalesce($6,nonce),ciphertext=coalesce($7,ciphertext),updated_at=clock_timestamp()
         WHERE vault_id=$1 AND id=$2 RETURNING id,'vault_credential' AS type,vault_id,display_name,metadata,created_at,updated_at,archived_at,
   jsonb_build_object('type','static_bearer','mcp_server_url',mcp_server_url) AS auth`,

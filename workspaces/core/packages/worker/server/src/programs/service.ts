@@ -1,10 +1,9 @@
 import type { ControlStore } from '@mechane/control-store';
-import { ProgramInput, ProgramRunId, RequestConflict, RequestInvalid, TODOIST_PROGRAM_NAME } from '@mechane/protocol';
-import type { ProgramOutput, ProgramRevision } from '@mechane/protocol';
-import { Option, Schema } from 'effect';
+import { ProgramRunId, RequestConflict, RequestInvalid } from '@mechane/protocol';
+import type { OperationInput, ProgramInput, ProgramRevision, ProgramRun, catalog } from '@mechane/protocol';
+import { Option } from 'effect';
 import { createHash } from 'node:crypto';
-import { todoistTestValidator } from '../exo-imports/program-decisions.ts';
-import { ProgramExecutionFailed } from './execution-failed.ts';
+import { isDeepStrictEqual } from 'node:util';
 import { readProgram, saveProgram } from './git.ts';
 import type { ProgramGit } from './git.ts';
 import { runProgram } from './loader.ts';
@@ -16,27 +15,18 @@ type Services = ProgramBindings & { readonly records: Records };
 type Target = Parameters<Records['show']>[0];
 type Inspect = Target & { readonly revision?: string };
 type Draft = Target & { readonly source: string; readonly parentRevision: string | null };
-type Test = Target & { readonly revision: string; readonly input: ProgramInput };
-type Invocation = Parameters<Records['pin']>[0] & {
-  readonly input: unknown;
-  readonly batchId: string;
-  readonly validateOutput: (output: unknown) => boolean;
-};
+type Test = Target & typeof catalog.testProgram.body.Type;
+type Invocation = OperationInput<typeof catalog.invokeExoProgram> & { readonly tokenHash: string };
 type ReadSourceInput = Pick<ProgramBindings, 'git'> & { readonly target: Target; readonly revision: ProgramRevision };
 type SaveDraftInput = { readonly services: Services; readonly draft: Draft };
 type InspectProgramInput = { readonly services: Services; readonly selection: Inspect };
 type TestRevisionInput = { readonly services: Services; readonly test: Test };
 type InvokeProgramInput = { readonly services: Services; readonly invocation: Invocation };
-type ValidatedResultInput = {
-  readonly receipt: Awaited<ReturnType<Records['finish']>>;
-  readonly validateOutput: Invocation['validateOutput'];
-};
 type ExecuteInput = {
   readonly services: ProgramBindings;
   readonly target: Target;
   readonly revision: ProgramRevision;
   readonly input: ProgramInput;
-  readonly validateOutput: Invocation['validateOutput'];
 };
 
 function digest(value: string) {
@@ -80,82 +70,57 @@ async function inspectProgram({
   return { program, revision, source, history };
 }
 
-async function execute({ services: { git, loader }, target, revision, input, validateOutput }: ExecuteInput) {
-  try {
-    const source = await readSource({ git, target, revision });
-    const output = await runProgram({ loader, source, input });
+async function execute({ services: { git, loader }, target, revision, input }: ExecuteInput) {
+  const source = await readSource({ git, target, revision });
 
-    if (!validateOutput(output)) throw new ProgramExecutionFailed({});
-
-    return { output, error: null };
-  } catch {
-    // Only a fixed failure code may cross the execution boundary or survive in receipts.
-    return { output: null, error: 'execution_failed' } as const;
-  }
+  return await runProgram({ loader, source, input });
 }
 
-function testValidator({ name, input }: Pick<Test, 'name' | 'input'>): Invocation['validateOutput'] {
-  if (name !== TODOIST_PROGRAM_NAME) return () => true;
-
-  const validate = todoistTestValidator(input);
-
-  if (validate === null) {
-    throw new RequestInvalid({ reason: 'Test todoist-sync with a batch of synthetic Todoist changes.' });
-  }
-
-  return validate;
-}
-
-async function testRevision({ services, test: { input, ...target } }: TestRevisionInput) {
+async function testRevision({ services, test: { input, expectedOutput, ...target } }: TestRevisionInput) {
   const { records } = services;
   const revision = await records.revision(target);
-  const validateOutput = testValidator({ name: target.name, input });
   const attempt = {
     ...target,
     runId: ProgramRunId.make(crypto.randomUUID()),
-    batchId: null,
+    expectedDigest: digest(JSON.stringify(expectedOutput)),
     mode: 'test',
     inputDigest: digest(JSON.stringify(input)),
   } as const;
 
   await records.begin(attempt);
 
-  const result = await execute({ services, target, revision, input, validateOutput });
-  const receipt = await records.finish({ ...attempt, error: result.error, output: null });
+  const { output, error } = await execute({ services, target, revision, input });
 
-  return { ...receipt, output: result.output };
+  const testError: 'execution_failed' | null = (() => {
+    if (!isDeepStrictEqual(output, expectedOutput)) return 'execution_failed';
+
+    return error;
+  })();
+
+  const receipt = await records.finish({ ...attempt, error: testError, output: null });
+
+  return { ...receipt, output };
 }
 
-async function invokeProgram({
-  services,
-  invocation: { input: rawInput, batchId, validateOutput, ...target },
-}: InvokeProgramInput): Promise<ProgramOutput> {
+function completedResult({ runId, revision, output, error }: ProgramRun) {
+  if (Option.isSome(error)) throw new RequestInvalid({ reason: 'The program failed to produce a result.' });
+
+  return { runId, revision, output };
+}
+
+async function invokeProgram({ services, invocation: { input, ...request } }: InvokeProgramInput) {
   const { records } = services;
-  const revision = await records.pin(target);
+  const pin = { ...request, inputDigest: digest(JSON.stringify(input)) };
+  const { agentId, principalId, revision, receipt } = await records.pin(pin);
 
-  if (revision === null) return null;
-  if (!Schema.is(ProgramInput)(rawInput)) throw new RequestInvalid({ reason: 'Invalid program input' });
+  if (Option.isSome(receipt.finishedAt)) return completedResult(receipt);
 
-  const inputDigest = digest(JSON.stringify(rawInput));
-  const attempt = { ...target, mode: 'live', revision: revision.revision, batchId, inputDigest } as const;
-  const previous = await records.begin(attempt);
+  const target = { ...pin, agentId, principalId };
+  const result = await execute({ services, target, revision, input });
+  // Concurrent retries can race. Only the store's winning receipt is authoritative.
+  const completed = await records.finish({ ...target, mode: 'live', revision: revision.revision, ...result });
 
-  if (Option.isSome(previous.finishedAt)) {
-    return validatedResult({ receipt: previous, validateOutput });
-  }
-
-  const result = await execute({ services, target, revision, input: rawInput, validateOutput });
-  const receipt = await records.finish({ ...attempt, ...result });
-
-  return validatedResult({ receipt, validateOutput });
-}
-
-function validatedResult({ receipt, validateOutput }: ValidatedResultInput): ProgramOutput {
-  if (Option.isSome(receipt.error) || receipt.output === null || !validateOutput(receipt.output)) {
-    throw new ProgramExecutionFailed({});
-  }
-
-  return receipt.output;
+  return completedResult(completed);
 }
 
 export function createProgramService(services: Services) {
@@ -163,6 +128,9 @@ export function createProgramService(services: Services) {
 
   return {
     list: records.list,
+    access: records.access,
+    configureExecution: records.configureExecution,
+    configureAuthor: records.configureAuthor,
     show: async (target: Inspect) => await inspectProgram({ services, selection: target }),
     save: async (draft: Draft) => await saveDraft({ services, draft }),
     test: async (test: Test) => await testRevision({ services, test }),

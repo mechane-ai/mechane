@@ -4,13 +4,16 @@ import { catalog, ExoRunRefusal, ExoRunUnavailable, KeyUnrecognized, RequestInva
 import type { OperationInput } from '@mechane/protocol';
 import { HttpStatusCode } from '@mechane/records';
 import { validatedOperation } from '@mechane/runtime';
-import { Redacted } from 'effect';
+import { Redacted, Schema } from 'effect';
+import { reportSessionDeliveryFailure } from '../http/failure.ts';
 import { normalizeManagedAgentFields } from '../managed/agents.ts';
 import { deploymentExecutionServices } from '../managed/deployments.ts';
 import { ManagedHttpError } from '../managed/http-error.ts';
+import { getSessionRuntime } from '../managed/session-runtime.ts';
 import type { ManagedRequest } from '../managed/types.ts';
+import { sha256Hex } from '../managed/upload.ts';
 
-type Services = Pick<ManagedRequest, 'store' | 'configuration' | 'scheduleSessionOpen'>;
+type Services = Pick<ManagedRequest, 'store' | 'sessions' | 'configuration' | 'scheduleSessionOpen'>;
 type RunInput = typeof catalog.startExoRun.body.Type;
 type DefinitionInput = Pick<Services, 'configuration'> & { readonly input: RunInput };
 
@@ -79,6 +82,11 @@ type StartRequest = {
 
 async function startRun({ services, execution, input, tokenHash, initialEvents }: StartRequest) {
   const { store, configuration } = services;
+  const request = Schema.encodeSync(catalog.startExoRun.body)(input);
+  const canonical = JSON.stringify(request);
+  const bytes = new TextEncoder().encode(canonical);
+  const requestDigest = await sha256Hex(bytes);
+
   const receipt = await store.managed.exoRuns.start({
     workspaceId: input.workspaceId,
     sessionId: input.sessionId,
@@ -93,6 +101,8 @@ async function startRun({ services, execution, input, tokenHash, initialEvents }
     mcpUrl: input.mcp.url,
     bearer: Redacted.make(input.mcp.bearer),
     budgetCents: input.budgetCents,
+    requestDigest,
+    deadline: request.deadline ?? null,
     initialEvents,
     environmentDefaults: configuration.sandbox,
     validators: execution.sessionValidators,
@@ -115,6 +125,31 @@ export function createExoRunOperations(services: Services) {
   const execution = deploymentExecutionServices(services);
 
   return {
+    cancelExoRun: validatedOperation({
+      operation: catalog.cancelExoRun,
+      run: async ({ caller, input }) => {
+        if (caller.authKind !== 'exo_wake') {
+          throw new KeyUnrecognized({});
+        }
+
+        const target = await services.store.managed.exoRuns.cancel({ ...input, tokenHash: caller.tokenHash });
+
+        // The store has already blocked new dispatch. An interrupt can also stop work in progress.
+        if (target !== null) {
+          const { scope, sessionId } = target;
+
+          try {
+            const runtime = await getSessionRuntime({ ...services, scope }, sessionId);
+
+            await runtime.send({ sessionId, senderId: scope.principalId, events: [{ type: 'user.interrupt' }] });
+          } catch (failure) {
+            reportSessionDeliveryFailure({ operation: 'dispatch', workspaceId: scope.workspaceId, sessionId, failure });
+          }
+        }
+
+        return { cancelled: true };
+      },
+    }),
     startExoRun: validatedOperation({
       operation: catalog.startExoRun,
       run: async ({ input, caller }) => {

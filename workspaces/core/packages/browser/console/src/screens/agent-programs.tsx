@@ -14,7 +14,7 @@ import type { ConsoleLocation } from '../types.ts';
 import type { AgentRoute } from './agent-page.tsx';
 import { AgentPage } from './agent-page.tsx';
 
-type ProgramsProps = AgentRoute & { readonly data: ConsoleData };
+type ProgramsProps = AgentRoute & { readonly data: ConsoleData; readonly sessionHref: (session: string) => string };
 type ProgramsRoute = ProgramsProps & { readonly location: ConsoleLocation };
 
 export function AgentPrograms({ location, ...route }: ProgramsRoute): ReactNode {
@@ -65,7 +65,7 @@ function ProgramDirectory(route: ProgramsProps): ReactNode {
   const { data, agentId } = route;
   const link = useProgramLink(route);
   const request = data.reads.programs({ agentId });
-  const programs = useProgramRead({ data, request, read: data.programs.list });
+  const programs = useProgramRead({ data, request });
   const read = pageRead(programs, request.id);
   const list = mapReadState(read, (page: ProgramList) => page.programs);
 
@@ -91,13 +91,14 @@ function ProgramInspection({ name, revision, ...route }: InspectionProps): React
   const link = useProgramLink(route);
   const back = link({});
   const request = data.reads.program({ agentId, name, revision });
-  const program = useProgramRead({ data, request, read: data.programs.detail });
+  const program = useProgramRead({ data, request });
   const read = readAfter<ManagedAgent, ProgramDetail>(agentRead, () => pageRead(program, request.id));
   const history = data.reads.programRuns({ agentId, name });
-  const runs = useProgramRead({
+  const runs = useProgramRead({ data, request: tab === 'runs' && read.data !== undefined ? history : undefined });
+  const permissions = data.reads.programAccess({ agentId, name });
+  const access = useProgramRead({
     data,
-    request: tab === 'runs' && read.data !== undefined ? history : undefined,
-    read: data.programs.runs,
+    request: tab === 'access' && read.data !== undefined ? permissions : undefined,
   });
 
   function source(revisionId: string) {
@@ -122,6 +123,9 @@ function ProgramInspection({ name, revision, ...route }: InspectionProps): React
       tab={tab}
       onSelect={setTab}
       link={source}
+      access={pageRead(access, permissions.id)}
+      sessionHref={route.sessionHref}
+      onOpenSession={(session) => route.navigate({ workspace: data.workspace.id, agent: agentId, session })}
       runs={mapReadState(pageRead(runs, history.id), (page: ProgramRunList) => page.runs)}
     />
   );

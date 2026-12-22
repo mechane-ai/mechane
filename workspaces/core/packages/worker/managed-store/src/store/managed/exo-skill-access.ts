@@ -1,6 +1,6 @@
 import { decryptCredential, encryptCredential } from '@mechane/authority-store';
 import type { CredentialKeyring, StoreContext } from '@mechane/authority-store';
-import { ExoSkillKind, KeyUnrecognized, RequestConflict } from '@mechane/protocol';
+import { ExoSkillKind, isExoSkill, KeyUnrecognized, RequestConflict } from '@mechane/protocol';
 import type { CredentialValue } from '@mechane/protocol';
 import { RecordId, SHA256_DIGEST_PATTERN } from '@mechane/records';
 import { Schema } from 'effect';
@@ -16,6 +16,7 @@ const Binding = Schema.Struct({
 });
 const Stored = Schema.Struct({
   ...Binding.fields,
+  sourceKind: Schema.Literals([ExoSkillKind.literal, 'todoist']),
   keyVersion: Schema.NonEmptyString,
   nonce: Schema.NonEmptyString,
   ciphertext: Schema.NonEmptyString,
@@ -35,7 +36,13 @@ type SkillTarget = Location &
   ({ readonly managedAgentId: string } | { readonly grantId: string; readonly credentialRevision: string });
 
 // A credential stays with the reviewed session. It cannot be attached to another shell as a workspace secret.
-function identity({ target, binding }: { readonly target: Identity; readonly binding: typeof Binding.Type }) {
+function identity({
+  target,
+  binding,
+}: {
+  readonly target: Identity;
+  readonly binding: typeof Binding.Type | typeof Stored.Type;
+}) {
   const { workspaceId, sessionId, grantId, sourceId, agentId } = target;
   const { workspace, sourceKind, programDigest, agentSessionId } = binding;
   return {
@@ -92,20 +99,13 @@ export async function installSkill({ context, keyring, input }: Store & { readon
     throw new RequestConflict({ reason: 'Review the dedicated exo agent and its pinned program again.' });
 }
 
-type ActiveSkill = Identity & {
-  readonly access: unknown;
-  readonly active: boolean;
-  readonly principalId: string;
-  readonly managedAgentId: string;
-  readonly creatorId: string;
-};
+type ActiveSkill = Identity & { readonly access: unknown; readonly active: boolean };
 
 async function readSkill(context: StoreContext, target: SkillTarget) {
   const { workspaceId, sessionId } = target;
   const result = await context.client.query<ActiveSkill>(
     `SELECT i.workspace_id AS "workspaceId",i.session_id AS "sessionId",i.grant_id AS "grantId",
    i.source_id AS "sourceId",i.exo_agent_id AS "agentId",i.skill_access AS access,
-   i.principal_id AS "principalId",s.agent_id AS "managedAgentId",a.creator_id AS "creatorId",
    (g.revoked_at IS NULL AND g.expires_at>clock_timestamp() AND g.command_digest IS NULL
     AND g.issuer_id=i.principal_id AND m.role='owner' AND s.creator_id=i.principal_id
     AND s.archived_at IS NULL AND s.status<>'terminated' AND s.child_runtime_mech_ids='{}'::jsonb
@@ -135,24 +135,17 @@ async function readSkill(context: StoreContext, target: SkillTarget) {
   return result.rows[0];
 }
 
-export async function programSkill(context: StoreContext, target: SkillTarget) {
-  const row = await readSkill(context, target);
-  if (!row?.active || row.creatorId !== row.principalId) return null;
-  const access = Schema.decodeUnknownSync(Stored)(row.access);
-  if (access.sourceKind !== 'todoist') return null;
-
-  return { principalId: row.principalId, agentId: row.managedAgentId, sourceId: row.sourceId };
-}
-
 export async function resolveSkill({ context, keyring, target }: Store & { readonly target: SkillTarget }) {
   const row = await readSkill(context, target);
-  if (!row) return null;
-  if (!row.active) throw new KeyUnrecognized({});
+
+  if (!row?.active) throw new KeyUnrecognized({});
+
   const access = Schema.decodeUnknownSync(Stored)(row.access);
+
+  if (!isExoSkill(access.sourceKind)) throw new KeyUnrecognized({});
+
   const secret = await decryptCredential(identity({ target: row, binding: access }), keyring, access);
   return {
-    sourceKind: access.sourceKind,
-    managedAgentId: row.managedAgentId,
     secret,
     variables: {
       EXO_SOURCE_KIND: access.sourceKind,

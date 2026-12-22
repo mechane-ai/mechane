@@ -1,11 +1,11 @@
-import { managedDocument, ManagedStoreError, updateManagedSessionBudget } from '@mechane/authority-store';
+import { ManagedStoreError, updateManagedSessionBudget } from '@mechane/authority-store';
 import type { ManagedDocument, StoreContext } from '@mechane/authority-store';
 import { HttpStatusCode } from '@mechane/records';
 import { Record } from 'effect';
 import { sessionTitle, updateSessionAgent } from './session-configuration.ts';
 import { requireBudgetable } from './session-create.ts';
 import type { BudgetModelValidator } from './session-create.ts';
-import { readSession, sessionDocument } from './session-records.ts';
+import { readSession, requireMutableSessionCapabilities, sessionDocument } from './session-records.ts';
 import type { SessionIdentity } from './session-records.ts';
 import { patchMetadata } from './vault-fields.ts';
 import { closeSessionWork } from './work-records.ts';
@@ -18,6 +18,16 @@ type SessionUpdate = SessionIdentity & {
   readonly validateBudgetModels?: BudgetModelValidator;
 };
 
+function validateSessionChanges(changes: ManagedDocument) {
+  if (Record.keys(changes).some((key) => !MUTABLE_FIELDS.has(key))) {
+    throw new ManagedStoreError(HttpStatusCode.BadRequest, 'Unsupported session update');
+  }
+
+  if (changes['title'] === '') {
+    throw new ManagedStoreError(HttpStatusCode.BadRequest, 'Session title must not be empty');
+  }
+}
+
 export async function updateSession(
   context: StoreContext,
   { scope, id, changes, validateBudgetModels, forwardMetadata }: SessionUpdate,
@@ -28,9 +38,7 @@ export async function updateSession(
     throw new ManagedStoreError(HttpStatusCode.BadRequest, 'Cannot update an archived session');
   }
 
-  if (Record.keys(changes).some((key) => !MUTABLE_FIELDS.has(key))) {
-    throw new ManagedStoreError(HttpStatusCode.BadRequest, 'Unsupported session update');
-  }
+  validateSessionChanges(changes);
 
   const current = row.configuration;
   const next = { ...current, metadata: patchMetadata(current.metadata, changes['metadata']) };
@@ -40,15 +48,13 @@ export async function updateSession(
   }
 
   if ('title' in changes) {
-    if (changes['title'] === '') {
-      throw new ManagedStoreError(HttpStatusCode.BadRequest, 'Session title must not be empty');
-    }
-
     next.title = sessionTitle(changes['title']);
   }
 
   if ('agent' in changes) {
-    next.agent = updateSessionAgent(current.agent, managedDocument(changes['agent'], 'agent'));
+    await requireMutableSessionCapabilities(context, row);
+
+    next.agent = updateSessionAgent(current.agent, changes['agent']);
   }
 
   if ('budget' in changes) {

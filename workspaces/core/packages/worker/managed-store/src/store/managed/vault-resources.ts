@@ -6,6 +6,7 @@ import { posix } from 'node:path';
 import { sessionResourceError } from './deployment-errors.ts';
 import { canonicalMountKey, resolveFileMount } from './files.ts';
 import { resolveMemoryMount } from './memory-stores.ts';
+import { readSession, requireMutableSessionCapabilities } from './session-records.ts';
 import { requireVault } from './vault-fields.ts';
 
 const ResourceDocument = Schema.Record(StoredText, Schema.Unknown);
@@ -266,24 +267,10 @@ async function prepareMount(input: PrepareResources, body: ManagedDocument) {
 
 type SessionResourceMutation = { readonly scope: ManagedScope; readonly sessionId: string };
 
-const MutableSessionResources = Schema.Struct({
-  status: StoredText,
-  archived_at: Schema.NullOr(StoredText),
-  resources: Schema.Array(ResourceDocument),
-});
-
 async function lockMutableSessionResources(transaction: StoreContext, { scope, sessionId }: SessionResourceMutation) {
-  const result = await transaction.client.query(
-    `SELECT status,archived_at,configuration->'resources' AS resources FROM mechane.managed_sessions
-     WHERE workspace_id=$1 AND (creator_id=$2 OR $3) AND id=$4 FOR UPDATE`,
-    [scope.workspaceId, scope.principalId, scope.isAdmin, sessionId],
-  );
+  const row = await readSession(transaction, { scope, id: sessionId }, true);
 
-  if (result.rowCount === 0) {
-    throw new ManagedStoreError(HttpStatusCode.NotFound, 'Session not found');
-  }
-
-  const row = Schema.decodeUnknownSync(MutableSessionResources)(result.rows[0]);
+  await requireMutableSessionCapabilities(transaction, row);
 
   if (row.archived_at !== null || row.status === 'terminated') {
     throw new ManagedStoreError(
@@ -292,7 +279,7 @@ async function lockMutableSessionResources(transaction: StoreContext, { scope, s
     );
   }
 
-  return row.resources;
+  return row.configuration.resources;
 }
 
 async function replaceSessionResources(
@@ -392,20 +379,11 @@ export async function rotateGitResourceCredential(
   { scope, sessionId, resourceId, body }: GitRotation,
 ) {
   return await context.atomic(async (transaction) => {
-    const result = await transaction.client.query(
-      `SELECT configuration->'resources' AS resources FROM mechane.managed_sessions
-      WHERE workspace_id=$1 AND (creator_id=$2 OR $3) AND id=$4 FOR UPDATE`,
-      [scope.workspaceId, scope.principalId, scope.isAdmin, sessionId],
-    );
+    const row = await readSession(transaction, { scope, id: sessionId }, true);
 
-    if (result.rowCount === 0) {
-      throw new ManagedStoreError(HttpStatusCode.NotFound, 'Session not found');
-    }
+    await requireMutableSessionCapabilities(transaction, row);
 
-    const { resources } = Schema.decodeUnknownSync(Schema.Struct({ resources: Schema.Array(ResourceDocument) }))(
-      result.rows[0],
-    );
-
+    const { resources } = row.configuration;
     const { position, resource } = findSessionResource(resources, resourceId);
 
     const url = resource['url'];

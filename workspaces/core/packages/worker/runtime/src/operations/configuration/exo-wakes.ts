@@ -1,22 +1,25 @@
 import { catalog, EXO_WAKE_SHORT_GRANT_DAYS, KeyUnrecognized, TokenPrefix } from '@mechane/protocol';
 import { exoWakeEventId } from '../../managed/event-log/exo-wake.ts';
 import { createAuthToken, hashAuthToken } from '../auth/secrets.ts';
+import type { AuthCaller } from '../types.ts';
 import { requireAuthenticated, validatedOperation } from '../validated-operation.ts';
 import type { ConfigurationOperationsInput } from './types.ts';
 
+function sessionPrincipal(caller: AuthCaller): string {
+  if (caller.authKind !== 'session') throw new KeyUnrecognized({});
+
+  return caller.principalId;
+}
+
 export function createExoWakeOperations(services: ConfigurationOperationsInput) {
-  const { store } = services;
-  const wakes = store.managed.exoWakes;
-  const requests = store.managed.exoWakeRequests;
+  const wakes = services.store.managed.exoWakes;
+
   return {
     listExoWakes: validatedOperation({
       operation: catalog.listExoWakes,
       run: async ({ input, caller }) => {
-        if (caller.authKind !== 'session') {
-          throw new KeyUnrecognized({});
-        }
-
-        const items = await wakes.list({ ...input, principalId: caller.principalId });
+        const principalId = sessionPrincipal(caller);
+        const items = await wakes.list({ ...input, principalId });
 
         return { items };
       },
@@ -24,10 +27,7 @@ export function createExoWakeOperations(services: ConfigurationOperationsInput) 
     issueExoWake: validatedOperation({
       operation: catalog.issueExoWake,
       run: async ({ input, caller }) => {
-        if (caller.authKind !== 'session') {
-          throw new KeyUnrecognized({});
-        }
-
+        const principalId = sessionPrincipal(caller);
         const grantId = crypto.randomUUID();
         const credential = createAuthToken(TokenPrefix.ExoWake);
         const grantDays = input.grantDays ?? EXO_WAKE_SHORT_GRANT_DAYS;
@@ -37,7 +37,7 @@ export function createExoWakeOperations(services: ConfigurationOperationsInput) 
           grantId,
           grantDays,
           tokenHash: hashAuthToken(credential),
-          principalId: caller.principalId,
+          principalId,
         });
 
         return { grant_id: grantId, credential, expires_at: expiresAt, grant_days: grantDays };
@@ -46,15 +46,35 @@ export function createExoWakeOperations(services: ConfigurationOperationsInput) 
     revokeExoWake: validatedOperation({
       operation: catalog.revokeExoWake,
       run: async ({ input, caller }) => {
-        if (caller.authKind !== 'session') {
-          throw new KeyUnrecognized({});
-        }
-
-        const isRevoked = await wakes.revoke({ ...input, principalId: caller.principalId });
+        const principalId = sessionPrincipal(caller);
+        const isRevoked = await wakes.revoke({ ...input, principalId });
 
         return { revoked: isRevoked };
       },
     }),
+    configureExoRuns: validatedOperation({
+      operation: catalog.configureExoRuns,
+      run: async ({ input, caller }) => {
+        const principal = requireAuthenticated(caller);
+
+        await wakes.configureSealedRuns({
+          ...input,
+          principalId: principal.principalId,
+          credentialId: principal.keyId,
+        });
+
+        return { enabled: input.isEnabled };
+      },
+    }),
+    ...requestOperations(services),
+    ...deliveryOperations(services),
+  };
+}
+
+function requestOperations({ store }: ConfigurationOperationsInput) {
+  const requests = store.managed.exoWakeRequests;
+
+  return {
     requestExoWake: validatedOperation({
       operation: catalog.requestExoWake,
       run: async ({ input, caller }) => {
@@ -78,14 +98,11 @@ export function createExoWakeOperations(services: ConfigurationOperationsInput) 
     approveExoWakeRequest: validatedOperation({
       operation: catalog.approveExoWakeRequest,
       run: async ({ input, caller }) => {
-        if (caller.authKind !== 'session') {
-          throw new KeyUnrecognized({});
-        }
+        const principalId = sessionPrincipal(caller);
 
-        return await requests.approve({ ...input, principalId: caller.principalId });
+        return await requests.approve({ ...input, principalId });
       },
     }),
-    ...deliveryOperations(services),
   };
 }
 

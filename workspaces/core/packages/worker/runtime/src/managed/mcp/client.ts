@@ -10,7 +10,7 @@ import {
   ManagedMcpAuthenticationError,
   managedMcpDefinitions,
 } from './transport.ts';
-import type { ManagedMcpContext, ManagedMcpResult, ManagedMcpTool } from './types.ts';
+import type { ManagedMcpContext, ManagedMcpResult, ManagedMcpTool, McpDispatchAuthority } from './types.ts';
 
 const VISIBLE_NAME_MAX_CHARS = 32;
 const digestLength = 12;
@@ -98,7 +98,37 @@ type Invocation = {
   readonly claimDispatch: () => Promise<boolean>;
 };
 
+type McpReply = ManagedMcpResult & { readonly isSealedFinish?: boolean };
+
 type DispatchStatus = 'pending' | 'started' | 'held';
+
+function dispatchGuard({ claimDispatch, serverName }: Pick<Invocation, 'claimDispatch' | 'serverName'>) {
+  let status: DispatchStatus = 'pending';
+  let isSealed = false;
+
+  return {
+    async beforeDispatch({ isSealedExoRun }: McpDispatchAuthority) {
+      if (status !== 'pending') {
+        throw new Error('Repeated MCP dispatch');
+      }
+
+      if (!(await claimDispatch())) {
+        status = 'held';
+
+        throw new Error('MCP dispatch is on hold');
+      }
+
+      status = 'started';
+      isSealed = isSealedExoRun && serverName === 'exo';
+    },
+    get isSealedExoRun() {
+      return isSealed;
+    },
+    get status() {
+      return status;
+    },
+  };
+}
 
 function unconfirmedCall(state: DispatchStatus, isTruncated: boolean): ManagedMcpResult | null {
   switch (state) {
@@ -117,8 +147,13 @@ function unconfirmedCall(state: DispatchStatus, isTruncated: boolean): ManagedMc
   }
 }
 
-export async function callManagedMcpTool(invocation: Invocation): Promise<ManagedMcpResult | null> {
-  const { context, serverName, name, input, claimDispatch } = invocation;
+export async function callManagedMcpTool({
+  context,
+  serverName,
+  name,
+  input,
+  claimDispatch,
+}: Invocation): Promise<McpReply | null> {
   const server = context.servers.find((candidate) => candidate['name'] === serverName);
 
   if (server === undefined) {
@@ -126,21 +161,8 @@ export async function callManagedMcpTool(invocation: Invocation): Promise<Manage
   }
 
   try {
-    let status: DispatchStatus = 'pending';
-
-    const connection = await connectManagedMcp(context, server, async () => {
-      if (status !== 'pending') {
-        throw new Error('Repeated MCP dispatch');
-      }
-
-      if (!(await claimDispatch())) {
-        status = 'held';
-
-        throw new Error('MCP dispatch is on hold');
-      }
-
-      status = 'started';
-    });
+    const guard = dispatchGuard({ claimDispatch, serverName });
+    const connection = await connectManagedMcp(context, server, guard.beforeDispatch);
 
     try {
       const definitions = await managedMcpDefinitions(connection.client);
@@ -156,9 +178,12 @@ export async function callManagedMcpTool(invocation: Invocation): Promise<Manage
           options: { timeout: TOOL_REQUEST_TIMEOUT_MS, maxTotalTimeout: TOOL_REQUEST_TIMEOUT_MS },
         });
 
-        return managedMcpResult(raw, [...connection.secrets], context.settings.maxResultBytes);
+        const result = managedMcpResult(raw, [...connection.secrets], context.settings.maxResultBytes);
+        const hasFinishedRun = name === 'runs_finish' || raw['_meta']?.['exo.systems/run-finished'] === true;
+
+        return { ...result, isSealedFinish: guard.isSealedExoRun && hasFinishedRun };
       } catch {
-        return unconfirmedCall(status, connection.isResponseTruncated);
+        return unconfirmedCall(guard.status, connection.isResponseTruncated);
       }
     } finally {
       await closeManagedMcp(connection.client);

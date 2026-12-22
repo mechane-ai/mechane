@@ -1,19 +1,23 @@
 import { decryptCredential, encryptCredential } from '@mechane/authority-store';
 import type { CredentialKeyring } from '@mechane/authority-store';
-import { ProgramOutput, ProgramRevisionId, ProgramRun, ProgramRunList, RequestConflict } from '@mechane/protocol';
-import { Option, Redacted, Schema } from 'effect';
-import type { LiveProgram, ProgramOperation, ProgramTarget } from './program-access.ts';
-import { findProgram, requireProgram, selectedRevision } from './program-revisions.ts';
+import { ProgramOutput, ProgramRun, ProgramRunList, RequestConflict } from '@mechane/protocol';
+import { Redacted, Schema } from 'effect';
+import type { ProgramAgent, ProgramOperation, ProgramTarget } from './program-access.ts';
+import { execution } from './program-permissions.ts';
+import type { LiveRequest } from './program-permissions.ts';
+import { requireProgram, selectedRevision } from './program-revisions.ts';
 
-type LiveRun = LiveProgram & { readonly mode: 'live' };
-type Live = LiveRun & { readonly batchId: string };
-type Test = ProgramTarget & { readonly mode: 'test'; readonly runId: string; readonly batchId: null };
-export type Invocation = (Live | Test) & { readonly revision: string; readonly inputDigest: string };
-export type Completion = Invocation & { readonly output: ProgramOutput; readonly error: 'execution_failed' | null };
-
-type RecordRunInput = ProgramOperation<LiveRun | Test> & { readonly revision: string | null };
-type InvocationInput = ProgramOperation<Invocation> & { readonly keyring: CredentialKeyring };
-type CompletionInput = ProgramOperation<Completion> & { readonly keyring: CredentialKeyring };
+type Store<Target> = ProgramOperation<Target> & { readonly keyring: CredentialKeyring };
+type TestTarget = ProgramTarget & { readonly mode: 'test'; readonly runId: string; readonly expectedDigest: string };
+type LiveTarget = LiveRequest & ProgramAgent & { readonly mode: 'live' };
+type BoundRun = LiveTarget & { readonly grantId: string };
+type Revision = { readonly revision: string; readonly inputDigest: string };
+type Invocation = (BoundRun | TestTarget) & Revision;
+export type TestInvocation = TestTarget & Revision;
+type Result = { readonly output: ProgramOutput; readonly error: 'execution_failed' | null };
+export type Completion = (LiveTarget | TestTarget) & Revision & Result;
+type InvocationInput = Store<Invocation>;
+type CompletionInput = Store<Invocation & Result>;
 
 const consecutiveFailureLimit = 3;
 
@@ -22,58 +26,80 @@ const Envelope = Schema.Struct({
   nonce: Schema.NonEmptyString,
   ciphertext: Schema.NonEmptyString,
 });
-const Pin = Schema.Struct({ revision: Schema.NullOr(ProgramRevisionId) });
+type Pin = {
+  readonly revision: string | null;
+  readonly agent_id: string;
+  readonly name: string;
+  readonly grant_id: string;
+};
 
 function mismatch() {
   return new RequestConflict({ reason: 'The program run does not match the recorded invocation.' });
 }
 
-function grantId(target: LiveRun | Test) {
+function invocationGrant(target: Invocation) {
   if (target.mode === 'test') return null;
-  return target.live.grantId;
+
+  return target.grantId;
 }
 
-function runKey({ workspaceId, agentId, name, mode, runId }: LiveRun | Test) {
+function expectedDigest(target: Invocation) {
+  if (target.mode === 'live') return null;
+
+  return target.expectedDigest;
+}
+
+function runKey({ workspaceId, agentId, name, mode, runId }: TestTarget | BoundRun) {
   return [workspaceId, agentId, name, mode, runId];
 }
 
 function outputIdentity(target: Invocation) {
-  const { batchId, inputDigest, revision, workspaceId } = target;
-  const reference = JSON.stringify([...runKey(target), grantId(target), batchId, inputDigest, revision]);
+  const { inputDigest, revision, workspaceId } = target;
+  const grant = invocationGrant(target);
+
+  // The envelope includes the batch slot occupied by earlier invocations.
+  const reference = JSON.stringify([...runKey(target), grant, null, inputDigest, revision]);
 
   return { workspaceId, purpose: 'mechane.program.output.v1', reference };
 }
 
-async function recordRun({ context, target, revision }: RecordRunInput) {
-  const grant = grantId(target);
-  const key = runKey(target);
+async function recordRun({ context, target }: ProgramOperation<Invocation>) {
+  const grant = invocationGrant(target);
 
   await context.client.query(
     `INSERT INTO mechane.program_runs(workspace_id,agent_id,name,mode,run_id,grant_id,revision)
      VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING`,
-    [...key, grant, revision],
+    [...runKey(target), grant, target.revision],
   );
-
-  const result = await context.client.query(
-    `SELECT revision FROM mechane.program_runs WHERE workspace_id=$1 AND agent_id=$2 AND name=$3
-       AND mode=$4 AND run_id=$5 AND grant_id IS NOT DISTINCT FROM $6`,
-    [...key, grant],
-  );
-  if (result.rows.length === 0) throw mismatch();
-
-  return Schema.decodeUnknownSync(Pin)(result.rows[0]);
 }
 
-export async function pinRevision({ context, target }: ProgramOperation<LiveProgram>) {
-  const current = await findProgram({ context, target });
-  const active = current?.activeRevision ?? Option.none();
+export async function pinRevision({ context, keyring, target }: Store<LiveRequest>) {
+  const { agentId, principalId, grantId, activeRevision } = await execution({ context, target });
+  const run = { ...target, agentId, principalId, grantId, mode: 'live' } as const;
 
-  // Even an absent program is pinned so later batches cannot adopt a mid-run activation.
-  const pin = await recordRun({ context, target: { ...target, mode: 'live' }, revision: Option.getOrNull(active) });
+  // The workspace lock serializes claims even when a retry names a different program or grant.
+  await recordRun({ context, target: { ...run, revision: activeRevision } });
 
-  if (pin.revision === null) return null;
+  const pinned = await context.client.query<Pin>(
+    `SELECT agent_id,name,grant_id,revision FROM mechane.program_runs
+     WHERE workspace_id=$1 AND run_id=$2 AND mode='live'`,
+    [target.workspaceId, target.runId],
+  );
 
-  return await selectedRevision({ context, target: { ...target, revision: pin.revision } });
+  const pin = pinned.rows[0];
+
+  if (pinned.rows.length !== 1 || pin === undefined || pin.revision === null) throw mismatch();
+
+  if (pin.agent_id !== agentId || pin.name !== target.name || pin.grant_id !== grantId) throw mismatch();
+
+  const attempt = { ...run, revision: pin.revision };
+  const revision = await selectedRevision({ context, target: attempt });
+
+  if (!revision.tested) throw mismatch();
+
+  const receipt = await beginInvocation({ context, keyring, target: attempt });
+
+  return { agentId, principalId, revision, receipt };
 }
 
 export async function listInvocations({ context, target }: ProgramOperation<ProgramTarget>) {
@@ -89,21 +115,25 @@ export async function listInvocations({ context, target }: ProgramOperation<Prog
   return history.runs;
 }
 
-async function receipt({ context, keyring, target }: InvocationInput) {
+async function readReceipt({ context, keyring, target }: InvocationInput) {
   const result = await context.client.query(
     `SELECT i.run_id,i.batch_id,i.input_digest,r.revision,i.mode,i.started_at,i.finished_at,i.error,i.encrypted_output
      FROM mechane.program_invocations i JOIN mechane.program_runs r USING(workspace_id,agent_id,name,mode,run_id)
      WHERE i.workspace_id=$1 AND i.agent_id=$2 AND i.name=$3 AND i.mode=$4 AND i.run_id=$5
-       AND i.batch_id IS NOT DISTINCT FROM $6 AND i.input_digest=$7 AND r.revision=$8
+       AND i.batch_id IS NULL AND i.expected_digest IS NOT DISTINCT FROM $6 AND i.input_digest=$7 AND r.revision=$8
        AND r.grant_id IS NOT DISTINCT FROM $9`,
-    [...runKey(target), target.batchId, target.inputDigest, target.revision, grantId(target)],
+    [...runKey(target), expectedDigest(target), target.inputDigest, target.revision, invocationGrant(target)],
   );
 
   const row = result.rows[0];
   if (row === undefined) throw mismatch();
   const { encrypted_output: encrypted, ...metadata } = row;
 
-  if (encrypted === null) return Schema.decodeUnknownSync(ProgramRun)({ ...metadata, output: null });
+  if (encrypted === null) {
+    if (target.mode === 'live' && metadata.finished_at !== null && metadata.error === null) throw mismatch();
+
+    return Schema.decodeUnknownSync(ProgramRun)({ ...metadata, output: null });
+  }
 
   const envelope = Schema.decodeUnknownSync(Envelope)(encrypted);
   const decrypted = await decryptCredential(outputIdentity(target), keyring, envelope);
@@ -115,18 +145,18 @@ async function receipt({ context, keyring, target }: InvocationInput) {
 export async function beginInvocation({ context, keyring, target }: InvocationInput) {
   if (target.mode === 'test') {
     await selectedRevision({ context, target });
-    await recordRun({ context, target, revision: target.revision });
+    await recordRun({ context, target });
   }
 
   await context.client.query(
-    `INSERT INTO mechane.program_invocations(workspace_id,agent_id,name,mode,run_id,batch_id,input_digest)
+    `INSERT INTO mechane.program_invocations(workspace_id,agent_id,name,mode,run_id,expected_digest,input_digest)
      SELECT workspace_id,agent_id,name,mode,run_id,$6,$7 FROM mechane.program_runs
      WHERE workspace_id=$1 AND agent_id=$2 AND name=$3 AND mode=$4 AND run_id=$5 AND revision=$8
      ON CONFLICT DO NOTHING`,
-    [...runKey(target), target.batchId, target.inputDigest, target.revision],
+    [...runKey(target), expectedDigest(target), target.inputDigest, target.revision],
   );
 
-  return await receipt({ context, keyring, target });
+  return await readReceipt({ context, keyring, target });
 }
 
 async function sealOutput({ keyring, target }: Pick<CompletionInput, 'keyring' | 'target'>) {
@@ -137,7 +167,7 @@ async function sealOutput({ keyring, target }: Pick<CompletionInput, 'keyring' |
   return JSON.stringify(envelope);
 }
 
-async function disableFailingRevision({ context, target }: ProgramOperation<Completion>) {
+async function disableFailingRevision({ context, target }: ProgramOperation<Invocation & Result>) {
   await context.client.query(
     `UPDATE mechane.programs p SET active_revision=NULL,updated_at=clock_timestamp()
      WHERE p.workspace_id=$1 AND p.agent_id=$2 AND p.name=$3 AND p.active_revision=$4
@@ -158,15 +188,23 @@ export async function finishInvocation({ context, keyring, target }: CompletionI
   const completion = await context.client.query(
     `UPDATE mechane.program_invocations SET finished_at=clock_timestamp(),error=$8,encrypted_output=$9::jsonb
      WHERE workspace_id=$1 AND agent_id=$2 AND name=$3 AND mode=$4 AND run_id=$5
-       AND batch_id IS NOT DISTINCT FROM $6 AND input_digest=$7 AND finished_at IS NULL`,
-    [...runKey(target), target.batchId, target.inputDigest, target.error, encrypted],
+       AND batch_id IS NULL AND expected_digest IS NOT DISTINCT FROM $6 AND input_digest=$7 AND finished_at IS NULL`,
+    [...runKey(target), expectedDigest(target), target.inputDigest, target.error, encrypted],
   );
 
-  const result = await receipt({ context, keyring, target });
+  const result = await readReceipt({ context, keyring, target });
 
   if (completion.rowCount === 1 && target.mode === 'live' && target.error !== null) {
     await disableFailingRevision({ context, target });
   }
 
   return result;
+}
+
+export async function finishLive({ context, keyring, target }: Store<LiveTarget & Revision & Result>) {
+  const { agentId, principalId, grantId } = await execution({ context, target });
+
+  if (agentId !== target.agentId || principalId !== target.principalId) throw mismatch();
+
+  return await finishInvocation({ context, keyring, target: { ...target, grantId } });
 }

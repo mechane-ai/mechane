@@ -3,11 +3,13 @@ import {
   Bytes,
   BYTES_PER_KIBIBYTE,
   ManagedAgentId,
+  ManagedSessionId,
   RecordId,
   SHA256_PATTERN,
   wireStruct,
 } from '@mechane/records';
 import { Schema } from 'effect';
+import { RoutineRecordId } from '../routines/schemas.ts';
 import { boundedJson } from './bounded-json.ts';
 
 export const PROGRAM_SOURCE_MAX_BYTES = Bytes.make(64 * BYTES_PER_KIBIBYTE);
@@ -28,6 +30,18 @@ export const ProgramInput = boundedJson({ maxBytes: PROGRAM_INPUT_MAX_BYTES });
 export type ProgramInput = typeof ProgramInput.Type;
 export const ProgramOutput = boundedJson({ maxBytes: PROGRAM_OUTPUT_MAX_BYTES });
 export type ProgramOutput = typeof ProgramOutput.Type;
+
+export const ProgramAccess = wireStruct({
+  fields: {
+    agentId: ManagedAgentId,
+    name: ProgramName,
+    authors: Schema.Array(wireStruct({ fields: { sessionId: ManagedSessionId, canActivate: Schema.Boolean } })),
+    executions: Schema.Array(wireStruct({ fields: { grantId: RoutineRecordId, sessionId: ManagedSessionId } })),
+  },
+});
+export type ProgramAccess = typeof ProgramAccess.Type;
+
+export const ProgramPermission = wireStruct({ fields: { isEnabled: Schema.Boolean } });
 
 export const Program = wireStruct({
   fields: {

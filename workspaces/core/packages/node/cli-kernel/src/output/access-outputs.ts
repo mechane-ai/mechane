@@ -78,6 +78,8 @@ export const ACCESS_OUTPUTS = {
   'auth status': StatusResult,
   'auth logout': LogoutResult,
   'key create': KeyCreateResult,
+  'session sealed-grant': catalog.configureExoRuns.output,
+  'session sealed-revoke': catalog.configureExoRuns.output,
   'session wake-authorize': WakeAuthorizationResult,
   'session wake-review-pair': WakeReviewPairResult,
   'session wake-review': WakeReviewResult,

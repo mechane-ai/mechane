@@ -40,3 +40,31 @@ CREATE TABLE mechane.program_invocations (
 );
 CREATE INDEX program_activity ON mechane.program_invocations(workspace_id,agent_id,name,started_at DESC);
 `;
+
+export const programAccessMigrationSql = `
+CREATE TABLE mechane.program_authors (
+  workspace_id uuid NOT NULL, agent_id text NOT NULL, name text NOT NULL,
+  session_id text NOT NULL, principal_id uuid NOT NULL, can_activate boolean NOT NULL,
+  PRIMARY KEY (workspace_id,session_id),
+  FOREIGN KEY (workspace_id,session_id) REFERENCES mechane.managed_sessions(workspace_id,id) ON DELETE CASCADE,
+  FOREIGN KEY (workspace_id,agent_id) REFERENCES mechane.managed_agents(workspace_id,id) ON DELETE CASCADE,
+  FOREIGN KEY (workspace_id,principal_id) REFERENCES mechane.memberships(workspace_id,principal_id) ON DELETE CASCADE
+);
+CREATE FUNCTION mechane.revoke_program_authors() RETURNS trigger LANGUAGE plpgsql AS $$
+BEGIN
+  DELETE FROM mechane.program_authors WHERE workspace_id=OLD.workspace_id AND principal_id=OLD.principal_id;
+  RETURN NULL;
+END $$;
+CREATE TRIGGER revoke_demoted_program_authors AFTER UPDATE OF role ON mechane.memberships
+  FOR EACH ROW WHEN (OLD.role='owner' AND NEW.role<>'owner') EXECUTE FUNCTION mechane.revoke_program_authors();
+
+CREATE TABLE mechane.program_execution_grants (
+  workspace_id uuid NOT NULL, agent_id text NOT NULL, name text NOT NULL,
+  grant_id uuid NOT NULL REFERENCES mechane.exo_wake_grants(id) ON DELETE CASCADE,
+  PRIMARY KEY (workspace_id,agent_id,name,grant_id),
+  FOREIGN KEY (workspace_id,agent_id,name) REFERENCES mechane.programs
+);
+
+ALTER TABLE mechane.program_invocations ADD COLUMN expected_digest text;
+CREATE INDEX program_live_runs ON mechane.program_runs(workspace_id,run_id) WHERE mode='live';
+`;

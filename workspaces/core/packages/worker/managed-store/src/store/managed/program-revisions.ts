@@ -43,7 +43,7 @@ export async function history({ context, target, revision }: RevisionInput) {
        SELECT 1 FROM mechane.program_runs p JOIN mechane.program_invocations i
         USING(workspace_id,agent_id,name,mode,run_id)
        WHERE (p.workspace_id,p.agent_id,p.name,p.revision)=(r.workspace_id,r.agent_id,r.name,r.revision)
-        AND p.mode='test' AND i.finished_at IS NOT NULL AND i.error IS NULL
+        AND p.mode='test' AND i.expected_digest IS NOT NULL AND i.finished_at IS NOT NULL AND i.error IS NULL
      ) AS tested FROM mechane.program_revisions r
      WHERE r.workspace_id=$1 AND r.agent_id=$2 AND r.name=$3 AND ($4::text IS NULL OR r.revision=$4)
      ORDER BY r.created_at DESC,r.revision LIMIT 100`,

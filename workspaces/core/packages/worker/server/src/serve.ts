@@ -9,6 +9,7 @@ import { createApplication } from './application.ts';
 import { authenticateRequest } from './auth/authenticate.ts';
 import { createAuthHandler } from './auth/handler.ts';
 import { limitPublicRequest } from './auth/limit-public-request.ts';
+import { createExoProgramOperation } from './control/exo-program.ts';
 import { createExoRunOperations } from './control/exo-run-start.ts';
 import { deliverExoWake } from './control/exo-wake-delivery.ts';
 import { deliverRoutine } from './control/routine-delivery.ts';
@@ -95,10 +96,13 @@ function createServerOperations({
       );
     },
     exoImports: createExoImportOperations({ store, configuration, workspaceFiles, keys: settings.exoImportKeys }),
-    exoRuns: createExoRunOperations({ store, configuration, scheduleSessionOpen }),
+    exoRuns: {
+      ...createExoRunOperations({ store, sessions, configuration, scheduleSessionOpen }),
+      invokeExoProgram: createExoProgramOperation(programs),
+    },
     mcpConnections: createMcpOperations(registry),
     programs: createProgramOperations(programs),
-    deliverExoWake: (target) => deliverExoWake({ store, sessions, programs }, target),
+    deliverExoWake: (target) => deliverExoWake({ store, sessions }, target),
     deliverRoutine: (workspaceId, routineId, occurrenceId) =>
       deliverRoutine({ store, sessions }, { workspaceId, routineId, occurrenceId }),
     store,

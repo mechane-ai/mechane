@@ -9,7 +9,6 @@ import {
 import { HttpMethod, HttpStatusCode } from '@mechane/records';
 import { Schema } from 'effect';
 import { readTextBody } from '../http/body.ts';
-import { ProgramExecutionFailed } from './execution-failed.ts';
 
 const PROGRAM_TIMEOUT_MS = 5000;
 
@@ -56,7 +55,9 @@ type ProgramInvocation = {
   readonly input: ProgramInput;
 };
 
-export async function runProgram({ loader, source, input }: ProgramInvocation): Promise<ProgramOutput> {
+const failure = { output: null, error: 'execution_failed' } as const;
+
+export async function runProgram({ loader, source, input }: ProgramInvocation) {
   if (loader === undefined) {
     throw new ServiceUnavailable({ reason: 'The program loader is unavailable' });
   }
@@ -82,13 +83,14 @@ export async function runProgram({ loader, source, input }: ProgramInvocation): 
       .getEntrypoint()
       .fetch('https://program.invalid/', { method: HttpMethod.Post, body, redirect: 'manual', signal });
 
-    if (!response.ok) throw new ProgramExecutionFailed({});
+    if (!response.ok) return failure;
 
     // The child shares its globals with the program. Enforce the byte limit again on the host.
     const output = await readTextBody(response, PROGRAM_OUTPUT_MAX_BYTES, 'strict');
 
-    return Schema.decodeUnknownSync(Schema.fromJsonString(ProgramOutput))(output);
+    return { output: Schema.decodeUnknownSync(Schema.fromJsonString(ProgramOutput))(output), error: null };
   } catch {
-    throw new ProgramExecutionFailed({});
+    // Guest exceptions can contain private input. Keep only the failure code.
+    return failure;
   }
 }

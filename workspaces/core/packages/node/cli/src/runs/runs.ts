@@ -21,6 +21,7 @@ import { runEvalCompare } from './run-eval-compare.ts';
 import { runEvalInspect } from './run-eval-inspect.ts';
 import { runEvalRun } from './run-eval-run.ts';
 import { runReadiness } from './run-readiness.ts';
+import { runSealedAccess } from './sessions/run-sealed-access.ts';
 import { runWakeAuthorize } from './sessions/run-wake-authorize.ts';
 import { runWakeReviewPair } from './sessions/run-wake-review-pair.ts';
 import { runWakeDecide, runWakeReview } from './sessions/run-wake-review.ts';
@@ -45,6 +46,8 @@ export const RUNS: Readonly<Runs> = {
   'auth login': documentRun({ run: runAuthLogin }),
   'auth status': documentRun({ run: runAuthStatus }),
   'auth logout': documentRun({ run: runAuthLogout }),
+  'session sealed-grant': documentRun({ run: (request) => runSealedAccess({ ...request, isEnabled: true }) }),
+  'session sealed-revoke': documentRun({ run: (request) => runSealedAccess({ ...request, isEnabled: false }) }),
   'session wake-authorize': documentRun({ run: runWakeAuthorize }),
   'session wake-review-pair': documentRun({ run: runWakeReviewPair }),
   'session wake-review': documentRun({ run: runWakeReview }),

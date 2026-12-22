@@ -9,7 +9,7 @@ import type { ManagedWireObject } from '../protocol.ts';
 import { issueManagedMcpIdentity, validateManagedMcpIdentity } from './identity.ts';
 import { managedMcpUrl, MCP_RESPONSE_BUFFER_BYTES, mcpResourceUrl } from './settings.ts';
 import type { ManagedMcpSettings } from './settings.ts';
-import type { ManagedMcpContext } from './types.ts';
+import type { ManagedMcpContext, McpDispatchAuthority } from './types.ts';
 
 export class ManagedMcpAuthenticationError extends Error {
   override readonly name = 'ManagedMcpAuthenticationError';
@@ -22,7 +22,7 @@ type Connection = {
   readonly isResponseTruncated: boolean;
 };
 
-const RpcMethod = Schema.Struct({ method: Schema.String });
+const isToolCall = Schema.is(Schema.Struct({ method: Schema.Literal('tools/call') }));
 
 const rejectedPostResponses: ReadonlySet<number> = new Set([
   HttpStatusCode.NotFound,
@@ -32,20 +32,6 @@ const rejectedPostResponses: ReadonlySet<number> = new Set([
 ]);
 
 const authorizationFailures: ReadonlySet<number> = new Set([HttpStatusCode.Unauthorized, HttpStatusCode.Forbidden]);
-
-function methodOf(body: unknown): string | null {
-  if (typeof body !== 'string') {
-    return null;
-  }
-
-  const message: unknown = JSON.parse(body);
-
-  if (Schema.is(RpcMethod)(message)) {
-    return message.method;
-  }
-
-  return null;
-}
 
 function isSseDestination(url: URL, declared: URL): boolean {
   if (url.origin !== declared.origin || !url.pathname.startsWith(new URL('.', declared).pathname)) {
@@ -68,7 +54,7 @@ function requestUrl(input: RequestInfo | URL): URL {
 export async function connectManagedMcp(
   context: ManagedMcpContext,
   server: ManagedWireObject,
-  beforeDispatch?: () => Promise<void>,
+  beforeDispatch?: Transport['beforeDispatch'],
 ): Promise<Connection> {
   const name = server['name'];
   const target = server['url'];
@@ -101,7 +87,7 @@ export async function connectManagedMcp(
         requested.threadId = context.threadId;
       }
 
-      const { token, actor, server: admitted } = await context.authorize(requested);
+      const { token, actor, server: admitted, isSealedExoRun } = await context.authorize(requested);
 
       const isDeclared = admitted['name'] === name && admitted['url'] === target;
       const isRevoked = hasCredential && token === null;
@@ -129,7 +115,7 @@ export async function connectManagedMcp(
         actor: actor ?? undefined,
       });
 
-      return { token, identity };
+      return { token, identity, isSealedExoRun };
     },
   });
 }
@@ -155,7 +141,7 @@ export async function connectPersonalMcp({ serverUrl, authorize, signal }: Perso
         throw new Error('Missing MCP authorization');
       }
 
-      return { token, identity: null };
+      return { token, identity: null, isSealedExoRun: false };
     },
     async beforeDispatch() {
       if (hasDispatched) {
@@ -169,7 +155,7 @@ export async function connectPersonalMcp({ serverUrl, authorize, signal }: Perso
 
 type Authorization = { readonly isCall: boolean; readonly destination: URL };
 
-type Credentials = {
+type Credentials = McpDispatchAuthority & {
   readonly token: Redacted.Redacted | null;
   readonly identity: Awaited<ReturnType<typeof issueManagedMcpIdentity>>;
 };
@@ -179,7 +165,7 @@ type Transport = {
   readonly settings: Pick<ManagedMcpSettings, 'allowedHostnames' | 'privateHostnames'>;
   readonly signal: AbortSignal | undefined;
   readonly authorize: (request: Authorization) => Promise<Credentials>;
-  readonly beforeDispatch: (() => Promise<void>) | undefined;
+  readonly beforeDispatch: ((authority: McpDispatchAuthority) => Promise<void>) | undefined;
 };
 
 async function connectMcp({ url, settings, signal, authorize, beforeDispatch }: Transport): Promise<Connection> {
@@ -207,12 +193,14 @@ async function connectMcp({ url, settings, signal, authorize, beforeDispatch }: 
 
     await verifyManagedHost({ url: destination, ...settings });
 
-    const isCall = methodOf(init?.body) === 'tools/call';
+    const isCall = typeof init?.body === 'string' && isToolCall(JSON.parse(init.body));
     const headers = new Headers(init?.headers);
+    let credentials: Credentials;
 
     try {
       signal?.throwIfAborted();
-      const { token, identity } = await authorize({ isCall, destination });
+      credentials = await authorize({ isCall, destination });
+      const { token, identity } = credentials;
 
       if (token !== null && identity?.header !== 'Authorization') {
         const value = Redacted.value(token);
@@ -238,7 +226,7 @@ async function connectMcp({ url, settings, signal, authorize, beforeDispatch }: 
         throw new Error('MCP discovery cannot invoke a tool');
       }
 
-      await beforeDispatch();
+      await beforeDispatch({ isSealedExoRun: credentials.isSealedExoRun });
     }
 
     signal?.throwIfAborted();
@@ -249,9 +237,7 @@ async function connectMcp({ url, settings, signal, authorize, beforeDispatch }: 
       status.hasRejectedPost = true;
     }
 
-    if (authorizationFailures.has(response.status)) {
-      status.isAuthenticationFailed = true;
-    }
+    status.isAuthenticationFailed ||= authorizationFailures.has(response.status);
 
     return response;
   };

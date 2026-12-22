@@ -75,7 +75,12 @@ export type SettleProviderAttempt = DispatchProviderAttempt & {
   readonly listCostPicodollars?: string | null;
 };
 
+type ManagedProviderScope = Pick<ProviderAttemptScope, 'workspaceId' | 'mechId'> & { readonly sessionId: string };
+
+export type SealedProviderBudget = 'refused' | { readonly remainingMicros: number; readonly deadline: string };
+
 export type ProviderAttemptStore = {
+  readonly getSealedProviderBudget: (scope: ManagedProviderScope) => Promise<SealedProviderBudget | null>;
   readonly reserveManagedProviderAttempt: (input: ManagedProviderAttemptIdentity) => Promise<ProviderAttemptDecision>;
   readonly reserveProviderAttempt: (input: ProviderAttemptIdentity) => Promise<ProviderAttemptDecision>;
   readonly getProviderAttempt: (input: ProviderAttemptScope) => Promise<ProviderAttempt | null>;

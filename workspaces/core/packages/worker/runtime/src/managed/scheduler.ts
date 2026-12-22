@@ -23,6 +23,7 @@ type SessionState = {
   readonly mcpServers: string;
   readonly mcpDescriptors: string;
   readonly mcpCatalogKey: string;
+  readonly exoFinishResultId?: string;
   readonly mutationId: string | null;
   readonly status: 'idle' | 'running' | 'terminated';
   readonly stopReason: string | null;

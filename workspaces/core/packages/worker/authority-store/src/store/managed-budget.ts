@@ -1,9 +1,16 @@
 import { HttpStatusCode } from '@mechane/records';
 import { Schema } from 'effect';
+import type { ProviderAttemptScope, SealedProviderBudget } from '../provider-attempt.ts';
 import type { StoreContext } from './context.ts';
 import { ManagedStoreError } from './managed-record.ts';
-import { exceedsConsumed, managedUsageMeter, readManagedSessionUsage } from './managed-session-usage.ts';
+import {
+  exceedsConsumed,
+  managedUsageMeter,
+  readManagedSessionUsage,
+  sealedProviderMicros,
+} from './managed-session-usage.ts';
 import type { ManagedUsageScope } from './managed-session-usage.ts';
+import { StoredTimestamp } from './row-values.ts';
 
 const Budget = Schema.Struct({
   type: Schema.Literal('limit'),
@@ -24,7 +31,12 @@ type ActivityReceipt = SessionScope & {
   readonly isRunning: boolean;
 };
 
-const CurrentBudget = Schema.Struct({ budget_cents: Schema.NullOr(Budget.fields.max_list_cost.fields.amount) });
+const CurrentBudget = Schema.Struct({
+  budget_cents: Schema.NullOr(Budget.fields.max_list_cost.fields.amount),
+  is_sealed: Schema.Boolean,
+  is_active: Schema.Boolean,
+  deadline: Schema.NullOr(StoredTimestamp),
+});
 
 export function managedBudgetCents(value: unknown): string | null {
   if (value === null || value === undefined) {
@@ -40,9 +52,12 @@ export function managedBudgetCents(value: unknown): string | null {
 
 async function lockManagedBudget(context: StoreContext, { workspaceId, sessionId, mechId }: LedgerScope) {
   const result = await context.client.query(
-    `SELECT budget_cents::text FROM mechane.managed_sessions WHERE workspace_id=$1 AND id=$2
-       AND ($3::uuid IS NULL OR runtime_mech_id=$3 OR $3::text IN (SELECT value FROM jsonb_each_text(child_runtime_mech_ids)))
-       FOR NO KEY UPDATE`,
+    `SELECT s.budget_cents::text,r.session_id IS NOT NULL AS is_sealed,coalesce(r.is_active,false) AS is_active,r.deadline
+     FROM mechane.managed_sessions s
+     LEFT JOIN mechane.exo_run_authority r ON (r.workspace_id,r.session_id)=(s.workspace_id,s.id)
+     WHERE s.workspace_id=$1 AND s.id=$2
+       AND ($3::uuid IS NULL OR s.runtime_mech_id=$3 OR $3::text IN (SELECT value FROM jsonb_each_text(s.child_runtime_mech_ids)))
+       FOR NO KEY UPDATE OF s`,
     [workspaceId, sessionId, mechId ?? null],
   );
 
@@ -50,24 +65,79 @@ async function lockManagedBudget(context: StoreContext, { workspaceId, sessionId
     throw new ManagedStoreError(HttpStatusCode.NotFound, 'Session was not found');
   }
 
-  return Schema.decodeUnknownSync(CurrentBudget)(result.rows[0]).budget_cents;
+  return Schema.decodeUnknownSync(CurrentBudget)(result.rows[0]);
 }
 
-export async function managedBudgetReached(context: StoreContext, scope: LedgerScope): Promise<boolean> {
-  const limit = await lockManagedBudget(context, scope);
+type SealedBudgetInput = {
+  readonly context: StoreContext;
+  readonly scope: LedgerScope;
+  readonly budget: typeof CurrentBudget.Type;
+};
 
-  if (limit === null) {
-    return false;
+async function sealedBudget({ context, scope, budget }: SealedBudgetInput): Promise<SealedProviderBudget> {
+  const { deadline, budget_cents: cents } = budget;
+
+  if (!budget.is_active || deadline === null || cents === null) {
+    return 'refused';
   }
 
-  const meter = await managedUsageMeter(context, scope);
+  const remainingMicros = await sealedProviderMicros({ context, scope, deadline, cents });
 
-  return meter.is_unpriced || !exceedsConsumed(limit, meter.consumed_units);
+  if (remainingMicros === null) {
+    return 'refused';
+  }
+
+  return { deadline, remainingMicros };
+}
+
+type AttemptSession = Pick<ProviderAttemptScope, 'workspaceId' | 'mechId'> & {
+  readonly sessionId: string | undefined | null;
+};
+
+type SessionRefusalInput = {
+  readonly transaction: StoreContext;
+  readonly scope: AttemptSession;
+  readonly additionalMicros: number;
+};
+
+export async function sessionRefusal({
+  transaction: context,
+  scope: { workspaceId, mechId, sessionId },
+  additionalMicros,
+}: SessionRefusalInput): Promise<'session_budget' | null> {
+  if (sessionId === undefined || sessionId === null) {
+    return null;
+  }
+
+  const scope = { workspaceId, mechId, sessionId };
+  const budget = await lockManagedBudget(context, scope);
+
+  if (budget.is_sealed) {
+    // Dispatch already holds a reservation across accounting days and threads.
+    const available = await sealedBudget({ context, scope, budget });
+
+    if (available === 'refused' || additionalMicros > available.remainingMicros) {
+      return 'session_budget';
+    }
+  } else if (budget.budget_cents !== null) {
+    const meter = await managedUsageMeter({ context, scope });
+
+    if (meter.is_unpriced || !exceedsConsumed(budget.budget_cents, meter.consumed_units)) {
+      return 'session_budget';
+    }
+  }
+
+  return null;
 }
 
 export async function updateManagedSessionBudget(context: StoreContext, input: BudgetChange): Promise<void> {
   const next = managedBudgetCents(input.budget);
-  const current = await lockManagedBudget(context, input);
+  const budget = await lockManagedBudget(context, input);
+  const current = budget.budget_cents;
+
+  if (budget.is_sealed && current !== next) {
+    throw new ManagedStoreError(HttpStatusCode.BadRequest, 'A sealed run has a fixed budget');
+  }
 
   if (next !== null) {
     if (current === null) {
@@ -77,7 +147,7 @@ export async function updateManagedSessionBudget(context: StoreContext, input: B
       );
     }
 
-    const meter = await managedUsageMeter(context, input);
+    const meter = await managedUsageMeter({ context, scope: input });
 
     if (meter.is_unpriced) {
       throw new ManagedStoreError(
@@ -111,6 +181,15 @@ export async function updateManagedSessionBudget(context: StoreContext, input: B
 
 export function createManagedUsageStore(context: StoreContext) {
   return {
+    async getSealedProviderBudget(scope: LedgerScope) {
+      const budget = await lockManagedBudget(context, scope);
+
+      if (!budget.is_sealed) {
+        return null;
+      }
+
+      return await sealedBudget({ context, scope, budget });
+    },
     getManagedSessionUsage: async (scope: ManagedUsageScope) => await readManagedSessionUsage(context, scope),
     recordManagedThreadActivity: async (input: ActivityReceipt): Promise<void> => {
       const values = [input.workspaceId, input.sessionId, input.eventId, input.threadId, input.at, input.isRunning];

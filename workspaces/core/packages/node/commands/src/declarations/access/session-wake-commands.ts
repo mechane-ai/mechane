@@ -9,7 +9,24 @@ const OptionalCommandFile = Schema.optionalKey(Schema.NonEmptyString);
 const OptionalRenewal = Schema.optionalKey(RoutineId);
 const OptionalGrantDays = Schema.optionalKey(GrantDaysFromArgument);
 
+const sealedAccess = {
+  shape: CommandShape.Document,
+  operations: ['listWorkspaces', 'configureExoRuns'],
+  arguments: [{ name: 'session-id', summary: 'the session you authorized exo to wake' }],
+  flags: { grant: { kind: FlagKind.Text, summary: 'your message wake grant UUID for this session' } },
+  input: renamedWireStruct({
+    fields: { sessionId: ManagedSessionId, grantId: RoutineId },
+    renames: { sessionId: 'session-id', grantId: 'grant' },
+  }),
+} as const;
+
 export const SESSION_WAKE_COMMANDS = {
+  'session sealed-grant': {
+    ...sealedAccess,
+    summary:
+      'allow exo to start paid sealed model sessions in your personal workspace until this grant expires or rotates',
+  },
+  'session sealed-revoke': { ...sealedAccess, summary: 'block sealed model runs and keep the wake credential active' },
   'session wake-authorize': {
     summary: 'approve an exo wake credential for this managed session and save it to a new private file',
     shape: CommandShape.Document,
@@ -31,7 +48,7 @@ export const SESSION_WAKE_COMMANDS = {
         kind: FlagKind.Text,
         summary: 'rotate this grant ID after approval, preserving pending work and invalidating the old credential',
       },
-      'target-file': { kind: FlagKind.Text, summary: 'new private file for exo work create --wake-target @file' },
+      'target-file': { kind: FlagKind.Text, summary: 'new private file for the exo wake credential' },
     },
     input: renamedWireStruct({
       fields: {

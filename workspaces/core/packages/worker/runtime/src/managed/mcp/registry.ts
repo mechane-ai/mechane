@@ -1,7 +1,9 @@
 import { BACKGROUND_CONTEXT as context } from '@earendil-works/chord/context';
 import type { Harness } from '@earendil-works/pi-durable';
-import { Schema } from 'effect';
+import type { ControlStore } from '@mechane/control-store';
+import { Duration, Schema } from 'effect';
 import { createHash } from 'node:crypto';
+import { setTimeout as delay } from 'node:timers/promises';
 import type { WithControl } from '../../actor/types.ts';
 import { MCP_MAX_TOOLS, TOOL_REQUEST_TIMEOUT_MS, TOOL_RESPONSE_MAX_BYTES } from '../../tools/constants.ts';
 import { appendManagedEvent } from '../event-log/write.ts';
@@ -38,16 +40,29 @@ type RegistryOwner = {
   readonly withControl: WithControl;
 };
 
+type SealedProviderBudgetInput = { readonly mechId: string };
+
+type SessionMcp = ManagedMcpContext & {
+  readonly sealedProviderBudget: (
+    input: SealedProviderBudgetInput,
+  ) => ReturnType<ControlStore['getSealedProviderBudget']>;
+};
+
 export function sessionMcpContext(
   projection: McpProjection,
   { settings, scope, withControl }: RegistryOwner,
-): ManagedMcpContext {
+): SessionMcp {
   return {
     ...scope,
     settings,
     sessionId: projection.publicSessionId,
     threadId: projection.threadId,
     servers: decodeObjects(JSON.parse(projection.mcpServers)),
+    async sealedProviderBudget({ mechId }) {
+      const request = { workspaceId: scope.workspaceId, sessionId: projection.publicSessionId, mechId };
+
+      return await withControl((store) => store.getSealedProviderBudget(request));
+    },
     authorize: (target) => withControl((store) => store.managed.vaults.resolveMcpAuthorization(target)),
   };
 }
@@ -94,26 +109,92 @@ function discoveryError(serverName: string, error: unknown): ManagedWireObject {
   return failure;
 }
 
-export async function prepareSessionMcp(input: {
-  readonly harness: Harness;
-  readonly state: Session;
-  readonly runtime: ManagedMcpContext;
-  readonly exclusive: ExclusiveEffect;
-}): Promise<McpProjection> {
-  const { harness, state, runtime, exclusive } = input;
+const ACTIVATION_WINDOW = Duration.seconds(10);
+const ACTIVATION_FIRST_DELAY = Duration.millis(100);
+const ACTIVATION_MAX_DELAY = Duration.seconds(2);
+const ACTIVATION_BACKOFF_FACTOR = 2;
 
-  if (!awaitingInput(state)) {
-    return state;
+type DiscoverSessionToolsInput = SealedProviderBudgetInput & {
+  readonly runtime: SessionMcp;
+  readonly signal: AbortSignal;
+};
+
+// The caller activates a sealed bearer after verifying the host receipt. Only discovery can race that acknowledgement.
+async function discoverSessionTools({ runtime, mechId, signal: catalogSignal }: DiscoverSessionToolsInput) {
+  const activationEndsAtMs = Date.now() + Duration.toMillis(ACTIVATION_WINDOW);
+  const maxWaitMs = Duration.toMillis(ACTIVATION_MAX_DELAY);
+  let backoffMs = Duration.toMillis(ACTIVATION_FIRST_DELAY);
+  let signal = catalogSignal;
+
+  for (;;) {
+    const canAwaitActivation = Date.now() < activationEndsAtMs;
+
+    try {
+      return await discoverManagedMcpTools({ ...runtime, signal });
+    } catch (error) {
+      if (!(error instanceof ManagedMcpAuthenticationError) || !canAwaitActivation || signal.aborted) {
+        throw error;
+      }
+
+      const budget = await runtime.sealedProviderBudget({ mechId });
+
+      if (budget === null || budget === 'refused') {
+        throw error;
+      }
+
+      const nowMs = Date.now();
+      const remainingMs = Date.parse(budget.deadline) - nowMs;
+      const activationRemainingMs = Math.max(0, activationEndsAtMs - nowMs);
+      const waitMs = Math.min(backoffMs, activationRemainingMs);
+
+      if (remainingMs <= waitMs) {
+        throw error;
+      }
+
+      const runDeadline = AbortSignal.timeout(remainingMs);
+      signal = AbortSignal.any([catalogSignal, runDeadline]);
+
+      await delay(waitMs, undefined, { signal });
+
+      backoffMs = Math.min(backoffMs * ACTIVATION_BACKOFF_FACTOR, maxWaitMs);
+    }
+  }
+}
+
+type DiscoverCatalogInput = DiscoverSessionToolsInput & { readonly enabled: ReadonlySet<string> };
+
+async function discoverCatalog({ runtime, enabled, mechId, signal }: DiscoverCatalogInput) {
+  const tools: Array<ManagedMcpTool> = [];
+  const errors: Array<ManagedWireObject> = [];
+  let bytes = 0;
+
+  for (const server of runtime.servers.filter((entry) => enabled.has(String(entry['name'])))) {
+    const name = String(server['name']);
+
+    try {
+      signal.throwIfAborted();
+
+      const discovered = await discoverSessionTools({ runtime: { ...runtime, servers: [server] }, mechId, signal });
+      const size = new TextEncoder().encode(JSON.stringify(discovered)).length;
+
+      if (tools.length + discovered.length > MCP_MAX_TOOLS || bytes + size > TOOL_RESPONSE_MAX_BYTES) {
+        throw new Error('MCP tool catalog limit exceeded');
+      }
+
+      tools.push(...discovered);
+
+      bytes += size;
+    } catch (error) {
+      errors.push(discoveryError(name, error));
+    }
   }
 
-  const key = catalogKey(state);
+  return { tools, errors };
+}
 
-  if (state.mcpCatalogKey === key || (runtime.servers.length === 0 && state.mcpDescriptors === '[]')) {
-    return state;
-  }
-
+function enabledServers({ tools }: Pick<Session, 'tools'>) {
   const declarations = resolveManagedToolsets(
-    decodeObjects(JSON.parse(state.tools)).filter((entry) => entry['type'] === 'mcp_toolset'),
+    decodeObjects(JSON.parse(tools)).filter((entry) => entry['type'] === 'mcp_toolset'),
   );
 
   const enabled = new Set<string>();
@@ -127,32 +208,40 @@ export async function prepareSessionMcp(input: {
     }
   }
 
-  return await exclusive(undefined, async () => {
-    const tools: Array<ManagedMcpTool> = [];
-    const errors: Array<ManagedWireObject> = [];
-    let bytes = 0;
-    const signal = AbortSignal.timeout(TOOL_REQUEST_TIMEOUT_MS);
+  return enabled;
+}
 
-    for (const server of runtime.servers.filter((entry) => enabled.has(String(entry['name'])))) {
-      const name = String(server['name']);
+type PrepareSessionMcpInput = {
+  readonly harness: Harness;
+  readonly state: Session;
+  readonly runtime: SessionMcp;
+  readonly exclusive: ExclusiveEffect;
+};
 
-      try {
-        signal.throwIfAborted();
+export async function prepareSessionMcp({
+  harness,
+  state,
+  runtime,
+  exclusive,
+}: PrepareSessionMcpInput): Promise<McpProjection> {
+  if (!awaitingInput(state)) {
+    return state;
+  }
 
-        const discovered = await discoverManagedMcpTools({ ...runtime, signal, servers: [server] });
-        const size = new TextEncoder().encode(JSON.stringify(discovered)).length;
+  const key = catalogKey(state);
 
-        if (tools.length + discovered.length > MCP_MAX_TOOLS || bytes + size > TOOL_RESPONSE_MAX_BYTES) {
-          throw new Error('MCP tool catalog limit exceeded');
-        }
+  if (state.mcpCatalogKey === key || (runtime.servers.length === 0 && state.mcpDescriptors === '[]')) {
+    return state;
+  }
 
-        tools.push(...discovered);
+  const enabled = enabledServers(state);
 
-        bytes += size;
-      } catch (error) {
-        errors.push(discoveryError(name, error));
-      }
-    }
+  return await exclusive(runtime.signal, async (leaseSignal) => {
+    const timeout = AbortSignal.timeout(TOOL_REQUEST_TIMEOUT_MS);
+    const signal = AbortSignal.any([leaseSignal, timeout]);
+    const { tools, errors } = await discoverCatalog({ runtime, enabled, mechId: state.runtimeMechId, signal });
+
+    leaseSignal.throwIfAborted();
 
     return await harness.commit(async (transaction) => {
       const live = await sessionState(transaction, state.id);

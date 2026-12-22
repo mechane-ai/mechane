@@ -13,12 +13,15 @@ import { executeManagedMcpCall } from '../src/managed/mcp/dispatch.ts';
 import { readPersonalMcp } from '../src/managed/mcp/personal-read.ts';
 import { readManagedMcpSettings } from '../src/managed/mcp/settings.ts';
 import type { ManagedMcpTarget } from '../src/managed/mcp/types.ts';
+import { currentExecution } from '../src/managed/model-dispatch.ts';
 import type { NativeDispatch } from '../src/managed/native-dispatch.ts';
 import { ActiveNativeSessions, choose, enqueue, Sessions } from '../src/managed/scheduler.ts';
+import { WEB_TOOLS_DISABLED } from '../src/managed/tools/web-settings.ts';
 
 const TOKEN = 'synthetic-personal-mcp-secret';
 const REPLACEMENT = 'synthetic-replacement';
-const TOOL = 'read_fixture';
+const FINISH_TOOL = 'runs_finish';
+const runFinished: Readonly<Record<string, boolean>> = { 'exo.systems/run-finished': true };
 const Rpc = Schema.Struct({ method: Schema.String, id: Schema.optional(Schema.Number) });
 
 type Service = {
@@ -33,7 +36,7 @@ const defaults: Readonly<Service> = {
   result: { content: [{ type: 'text', text: 'fixture' }], structuredContent: { secret: TOKEN } },
 };
 
-function fixture(context: TestContext) {
+function fixture(context: TestContext, tool = 'read_fixture') {
   const service = { ...defaults, hasCalled: false };
   let token: string | null = TOKEN;
 
@@ -63,7 +66,7 @@ function fixture(context: TestContext) {
         return new Response(null, { status: HttpStatusCode.Accepted });
       case 'tools/list':
         token = service.tokenAfterDiscovery;
-        return reply({ tools: [{ name: TOOL, inputSchema: { type: 'object' }, annotations: service.annotations }] });
+        return reply({ tools: [{ name: tool, inputSchema: { type: 'object' }, annotations: service.annotations }] });
       case 'tools/call':
         return reply(service.result);
       default:
@@ -73,8 +76,8 @@ function fixture(context: TestContext) {
 
   const read = {
     serverUrl: 'http://127.0.0.1/mcp',
-    allowedTools: [TOOL],
-    toolName: TOOL,
+    allowedTools: [tool],
+    toolName: tool,
     input: {},
     signal: new AbortController().signal,
     async authorize() {
@@ -106,8 +109,12 @@ async function openSession() {
     BACKGROUND_CONTEXT,
   );
 
+  const root = await harness.root(BACKGROUND_CONTEXT);
+
   await harness.commit(async (transaction) => {
     const state = await transaction.doc(Sessions, sessionId, null);
+    state.conversation = root.id;
+    state.activation = 'activation';
     state.id = sessionId;
     state.publicSessionId = sessionId;
     state.activeEvent = 'sevt_original';
@@ -115,7 +122,7 @@ async function openSession() {
     state.tools = JSON.stringify([
       {
         type: 'mcp_toolset',
-        mcp_server_name: 'fixture',
+        mcp_server_name: 'exo',
         default_config: { enabled: true, permission_policy: { type: 'always_allow' } },
       },
     ]);
@@ -129,15 +136,16 @@ async function openSession() {
 }
 
 function pendingMcp(harness: Harness, read: ReturnType<typeof fixture>['read']) {
-  const control = { isHeld: false, holdAtDispatch: true };
-  const server = { name: 'fixture', url: read.serverUrl };
+  const control = { isHeld: false, holdAtDispatch: true, isSealedExoRun: false };
+  const server = { name: 'exo', url: read.serverUrl };
+
   const dispatch: NativeDispatch = {
     harness,
     context: BACKGROUND_CONTEXT,
     call: {
       sessionId,
       nativeId: 'task_1',
-      name: TOOL,
+      name: read.toolName,
       mcpServerName: server.name,
       kind: 'mcp',
       input: {},
@@ -168,7 +176,7 @@ function pendingMcp(harness: Harness, read: ReturnType<typeof fixture>['read']) 
         control.isHeld = true;
       }
 
-      return { server, actor: null, token: await read.authorize() };
+      return { server, actor: null, token: await read.authorize(), isSealedExoRun: control.isSealedExoRun };
     },
   };
 
@@ -179,7 +187,7 @@ void test(
   'a hold after MCP discovery preserves the approved call across recovery',
   { timeout: 5000 },
   async (testing) => {
-    const { service, read } = fixture(testing);
+    const { service, read } = fixture(testing, FINISH_TOOL);
     const harness = await openSession();
     const stop = new AbortController();
     const { control, request } = pendingMcp(harness, read);
@@ -213,9 +221,11 @@ void test(
       assert.equal(await harness.commit(choose, BACKGROUND_CONTEXT), sessionId);
       control.holdAtDispatch = false;
       control.isHeld = false;
+      service.result = { content: [], _meta: runFinished };
       const result = await executeManagedMcpCall(request);
 
       assert.equal(result.isError, false);
+      assert.equal(result.control?.terminate, undefined);
       assert.equal(service.hasCalled, true);
       service.hasCalled = false;
       control.isHeld = true;
@@ -233,6 +243,73 @@ void test(
       stop.abort();
       await harness.close(BACKGROUND_CONTEXT);
     }
+  },
+);
+
+void test(
+  'only a successful sealed finish closes model dispatch, including replay',
+  { timeout: 5000 },
+  async (context) => {
+    const { service, read } = fixture(context, FINISH_TOOL);
+    const harness = await openSession();
+
+    context.after(() => harness.close(BACKGROUND_CONTEXT));
+
+    const { control, request } = pendingMcp(harness, read);
+    control.holdAtDispatch = false;
+    control.isSealedExoRun = true;
+
+    service.result = { isError: true, content: [], _meta: runFinished };
+
+    const failed = await executeManagedMcpCall(request);
+
+    assert.equal(failed.isError, true);
+    assert.equal(failed.control?.terminate, undefined);
+    await currentExecution(harness, WEB_TOOLS_DISABLED);
+
+    service.result = defaults.result;
+    const call = { ...request.call, nativeId: 'task_2' };
+    const result = await executeManagedMcpCall({ ...request, call });
+    control.isSealedExoRun = false;
+    const replay = await executeManagedMcpCall({ ...request, call });
+
+    assert.equal(result.control?.terminate, true);
+    assert.deepEqual(replay, result);
+
+    const continuation = currentExecution(harness, WEB_TOOLS_DISABLED);
+
+    await assert.rejects(continuation);
+  },
+);
+
+void test(
+  'a sealed issue update ends the turn only when exo confirms completion',
+  { timeout: 5000 },
+  async (context) => {
+    const { service, read } = fixture(context, 'issues_update');
+    const harness = await openSession();
+
+    context.after(() => harness.close(BACKGROUND_CONTEXT));
+
+    const { control, request } = pendingMcp(harness, read);
+    control.holdAtDispatch = false;
+    control.isSealedExoRun = true;
+    service.result = { content: [], structuredContent: { _meta: runFinished } };
+
+    const ordinary = await executeManagedMcpCall(request);
+
+    assert.equal(ordinary.isError, false);
+    assert.equal(ordinary.control?.terminate, undefined);
+    await currentExecution(harness, WEB_TOOLS_DISABLED);
+
+    service.result = { content: [], _meta: runFinished };
+    const call = { ...request.call, nativeId: 'task_2' };
+    const finished = await executeManagedMcpCall({ ...request, call });
+
+    assert.equal(finished.control?.terminate, true);
+    const continuation = currentExecution(harness, WEB_TOOLS_DISABLED);
+
+    await assert.rejects(continuation);
   },
 );
 

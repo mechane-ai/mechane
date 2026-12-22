@@ -1,15 +1,20 @@
 import { isTransientRuntimeError } from './failure.ts';
-import { charge, reservation, sessionListCost } from './gateway.ts';
+import { charge, sessionListCost } from './gateway.ts';
 import type { RawUsage } from './gateway.ts';
 import type { ModelOffer } from './offers.ts';
-import type { ManagedExecution, ManagedRequest, ModelGatewayControlStore, ProviderReceipt } from './provider-types.ts';
+import type {
+  Attempt,
+  ManagedExecution,
+  ManagedRequest,
+  ModelGatewayControlStore,
+  ProviderReceipt,
+} from './provider-types.ts';
 
-type Identity = Parameters<ModelGatewayControlStore['markManagedUsageUnconfirmed']>[0];
 type LedgerWrite<T> = (store: ModelGatewayControlStore) => Promise<T>;
 type WithControl = ManagedRequest['withControl'];
 type UsageReceipt = {
   readonly owner: ManagedRequest;
-  readonly identity: Identity;
+  readonly identity: Attempt;
   readonly offer: ModelOffer;
   readonly usage: RawUsage | null;
 };
@@ -57,19 +62,28 @@ export async function applyProviderReceipt(withControl: WithControl, receipt: Pr
   }
 }
 
-export async function reserveAttempt(
-  owner: ManagedRequest,
-  identity: Identity,
-  execution: ManagedExecution,
-  offer: ModelOffer,
-): Promise<string | undefined> {
+type ReserveAttemptInput = {
+  readonly owner: ManagedRequest;
+  readonly identity: Attempt;
+  readonly execution: ManagedExecution;
+  readonly offer: ModelOffer;
+  readonly reservedMicros: number;
+};
+
+export async function reserveAttempt({
+  owner,
+  identity,
+  execution,
+  offer,
+  reservedMicros,
+}: ReserveAttemptInput): Promise<string | undefined> {
   const request = {
     ...identity,
     activationId: execution.activationId,
     generationTaskId: execution.eventId,
     provider: 'mechane',
     model: offer.id,
-    reservedMicros: reservation(offer),
+    reservedMicros,
     managed: { sessionId: execution.sessionId, threadId: execution.threadId },
   };
 
@@ -99,7 +113,7 @@ export async function reserveAttempt(
   }
 }
 
-export async function releaseUnsent(owner: ManagedRequest, identity: Identity): Promise<void> {
+export async function releaseUnsent(owner: ManagedRequest, identity: Attempt): Promise<void> {
   await owner.journal.record({ kind: 'unsent', attempt: identity });
 }
 

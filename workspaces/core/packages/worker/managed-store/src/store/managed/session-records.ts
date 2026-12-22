@@ -96,6 +96,17 @@ export async function readSession(
   return session;
 }
 
+export async function requireMutableSessionCapabilities(context: StoreContext, row: SessionRow) {
+  const sealed = await context.client.query('SELECT 1 FROM mechane.exo_runs WHERE workspace_id=$1 AND session_id=$2', [
+    row.workspace_id,
+    row.id,
+  ]);
+
+  if (sealed.rows.length > 0) {
+    throw new ManagedStoreError(HttpStatusCode.Conflict, 'A sealed exo run has fixed tools and resources');
+  }
+}
+
 type Meter = Awaited<ReturnType<typeof readManagedSessionUsage>>;
 
 function elapsedUntil(row: SessionRow, statusTime: number): number {

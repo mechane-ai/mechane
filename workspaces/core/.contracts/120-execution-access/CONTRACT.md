@@ -5,6 +5,11 @@ owner: mechane
 governs:
   - "packages/worker/managed-store/src/store/managed/program*.ts"
   - "packages/worker/server/src/programs/**"
+  - "packages/worker/server/src/control/exo-program.ts"
+  - "packages/worker/managed-store/src/store/managed/exo-wake*.ts"
+  - "packages/shared/protocol/src/operations/routines/exo-wake-operations.ts"
+  - "packages/node/cli/src/runs/programs/**"
+  - "packages/node/commands/src/declarations/access/program-commands.ts"
   - "packages/shared/protocol/src/operations/programs/**"
   - "packages/worker/runtime/**"
   - "packages/worker/server/src/mcp-connections/**"
@@ -12,12 +17,18 @@ governs:
   - "packages/worker/managed-store/src/store/managed/exo-import*.ts"
   - "packages/worker/managed-store/src/store/managed/exo-run*.ts"
   - "packages/worker/server/src/control/exo-run-start.ts"
+  - "packages/worker/managed-store/src/store/managed/vault-resolve.ts"
+  - "packages/worker/authority-store/src/store/managed-budget.ts"
+  - "packages/worker/authority-store/src/store/managed-session-usage.ts"
+  - "packages/worker/authority-store/src/store/provider-attempts.ts"
   - "packages/worker/server/src/exo-imports/**"
   - "packages/shared/protocol/src/operations/exo-imports/**"
   - "packages/browser/console-data/src/exo-imports.ts"
   - "packages/browser/console-views/src/exo-imports.tsx"
   - "packages/browser/console/src/screens/exo-import-consent.tsx"
   - "packages/node/cli/src/runs/sessions/*wake*.ts"
+  - "packages/node/cli/src/runs/sessions/run-sealed-access.ts"
+  - "packages/worker/model-gateway/src/provider-funding.ts"
   - "packages/node/cli/src/settings/wake-approval-draft.ts"
   - "packages/node/commands/src/declarations/access/session-wake-commands.ts"
   - "packages/shared/protocol/src/operations/mcp-connections/**"
@@ -119,19 +130,20 @@ Commit the grant and its execution access together. Reuse the session on retry w
 a new session even if the exo agent ID stays the same. Renewal preserves the grant ID, session, execution mode and
 program. It cannot revive a revoked grant.
 
-An owner's live exo wake grant also admits sealed exo runs in its workspace. This includes grants issued before this
-rule and hosted import grants. A grant bound to an installed command digest admits none. The anchoring session only locates the grant and receives nothing. mechane writes the run
-definition, not exo. A sealed run pins an agent version with one `mcp_toolset` for the server `exo` whose default
-policy is `always_allow`. That version has one MCP server, `exo`, and no other tool, skill or callable agent. Its
-installed environment allocates no computer for model-only turns. Report the digest of the version the new session
-pins, as the [worked run exchange](../../docs/notifications.md#start-a-sealed-exo-run) defines it.
+A message wake alone authorizes neither sealed runs nor live programs. For sealed runs, require the Personal
+workspace owner to enable paid sessions explicitly on a current message grant they issued for their own session.
+Exclude command grants and hosted import sessions. Start with no consent, including for existing grants. Renewal
+clears consent. A later approval cannot restore a prior run's authority.
 
-Keep the run bearer only in the tier vault's single static bearer credential for the exo MCP URL. Keep it out of the run
-record, deployment, session, events and logs. One occurrence starts at most one session, and a replay returns it. A
-paused tier deployment refuses new runs. A running session of the tier refuses the next run, so its bearer is never
-replaced mid-run. Each run sets the deployment budget, at most 50 cents. That budget, the workspace allowance and grant
-revocation bound spend. Archiving a tier deployment does not stop runs, because the next run recreates it. Pausing it or
-revoking the grant does.
+The anchoring session only locates the grant and receives nothing. mechane defines each sealed run. Pin one
+agent version with one MCP server and one `mcp_toolset`, both named `exo`, with default policy `always_allow`.
+Exclude other tools, skills and callable agents. Allocate no computer for model-only turns. Return the digest
+of the pinned version as the [worked run exchange](../../docs/notifications.md#start-and-replay) defines it.
+
+Keep the run bearer only in the tier vault's single static credential for the exo MCP URL. Bind it to the exact
+workspace, occurrence and session. Keep it out of the run record, deployment, session, events and logs. A paused
+tier refuses new runs. A running session blocks replacement of the tier's bearer. Archiving a tier deployment
+allows the next run to recreate it.
 
 A skill approval must disclose model access, edit scope, Bash access and cost. Bind its encrypted enrollment to the
 exact assignment. Release it only to the authenticated run check and the dedicated session's leased shell. Check
@@ -163,8 +175,10 @@ Exercise the packaged API and command path with current and revoked grants, a fo
 and a lost response. Inspect emitted output and persisted records for fixture secrets. A new-notification refusal must
 leave no execution, credential-issuance, or machine-acquisition effect.
 
-Start a sealed run in a Personal workspace with sandboxes off. Check the pinned tools, the digest, the model-only
-turn, the replay, the paused refusal and the revoked grant. Inspect storage and logs for the run bearer.
+Try a sealed run before consent, then grant it in a Personal workspace with sandboxes off. Check the pinned
+tools, digest, model-only turn, replay and paused refusal. Inspect storage and logs for the run bearer. Try
+the earlier session after its tier rotates credentials. Revoke consent or renew the grant between reservation and
+dispatch and verify that neither paid dispatch nor credential lookup succeeds.
 
 Run a CLI command under the admitted agent and principal. Rotate and revoke the referenced credential between
 commands. Check the shell and retained output. Repeat with a different session creator and a replaced worker lease.
@@ -206,10 +220,33 @@ Derived from the direct admission and replay scenarios in [managed admission](..
 
 Derived from the [worker loss scenarios](../../packages/worker/runtime/testing/managed-admission.ts).
 
-## An exo wake grant starts no run but a sealed exo run, whose bearer stays in the tier vault. {#sealed-exo-runs}
+## Only explicit owner consent permits a sealed exo run to spend or use its vault credential. {#sealed-exo-runs}
 
 Derived from the [worked run exchange](../../docs/notifications.md#start-a-sealed-exo-run) and the
 [sealed run check](../../packages/node/smoke/src/compute/verify-exo-run.ts).
+
+## A sealed run binds one request to one session and fixed limits for that occurrence. {#sealed-run-limits}
+
+Derived from the [run exchange](../../docs/notifications.md#start-and-replay) and
+[run store](../../packages/worker/managed-store/src/store/managed/exo-runs.ts).
+
+Bind the occurrence to the workspace, grant, consent revision and request. Replay the same session only for
+a matching request under current consent. Record cancellation even before a start arrives. A cancelled occurrence
+cannot start or replay. Preserve earlier receipts without inferring permission to resume work.
+
+Set the session budget to at most 50 US cents and the deadline to at most ten minutes after admission. Cover
+active time through the deadline and pending provider requests alongside confirmed costs. Preserve unconfirmed
+reservations. Check the session and workspace limits when reserving and dispatching. Recheck current consent,
+grant, cancellation and deadline at both steps and before releasing the bearer.
+
+Allow time for exo to verify a start receipt before the first tool discovery succeeds. Only a sealed run may
+retry that initial authorization failure. Once the host records a successful `runs_finish` or a successful
+sealed exo tool result with `_meta["exo.systems/run-finished"]` set to true, it must never dispatch a further
+model request for that session, including after restart.
+
+Change the prompt on retry. Cancel before admission and during a session. Verify that neither a delayed start
+nor a lost interrupt permits more work. Try increasing the session budget, passing the deadline or reserving
+against an unconfirmed charge. Verify that the next unaffordable call never reaches the provider.
 
 ## A personal MCP read requires its owner's current consent and leaves no durable content. {#personal-consent}
 
@@ -218,22 +255,54 @@ Derived from the [personal connection flow](../../docs/console.md#read-from-a-pe
 
 ## Only a tested revision of the authorized agent’s program can run live. {#program-authority}
 
-Derived from the [owner workflow](../../docs/notifications.md#program-checks).
+Derived from the [owner workflow](../../docs/programs.md) and the
+[revision check](../../packages/worker/managed-store/testing/program-revisions.ts).
 
 Bind program history to the workspace, agent and name. Require the agent creator to retain workspace ownership.
-Compare the expected parent on save. Verify the Git source against its recorded digest and keep the active
-revision separate from the head. Pin the revision for live replay. Reject a stale parent, foreign revision or
-untested activation. Check that a new draft leaves the previous active revision unchanged.
+Compare the expected Git parent on save. Verify source against its recorded digest. A draft advances the head
+without changing the active revision. Require a successful test of the exact revision against a supplied expected
+JSON result before activation. Keep private data and credentials out of source and test cases.
 
-Permit the agent to maintain only its already active `todoist-sync` program on a direct owner turn in the
-approved session. Require the tested head for agent activation. Verify that a source wake, delegated turn,
-disabled program or revoked grant gives no authoring access.
+Reject a stale parent or foreign revision. Neither a wrong answer nor a historical test without an expected answer
+qualifies a revision for activation. Verify that the owner can restore an earlier tested revision.
+
+## Only a direct owner turn in a dedicated session may authorize the agent to edit one named program. {#program-editing}
+
+Derived from the [authoring workflow](../../docs/programs.md#let-an-agent-edit) and the
+[admission checks](../../packages/worker/runtime/testing/managed-admission.ts).
+
+Require the owner to grant the session access explicitly. The owner must have created both the agent and session.
+Keep other tools, MCP servers, callable agents, scheduled work, wakes and imports out of that session. At dispatch,
+require the same owner message on the main conversation with no other input pending. Recheck permission at each
+operation. Activation needs separate permission and the tested head. Authoring grants no execution access.
+
+Try a delegated turn, a second pending message, the wrong program and revocation during a turn. Verify that
+edit-only access cannot activate a revision and replacing the head invalidates a pending activation.
+
+## Live execution requires the owner's permission for the program and a current message grant. {#program-execution}
+
+Derived from the [execution grant](../../docs/programs.md#approve-execution) and the
+[invocation store](../../packages/worker/managed-store/src/store/managed/program-invocations.ts).
+
+Require the Personal workspace owner who created the agent and session to bind the named, active, tested
+program to a message grant they issued. Exclude commands and all hosted import sessions. Recheck current access at
+admission, completion and replay. Shared workspaces may author and test programs without live access.
+Disabling the program blocks execution without erasing history.
+
+Bind each live run ID within a workspace to its grant, agent, name, tested revision and input digest. Recover a
+successful result from its encrypted receipt. An interrupted calculation may repeat under the original pin. Concurrent
+completions must agree on one stored result.
+
+Try a shared workspace, a wake without permission, a changed input or name and a revoked grant. Replay after
+activation of another revision and renewal of the same grant. Verify that only the current credential recovers
+the original result.
 
 ## Program execution exposes only bounded JSON to an isolated function. {#program-isolation}
 
-Derived from the [program loader](../../packages/worker/server/src/programs/loader.ts).
+Derived from the [program loader](../../packages/worker/server/src/programs/loader.ts) and the
+[isolation checks](../../packages/worker/server/testing/program-isolation.ts).
 
 Isolate module initialization and invocation from host bindings, credentials, network access and prior
-invocations. Bound source size, execution time and output. Keep results out of diagnostics and run listings.
-Try a top-level outbound request, a persistent global, oversized output and an exception carrying input text.
-Check that none escapes the invocation.
+invocations. Bound source, input, CPU, elapsed time and output. Keep arguments and results out of diagnostics
+and run listings. Try a top-level outbound request, a persistent global, oversized output and an exception carrying
+input text. Check that none escapes the invocation.

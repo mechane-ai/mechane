@@ -7,6 +7,8 @@ import {
   ExecutionAccessState,
   ManagedAgentPolicy,
   Program,
+  ProgramAccess,
+  ProgramPermission,
   ProgramDetail,
   ProgramList,
   ProgramRun,
@@ -25,6 +27,9 @@ import { WORKSPACE_OUTPUTS } from './workspace-outputs.ts';
  * result is one of its records. A command without one fails to compile.
  */
 export const COMMAND_OUTPUTS = {
+  'program access': ProgramAccess,
+  'program grant': ProgramPermission,
+  'program revoke': ProgramPermission,
   'program list': ProgramList,
   'program show': ProgramDetail,
   'program save': Program,

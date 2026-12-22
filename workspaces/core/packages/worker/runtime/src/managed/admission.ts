@@ -1,7 +1,6 @@
 import type { Tx } from '@earendil-works/pi-durable';
 import { failManagedRequest } from '@mechane/model-gateway';
 import { HttpStatusCode } from '@mechane/records';
-import { hasDedicatedBash } from '@mechane/sandbox-wire';
 import { admitChildInput } from './delegation/inputs.ts';
 import { validateManagedInputs } from './event-log/inputs.ts';
 import type { ManagedInputEvent } from './event-log/inputs.ts';
@@ -12,6 +11,7 @@ import { acceptManagedToolReply, interruptManagedTurn, pendingManagedCall } from
 import type { AdmissionSession } from './input-turns.ts';
 import { transition } from './lifecycle.ts';
 import { defineManagedOutcome, interruptManagedOutcome, validateManagedOutcome } from './outcomes.ts';
+import { isAuthorSession } from './program-tool.ts';
 import type { ManagedEvent } from './protocol.ts';
 import type { ResultSource } from './result-replay.ts';
 import { prepareScheduledAdmission } from './routine-admission.ts';
@@ -64,14 +64,8 @@ type AcceptInputsInput = {
 };
 
 export async function acceptInputs({ transaction, scope, inputs }: AcceptInputsInput) {
-  const {
-    sessionId,
-    threadId,
-    workerLeaseId,
-    failedInputId,
-    isBudgetReached = false,
-    isWorkerRecovery = false,
-  } = scope;
+  const { sessionId, threadId, workerLeaseId, failedInputId } = scope;
+  const { isBudgetReached = false, isWorkerRecovery = false } = scope;
 
   await ensureManagedSessionAvailable(transaction, sessionId);
 
@@ -110,8 +104,14 @@ export async function acceptInputs({ transaction, scope, inputs }: AcceptInputsI
 
   const batch: Array<ManagedEvent> = [];
   const source = { workerLeaseId, isWorkerRecovery };
-  const isDirect = scope.senderId !== undefined && workerLeaseId === undefined && stableKey === undefined;
-  const senderId = isDirect && hasDedicatedBash(JSON.parse(state.tools)) ? scope.senderId : undefined;
+
+  const senderId: string | undefined = (() => {
+    if (workerLeaseId !== undefined || stableKey !== undefined || !isAuthorSession(state)) {
+      return;
+    }
+
+    return scope.senderId;
+  })();
 
   for (const event of inputs) {
     if (event.type === 'user.tool_result') {

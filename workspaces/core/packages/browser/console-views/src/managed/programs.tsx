@@ -7,6 +7,8 @@ import type { Program, ProgramDetail, ProgramRevision, ProgramRunList } from '@m
 import { Option } from 'effect';
 import type { ReactNode } from 'react';
 import { consoleTimestampOptions } from '../record-time.ts';
+import { programAccessSurface } from './program-access.ts';
+import type { ProgramAccessProps } from './program-access.ts';
 import { managedTime } from './timestamp.tsx';
 
 type Link = { readonly href: string; readonly onNavigate: () => void };
@@ -158,6 +160,16 @@ function elapsed(run: Run) {
 }
 
 function programRuns({ runs, link }: Pick<ProgramRecordProps, 'runs' | 'link'>) {
+  const hasBatches = runs.data?.some((run) => Option.isSome(run.batchId));
+  const batch = tableColumns.copyId<Run>({
+    id: 'batch',
+    label: 'Batch',
+    value: (run) => Option.getOrUndefined(run.batchId),
+    fallback: '—',
+    display: shortHash,
+    isSecondary: true,
+  });
+
   return collectionSurface<Run>({
     read: runs,
     caption: 'Recent runs',
@@ -186,20 +198,13 @@ function programRuns({ runs, link }: Pick<ProgramRecordProps, 'runs' | 'link'>) 
       }),
       tableColumns.duration({ id: 'duration', label: 'Duration', ms: elapsed, isSecondary: true }),
       tableColumns.copyId({
-        id: 'batch',
-        label: 'Batch',
-        value: (run) => Option.getOrUndefined(run.batchId),
-        fallback: '—',
-        display: shortHash,
-        isSecondary: true,
-      }),
-      tableColumns.copyId({
         id: 'run',
         label: 'Run ID',
         value: (run) => run.runId,
         display: shortHash,
         isSecondary: true,
       }),
+      ...(hasBatches ? [batch] : []),
     ],
   });
 }
@@ -214,7 +219,7 @@ function sourceDetails({ detail: { program, revision }, link }: SourceDetailsInp
     return detailItems.link(label, shortHash(hash), target.href, target.onNavigate);
   }
 
-  return [
+  const fields = [
     detailItems.copyId('Revision', revision.revision, { display: shortHash }),
     detailItems.timestamp('Saved', revision.createdAt, managedTime),
     detailItems.status(
@@ -229,11 +234,19 @@ function sourceDetails({ detail: { program, revision }, link }: SourceDetailsInp
     detailItems.copyId('SHA-256', revision.digest, { display: shortHash }),
     detailItems.text('Network', 'None'),
   ];
+
+  if (!revision.tested) {
+    const guidance = 'Run mechane program test with synthetic JSON input and the expected output.';
+
+    fields.push(detailItems.text('Before activation', guidance));
+  }
+
+  return fields;
 }
 
-type ProgramTab = 'source' | 'history' | 'runs';
+type ProgramTab = 'source' | 'history' | 'runs' | 'access';
 
-type ProgramRecordProps = {
+type ProgramRecordProps = ProgramAccessProps & {
   readonly read: PageRead<ProgramDetail>;
   readonly back: RecordBack;
   readonly tab: ProgramTab;
@@ -242,7 +255,9 @@ type ProgramRecordProps = {
   readonly runs: ReadState<ReadonlyArray<Run>>;
 };
 
-export function ProgramRecord({ read, back, tab, onSelect, link, runs }: ProgramRecordProps): ReactNode {
+export function ProgramRecord(props: ProgramRecordProps): ReactNode {
+  const { read, back, tab, onSelect, link } = props;
+
   return (
     <RecordPage
       read={read}
@@ -274,7 +289,8 @@ export function ProgramRecord({ read, back, tab, onSelect, link, runs }: Program
             label: 'Recent revisions',
             body: { kind: 'single', surface: revisionHistory({ link, program: read.data?.program }) },
           },
-          { id: 'runs', label: 'Recent runs', body: { kind: 'single', surface: programRuns({ runs, link }) } },
+          { id: 'runs', label: 'Recent runs', body: { kind: 'single', surface: programRuns(props) } },
+          { id: 'access', label: 'Access', body: { kind: 'single', surface: programAccessSurface(props) } },
         ],
       }}
     />

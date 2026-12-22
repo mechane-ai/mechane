@@ -2,7 +2,6 @@ import { BACKGROUND_CONTEXT } from '@earendil-works/chord/context';
 import { defineTool } from '@earendil-works/pi-durable';
 import type { Harness, ToolRegistration } from '@earendil-works/pi-durable';
 import type { ControlStore } from '@mechane/control-store';
-import { hasDedicatedBash } from '@mechane/sandbox-wire';
 import type { WithControl } from '../actor/types.ts';
 import { requireActiveTurn } from './active-turn.ts';
 import type { ExclusiveEffect } from './execution-gate.ts';
@@ -54,8 +53,14 @@ async function directMessage({ harness, state }: DirectMessageInput) {
 
 type PrepareProgramToolInput = { readonly owner: Owner; readonly state: Session };
 
+export function isAuthorSession(state: Session) {
+  const isPrimary = state.id === state.publicSessionId && state.coordinator === '';
+
+  return isPrimary && state.tools === '[]' && state.mcpServers === '[]';
+}
+
 export async function prepareProgramTool({ owner, state }: PrepareProgramToolInput) {
-  if (state.id !== state.publicSessionId || !hasDedicatedBash(JSON.parse(state.tools))) {
+  if (!isAuthorSession(state)) {
     return null;
   }
 
@@ -114,12 +119,12 @@ function registerProgramTool({
             await requireActiveTurn({ transaction, state: current });
             signal.throwIfAborted();
 
-            return (
-              current.activeEvent === eventId &&
-              current.activeSenderId === principalId &&
-              current.conversation === api.conversationId &&
-              current.pendingHead === current.pendingTail
-            );
+            const isOwnerTurn = current.activeEvent === eventId && current.activeSenderId === principalId;
+
+            const isCurrent =
+              current.conversation === api.conversationId && current.pendingHead === current.pendingTail;
+
+            return isOwnerTurn && isCurrent && isAuthorSession(current);
           }, context),
         );
 

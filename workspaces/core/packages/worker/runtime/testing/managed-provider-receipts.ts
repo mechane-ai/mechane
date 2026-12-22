@@ -9,7 +9,7 @@ import { createManagedModels } from '@mechane/model-gateway';
 import type { ManagedRequest } from '@mechane/model-gateway';
 import { HttpHeader, HttpStatusCode, MediaType } from '@mechane/records';
 import { observeEvent } from '@mechane/utilities';
-import { Deferred, Effect, Exit, Redacted } from 'effect';
+import { Deferred, Effect, Exit, Redacted, Schema } from 'effect';
 import assert from 'node:assert/strict';
 import { mkdtemp, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
@@ -44,6 +44,7 @@ const execution = {
   activationId: 'activation',
   sessionId: 'session',
   providerSessionId: 'provider',
+  hasMcpTools: true,
   threadId: 'thread',
   eventId: 'event',
   epoch: 1,
@@ -97,7 +98,10 @@ function interrupted(): never {
   throw Object.assign(new Error('Receipt write interrupted'), { code: 'ECONNRESET' });
 }
 
-function providerLedger(failure: Failure | ReceiptState) {
+const sealedMicros = 3500;
+type Scenario = Failure | ReceiptState | 'sealed' | 'sealed-refused';
+
+function providerLedger(failure: Scenario) {
   let settlementAvailable = failure !== 'pending';
   const records = new Map<string, Awaited<ReturnType<ControlStore['getProviderAttempt']>>>();
   const reservations: Array<Identity> = [];
@@ -122,6 +126,17 @@ function providerLedger(failure: Failure | ReceiptState) {
     await operation({
       managed: { sessions: { assertionContext: unexpected } },
       ...receipts,
+      async getSealedProviderBudget() {
+        if (failure === 'sealed-refused') {
+          return 'refused';
+        }
+
+        if (failure === 'sealed') {
+          return { remainingMicros: sealedMicros, deadline: new Date(Date.now() + 60_000).toISOString() };
+        }
+
+        return null;
+      },
       async reserveManagedProviderAttempt(input) {
         const { id, workspaceId, mechId, requestFingerprint } = input;
         const wasCreated = !records.has(id);
@@ -141,7 +156,13 @@ function providerLedger(failure: Failure | ReceiptState) {
         return { status: 'admitted', wasCreated, attempt: reserved };
       },
       async markProviderAttemptDispatched({ usageTimeoutMs: _timeout, ...identity }) {
-        const marked = { ...attempt, ...identity, state: 'dispatched', dispatchedAt: attempt.createdAt } as const;
+        const marked = {
+          ...attempt,
+          ...records.get(identity.id),
+          ...identity,
+          state: 'dispatched',
+          dispatchedAt: attempt.createdAt,
+        } as const;
 
         dispatches.push(identity);
         records.set(identity.id, marked);
@@ -167,7 +188,8 @@ function providerLedger(failure: Failure | ReceiptState) {
           interrupted();
         }
 
-        const settled = { ...attempt, ...receipt, state: 'settled' } as const;
+        const settled = { ...attempt, ...records.get(receipt.id), ...receipt, state: 'settled' } as const;
+
         records.set(receipt.id, settled);
         writes.push(structuredClone(receipt));
 
@@ -208,7 +230,7 @@ function lateMessages() {
   return events.map((event) => `event: ${event.type}\ndata: ${JSON.stringify(event)}\n\n`).join('');
 }
 
-function fixture(context: TestContext, failure: Failure | ReceiptState) {
+function fixture(context: TestContext, failure: Scenario) {
   const ledger = providerLedger(failure);
   const usage = { prompt_tokens: 3, completion_tokens: failure === 'overflow' ? Number.MAX_SAFE_INTEGER : 2 };
   const chunk = {
@@ -284,13 +306,29 @@ function fixture(context: TestContext, failure: Failure | ReceiptState) {
     return new Response(body, { headers });
   });
   const credentials = { type: 'static', apiKey: Redacted.make('fixture'), forwardMetadata: [] } as const;
-  const selected = failure === 'late-messages' ? { ...offer, protocol: 'anthropic-messages' as const } : offer;
+
+  const selected = (() => {
+    if (failure === 'sealed') {
+      return {
+        ...offer,
+        contextWindowTokens: 100_000,
+        listPrice: { ...offer, outputMicrosPerMillionTokens: 10_000_000 },
+      };
+    }
+
+    if (failure === 'late-messages') {
+      return { ...offer, protocol: 'anthropic-messages' as const };
+    }
+
+    return offer;
+  })();
+
   const configuration = { model: { upstreamUrl: 'https://provider.invalid', offers: [selected], credentials } };
 
   return { ledger, usage, provider, configuration };
 }
 
-async function request(context: TestContext, failure: Failure) {
+async function request(context: TestContext, failure: Failure | 'sealed') {
   const { ledger, usage, provider, configuration } = fixture(context, failure);
   const gate = createExecutionGate({
     acquire: async () => ({ epoch: execution.epoch, signal: context.signal }),
@@ -340,10 +378,10 @@ async function request(context: TestContext, failure: Failure) {
 
   const expectedReceipt = { ...ledger.dispatches[0], upstreamUsage: usage, actualMicros: 7, listCostPicodollars: null };
 
-  return { ...ledger, expectedReceipt, calls: provider.mock.calls.length, result };
+  return { ...ledger, expectedReceipt, calls: provider.mock.calls.length, provider, result };
 }
 
-async function persistedGeneration(context: TestContext, state: ReceiptState | 'credential') {
+async function persistedGeneration(context: TestContext, state: ReceiptState | 'credential' | 'sealed-refused') {
   const { ledger, provider, configuration } = fixture(context, state);
   const directory = await mkdtemp(join(tmpdir(), 'managed-receipt-'));
   context.after(() => rm(directory, { recursive: true }));
@@ -391,7 +429,9 @@ async function persistedGeneration(context: TestContext, state: ReceiptState | '
     return harness;
   }
 
-  const warm = await open(state !== 'credential');
+  const holdCompletion = state !== 'credential' && state !== 'sealed-refused';
+  const warm = await open(holdCompletion);
+
   try {
     const root = await warm.root(BACKGROUND_CONTEXT, { agent: { model: { provider: 'mechane', modelId: offer.id } } });
     const { id, failedInputId } = await warm.commit(async (transaction) => {
@@ -430,23 +470,35 @@ async function persistedGeneration(context: TestContext, state: ReceiptState | '
 
       return { id: session.submission, failedInputId: event.id };
     }, BACKGROUND_CONTEXT);
-    if (state === 'credential') {
+
+    if (!holdCompletion) {
       const submission = await warm.submission(id, BACKGROUND_CONTEXT);
       assert.ok(submission !== undefined);
       await submission.wait(BACKGROUND_CONTEXT);
     } else {
       await Effect.runPromise(Deferred.await(receiptSaved), { signal: context.signal });
     }
-    const [first] = ledger.dispatches;
-    assert.ok(first !== undefined);
-    const receipt = await ledger.receipts.getProviderAttempt(first);
-    assert.equal(receipt?.state, state === 'settled' ? 'settled' : 'dispatched');
+
+    async function receipt() {
+      const [first] = ledger.dispatches;
+
+      assert.ok(first !== undefined);
+
+      return await ledger.receipts.getProviderAttempt(first);
+    }
+
+    if (state !== 'sealed-refused') {
+      const recorded = await receipt();
+
+      assert.equal(recorded?.state, state === 'settled' ? 'settled' : 'dispatched');
+    }
+
     return {
       id,
       failedInputId,
       provider,
       releases: ledger.releases,
-      receipt: () => ledger.receipts.getProviderAttempt(first),
+      receipt,
       reopen: () => {
         ledger.restoreSettlement();
         return open(false);
@@ -605,6 +657,27 @@ void test('a failed paid input admits one new message across restarts', { timeou
   }
 });
 
+void test(
+  'a sealed refusal below the observed cap cannot submit a continuation',
+  { timeout: 5000 },
+  async (context) => {
+    const { id, provider, reopen } = await persistedGeneration(context, 'sealed-refused');
+    const cold = await reopen();
+
+    try {
+      await settleDispatchedRequest(cold, id, false);
+
+      const session = await cold.snapshot(Sessions, execution.sessionId, BACKGROUND_CONTEXT);
+
+      assert.equal(session?.submission, null);
+      assert.deepEqual(await stopReason(cold), { type: 'retries_exhausted' });
+      assert.equal(provider.mock.calls.length, 0);
+    } finally {
+      await cold.close(BACKGROUND_CONTEXT);
+    }
+  },
+);
+
 void test('a rejected credential cannot authorize another model turn', { timeout: 5000 }, async (context) => {
   const { id, failedInputId, reopen } = await persistedGeneration(context, 'credential');
   const cold = await reopen();
@@ -667,6 +740,31 @@ for (const phase of ['late-progress', 'late-messages'] as const) {
     assert.equal(writes[0].upstreamUsage['completion_tokens'], 2);
   });
 }
+
+void test('a sealed run funds the output limit sent at list price', { timeout: 5000 }, async (context) => {
+  const { provider, result, dispatches, receipts, writes } = await request(context, 'sealed');
+  const dispatch = dispatches[0];
+
+  assert.equal(result.stopReason, 'stop');
+  assert.ok(dispatch !== undefined);
+
+  const receipt = await receipts.getProviderAttempt(dispatch);
+  const body = provider.mock.calls[0]?.arguments[1]?.body;
+
+  const limits = Schema.Struct({
+    max_tokens: Schema.optionalKey(Schema.Int),
+    max_completion_tokens: Schema.optionalKey(Schema.Int),
+  });
+
+  assert.ok(typeof body === 'string');
+
+  const requestBody = Schema.decodeUnknownSync(Schema.fromJsonString(limits))(body);
+  const output = requestBody.max_tokens ?? requestBody.max_completion_tokens;
+
+  assert.ok(output !== undefined && output > 0);
+  assert.ok(receipt && receipt.reservedMicros <= sealedMicros && receipt.reservedMicros >= output * 10 + 3);
+  assert.equal(writes[0]?.listCostPicodollars, '23000000');
+});
 
 void test('lost usage acknowledgements never repeat a paid completion', { timeout: 5000 }, async (context) => {
   const { calls, result, writes, expectedReceipt } = await request(context, 'usage');

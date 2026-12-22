@@ -21,7 +21,15 @@ export async function remoteToolGrantsHonorPolicy({ stack }: ScenarioInput): Pro
   const replacement = randomUUID();
   let expectedAuthorization: string | null = `Bearer ${initial}`;
 
+  let isAwaitingReceipt = false;
+
   const server = await startHttpService(async (request) => {
+    if (isAwaitingReceipt) {
+      isAwaitingReceipt = false;
+
+      return new Response(null, { status: HttpStatusCode.Unauthorized });
+    }
+
     if (request.headers.get(HttpHeader.Authorization) !== expectedAuthorization) {
       return new Response(null, { status: HttpStatusCode.Unauthorized });
     }
@@ -175,6 +183,7 @@ export async function remoteToolGrantsHonorPolicy({ stack }: ScenarioInput): Pro
         mcpUrl: server.origin,
         authorize: (authorization) => {
           expectedAuthorization = authorization;
+          isAwaitingReceipt = authorization !== null;
         },
       });
     } finally {

@@ -149,11 +149,9 @@ export function createSessionExtensions(owner: ExtensionOwner) {
   const installed = new Map<string, { readonly key: string; readonly extension: Extension }>();
 
   function mcpContext(projection: McpProjection) {
-    return sessionMcpContext(projection, {
-      settings: owner.configuration.managedMcp,
-      scope: owner.scope,
-      withControl: owner.withControl,
-    });
+    const { configuration, scope, withControl } = owner;
+
+    return sessionMcpContext(projection, { settings: configuration.managedMcp, scope, withControl });
   }
 
   async function installForTurn({ session, projection }: InstallForTurnInput) {
@@ -170,6 +168,7 @@ export function createSessionExtensions(owner: ExtensionOwner) {
       projection.mcpServers,
       projection.mcpDescriptors,
       program?.eventId,
+      program?.registration.parameters,
     ]);
     const prior = installed.get(session.id);
 

@@ -49,23 +49,23 @@ and timezone, then list deployment runs to find the session created for each occ
 
 ## Authorize exo work
 
-Schedule hosted imports in **Agent schedules** in exo. Leave mechane routines and deployments unset. Google and Garmin
-use a reviewed command with no model. A hosted skill checks for changes first. Only work that needs judgment goes to the
-model.
+Set the schedule in exo under **Maintenance**. exo checks each result. Leave mechane routines and deployments unset. Use
+a [program](programs.md) to calculate a Dataset from approved records. For hosted imports, Google and Garmin use a
+reviewed command with no model. Librarian checks for changes first and requests a model turn only for review.
 
 ### Approve hosted imports together
 
-Start in exo Connections. Review one provider at a time. Each source gets its own agent, session, enrollment key and
-wake grant. The [registered exo client](self-hosting.md#register-exo-for-read-only-automation-sharing) lets you install
-imports without sharing automations.
+Start in exo Connections or, for Librarian, choose a folder in Files. Review one provider at a time. Each source gets
+its own agent, session, enrollment key and wake grant. The
+[registered exo client](self-hosting.md#register-exo-for-read-only-automation-sharing) lets you install imports without
+sharing automations.
 
-| Import                                                      | Check before approval                                  | Schedule in exo Work |
-| ----------------------------------------------------------- | ------------------------------------------------------ | -------------------- |
-| [Gmail](https://exo.systems/connections?provider=gmail)     | Mailboxes and history windows                          | Hourly               |
-| [Google Calendar](https://exo.systems/connections)          | Calendars and destinations                             | Every 15 minutes     |
-| [Garmin](https://exo.systems/connections?provider=garmin)   | Sources, start dates, time zones and activity owner ID | Daily                |
-| [Todoist](https://exo.systems/connections?provider=todoist) | Projects and two-way edits                             | Hourly               |
-| [Librarian](https://exo.systems/work-items)                 | Folder, file contents and organization permissions     | Daily                |
+| Import                                                    | Check before approval                                  | Schedule in exo  |
+| --------------------------------------------------------- | ------------------------------------------------------ | ---------------- |
+| [Gmail](https://exo.systems/connections?provider=gmail)   | Mailboxes and history windows                          | Hourly           |
+| [Google Calendar](https://exo.systems/connections)        | Calendars and destinations                             | Every 15 minutes |
+| [Garmin](https://exo.systems/connections?provider=garmin) | Sources, start dates, time zones and activity owner ID | Daily            |
+| [Librarian](https://exo.systems/work-items)               | Folder, file contents and organization permissions     | Daily            |
 
 1. Choose your sources in exo and continue to mechane. Authorize Google accounts in exo, which keeps the Google
    credentials.
@@ -75,7 +75,7 @@ imports without sharing automations.
    Personal API key once in the Console. mechane stores a separate encrypted copy for each new source.
 4. For a skill, review the data the model can see and edit. Bash runs with a key for that source. A trial or later
    review can incur model charges.
-5. Approve the listed imports. **Installed** means the assignment is ready. Check the trial in **Agent schedules**. exo
+5. Approve the listed imports. **Installed** means the assignment is ready. Check the trial in **Maintenance**. exo
    starts the schedule after the matching receipt commits.
 
 If setup stops partway through, retry the remaining imports in the same tab. If the request expires, return to exo for a
@@ -89,62 +89,45 @@ keeps the key, start date and time zone for each import. Enter a key only when a
   Manually configured agents, shared resources, sessions and run history stay in place.
 - **Renew** rotates access for the same session when the program is unchanged.
 
-Revoke a session's wake grant in **exo Work access** to stop deliveries to it. Pause its schedule in exo Work.
+Revoke a session's wake grant in **exo Work access** to stop deliveries to it. Pause its schedule in exo under
+**Maintenance**.
+
+exo syncs [Todoist](https://exo.systems/connections?provider=todoist) itself. Retired Todoist installations keep their
+admission receipts. They accept no new import wakes and release no enrollment key. They cannot start sealed runs.
 
 ### Program checks
 
-Use the dedicated agent from an approved hosted Todoist import. Its `todoist-sync` program can propose which side of a
-linked edit to keep. exo checks the proposal before writing. The program sees only change IDs, eligibility and changed
-field names. The session can still read private records when it handles a review.
+Follow the [forecast example](programs.md) to save, test and activate a program. The Personal workspace owner must
+separately authorize execution for the named program and a specific message grant. A session wake alone grants no
+program access.
 
-As the workspace owner who created the agent, set `MECHANE_WORKSPACE` and `AGENT_ID` to the mechane workspace and
-managed agent IDs. Use the mechane agent ID even if you also have an exo agent UUID. Review
-[program.js](https://exo.systems/cli/todoist/program.js) and
-[program.test.json](https://exo.systems/cli/todoist/program.test.json). Run these commands from their directory. Keep
-secrets out of the source and use synthetic test data.
+exo sends the current wake credential as a bearer token in a `POST` to
+`/api/v1/workspaces/:workspace_id/sessions/:session_id/exo-programs`. The session identifies the agent. This synthetic
+request for one plan opens no conversation.
 
-```sh
-mechane --workspace "$MECHANE_WORKSPACE" program list "$AGENT_ID"
-mechane --workspace "$MECHANE_WORKSPACE" program save "$AGENT_ID" todoist-sync --source program.js
-mechane --workspace "$MECHANE_WORKSPACE" program show "$AGENT_ID" todoist-sync
+```json
+{
+  "run_id": "5b9e6872-93d7-4acd-942c-99a09b7cc952",
+  "name": "forecast",
+  "input": { "records": [{ "key": "music", "values": { "renews": true, "cents": 1200 } }] }
+}
 ```
 
-Saving creates a Git revision without activating it. For an existing program, inspect it first and add
-`--parent "$HEAD_REVISION"` to save against the current head. Set `REVISION` to the full commit ID you reviewed.
+A successful response identifies the tested revision and returns its proposal.
 
-```sh
-mechane --workspace "$MECHANE_WORKSPACE" program test "$AGENT_ID" todoist-sync --revision "$REVISION" --input program.test.json
+```json
+{
+  "run_id": "5b9e6872-93d7-4acd-942c-99a09b7cc952",
+  "name": "forecast",
+  "revision": "03e1a596c86cf3d52496cf3d52496cf3d52496cf",
+  "output": { "records": [{ "key": "music", "values": { "cents": 1200 }, "inputs": ["music"] }] }
+}
 ```
 
-Check the returned decisions against the fixture. Expect `use-todoist` for completion, `use-exo` for the title and
-`review` for the ineligible date. A test runs the default JavaScript export with JSON in an isolated Worker without
-outbound access or source credentials. It cannot write to either app. Each of the source, JSON input and JSON output
-must fit in 64 KiB.
-
-```sh
-mechane --workspace "$MECHANE_WORKSPACE" program activate "$AGENT_ID" todoist-sync --revision "$REVISION"
-```
-
-After activation, you can ask the agent in its approved session to maintain the program. For example, ask “Send all
-deadline changes to review. Save and test a draft, then show me the results before activation.” An exo wake cannot
-authorize edits.
-
-In exo, choose **Set up program checks** on the active Todoist schedule between runs. This changes hourly checks to
-checks every two minutes. Only conversation requests spend wake slots, up to 24 per rolling day or the schedule's lower
-limit.
-
-Open **Programs** on the agent in the Console. Select `todoist-sync` to compare active and latest revisions, inspect
-recent revisions and check recent runs. Each list shows up to 100 entries. To inspect an older commit, add
-`--revision "$REVISION"` to `program show`. Each live run keeps its original revision across retries. Use
-`mechane --workspace "$MECHANE_WORKSPACE" program runs "$AGENT_ID" todoist-sync` to inspect revisions and errors.
-History omits input and output. Check the matching receipt in exo for the sync result. Three consecutive failed live
-invocations disable the active revision. A retry of the same batch counts once. Test a fix or restore a tested revision
-before resuming program execution.
-
-To roll back, activate an earlier tested revision. To stop, turn off program checks in exo to restore the previous
-cadence. Run `mechane --workspace "$MECHANE_WORKSPACE" program disable "$AGENT_ID" todoist-sync` to prevent future use
-and agent edits while retaining history. Disabling only in mechane can still leave exo requesting conversational
-reviews.
+After a lost reply, retry the same request with the current credential for that grant. Preserve the order of JSON keys.
+mechane checks access again, reuses the pinned revision and returns the saved result if the run finished. Reusing a run
+ID with different input returns HTTP 409. Start a new run in exo when a correction changes the inputs. Only exo can
+accept a proposal or assign a separate review.
 
 ### Set up a session manually
 
@@ -152,7 +135,9 @@ For other hosted imports, follow the [direct command setup](self-hosting.md#run-
 
 Existing calendar and sleep imports can keep their message grants until the owner moves them to direct execution.
 
-For a **conversational wake**, sign in as a workspace owner and choose a new target file in a private directory.
+For a **message wake**, sign in as a workspace owner. Set `MECHANE_WORKSPACE` and `SESSION_ID` to the workspace and
+session IDs. Set `TARGET_FILE` to a new file path in a private directory. For programs or sealed runs, use a session you
+created in your Personal workspace, separate from hosted imports and program editing.
 
 ```sh
 mechane --workspace "$MECHANE_WORKSPACE" session wake-authorize "$SESSION_ID" --target-file "$TARGET_FILE"
@@ -164,8 +149,15 @@ stays open for 24 hours.
 
 If the CLI stops before saving the approved target, rerun the same command with the same files. A private `.pending`
 receipt beside the target lets the CLI resume the exact request. The CLI clears the receipt once it saves the target.
-Pass the target file to `exo work create` or `exo work update` with `--wake-target "@$TARGET_FILE"`. After exo saves it,
-remove the local copy.
+Save the grant UUID printed after `Grant` as `GRANT_ID`. The target file contains a credential. Keep it out of chat and
+version control. Choose the setup for the work you want to authorize.
+
+- For a [Dataset program](programs.md#approve-execution), grant execution for its name and upload the file on that
+  Dataset.
+- For [paid agent runs](#start-a-sealed-exo-run), enable sealed runs and upload the file in exo Maintenance.
+- For an import, pass `--wake-target "@$TARGET_FILE"` to `exo work create` or `exo work update`.
+
+Remove the local file after exo saves it.
 
 The session's **exo Work access** dialog lets an owner choose a grant duration, issue a credential directly, or revoke a
 grant. The Console shows a newly issued credential once. Issuing a credential alone leaves the command unconfigured.
@@ -178,13 +170,19 @@ and use a new private file.
 ```sh
 mechane --workspace "$MECHANE_WORKSPACE" session wake-authorize "$SESSION_ID" \
   --renew-grant "$GRANT_ID" --target-file "$NEW_TARGET_FILE"
-exo work install-wake "$WORK_ID" --workspace "$EXO_WORKSPACE" --wake-target "@$NEW_TARGET_FILE"
 ```
 
 Compare the displayed grant ID, session and duration before approval. The old credential stops working immediately on
 approval. Renewal keeps the installed command digest. Omit `--direct-command-file`. If interrupted before the target is
-saved, resume with the same command and file. Once saved, finish `exo work install-wake` with that file and remove the
-local copy. A revoked grant stays revoked. A second grant cannot recover a pending delivery.
+saved, resume with the same command and file. A revoked grant stays revoked. A second grant cannot recover a pending
+delivery.
+
+- For a program, use **Replace program** with the new file and the same grant ID. Its execution permission survives.
+- For paid agent runs, renewal clears consent. [Grant sealed runs again](#start-a-sealed-exo-run) before uploading the
+  replacement.
+- For an import, run `exo work install-wake "$WORK_ID" --workspace "$EXO_WORKSPACE" --wake-target "@$NEW_TARGET_FILE"`.
+
+Remove the replacement file after exo saves it.
 
 ### Check delivery
 
@@ -194,8 +192,8 @@ in the [exo CLI skill](https://exo.systems/cli/SKILL.md).
 
 exo Work owns scheduling, run IDs, claims and retries. A bearer-authenticated `GET` to
 `/api/v1/workspaces/:workspace_id/sessions/:session_id/exo-work-wake` checks the live grant without sending work. It
-returns the grant ID, duration, expiry and command digest. A null digest means session message delivery. See
-[direct execution](self-hosting.md#run-exo-work-without-a-model-turn) for approved commands.
+returns the grant ID, duration, expiry, command digest and `sealed_runs` flag. A null digest means session message
+delivery. See [direct execution](self-hosting.md#run-exo-work-without-a-model-turn) for approved commands.
 
 ### Worked wake exchange
 
@@ -206,6 +204,7 @@ Send the wake credential as a bearer token on both requests. Here is a synthetic
 {
   "grant_id": "fbd4e442-89f2-4ea5-b6ef-c4f706e4b8bc",
   "grant_days": 90,
+  "sealed_runs": false,
   "expires_at": "2027-03-14T12:00:00.000Z",
   "command_digest": "sha256:af1dcdb196eb2388a854bb765577a4268ba9bde7b6fca433d151aecf336f89e3"
 }
@@ -270,8 +269,36 @@ Only a matching source receipt or checkpoint in exo confirms the import, even wh
 
 ### Start a sealed exo run
 
-A message grant also starts a sealed exo run in a new session. Send the wake credential as a bearer token in a `POST` to
-`/api/v1/workspaces/:workspace_id/sessions/:session_id/exo-runs`. A command grant cannot start runs.
+A sealed run opens a fresh, paid model session with only exo tools. For example, exo can ask a reviewer whether two
+charges describe one subscription. A program proposal never starts this review by itself. If a reviewer needs a second
+opinion, exo authorizes a separate assignment. Retries and delegated work count toward the parent’s run, time and
+spending limits.
+
+As the owner of your Personal workspace, [save a message wake file](#set-up-a-session-manually) for your own session. A
+command or hosted import grant cannot start sealed runs. Check the session and grant ID before allowing paid calls.
+
+```sh
+mechane --workspace "$MECHANE_WORKSPACE" session sealed-grant "$SESSION_ID" --grant "$GRANT_ID"
+```
+
+In exo, open **Data → Maintenance → Agents → Agent runs**. Upload the **mechane wake file** and enter the **Grant ID**
+separately. Check the session and limits before choosing **Approve agent runs**. Remove the local file once exo saves
+it.
+
+To cancel active runs and stop new requests in exo, choose **Remove access** on **Agent runs**. To stop new paid calls
+and access to the run credential in mechane, revoke this permission. Calls already sent can still incur charges. Renewal
+also clears this permission. Granting it again cannot revive earlier runs.
+
+```sh
+mechane --workspace "$MECHANE_WORKSPACE" session sealed-revoke "$SESSION_ID" --grant "$GRANT_ID"
+```
+
+#### Start and replay
+
+exo sends the wake credential as a bearer token in a `POST` to
+`/api/v1/workspaces/:workspace_id/sessions/:session_id/exo-runs`. Set a fixed budget of 1 to 50 US cents. The optional
+`deadline` uses UTC with milliseconds. It defaults to ten minutes from admission, the maximum. This example abbreviates
+the separate run bearer.
 
 ```json
 {
@@ -287,8 +314,16 @@ A message grant also starts a sealed exo run in a new session. Send the wake cre
 
 mechane keeps one on-demand deployment per tier, `exo-fast` or `exo-deep`, in the shared installed environment
 `exo-runs`. It writes the agent itself. The agent has one MCP server and one `mcp_toolset`, both named `exo`, with the
-`always_allow` policy. It has no other tools, skills or callable agents. The run bearer replaces the static bearer in
-the tier vault. It is not stored anywhere else. The deployment budget caps the run's list cost.
+`always_allow` policy. It has no other tools, skills or callable agents. Only this session can use its occurrence's
+bearer in the tier vault. A later run in that tier has its own bearer.
+
+exo verifies the receipt before enabling its tools. Discovery can retry during this handoff. A successful `runs_finish`
+ends the review without another paid turn. Closing the issue assigned to the reviewer also ends the run. exo confirms
+completion in the tool result’s `_meta["exo.systems/run-finished"]` field. Closing a subordinate issue keeps the
+reviewer active. A failed call leaves time to correct the submission within the same limits.
+
+Pause the deployment to block new runs in that tier. Archiving it allows mechane to recreate it. The budget covers
+active time and provider calls. Unconfirmed calls keep their reservation.
 
 ```json
 {
@@ -300,9 +335,9 @@ the tier vault. It is not stored anywhere else. The deployment budget caps the r
 }
 ```
 
-The digest is computed from the pinned agent version. It is `sha256:` and the lowercase hex SHA-256 of this UTF-8 JSON,
-with no spaces: model ID, system prompt or `null`, each tool as type, MCP server name and policy, each MCP server as
-name and URL, then the skill and callable agent counts. The example above hashes this text.
+The digest identifies the pinned agent version. Prefix the lowercase hex SHA-256 of the compact UTF-8 JSON below with
+`sha256:`. The array lists the model ID, system prompt or `null`, tools with their policies, MCP servers, skill count
+and callable agent count.
 
 ```json
 [
@@ -315,11 +350,26 @@ name and URL, then the skill and callable agent counts. The example above hashes
 ]
 ```
 
-Repeating an occurrence returns the same session with `"replayed": true`. A different run or tier for that occurrence
-returns HTTP 409. A missing, revoked or command bearer returns 401. A host without this extension returns 404. Too many
-attempts return 429. HTTP 409 with `error.type` set to `paused` means the owner paused the tier's deployment. `busy`
-means the tier's previous run is still working. Archive a stuck session to clear `busy`. `environment_unavailable` means
-the environment cannot be created. A model without pricing or an MCP host outside the allowed list returns 400.
+After a lost reply, repeat the identical request while the grant and run remain current. The same occurrence returns the
+same session with `"replayed": true`. Changing the request conflicts with that occurrence. A different occurrence can
+start another paid session, even for the same run ID.
+
+A missing or unauthorized credential returns HTTP 401. A host without this extension returns 404. Too many attempts
+return 429. HTTP 409 can indicate a paused deployment (`paused`), a running session (`busy`) or an unavailable
+environment (`environment_unavailable`). An unpriced model or disallowed MCP host returns 400.
+
+#### Cancel an occurrence
+
+With the same current authorization, send a `POST` to
+`/api/v1/workspaces/:workspace_id/sessions/:session_id/exo-runs/cancel` with the original IDs.
+
+```json
+{ "occurrence_id": "45e63425-80b5-4999-b343-117e50136d04", "run_id": "d0b529c2-adfa-48ca-87cb-eb0452f369fe" }
+```
+
+A successful cancellation returns HTTP 200 with `{"cancelled":true}`, even on retry or before the start arrives. It
+blocks further provider calls and vault access for that occurrence. mechane also tries to interrupt the session.
+Cancellation cannot undo work already dispatched.
 
 ### Review wake requests in a paired chat
 

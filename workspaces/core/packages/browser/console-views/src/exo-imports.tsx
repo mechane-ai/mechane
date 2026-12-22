@@ -21,12 +21,6 @@ type ReviewProps = {
 };
 
 const providers = {
-  'todoist': {
-    name: 'Todoist',
-    schedule: 'Hourly, up to 24 wakes per rolling day',
-    scope:
-      'exo checks both sides first. When changes need review, a model can see tasks and projects and sync edits in either direction. Empty checks use no model.',
-  },
   'file-library': {
     name: 'Librarian',
     schedule: 'Daily',
@@ -61,7 +55,6 @@ const metrics = {
 
 export function exoImportTitle(review: Review): string {
   const { sourceKind } = review.items[0];
-  if (sourceKind === 'todoist') return 'Todoist sync';
   if (sourceKind === 'file-library') return 'Librarian';
   return `${providers[sourceKind].name} imports`;
 }

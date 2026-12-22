@@ -42,6 +42,7 @@ function managedBudget(amount: string | null) {
 
 // Express costs in picodollars times 3,600 to preserve exact hourly prices through the budget comparison.
 const unitsPerCent = 36_000_000_000_000n;
+const unitsPerMicro = 3_600_000_000n;
 
 export function exceedsConsumed(cents: string, units: string): boolean {
   return BigInt(cents) * unitsPerCent > BigInt(units);
@@ -54,7 +55,13 @@ type MultipleSessions = {
   readonly asOf?: string;
 };
 
-async function usageMeters(context: StoreContext, scope: MultipleSessions) {
+type UsageMetersInput<Scope> = {
+  readonly context: StoreContext;
+  readonly scope: Scope;
+  readonly sealedDeadline?: string | undefined;
+};
+
+async function usageMeters({ context, scope, sealedDeadline }: UsageMetersInput<MultipleSessions>) {
   const result = await context.client.query(
     `WITH boundary AS (
        SELECT coalesce($4::timestamptz,statement_timestamp()) AS at,
@@ -66,8 +73,7 @@ async function usageMeters(context: StoreContext, scope: MultipleSessions) {
        ORDER BY changed_at,revision LIMIT 1),s.budget_cents)::text AS budget_cents,billed.*
      FROM mechane.managed_sessions s CROSS JOIN boundary CROSS JOIN LATERAL (
      WITH activity AS (
-       SELECT at,running,lead(at,1,boundary.at) OVER
-         (PARTITION BY thread_id ORDER BY at,received_at,event_id) AS until
+       SELECT at,running,lead(at,1,boundary.at) OVER (PARTITION BY thread_id ORDER BY at,received_at,event_id) AS until
        FROM mechane.managed_usage_activity
        WHERE workspace_id=s.workspace_id AND session_id=s.id AND at<=boundary.at AND ($3::text IS NULL OR thread_id=$3)
      ), periods AS (
@@ -77,11 +83,12 @@ async function usageMeters(context: StoreContext, scope: MultipleSessions) {
        SELECT (SELECT coalesce(sum(extract(epoch FROM upper(span)-lower(span))),0) FROM unnest(spans) AS span) AS active,
          thread_active FROM periods
      ), observations AS (
-       SELECT CASE WHEN settled_at<boundary.through THEN list_cost_picodollars END AS price,
+       SELECT CASE WHEN settled_at<boundary.through THEN list_cost_picodollars
+                   WHEN $5::timestamptz IS NOT NULL THEN reserved_micros::numeric*1000000 END AS price,
          CASE WHEN settled_at<boundary.through THEN upstream_usage END AS upstream_usage
-       FROM mechane.provider_attempts WHERE workspace_id=s.workspace_id AND session_id=s.id AND state IN ('settled','dispatched')
-         AND (settled_at<boundary.through OR usage_unconfirmed_at<boundary.through OR usage_due_at<boundary.through)
-         AND ($3::text IS NULL OR thread_id=$3)
+       FROM mechane.provider_attempts WHERE workspace_id=s.workspace_id AND session_id=s.id AND ($3::text IS NULL OR thread_id=$3)
+         AND ((state IN ('settled','dispatched') AND (settled_at<boundary.through OR usage_unconfirmed_at<boundary.through OR usage_due_at<boundary.through))
+           OR ($5::timestamptz IS NOT NULL AND state IN ('reserved','dispatched')))
      ), attempts AS (
        SELECT price,
          (upstream_usage->>'prompt_tokens')::bigint AS prompt,
@@ -110,21 +117,50 @@ async function usageMeters(context: StoreContext, scope: MultipleSessions) {
        SELECT tokens.*,seconds.active,seconds.thread_active,(searches.requests + tokens.attempt_searches) AS requests,
          tokens.attempt_fetches AS fetches,
          (3600 * tokens.cost + 36000000000000::numeric * (searches.requests + tokens.attempt_searches) +
-         CASE WHEN $3::text IS NULL THEN seconds.active * 80000000000 ELSE 0 END) AS units
+         CASE WHEN $3::text IS NULL THEN greatest(seconds.active,extract(epoch FROM $5::timestamptz-s.created_at)) * 80000000000 ELSE 0 END) AS units
        FROM tokens,seconds,searches
      )
      SELECT is_unpriced,has_token_usage,has_cache_detail,trunc(units)::text AS consumed_units,round(units/36000000000000)::text AS list_cents,
        active::float8 AS active_seconds,thread_active::float8 AS thread_active_seconds,input_tokens,output_tokens,cached_tokens,writes_1h,writes_5m,
        requests AS search_count,fetches AS fetch_count FROM costs) billed
      WHERE s.workspace_id=$1 AND s.id=ANY($2::text[])`,
-    [scope.workspaceId, scope.sessionIds, scope.threadId ?? null, scope.asOf ?? null],
+    [scope.workspaceId, scope.sessionIds, scope.threadId ?? null, scope.asOf ?? null, sealedDeadline ?? null],
   );
 
   return Schema.decodeUnknownSync(Schema.Array(Meter))(result.rows);
 }
 
-export async function managedUsageMeter(context: StoreContext, scope: ManagedUsageScope) {
-  const meters = await usageMeters(context, { ...scope, sessionIds: [scope.sessionId] });
+type SealedProviderMicrosInput = {
+  readonly context: StoreContext;
+  readonly scope: ManagedUsageScope;
+  readonly deadline: string;
+  readonly cents: string;
+};
+
+// A sealed run reserves active time through its deadline and pending requests at their full price.
+// Public usage still reports only observed activity and confirmed prices.
+export async function sealedProviderMicros({
+  context,
+  scope,
+  deadline,
+  cents,
+}: SealedProviderMicrosInput): Promise<number | null> {
+  const meter = await managedUsageMeter({ context, scope, sealedDeadline: deadline });
+  const remaining = BigInt(cents) * unitsPerCent - BigInt(meter.consumed_units);
+
+  if (meter.is_unpriced || remaining < 0n) {
+    return null;
+  }
+
+  return Number(remaining / unitsPerMicro);
+}
+
+export async function managedUsageMeter({
+  context,
+  scope,
+  sealedDeadline,
+}: UsageMetersInput<ManagedUsageScope>): Promise<UsageMeter> {
+  const meters = await usageMeters({ context, scope: { ...scope, sessionIds: [scope.sessionId] }, sealedDeadline });
   const meter = meters[0];
 
   if (meter === undefined) {
@@ -203,20 +239,20 @@ export function initialManagedSessionUsage(budgetCents: string | null) {
 }
 
 export async function readManagedSessionUsage(context: StoreContext, scope: ManagedUsageScope) {
-  const usage = await managedUsageMeter(context, scope);
+  const usage = await managedUsageMeter({ context, scope });
 
   if (scope.threadId === undefined) {
     return projectUsage(usage, usage);
   }
 
   const { threadId: _threadId, ...sessionScope } = scope;
-  const session = await managedUsageMeter(context, sessionScope);
+  const session = await managedUsageMeter({ context, scope: sessionScope });
 
   return projectUsage(usage, session);
 }
 
 export async function readManagedSessionUsages(context: StoreContext, scope: MultipleSessions) {
-  const rows = await usageMeters(context, scope);
+  const rows = await usageMeters({ context, scope });
 
   return new Map(rows.map((row) => [row.id, projectUsage(row, row)]));
 }

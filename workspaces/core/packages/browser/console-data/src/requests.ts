@@ -26,6 +26,7 @@ const READ_KIND = {
   SessionArtifact: 'sessionArtifact',
   Programs: 'programs',
   Program: 'program',
+  ProgramAccess: 'programAccess',
   ProgramRuns: 'programRuns',
   Routines: 'routines',
   SharingPreview: 'sharingPreview',
@@ -42,6 +43,7 @@ type ReadId = typeof ReadId.Type;
 const PageCursor = Schema.NullOr(Schema.String);
 
 const sessionFields = { agentId: ManagedId, sessionId: ManagedId } as const;
+const programFields = { agentId: ManagedId, name: ProgramName } as const;
 
 const ReadTarget = Schema.Union([
   Schema.Struct({
@@ -67,11 +69,11 @@ const ReadTarget = Schema.Union([
   Schema.Struct({ kind: Schema.Literal(READ_KIND.Programs), agentId: ManagedId }),
   Schema.Struct({
     kind: Schema.Literal(READ_KIND.Program),
-    agentId: ManagedId,
-    name: ProgramName,
+    ...programFields,
     revision: Schema.optionalKey(ProgramRevisionId),
   }),
-  Schema.Struct({ kind: Schema.Literal(READ_KIND.ProgramRuns), agentId: ManagedId, name: ProgramName }),
+  Schema.Struct({ kind: Schema.Literal(READ_KIND.ProgramAccess), ...programFields }),
+  Schema.Struct({ kind: Schema.Literal(READ_KIND.ProgramRuns), ...programFields }),
   Schema.Struct({ kind: Schema.Literal(READ_KIND.Routines), agentId: ManagedId, page: PageCursor }),
   Schema.Struct({ kind: Schema.Literal(READ_KIND.ManagedEnvironments), page: PageCursor }),
   Schema.Struct({
@@ -111,6 +113,7 @@ const EncodedReadTarget = Schema.fromJsonString(ReadTarget);
 const ReadKind = Schema.Enum(READ_KIND);
 /** The fixed API reads supported by the console's exact receipt source. */
 export type ReadKind = typeof ReadKind.Type;
+export type ProgramReadKind = 'programs' | 'program' | 'programAccess' | 'programRuns';
 
 /** A declared endpoint and cursor whose serialized identity names one exact demand. */
 export type ReadRequest<Kind extends ReadKind = ReadKind> = Extract<ReadTarget, { readonly kind: Kind }> & {
@@ -121,6 +124,7 @@ const TabRead = Schema.Struct({
   kind: Schema.Literals([
     READ_KIND.Programs,
     READ_KIND.Program,
+    READ_KIND.ProgramAccess,
     READ_KIND.ProgramRuns,
     READ_KIND.Attention,
     READ_KIND.SessionComputer,
@@ -152,6 +156,7 @@ export function readInterval(target: ReadRequest): number | false {
     case 'deploymentRuns':
     case 'programs':
     case 'program':
+    case 'programAccess':
     case 'programRuns':
     case 'routines':
     case 'managedFiles':
@@ -234,6 +239,7 @@ export const readRequests = {
   program: ({ agentId, name, revision }: ProgramSelection) =>
     request({ kind: READ_KIND.Program, agentId, name, ...(revision === undefined ? {} : { revision }) }),
   programRuns: ({ agentId, name }: ProgramTarget) => request({ kind: READ_KIND.ProgramRuns, agentId, name }),
+  programAccess: ({ agentId, name }: ProgramTarget) => request({ kind: READ_KIND.ProgramAccess, agentId, name }),
   routines: (agentId: string, page: string | null = null) => request({ kind: READ_KIND.Routines, agentId, page }),
   managedEnvironments: (page: string | null = null) => request({ kind: READ_KIND.ManagedEnvironments, page }),
   managedFiles: (page: string | null = null, scopeId?: ManagedId) =>

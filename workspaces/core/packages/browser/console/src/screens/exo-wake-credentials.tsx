@@ -55,7 +55,7 @@ export function ExoWakeCredentials({ data, sessionId, isLive }: Props): ReactNod
       <Dialog.Backdrop />
       <Dialog.Popup>
         <Dialog.Title>exo Work access</Dialog.Title>
-        <Dialog.Description>Let exo wake this session and start sealed runs in this workspace.</Dialog.Description>
+        <Dialog.Description>Let exo wake this session. Paid sealed runs require separate approval.</Dialog.Description>
         <Stack>
           <Details
             items={[detailItems.copyId('Workspace ID', data.workspace.id), detailItems.copyId('Session ID', sessionId)]}
@@ -168,6 +168,7 @@ function WakeGrantRow({
       <Details
         items={[
           detailItems.copyId('Grant ID', grant.grantId),
+          detailItems.text('Paid sealed runs', grant.hasSealedRuns ? 'Allowed' : 'Blocked'),
           detailItems.timestamp('Expires', DateTime.toEpochMillis(grant.expiresAt), grantExpiryOptions),
         ]}
       />

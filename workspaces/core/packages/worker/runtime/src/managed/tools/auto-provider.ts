@@ -15,6 +15,7 @@ const spendingRefusals: ReadonlySet<string> = new Set([
   'workspace_allowance',
   'mech_allowance',
   'session_budget',
+  'sealed_run_refused',
   'provider_credit_exhausted',
 ]);
 

@@ -71,14 +71,14 @@ export function ExoWakeApproval({ data, session, agentId, requestId, close }: Ap
                 {notice}
                 {wake.status === 'pending' && (
                   <Muted>
-                    Compare this request ID with the one in the CLI. Approval lets exo wake this session and start
-                    sealed exo runs in this workspace. You can revoke the grant in exo Work access.
+                    Compare this request ID with the one in the CLI. Approval lets exo wake this session. Starting paid
+                    sealed runs requires separate approval.
                   </Muted>
                 )}
                 {wake.status === 'pending' && wake.renewGrantId !== undefined && (
                   <Muted>
-                    Renew grant {wake.renewGrantId}? Approval immediately invalidates its current credential and
-                    preserves pending work.
+                    Renew grant {wake.renewGrantId}? Approval replaces its credential and clears any permission for
+                    sealed runs. Pending wakes keep their place.
                   </Muted>
                 )}
                 <Details

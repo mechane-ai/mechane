@@ -23,13 +23,15 @@ BEGIN
   EXECUTE format('GRANT SELECT ON ALL TABLES IN SCHEMA mechane TO %I',role_name);
   EXECUTE format('GRANT INSERT,UPDATE,DELETE ON mechane.principals,mechane.identities,mechane.workspaces,mechane.memberships,mechane.oauth_states,mechane.browser_sessions,mechane.api_keys,mechane.device_approvals,mechane.auth_attempts,mechane.credentials TO %I',role_name);
   EXECUTE format('GRANT INSERT,UPDATE,DELETE ON mechane.managed_command_grants,mechane.sharing_requests,mechane.sharing_grants TO %I',role_name);
+  EXECUTE format('GRANT INSERT,DELETE ON mechane.program_authors,mechane.program_execution_grants TO %I',role_name);
+  EXECUTE format('GRANT UPDATE(can_activate) ON mechane.program_authors TO %I',role_name);
   EXECUTE format('GRANT INSERT ON mechane.program_revisions,mechane.programs,mechane.program_runs,mechane.program_invocations TO %I',role_name);
   EXECUTE format('GRANT UPDATE(head_revision,active_revision,updated_at) ON mechane.programs TO %I',role_name);
   EXECUTE format('GRANT UPDATE(finished_at,error,encrypted_output) ON mechane.program_invocations TO %I',role_name);
   EXECUTE format('GRANT INSERT,UPDATE ON mechane.managed_routines,mechane.managed_routine_occurrences TO %I',role_name);
   EXECUTE format('GRANT INSERT,UPDATE,DELETE ON mechane.exo_wake_requests,mechane.review_client_pairs,mechane.mcp_connections TO %I',role_name);
   EXECUTE format('GRANT INSERT,UPDATE ON mechane.exo_wake_grants,mechane.exo_wake_occurrences TO %I',role_name);
-  EXECUTE format('GRANT INSERT ON mechane.audit_events,mechane.exo_import_sessions,mechane.exo_runs TO %I',role_name);
+  EXECUTE format('GRANT INSERT ON mechane.audit_events,mechane.exo_import_sessions,mechane.exo_runs,mechane.exo_run_cancellations TO %I',role_name);
   EXECUTE format('GRANT UPDATE(skill_access) ON mechane.exo_import_sessions TO %I',role_name);
   EXECUTE format('GRANT INSERT,UPDATE ON mechane.provider_attempts TO %I',role_name);
   EXECUTE format('GRANT INSERT,UPDATE ON mechane.managed_agents,mechane.managed_skills TO %I',role_name);

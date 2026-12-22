@@ -4,9 +4,7 @@ import { Redacted } from 'effect';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { checkSkillRun } from '../src/exo-imports/check.ts';
-import { decideChanges } from '../src/exo-imports/program.ts';
 import { publicReview, reviewImports } from '../src/exo-imports/review.ts';
-import { ProgramExecutionFailed } from '../src/programs/execution-failed.ts';
 
 const client = {
   workspaceId: '11111111-1111-4111-8111-111111111111',
@@ -136,30 +134,17 @@ void test('updates pin the saved key and replace only a changed program', { time
 const runId = '44444444-4444-4444-8444-444444444444';
 const sourceId = '55555555-5555-4555-8555-555555555555';
 const sessionId = '66666666-6666-4666-8666-666666666666';
-const grantId = '77777777-7777-4777-8777-777777777777';
-const occurrenceId = '88888888-8888-4888-8888-888888888888';
 const variables = {
   EXO_AGENT_SESSION: sessionId,
   EXO_SOURCE_ID: sourceId,
   EXO_WORKSPACE: 'personal',
   EXO_AGENT_ID: '33333333-3333-4333-8333-333333333333',
-  EXO_SOURCE_KIND: 'todoist',
+  EXO_SOURCE_KIND: 'file-library',
   EXO_IMPORTER_SHA256: 'reviewed',
 } as const;
-const skill = {
-  managedAgentId: 'agent_todoist',
-  sourceKind: 'todoist',
-  secret: Redacted.make('synthetic-credential'),
-  variables,
-} as const;
-const run = { grantId, occurrenceId, runId, resolveSkill: async (): Promise<typeof skill> => skill } as const;
+const skill = { secret: Redacted.make('synthetic-credential'), variables } as const;
+const run = { runId, skill } as const;
 const proof = { sourceId, runId, state: 'complete' } as const;
-const target = { sessionId, grantId, occurrenceId } as const;
-const program = { sourceId, runId, state: 'program' } as const;
-const changeId = '99999999-9999-4999-8999-999999999999';
-const claimId = 'aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa';
-const changes = [{ changeId, changedInTodoist: ['title'], changedInExo: [], eligible: true }] as const;
-const batch = { ...program, claimId, changes } as const;
 
 void test(
   'a hosted skill never starts a model on a mismatched or uncertain check',
@@ -170,85 +155,21 @@ void test(
       Response.json({ ...proof, runId: sourceId, state: 'review' }),
       new Response('not JSON'),
       new Response(null, { status: HttpStatusCode.Unavailable }),
+      Response.json({ ...proof, state: 'program' }),
       Response.json(proof),
       Response.json({ ...proof, state: 'review' }),
+      new Response(null, { status: HttpStatusCode.Forbidden }),
     ];
     context.mock.method(globalThis, 'fetch', async (_url: RequestInfo | URL, init?: RequestInit) => {
-      assert.equal(init?.body, JSON.stringify(target));
+      assert.equal(init?.body, JSON.stringify({ sessionId }));
+
       return replies.shift();
     });
-    for (const outcome of ['pending', 'pending', 'pending', 'pending', 'complete', 'review']) {
-      assert.equal(await checkSkillRun({ ...run, invoke: async () => assert.fail() }), outcome);
+
+    for (const outcome of ['pending', 'pending', 'pending', 'pending', 'pending', 'complete', 'review']) {
+      assert.equal(await checkSkillRun(run), outcome);
     }
+
+    await assert.rejects(checkSkillRun(run), KeyUnrecognized);
   },
 );
-
-void test(
-  'only redacted changes reach a program and only its validated decisions reach exo',
-  { timeout: 5000 },
-  async (context) => {
-    const decisions = [{ changeId, action: 'use-todoist' }];
-    const replies = [program, batch, { ...proof, claimId: null, changes: [] }];
-    const bodies: Array<unknown> = [];
-    context.mock.method(globalThis, 'fetch', async (_url: RequestInfo | URL, init?: RequestInit) => {
-      bodies.push(init?.body);
-      return Response.json(replies.shift());
-    });
-    const result = await checkSkillRun({
-      ...run,
-      invoke: async ({ input, validateOutput }) => {
-        assert.deepEqual(input, { changes });
-        assert.ok(validateOutput({ decisions }));
-        assert.ok(!validateOutput({ decisions: [...decisions, ...decisions] }));
-        return { decisions };
-      },
-    });
-    assert.equal(result, 'complete');
-    assert.deepEqual(bodies, [
-      JSON.stringify(target),
-      JSON.stringify(target),
-      JSON.stringify({ ...target, claimId, decisions }),
-    ]);
-  },
-);
-
-void test('a new subtask changes the program batch even when its parent keeps the same change ID', async () => {
-  const batches = new Set<string>();
-  for (const eligible of [true, true, false]) {
-    await decideChanges({
-      sourceId,
-      agentId: skill.managedAgentId,
-      changes: [{ ...changes[0], eligible }],
-      invoke: async ({ batchId }) => {
-        batches.add(batchId);
-        return { decisions: [{ changeId, action: 'review' }] };
-      },
-    });
-  }
-  assert.equal(batches.size, 2);
-});
-
-void test('program failure needs explicit exo wake approval for the same run', { timeout: 5000 }, async (context) => {
-  const review = { ...proof, state: 'review' };
-  const replies = [
-    Response.json(program),
-    Response.json(batch),
-    Response.json({ ...review, runId: sourceId }),
-    Response.json(program),
-    Response.json(batch),
-    Response.json(review),
-    Response.json(program),
-    Response.json(batch),
-    new Response(null, { status: HttpStatusCode.Forbidden }),
-  ];
-  context.mock.method(globalThis, 'fetch', async () => replies.shift());
-  const failed = {
-    ...run,
-    invoke: async (): Promise<never> => {
-      throw new ProgramExecutionFailed({});
-    },
-  };
-  assert.equal(await checkSkillRun(failed), 'pending');
-  assert.equal(await checkSkillRun(failed), 'review');
-  await assert.rejects(checkSkillRun(failed), KeyUnrecognized);
-});

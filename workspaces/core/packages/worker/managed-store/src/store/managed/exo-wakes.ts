@@ -1,6 +1,6 @@
-import { lockWorkspaceAuthority } from '@mechane/authority-store';
+import { lockWorkspaceAuthority, recordConfigurationAudit } from '@mechane/authority-store';
 import type { StoreContext, WorkspaceActor } from '@mechane/authority-store';
-import { KeyUnrecognized, RequestConflict } from '@mechane/protocol';
+import { ExoSkillKind, isExoSkill, KeyUnrecognized, RequestConflict } from '@mechane/protocol';
 import type { ExoWakeGrantDays } from '@mechane/protocol';
 import { insertWakeGrant, lockWakeOwnerSession } from './exo-wake-grant.ts';
 import { readWakeCommandDigest } from './installed-command-access.ts';
@@ -15,7 +15,9 @@ type GrantIssue = OwnerTarget & {
 };
 
 type GrantRow = { readonly grant_id: string; readonly expires_at: string; readonly grant_days: ExoWakeGrantDays };
-type GrantRevocation = OwnerTarget & { readonly grantId: string };
+type ListedGrant = GrantRow & { readonly sealed_runs: boolean };
+type GrantTarget = OwnerTarget & { readonly grantId: string };
+type SealedConsent = GrantTarget & { readonly isEnabled: boolean };
 type WakeCredential = SessionTarget & { readonly tokenHash: string };
 type WakeInput = WakeCredential & {
   readonly occurrenceId: string;
@@ -32,15 +34,59 @@ type Admission = SessionTarget & {
 };
 type Receipt = { readonly admission_id: string };
 type Occurrence = { readonly is_admitted: boolean; readonly admission_id: string | null };
-type AuthorizedGrant = GrantRow & { readonly skill: boolean; readonly issuer_id: string; readonly revision: string };
+type AuthorizedGrant = GrantRow & {
+  readonly sealed_revision: string | null;
+  readonly skill: boolean;
+  readonly skill_kind: string | null;
+  readonly issuer_id: string;
+  readonly revision: string;
+};
 
-export async function lockWakeCredential(context: StoreContext, input: WakeCredential) {
+// Start and replay hold the workspace lock before locking the owner's grant and its session.
+export async function lockSealedCredential(context: StoreContext, input: WakeCredential) {
+  const { grant } = await lockWakeCredential(context, input);
+
+  if (grant.sealed_revision === null) throw new KeyUnrecognized({});
+
+  return { grant_id: grant.grant_id, issuer_id: grant.issuer_id, sealed_revision: grant.sealed_revision };
+}
+
+async function configureSealedRuns(context: StoreContext, input: SealedConsent) {
+  const { workspaceId, sessionId, grantId, principalId, isEnabled } = input;
+  const authority = await lockWorkspaceAuthority({ ...input, context, isOwnerRequired: true });
+
+  if (authority.personal_owner_id !== principalId) {
+    throw new RequestConflict({ reason: 'Choose your personal workspace for sealed exo runs.' });
+  }
+
+  const result = await context.client.query(
+    `UPDATE mechane.exo_wake_grants SET sealed_revision=CASE WHEN $5 THEN coalesce(sealed_revision,gen_random_uuid()) END
+     WHERE workspace_id=$1 AND session_id=$2 AND id=$3 AND issuer_id=$4
+       AND (NOT $5 OR EXISTS (SELECT 1 FROM mechane.exo_personal_message_grants WHERE grant_id=$3))`,
+    [workspaceId, sessionId, grantId, principalId, isEnabled],
+  );
+
+  if (result.rowCount !== 1) {
+    throw new RequestConflict({ reason: 'Choose your own current message wake grant for this session.' });
+  }
+
+  const audit = { ...input, context, targetId: grantId };
+
+  if (isEnabled) {
+    await recordConfigurationAudit({ ...audit, action: 'exo.sealed-runs-enabled' });
+  } else {
+    await recordConfigurationAudit({ ...audit, action: 'exo.sealed-runs-revoked' });
+  }
+}
+
+async function lockWakeCredential(context: StoreContext, input: WakeCredential) {
   await lockWakeWorkspace(context, input.workspaceId);
 
   const result = await context.client.query<AuthorizedGrant>(
     `SELECT g.id AS grant_id,g.issuer_id,coalesce(g.credential_revision,g.id) AS revision,g.grant_days,g.expires_at::text,
-     i.skill_access IS NOT NULL AS skill
+     c.sealed_revision,i.skill_access IS NOT NULL AS skill,i.skill_access->>'sourceKind' AS skill_kind
      FROM mechane.exo_wake_grants g
+     LEFT JOIN mechane.exo_personal_message_grants c ON c.grant_id=g.id
      JOIN mechane.managed_sessions s ON (s.workspace_id,s.id)=(g.workspace_id,g.session_id)
      LEFT JOIN mechane.exo_import_sessions i ON (i.workspace_id,i.session_id)=(g.workspace_id,g.session_id)
      JOIN mechane.memberships m ON (m.workspace_id,m.principal_id)=(g.workspace_id,g.issuer_id)
@@ -77,11 +123,16 @@ async function reserveWake({ transaction, input }: { readonly transaction: Store
 
   const key = [input.occurrenceId, grant.grant_id, input.runId, commandDigest];
 
-  await transaction.client.query(
-    `INSERT INTO mechane.exo_wake_occurrences (id,grant_id,work_run_id,command_digest)
+  // Retired skills can replay admission receipts but cannot accept new work.
+  const canWake = !grant.skill || isExoSkill(grant.skill_kind);
+
+  if (canWake) {
+    await transaction.client.query(
+      `INSERT INTO mechane.exo_wake_occurrences (id,grant_id,work_run_id,command_digest)
            VALUES($1,$2,$3,$4) ON CONFLICT DO NOTHING`,
-    key,
-  );
+      key,
+    );
+  }
 
   const occurred = await transaction.client.query<Occurrence>(
     `SELECT admitted_at IS NOT NULL AS is_admitted,admission_id
@@ -91,6 +142,8 @@ async function reserveWake({ transaction, input }: { readonly transaction: Store
   );
 
   const occurrence = occurred.rows[0];
+
+  if (!canWake && !occurrence?.is_admitted) throw new KeyUnrecognized({});
 
   if (occurrence === undefined) {
     throw new RequestConflict({ reason: 'The wake occurrence conflicts with existing work' });
@@ -110,14 +163,17 @@ async function reserveWake({ transaction, input }: { readonly transaction: Store
   };
 }
 
-export function createExoWakeStore(context: StoreContext) {
+function grantOperations(context: StoreContext) {
   return {
+    configureSealedRuns: (input: SealedConsent) =>
+      context.atomic((transaction) => configureSealedRuns(transaction, input)),
     list: (input: OwnerTarget) =>
       context.atomic(async (transaction) => {
         await lockWorkspaceAuthority({ ...input, context: transaction, isOwnerRequired: true });
 
-        const result = await transaction.client.query<GrantRow>(
-          `SELECT g.id AS grant_id,g.expires_at::text,g.grant_days FROM mechane.exo_wake_grants g
+        const result = await transaction.client.query<ListedGrant>(
+          `SELECT g.id AS grant_id,g.expires_at::text,g.grant_days,c.sealed_revision IS NOT NULL AS sealed_runs
+           FROM mechane.exo_wake_grants g LEFT JOIN mechane.exo_personal_message_grants c ON c.grant_id=g.id
            WHERE g.workspace_id=$1 AND g.session_id=$2 AND g.revoked_at IS NULL AND g.expires_at>clock_timestamp()
            ORDER BY g.expires_at DESC,g.id`,
           [input.workspaceId, input.sessionId],
@@ -131,7 +187,7 @@ export function createExoWakeStore(context: StoreContext) {
 
         return await insertWakeGrant(transaction, input);
       }),
-    revoke: (input: GrantRevocation) =>
+    revoke: (input: GrantTarget) =>
       context.atomic(async (transaction) => {
         await lockWorkspaceAuthority({ ...input, context: transaction, isOwnerRequired: true });
 
@@ -143,6 +199,12 @@ export function createExoWakeStore(context: StoreContext) {
 
         return result.rows.length > 0;
       }),
+  };
+}
+
+export function createExoWakeStore(context: StoreContext) {
+  return {
+    ...grantOperations(context),
     inspect: (input: WakeCredential) =>
       context.atomic(async (transaction) => {
         const { grant, commandDigest } = await lockWakeCredential(transaction, input);
@@ -152,6 +214,7 @@ export function createExoWakeStore(context: StoreContext) {
           expires_at: new Date(grant.expires_at).toISOString(),
           grant_days: grant.grant_days,
           command_digest: commandDigest,
+          sealed_runs: grant.sealed_revision !== null,
         };
       }),
     reserve: (input: WakeInput) => context.atomic((transaction) => reserveWake({ transaction, input })),
@@ -165,7 +228,9 @@ export function createExoWakeStore(context: StoreContext) {
            JOIN mechane.memberships m ON (m.workspace_id,m.principal_id)=(g.workspace_id,g.issuer_id)
            JOIN mechane.workspaces w ON w.id=g.workspace_id
            JOIN mechane.exo_wake_occurrences o ON o.grant_id=g.id
+           LEFT JOIN mechane.exo_import_sessions i ON (i.workspace_id,i.session_id)=(g.workspace_id,g.session_id)
            WHERE g.workspace_id=$1 AND g.session_id=$2 AND s.agent_id=$3 AND g.id=$4 AND o.id=$5
+           AND (i.skill_access IS NULL OR (g.id=i.grant_id AND g.command_digest IS NULL AND i.skill_access->>'sourceKind'=$9))
            AND o.work_run_id=$6 AND o.command_digest IS NOT DISTINCT FROM $7 AND coalesce(g.credential_revision,g.id)=$8
            AND g.revoked_at IS NULL AND g.expires_at>clock_timestamp() AND m.role='owner' AND s.archived_at IS NULL AND s.status<>'terminated'
            AND NOT coalesce((w.policy->>'isSuspended')::boolean,false) FOR SHARE OF g,s,m,o`,
@@ -178,6 +243,7 @@ export function createExoWakeStore(context: StoreContext) {
             input.runId,
             input.commandDigest,
             input.credentialRevision,
+            ExoSkillKind.literal,
           ],
         );
 

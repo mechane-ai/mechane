@@ -82,6 +82,6 @@ export async function authorizeCommand({
     keyring,
     target: { workspaceId, sessionId, managedAgentId: agentId },
   });
-  if (!skill) throw new KeyUnrecognized({});
+
   return { workspaceId, sessionId, identity, skill };
 }

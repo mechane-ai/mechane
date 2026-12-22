@@ -6,6 +6,7 @@ governs:
   - "packages/worker/runtime/**"
   - "packages/worker/server/**"
   - "packages/worker/managed-store/src/store/managed/exo-wake*.ts"
+  - "packages/worker/managed-store/src/store/managed/exo-skill-access.ts"
   - "packages/shared/protocol/src/operations/routines/exo-wake-operations.ts"
 ---
 
@@ -36,8 +37,9 @@ still governs retry, and a rendered button or remembered destination cannot gran
 
 exo owns each schedule, run, claim, retry and source receipt. Accept a run reference under the
 [reviewed grant](../120-execution-access/CONTRACT.md). Never create a second timer or carry provider data in the
-wake. A direct collector runs its approved command without a model. Preserve existing message assignments until
-their owners replace them.
+wake. A direct collector runs its approved command without a model. Preserve current message assignments until
+their owners replace them. For a retired hosted skill, preserve admission receipts. Refuse new wakes and
+withhold the enrollment credential. No hosted skill grants access to sealed runs.
 
 For a hosted skill, check that run in exo with the dedicated source credential before delivering a message.
 Only a matching request for review permits the model turn. An empty run can finish in exo without a session event.
@@ -51,6 +53,9 @@ session status change. Exercise one explicit channel tool call and reconcile its
 
 Run the generated dependency boundaries from the product workspace. Platform adapters cannot enter runtime, server, or
 browser source through a new helper. Review the send callsites for implicit destinations and lifecycle-triggered output.
+
+Replay a retired skill admission, then try a new occurrence. Verify that the old receipt remains available,
+the new wake fails and the shell cannot recover the enrollment credential.
 
 Trace a [direct wake](../../docs/notifications.md#worked-wake-exchange) through admission and replay. Can a second
 provider use the same wake unchanged? Verify that a successful command without a source receipt leaves the import
@@ -82,10 +87,12 @@ Derived from the [exo Work handoff](../../docs/notifications.md#authorize-exo-wo
 
 ## A program proposal cannot authorize a conversation or complete an exo run. {#program-review}
 
-Derived from the [hosted Todoist exchange](../../docs/notifications.md#program-checks).
+Derived from the [program exchange](../../docs/notifications.md#program-checks) and the
+[execution grant](../120-execution-access/CONTRACT.md#program-execution).
 
-Use the active program only for a matching opted-in Todoist check. Pass change IDs, eligibility and changed
-field names only. Require one decision per ID and reject a direction that contradicts the eligible edit.
-Send proposals to exo for validation. Require exo wake authorization for conversational fallback, including
-a missing program, failure or explicit review. Verify that an ambiguous reply or exhausted allowance leaves
-delivery pending without a model turn.
+Accept a program request separately from a wake. Derive the agent from the authorized session. Send only the
+supplied JSON input to the isolated function. Return the proposal with the run ID, name and revision. Leave
+input selection, validation, writes, review assignments and completion receipts to exo.
+
+Try a missing program, failed invocation and lost reply. Verify that none admits a session event, starts a model
+turn or writes to exo. Check that a successful proposal still needs an independent exo receipt.

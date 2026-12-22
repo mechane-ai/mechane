@@ -1,5 +1,4 @@
 export {
-  TODOIST_PROGRAM_NAME,
   ExoGarminKey,
   ExoGarminSettings,
   ExoImportSettings,
@@ -247,6 +246,8 @@ export { SharingGrantDays } from './operations/sharing/constants.ts';
 export { SharingDurationDays } from './operations/sharing/schemas.ts';
 export {
   Program,
+  ProgramAccess,
+  ProgramPermission,
   ProgramDetail,
   ProgramInput,
   ProgramList,

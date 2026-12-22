@@ -110,21 +110,6 @@ export function charge(offer: ModelOffer, usage: RawUsage | null): number | null
   return Number.isSafeInteger(micros) && micros >= 0 ? micros : null;
 }
 
-export function reservation(offer: ModelOffer): number {
-  const rate = Math.max(
-    offer.inputMicrosPerMillionTokens,
-    offer.cacheReadMicrosPerMillionTokens,
-    offer.cacheWriteMicrosPerMillionTokens,
-    offer.cacheWriteOneHourMicrosPerMillionTokens ?? 0,
-  );
-
-  const total =
-    BigInt(offer.contextWindowTokens) * BigInt(rate) +
-    BigInt(offer.maxOutputTokens) * BigInt(offer.outputMicrosPerMillionTokens);
-
-  return Number((total + tokensPerMillion - 1n) / tokensPerMillion);
-}
-
 type Rejection = (reason: string) => void;
 type OnEvent = (event: unknown) => void;
 

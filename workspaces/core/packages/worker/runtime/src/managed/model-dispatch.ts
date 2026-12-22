@@ -24,6 +24,10 @@ export async function currentExecution(harness: Harness, web: ManagedWebSettings
 
     const state = await sessionState(transaction, slot.owner);
 
+    if (state.exoFinishResultId !== undefined) {
+      throw new Error('The sealed exo run has finished');
+    }
+
     if (state.activeEvent === null || state.activation === null || state.conversation === null) {
       throw new Error('No active execution owns the conversation');
     }
@@ -42,6 +46,8 @@ export async function currentExecution(harness: Harness, web: ManagedWebSettings
 
     return {
       runtimeMechId: state.runtimeMechId,
+      isUnbudgeted: state.isUnbudgeted === true,
+      hasMcpTools: state.mcpDescriptors !== '[]',
       sessionId: state.publicSessionId,
       threadId: state.threadId,
       eventId: state.activeEvent,

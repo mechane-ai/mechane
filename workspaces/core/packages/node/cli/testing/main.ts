@@ -187,7 +187,7 @@ function main(): void {
 
           const pin = Option.getOrNull(host.pin);
 
-          return Response.json({ ...term, grant_id: host.grantId, command_digest: pin });
+          return Response.json({ ...term, grant_id: host.grantId, command_digest: pin, sealed_runs: false });
         }
 
         assert.ok(authorization === `Bearer ${Redacted.value(token)}`);

@@ -1,5 +1,11 @@
 import { canRetainResult } from '@mechane/console-data';
-import type { CanonicalCollectionOptions, ConsoleData, ReadReceipt, ReadRequest } from '@mechane/console-data';
+import type {
+  CanonicalCollectionOptions,
+  ConsoleData,
+  ProgramReadKind,
+  ReadReceipt,
+  ReadRequest,
+} from '@mechane/console-data';
 import { eq, findProblems, inArray, useLiveQuery } from '@tanstack/react-db';
 import type { HealthNode } from '@tanstack/react-db';
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
@@ -281,19 +287,14 @@ export function useExoWakeRequest(data: ConsoleData, request: ReadRequest<'exoWa
   return useReadState({ data, request, observation, value: data.routines.wakeRequest(request), records: [] });
 }
 
-type ProgramReadInput<Request, Value> = {
+type UseProgramReadInput<Kind extends ProgramReadKind> = {
   readonly data: ConsoleData;
-  readonly request: Request | undefined;
-  readonly read: (request: Request) => Value | undefined;
+  readonly request: ReadRequest<Kind> | undefined;
 };
 
-export function useProgramRead<Request extends ReadRequest<'programs' | 'program' | 'programRuns'>, Value>({
-  data,
-  request,
-  read,
-}: ProgramReadInput<Request, Value>) {
+export function useProgramRead<Kind extends ProgramReadKind>({ data, request }: UseProgramReadInput<Kind>) {
   const observation = useReadReceipt(data, request);
-  const value = request === undefined ? undefined : read(request);
+  const value = request === undefined ? undefined : data.readProgram<Kind>(request);
 
   return useReadState({ data, request, observation, value, records: [], shouldRetainPrevious: false });
 }

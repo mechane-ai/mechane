@@ -31,6 +31,7 @@ import {
   ExoSourceId,
   ExoWorkId,
   ExoAgentId,
+  ProgramAccess,
   ProgramDetail,
   ProgramRunList,
   Routine,
@@ -231,14 +232,6 @@ export const GoogleCalendarImports: Story = {
   render: () => (
     <ImportReviewStory
       sources={[{ name: 'Primary → Personal', sourceKind: 'google-calendar', historyMonths: Option.none() }]}
-    />
-  ),
-};
-
-export const TodoistSync: Story = {
-  render: () => (
-    <ImportReviewStory
-      sources={[{ name: 'Inbox and private projects', sourceKind: 'todoist', historyMonths: Option.none() }]}
     />
   ),
 };
@@ -792,6 +785,17 @@ const latest = {
 const previewRuns = Schema.decodeUnknownSync(ProgramRunList)({
   runs: [
     {
+      run_id: '3a4d9b58-0241-4b4d-98b6-885d2f61a963',
+      mode: 'live',
+      batch_id: null,
+      input_digest: 'f'.repeat(64),
+      output: null,
+      revision: earlier.revision,
+      started_at: '2026-12-16T13:01:00.000Z',
+      finished_at: '2026-12-16T13:01:00.086Z',
+      error: null,
+    },
+    {
       run_id: '50313073-388c-4f92-b938-de341861d1f0',
       mode: 'test',
       batch_id: null,
@@ -805,14 +809,24 @@ const previewRuns = Schema.decodeUnknownSync(ProgramRunList)({
   ],
 });
 
+const previewAccess = Schema.decodeUnknownSync(ProgramAccess)({
+  agent_id: scout.id,
+  name: 'review-priority',
+  authors: [
+    { session_id: 'sesn_draft', activate: false },
+    { session_id: 'sesn_release', activate: true },
+  ],
+  executions: [{ grant_id: '87378ffa-2219-4ec8-82c7-3e8f79ee183d', session_id: 'sesn_review' }],
+});
+
 function ProgramsStory(): ReactNode {
   const [selected, setSelected] = useState<string>();
   const [tab, setTab] = useState<ComponentProps<typeof ProgramRecord>['tab']>('source');
   const revision = selected === latest.revision ? latest : earlier;
   const data = Schema.decodeUnknownSync(ProgramDetail)({
     program: {
-      agent_id: scout.id,
-      name: 'review-priority',
+      agent_id: previewAccess.agentId,
+      name: previewAccess.name,
       active_revision: earlier.revision,
       head_revision: latest.revision,
       updated_at: latest.created_at,
@@ -855,6 +869,9 @@ function ProgramsStory(): ReactNode {
           tab={tab}
           onSelect={setTab}
           link={link}
+          access={{ status: 'ready', data: previewAccess }}
+          sessionHref={(session) => `#${session}`}
+          onOpenSession={() => undefined}
           runs={{ status: 'ready', data: previewRuns.runs }}
         />
       )}

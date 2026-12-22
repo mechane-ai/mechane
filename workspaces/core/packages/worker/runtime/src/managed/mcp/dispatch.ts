@@ -6,6 +6,7 @@ import { transition } from '../lifecycle.ts';
 import { resolveToolUseId, waitForNativeDispatch } from '../native-dispatch.ts';
 import type { NativeDispatch } from '../native-dispatch.ts';
 import type { ManagedToolCall } from '../pi-tools.ts';
+import type { ManagedEvent } from '../protocol.ts';
 import { CallReceipts, release, sessionState, Slot } from '../scheduler.ts';
 import type { ManagedToolEvaluation } from '../tools/auto-policy.ts';
 import { callManagedMcpTool } from './client.ts';
@@ -39,7 +40,7 @@ async function stageCall(
 
   const slot = await transaction.doc(Slot);
 
-  const hasActiveEvent = state.activeEvent !== null && !state.isArchived;
+  const hasActiveEvent = state.activeEvent !== null && !state.isArchived && state.exoFinishResultId === undefined;
 
   if (!hasActiveEvent || state.interrupt !== null || slot.owner !== state.id) {
     throw new Error('The MCP execution has ended');
@@ -148,7 +149,7 @@ async function previousCall({ harness, call, context }: McpDispatch, useId: stri
         throw new Error('Missing recorded MCP result');
       }
 
-      return { reply, started: false };
+      return { reply, finishId: state.exoFinishResultId };
     }
 
     if (receipt.stage !== 'result' || state.waiting !== useId) {
@@ -163,7 +164,32 @@ async function previousCall({ harness, call, context }: McpDispatch, useId: stri
   }, context);
 }
 
-async function recordResult({ harness, call, context }: McpDispatch, useId: string, result: ManagedMcpResult) {
+type NativeMcpResultInput = {
+  readonly event: ManagedEvent;
+  readonly large?: boolean;
+  readonly finishId: string | undefined;
+};
+
+function nativeMcpResult({ event, large, finishId }: NativeMcpResultInput): ToolExecutionResult {
+  const result = nativeResultContent(event, large);
+
+  if (event.id === finishId) {
+    return { ...result, control: { terminate: true } };
+  }
+
+  return result;
+}
+
+type RecordResultInput = {
+  readonly request: McpDispatch;
+  readonly useId: string;
+  readonly result: ManagedMcpResult;
+  readonly isSealedFinish?: boolean;
+};
+
+async function recordResult({ request, useId, result, isSealedFinish = false }: RecordResultInput) {
+  const { harness, call, context } = request;
+
   return await harness.commit(async (transaction) => {
     const state = await sessionState(transaction, call.sessionId);
     const receipt = await transaction.doc(CallReceipts, receiptKey(state.id, useId), null);
@@ -172,7 +198,7 @@ async function recordResult({ harness, call, context }: McpDispatch, useId: stri
       const existing = await sessionEvents(state.id).describe(transaction, receipt.resultId);
 
       if (existing?.event.type === 'agent.mcp_tool_result') {
-        return nativeResultContent(existing.event, existing.large);
+        return nativeMcpResult({ ...existing, finishId: state.exoFinishResultId });
       }
     }
 
@@ -185,16 +211,22 @@ async function recordResult({ harness, call, context }: McpDispatch, useId: stri
     receipt.resultId = event.id;
     receipt.stage = 'complete';
 
+    if (isSealedFinish && !result.is_error) {
+      state.exoFinishResultId = event.id;
+    }
+
     if (state.waiting === useId) {
       state.waiting = null;
     }
 
-    return nativeResultContent(event);
+    return nativeMcpResult({ event, finishId: state.exoFinishResultId });
   }, context);
 }
 
-export async function executeManagedMcpCall(request: McpDispatch): Promise<ToolExecutionResult> {
-  const { call, wake } = request;
+type StageMcpDispatchInput = Pick<RecordResultInput, 'request'>;
+
+async function stageMcpDispatch({ request }: StageMcpDispatchInput) {
+  const { call, runtime } = request;
   const serverName = call.mcpServerName;
 
   if (serverName === undefined || serverName === '') {
@@ -209,43 +241,52 @@ export async function executeManagedMcpCall(request: McpDispatch): Promise<ToolE
     return stageCall(transaction, call, { serverName, evaluation, pointerKey });
   });
 
-  wake();
+  request.wake();
+
+  return { useId, serverName, call, runtime };
+}
+
+export async function executeManagedMcpCall(request: McpDispatch): Promise<ToolExecutionResult> {
+  const { useId, serverName, call, runtime } = await stageMcpDispatch({ request });
 
   return await waitForNativeDispatch(request, async (signal) => {
     const prior = await previousCall(request, useId);
 
     if (prior.reply?.event.type === 'agent.mcp_tool_result') {
-      return nativeResultContent(prior.reply.event, prior.reply.large);
+      return nativeMcpResult({ ...prior.reply, finishId: prior.finishId });
     }
 
     if (prior.reply !== null) {
-      return await recordResult(request, useId, managedMcpFailure('Permission denied for the MCP tool call.'));
+      const result = managedMcpFailure('Permission denied for the MCP tool call.');
+
+      return await recordResult({ request, useId, result });
     }
 
     if (prior.started) {
-      const unknown = managedMcpFailure(
-        'A previous MCP dispatch has no confirmed result. Check the external state before retrying.',
-      );
+      const message = 'A previous MCP dispatch has no confirmed result. Check the external state before retrying.';
+      const result = managedMcpFailure(message);
 
-      return await recordResult(request, useId, unknown);
+      return await recordResult({ request, useId, result });
     }
 
     if (await request.isDispatchHeld()) {
       return null;
     }
 
-    const result = await callManagedMcpTool({
-      context: { ...request.runtime, signal },
+    const reply = await callManagedMcpTool({
+      context: { ...runtime, signal },
       serverName,
       name: call.name,
       input: call.input,
       claimDispatch: () => claimDispatch(request, useId, signal),
     });
 
-    if (result === null) {
+    if (reply === null) {
       return null;
     }
 
-    return await recordResult(request, useId, result);
+    const { isSealedFinish = false, ...result } = reply;
+
+    return await recordResult({ request, useId, result, isSealedFinish });
   });
 }

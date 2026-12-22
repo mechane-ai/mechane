@@ -594,18 +594,22 @@ async function dedicateSession(session: ReturnType<typeof createSession>) {
 }
 
 void test(
-  'an exo wake cannot acquire program authoring by repeating an owner message',
+  'program authoring requires a direct owner message in a dedicated session',
   { timeout: TEST_TIMEOUT_MS },
   async () => {
     const { target } = directTarget();
     const owner = { sessionId: SESSION_ID, senderId: 'principal_1' };
     const wake = { ...owner, exoWake: { ...target.exoWake, commandDigest: null } };
 
-    async function offered(scope: typeof owner | typeof wake) {
+    async function offered(scope: typeof owner | typeof wake, hasBash = false) {
       const storage = new MemoryStorage();
       const session = await openIdleSession(storage);
-      await dedicateSession(session);
-      const inputs = userMessage('Change the sync program to prefer Todoist.');
+
+      if (hasBash) {
+        await dedicateSession(session);
+      }
+
+      const inputs = userMessage('Update the forecast program.');
 
       await session.commit((transaction) => acceptInputs({ transaction, scope, inputs }), BACKGROUND_CONTEXT);
 
@@ -647,6 +651,7 @@ void test(
 
     assert.equal(await offered(owner), true);
     assert.equal(await offered(wake), false);
+    assert.equal(await offered(owner, true), false);
   },
 );
 

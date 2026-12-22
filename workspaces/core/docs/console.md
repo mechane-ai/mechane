@@ -37,6 +37,10 @@ Select **Evidence** in a session to see its browser screenshots and recordings. 
 and recorded execution origin. **Copy link** opens the same capture for someone with access to that session. **Back to
 evidence** returns to the capture list. **Back to session** restores the conversation you were reading.
 
+As the workspace owner who created an agent, open **Programs** on that agent. Select a program to compare its head and
+active revision, inspect configured permissions and match recent runs to exo receipts. The permissions list can include
+a grant that has expired or been revoked. Use the [program CLI](programs.md) to change access.
+
 ## Deployments
 
 Under **Overview → Deployments** (or an individual agent’s **Deployments** tab), create and manage scheduled or

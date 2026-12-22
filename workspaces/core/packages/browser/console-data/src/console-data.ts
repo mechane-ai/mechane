@@ -40,7 +40,7 @@ import {
   readRequests,
   REFRESH_MS,
 } from './requests.ts';
-import type { ReadKind, ReadReceipt, ReadRequest, TabReadKind } from './requests.ts';
+import type { ProgramReadKind, ReadKind, ReadReceipt, ReadRequest, TabReadKind } from './requests.ts';
 import { createRoutineCommands } from './routine-commands.ts';
 import { loadRoutineRead } from './routine-reads.ts';
 import {
@@ -238,7 +238,7 @@ function createQueryClient(scope: string) {
     defaultOptions: { queries: { retry: false, staleTime: REFRESH_MS, gcTime: CACHE_MS } },
   });
 
-  for (const kind of ['sessionComputer', 'programs', 'program', 'programRuns'] as const) {
+  for (const kind of ['sessionComputer', 'programs', 'program', 'programAccess', 'programRuns'] as const) {
     queryClient.setQueryDefaults([scope, 'read', kind], { staleTime: 0, gcTime: 0 });
   }
 
@@ -1196,7 +1196,7 @@ async function createData(options: CreateConsoleData, workspaceOwner: WorkspaceO
     diagnostics: createReadDiagnostics(queryClient),
     createCredential: createCredentialCommand(api, workspaceId, signal),
     reads: readRequests,
-    programs: { list: tabValue<'programs'>, detail: tabValue<'program'>, runs: tabValue<'programRuns'> },
+    readProgram: <Kind extends ProgramReadKind>(request: ReadRequest<Kind>) => tabValue<Kind>(request),
     sessionComputer: tabValue<'sessionComputer'>,
     repairComputer: createComputerRepair({ ...commands, scope, workspaceId }),
     mcp: {

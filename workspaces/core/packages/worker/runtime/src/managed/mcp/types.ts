@@ -19,6 +19,14 @@ export type ManagedMcpTarget = {
   readonly threadId?: string;
 };
 
+export type McpDispatchAuthority = { readonly isSealedExoRun: boolean };
+
+type ManagedMcpAuthorization = McpDispatchAuthority & {
+  readonly server: ManagedWireObject;
+  readonly token: Redacted.Redacted | null;
+  readonly actor: { readonly issuer: string; readonly subject: string } | null;
+};
+
 export type ManagedMcpContext = {
   readonly settings: ManagedMcpSettings;
   readonly workspaceId: string;
@@ -26,13 +34,7 @@ export type ManagedMcpContext = {
   readonly sessionId: string;
   readonly servers: ReadonlyArray<ManagedWireObject>;
   readonly threadId: string;
-  readonly authorize: (
-    target: ManagedMcpTarget,
-  ) => Promise<{
-    readonly server: ManagedWireObject;
-    readonly token: Redacted.Redacted | null;
-    readonly actor: { readonly issuer: string; readonly subject: string } | null;
-  }>;
+  readonly authorize: (target: ManagedMcpTarget) => Promise<ManagedMcpAuthorization>;
   readonly signal?: AbortSignal | undefined;
 };
 

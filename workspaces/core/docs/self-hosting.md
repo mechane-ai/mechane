@@ -236,6 +236,9 @@ committed.
 
 ### Run exo Work without a model turn
 
+For a calculation on supplied JSON, use an [isolated program](programs.md). Use the following setup when an import needs
+to run an installed command.
+
 Give each independent command its own agent and installed session. A workspace stores one command grant per agent and
 session creator. Inspect existing access before installing. Check that the workspace allows sandboxes and has a positive
 machine limit.

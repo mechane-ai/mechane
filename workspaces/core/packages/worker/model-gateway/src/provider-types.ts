@@ -6,6 +6,7 @@ import type { ModelGatewayConfiguration } from './offers.ts';
 
 export type ModelGatewayControlStore = Pick<
   ProviderAttemptStore,
+  | 'getSealedProviderBudget'
   | 'getProviderAttempt'
   | 'markProviderAttemptDispatched'
   | 'releaseUnusedProviderAttempt'
@@ -28,6 +29,8 @@ export type ModelGatewayControlStore = Pick<
 
 export type ManagedExecution = ManagedModelOptions & {
   readonly runtimeMechId: string;
+  readonly isUnbudgeted?: boolean;
+  readonly hasMcpTools: boolean;
   readonly activationId: string;
   readonly sessionId: string;
   readonly threadId: string;
@@ -59,7 +62,7 @@ export type BeginManagedModelSpan = (
 
 export type ModelReservation = { readonly id: string; readonly confirmRejection: () => Promise<void> };
 
-type Attempt = Parameters<ProviderAttemptStore['releaseUnusedProviderAttempt']>[0];
+export type Attempt = Parameters<ProviderAttemptStore['releaseUnusedProviderAttempt']>[0];
 type Settlement = Attempt & {
   readonly actualMicros: number;
   readonly upstreamUsage: RawUsage;

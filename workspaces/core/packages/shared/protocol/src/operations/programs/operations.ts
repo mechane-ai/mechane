@@ -1,4 +1,4 @@
-import { HttpMethod, ManagedAgentId, wireStruct, WorkspaceId } from '@mechane/records';
+import { HttpMethod, ManagedAgentId, ManagedSessionId, RoutineId, wireStruct, WorkspaceId } from '@mechane/records';
 import { Schema } from 'effect';
 import {
   ProgramNotFound,
@@ -13,10 +13,13 @@ import { NoFields } from '../../operation/schemas.ts';
 import type { Operation } from '../../operation/types.ts';
 import {
   Program,
+  ProgramAccess,
   ProgramDetail,
   ProgramInput,
   ProgramList,
   ProgramName,
+  ProgramOutput,
+  ProgramPermission,
   ProgramRevision,
   ProgramRevisionId,
   ProgramRun,
@@ -57,6 +60,28 @@ export const PROGRAM_OPERATIONS = {
     query: wireStruct({ fields: { revision: Schema.optionalKey(ProgramRevisionId) } }),
     output: ProgramDetail,
   },
+  getProgramAccess: {
+    ...target,
+    method: HttpMethod.Get,
+    path: '/api/v1/workspaces/:workspace_id/agents/:agent_id/programs/:name/access',
+    output: ProgramAccess,
+  },
+  configureProgramAuthor: {
+    ...target,
+    method: HttpMethod.Put,
+    path: '/api/v1/workspaces/:workspace_id/agents/:agent_id/programs/:name/author',
+    body: wireStruct({
+      fields: { sessionId: ManagedSessionId, isEnabled: Schema.Boolean, canActivate: Schema.Boolean },
+    }),
+    output: ProgramPermission,
+  },
+  configureProgramExecution: {
+    ...target,
+    method: HttpMethod.Put,
+    path: '/api/v1/workspaces/:workspace_id/agents/:agent_id/programs/:name/execution',
+    body: wireStruct({ fields: { grantId: RoutineId, isEnabled: Schema.Boolean } }),
+    output: ProgramPermission,
+  },
   saveProgram: {
     ...target,
     method: HttpMethod.Put,
@@ -65,7 +90,7 @@ export const PROGRAM_OPERATIONS = {
   testProgram: {
     ...target,
     path: '/api/v1/workspaces/:workspace_id/agents/:agent_id/programs/:name/test',
-    body: wireStruct({ fields: { revision: ProgramRevisionId, input: ProgramInput } }),
+    body: wireStruct({ fields: { revision: ProgramRevisionId, input: ProgramInput, expectedOutput: ProgramOutput } }),
     output: ProgramRun,
   },
   activateProgram: {

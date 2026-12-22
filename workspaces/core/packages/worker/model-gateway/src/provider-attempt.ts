@@ -10,10 +10,11 @@ import type { RawUsage } from './gateway.ts';
 import { rejectRedirect } from './http.ts';
 import { modelErrorSignal, ModelRejection, transientRejection } from './model-error.ts';
 import type { ModelOffer } from './offers.ts';
-import { persistUsage, releaseUnsent, reserveAttempt } from './provider-receipts.ts';
-import { matchesRequest, modelRequestFingerprint, requestHeaders, resourceUrl } from './provider-request.ts';
+import { fundProviderRequest, providerRefusal, providerSignal } from './provider-funding.ts';
+import { persistUsage, releaseUnsent } from './provider-receipts.ts';
+import { matchesRequest, requestHeaders, resourceUrl } from './provider-request.ts';
 import { observeProviderResponse, safeFailureReason } from './provider-response.ts';
-import type { ManagedExecution, ManagedRequest, ModelReservation } from './provider-types.ts';
+import type { Attempt, ManagedExecution, ManagedRequest, ModelReservation } from './provider-types.ts';
 
 const RECEIPT_GRACE_MS = 60_000;
 export const MANAGED_MODEL_TIMEOUT_MS = 180_000;
@@ -44,19 +45,58 @@ function initialAttempt() {
     wasUsed: boolean;
     isFinished: boolean;
     span: Awaited<ReturnType<ManagedRequest['beginModelSpan']>> | undefined;
-    fingerprint: string | null;
+    identity: Attempt | null;
   } = {
     wasUsed: false,
     delivery: 'unsent',
     isFinished: false,
     span: undefined,
     usage: null,
-    fingerprint: null,
+    identity: null,
     error: undefined,
   };
 
   return state;
 }
+
+type CompleteInput = Pick<AttemptInput, 'owner' | 'offer' | 'reservation'> & {
+  readonly state: ReturnType<typeof initialAttempt>;
+  readonly message: AssistantMessage | undefined;
+};
+
+async function complete({ owner, offer, reservation, state, message }: CompleteInput): Promise<void> {
+  try {
+    if (state.delivery !== 'unsent' && state.identity !== null) {
+      await persistUsage({ owner, identity: state.identity, offer, usage: state.usage });
+
+      if (
+        state.delivery === 'rejected' &&
+        state.usage === null &&
+        (transientRejection(state.error) || state.error === ModelRejection.Overflow)
+      ) {
+        await reservation?.confirmRejection();
+      }
+    }
+  } catch (error) {
+    await state.span?.finish({ isError: true, usage: state.usage, errorDetail: state.error });
+
+    throw error;
+  }
+
+  if (message === undefined || state.usage === null) {
+    await state.span?.finish({ isError: true, usage: state.usage, errorDetail: state.error });
+
+    return;
+  }
+
+  await state.span?.finish({ isError: false, usage: state.usage, message });
+}
+
+type DispatchInput = {
+  readonly identity: Attempt;
+  readonly init: RequestInit;
+  readonly deadlineMs: number | undefined;
+};
 
 export function managedAttempt({ owner, execution, offer, signal, reservation }: AttemptInput) {
   const scope = {
@@ -88,18 +128,40 @@ export function managedAttempt({ owner, execution, offer, signal, reservation }:
     }
   }
 
-  async function authorize(requestFingerprint: string, init: RequestInit): Promise<Headers> {
-    const identity = { ...scope, requestFingerprint };
-    let headers: Headers;
-    let wasMarked: boolean;
+  function checkDispatch({ init, deadlineMs }: Pick<DispatchInput, 'init' | 'deadlineMs'>): void {
+    init.signal?.throwIfAborted();
 
+    if (deadlineMs !== undefined && Date.now() >= deadlineMs) {
+      state.error = ModelRejection.SealedRun;
+
+      throw new Error(state.error);
+    }
+  }
+
+  async function prepareDispatch({ init, deadlineMs }: Pick<DispatchInput, 'init' | 'deadlineMs'>): Promise<Headers> {
+    await verifyOwner();
+
+    const credential = await resolveCredential();
+    const headers = requestHeaders(init, offer, owner.configuration, credential);
+
+    await verifyOwner();
+    checkDispatch({ init, deadlineMs });
+
+    state.span = await owner.beginModelSpan(execution, scope.id, signal);
+
+    if (state.span === null) {
+      throw new Error('The model request is on hold');
+    }
+
+    await verifyOwner();
+    checkDispatch({ init, deadlineMs });
+
+    return headers;
+  }
+
+  async function authorize({ identity, init, deadlineMs }: DispatchInput): Promise<Headers> {
     try {
-      await verifyOwner();
-
-      const credential = await resolveCredential();
-      headers = requestHeaders(init, offer, owner.configuration, credential);
-
-      await verifyOwner();
+      const headers = await prepareDispatch({ init, deadlineMs });
 
       const marked = await owner.withControl((store) =>
         store.markProviderAttemptDispatched({
@@ -108,10 +170,12 @@ export function managedAttempt({ owner, execution, offer, signal, reservation }:
         }),
       );
 
-      wasMarked = marked.wasMarked;
+      if (marked.wasMarked) {
+        return headers;
+      }
     } catch (error) {
       if (Schema.is(ProviderDispatchRefused)(error)) {
-        state.error = error.reason;
+        state.error = providerRefusal({ reason: error.reason, deadlineMs });
       }
 
       state.error ??= 'model_dispatch_failed';
@@ -121,14 +185,11 @@ export function managedAttempt({ owner, execution, offer, signal, reservation }:
       throw error;
     }
 
-    if (!wasMarked) {
-      state.error = 'model_dispatch_failed';
-      await owner.journal.discard(scope.id);
+    state.error = 'model_dispatch_failed';
 
-      throw new Error('The upstream dispatch already has an uncertain receipt');
-    }
+    await owner.journal.discard(scope.id);
 
-    return headers;
+    throw new Error('The upstream dispatch already has an uncertain receipt');
   }
 
   const trustedFetch: typeof fetch = async (resource, init) => {
@@ -150,37 +211,28 @@ export function managedAttempt({ owner, execution, offer, signal, reservation }:
       throw new Error(state.error);
     }
 
-    const requestFingerprint = modelRequestFingerprint(offer.id, init.body);
+    const funding = await fundProviderRequest({ owner, execution, offer, body: init.body, scope, verifyOwner }).catch(
+      (error: unknown) => {
+        state.error ??= 'model_reservation_failed';
+
+        throw error;
+      },
+    );
+
+    if (typeof funding === 'string') {
+      state.error = funding;
+
+      throw new Error(funding);
+    }
+
+    const { requestFingerprint, body, deadlineMs } = funding;
     const identity = { ...scope, requestFingerprint };
-    state.fingerprint = requestFingerprint;
+    state.identity = identity;
 
-    await verifyOwner();
-
-    try {
-      state.error = await reserveAttempt(owner, identity, execution, offer);
-    } catch (error) {
-      state.error = 'model_reservation_failed';
-      throw error;
-    }
-
-    if (state.error !== undefined) {
-      throw new Error(state.error);
-    }
-
-    const headers = await authorize(requestFingerprint, init);
+    const headers = await authorize({ identity, init, deadlineMs });
 
     try {
-      await verifyOwner();
-      init.signal?.throwIfAborted();
-
-      state.span = await owner.beginModelSpan(execution, scope.id, signal);
-
-      if (state.span === null) {
-        throw new Error('The model request is on hold');
-      }
-
-      await verifyOwner();
-      init.signal?.throwIfAborted();
+      checkDispatch({ init, deadlineMs });
     } catch (error) {
       state.error ??= 'model_dispatch_failed';
       await releaseUnsent(owner, identity);
@@ -188,14 +240,10 @@ export function managedAttempt({ owner, execution, offer, signal, reservation }:
       throw error;
     }
 
-    const signals = [AbortSignal.timeout(MANAGED_MODEL_TIMEOUT_MS)];
-
-    if (init.signal !== undefined && init.signal !== null) {
-      signals.push(init.signal);
-    }
+    const requestSignal = providerSignal({ signal: init.signal, deadlineMs, limitMs: MANAGED_MODEL_TIMEOUT_MS });
 
     state.delivery = 'unconfirmed';
-    const response = await fetch(resource, { ...init, headers, redirect: 'manual', signal: AbortSignal.any(signals) });
+    const response = await fetch(resource, { ...init, body, headers, redirect: 'manual', signal: requestSignal });
 
     await rejectRedirect(response);
 
@@ -214,36 +262,6 @@ export function managedAttempt({ owner, execution, offer, signal, reservation }:
     });
   };
 
-  async function complete(message?: AssistantMessage): Promise<void> {
-    try {
-      if (state.delivery !== 'unsent' && state.fingerprint !== null) {
-        const identity = { ...scope, requestFingerprint: state.fingerprint };
-
-        await persistUsage({ owner, identity, offer, usage: state.usage });
-
-        if (
-          state.delivery === 'rejected' &&
-          state.usage === null &&
-          (transientRejection(state.error) || state.error === ModelRejection.Overflow)
-        ) {
-          await reservation?.confirmRejection();
-        }
-      }
-    } catch (error) {
-      await state.span?.finish({ isError: true, usage: state.usage, errorDetail: state.error });
-
-      throw error;
-    }
-
-    if (message === undefined || state.usage === null) {
-      await state.span?.finish({ isError: true, usage: state.usage, errorDetail: state.error });
-
-      return;
-    }
-
-    await state.span?.finish({ isError: false, usage: state.usage, message });
-  }
-
   async function finish(message?: AssistantMessage, failure?: AssistantMessage): Promise<void> {
     if (state.isFinished) {
       return;
@@ -260,7 +278,7 @@ export function managedAttempt({ owner, execution, offer, signal, reservation }:
     }
 
     try {
-      await complete(message);
+      await complete({ owner, offer, reservation, state, message });
     } catch (error) {
       // A receipt or span transport failure must not prompt Pi to repeat a paid model request.
       throw new ModelCompletionFailure('The model completion could not be confirmed', { cause: error });

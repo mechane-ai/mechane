@@ -46,6 +46,7 @@ type ConsoleOperation =
   | 'revokeExoWake'
   | 'listPrograms'
   | 'showProgram'
+  | 'getProgramAccess'
   | 'listProgramRuns'
   | 'listRoutines'
   | 'createRoutine'

@@ -1,14 +1,23 @@
 import { RunOutcome } from '@mechane/cli-kernel';
 import type { CommandResult, CommandRunInput, RunFailure, RunInput } from '@mechane/cli-kernel';
-import { PROGRAM_INPUT_MAX_BYTES, PROGRAM_SOURCE_MAX_BYTES, ProgramInput, ProgramSource } from '@mechane/protocol';
+import {
+  PROGRAM_INPUT_MAX_BYTES,
+  PROGRAM_OUTPUT_MAX_BYTES,
+  PROGRAM_SOURCE_MAX_BYTES,
+  ProgramInput,
+  ProgramOutput,
+  ProgramSource,
+} from '@mechane/protocol';
 import type { Program, ProgramRevision, ProgramRun } from '@mechane/protocol';
 import { Effect, Option, Schema } from 'effect';
 import { stripVTControlCharacters } from 'node:util';
 import { documentRun } from '../document-run.ts';
 import { withWorkspace } from '../with-workspace.ts';
+import { PROGRAM_ACCESS_RUNS } from './program-access.ts';
 import { readProgramFile } from './read-program-file.ts';
 
 const inputJson = Schema.fromJsonString(ProgramInput);
+const outputJson = Schema.fromJsonString(ProgramOutput);
 
 function describeProgram({ name, headRevision, activeRevision }: Program): string {
   const active = Option.getOrElse(activeRevision, () => 'disabled');
@@ -103,18 +112,30 @@ const testProgram = Effect.fn('testProgram')(function* ({
   write,
   ...workspace
 }: CommandRunInput<'program test'>): Effect.fn.Return<RunOutcome, RunFailure> {
-  const { inputFile, ...target } = input;
+  const { inputFile, expectedFile, ...target } = input;
+
   const sample = yield* readProgramFile({
     file: inputFile,
     maxBytes: PROGRAM_INPUT_MAX_BYTES,
     schema: inputJson,
-    format: 'JSON',
+    format: 'input JSON',
+  });
+
+  const expectedOutput = yield* readProgramFile({
+    file: expectedFile,
+    maxBytes: PROGRAM_OUTPUT_MAX_BYTES,
+    schema: outputJson,
+    format: 'expected output JSON',
   });
 
   const result = yield* withWorkspace({
     ...workspace,
     use: ({ token, workspaceId }) =>
-      workspace.call({ name: 'testProgram', credential: token, input: { ...target, workspaceId, input: sample } }),
+      workspace.call({
+        name: 'testProgram',
+        credential: token,
+        input: { ...target, workspaceId, input: sample, expectedOutput },
+      }),
   });
 
   const lines = [describeRun(result), JSON.stringify(result.output)];
@@ -168,6 +189,7 @@ const listProgramRuns = Effect.fn('listProgramRuns')(function* ({
 });
 
 export const PROGRAM_RUNS = {
+  ...PROGRAM_ACCESS_RUNS,
   'program list': documentRun({ run: listPrograms }),
   'program show': documentRun({ run: showProgram }),
   'program save': documentRun({ run: saveProgram }),

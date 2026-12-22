@@ -18,7 +18,7 @@ import type {
 } from '../provider-attempt.ts';
 import type { StoreContext } from './context.ts';
 import { ProviderDispatchRefused, RecordNotFound, StoreConflict } from './errors.ts';
-import { createManagedUsageStore, managedBudgetReached } from './managed-budget.ts';
+import { createManagedUsageStore, sessionRefusal } from './managed-budget.ts';
 import { StoredChecksum, StoredText, StoredTimestamp } from './row-values.ts';
 import { lockWorkspace } from './scope-locks.ts';
 
@@ -265,22 +265,6 @@ async function readTotals(context: StoreContext, input: ProviderAttemptScope): P
   return Schema.decodeUnknownSync(TotalsRow)(counted.rows[0]);
 }
 
-async function sessionRefusal(
-  context: StoreContext,
-  scope: Pick<ProviderAttemptScope, 'workspaceId' | 'mechId'>,
-  sessionId: string | undefined | null,
-): Promise<'session_budget' | null> {
-  if (sessionId === undefined || sessionId === null) {
-    return null;
-  }
-
-  if (await managedBudgetReached(context, { workspaceId: scope.workspaceId, mechId: scope.mechId, sessionId })) {
-    return 'session_budget';
-  }
-
-  return null;
-}
-
 async function reserveLocked(
   transaction: StoreContext,
   input: ProviderAttemptIdentity,
@@ -301,7 +285,9 @@ async function reserveLocked(
 
   const totals = await readTotals(transaction, input);
   const dailyRefusal = refusalReason(input, limits, totals);
-  const sessionLimit = await sessionRefusal(transaction, input, input.managed?.sessionId);
+  const { workspaceId, mechId, reservedMicros } = input;
+  const scope = { workspaceId, mechId, sessionId: input.managed?.sessionId };
+  const sessionLimit = await sessionRefusal({ transaction, scope, additionalMicros: reservedMicros });
   const refusal = dailyRefusal ?? sessionLimit;
   const state = attemptState(refusal);
 
@@ -311,18 +297,18 @@ async function reserveLocked(
      VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13,$14) RETURNING *`,
     [
       input.id,
-      input.workspaceId,
-      input.mechId,
+      workspaceId,
+      mechId,
       input.activationId,
       input.generationTaskId ?? null,
       input.attemptOrdinal,
       input.requestFingerprint,
       input.provider,
       input.model,
-      input.reservedMicros,
+      reservedMicros,
       state,
       refusal,
-      input.managed?.sessionId ?? null,
+      scope.sessionId ?? null,
       input.managed?.threadId ?? null,
     ],
   );
@@ -401,7 +387,7 @@ export function createProviderAttemptStore(context: StoreContext): BudgetStore {
         const totals = await readTotals(transaction, input);
         const reservedMicros = additionalDispatchCharge(current, limits);
         const dailyRefusal = refusalReason({ reservedMicros }, limits, totals);
-        const refusal = dailyRefusal ?? (await sessionRefusal(transaction, input, current.sessionId));
+        const refusal = dailyRefusal ?? (await sessionRefusal({ transaction, scope: current, additionalMicros: 0 }));
 
         if (refusal !== null) {
           throw new ProviderDispatchRefused({ reason: refusal });

@@ -14,6 +14,7 @@ import { Effect, Schema } from 'effect';
 import {
   ExoRunUnavailable,
   KeyUnrecognized,
+  ProgramNotFound,
   RequestConflict,
   RequestInvalid,
   ServiceUnavailable,
@@ -22,6 +23,7 @@ import { Access } from '../../operation/constants.ts';
 import { NoFields } from '../../operation/schemas.ts';
 import type { Operation } from '../../operation/types.ts';
 import { WireTime } from '../../schemas.ts';
+import { ProgramInput, ProgramName, ProgramOutput, ProgramRevisionId, ProgramRunId } from '../programs/schemas.ts';
 import { OccurrenceRecordId, RoutineRecordId } from './schemas.ts';
 
 const path = '/api/v1/workspaces/:workspace_id/sessions/:session_id/exo-work-wake';
@@ -51,7 +53,16 @@ const ShortGrantDefault = Effect.succeed<ExoWakeGrantDays>(EXO_WAKE_SHORT_GRANT_
 const GrantDaysWithDefault = ExoWakeGrantDays.pipe(Schema.withDecodingDefaultKey(ShortGrantDefault));
 const OptionalGrantDays = Schema.optionalKey(ExoWakeGrantDays);
 
-const grantFields = { grantId: RoutineRecordId, expiresAt: WireTime, grantDays: GrantDaysWithDefault } as const;
+const grantParams = wireStruct({
+  fields: { workspaceId: WorkspaceId, sessionId: ManagedSessionId, grantId: RoutineId },
+});
+const grantFields = {
+  grantId: RoutineRecordId,
+  expiresAt: WireTime,
+  grantDays: GrantDaysWithDefault,
+  hasSealedRuns: Schema.Boolean,
+} as const;
+const sealedAccess = wireStruct({ fields: { isEnabled: Schema.Boolean } });
 const grant = wireStruct({ fields: grantFields });
 const commandDigest = Schema.String.check(Schema.isPattern(SHA256_DIGEST_PATTERN));
 const renewal = { renewGrantId: Schema.optionalKey(RoutineId) } as const;
@@ -112,6 +123,7 @@ export type ExoRunTier = typeof ExoRunTier.Type;
 const EXO_RUN_BEARER_PATTERN = /^exo_run_[A-Za-z0-9_-]{43}$/u;
 
 const ExoRunId = Schema.String.check(Schema.isBetweenLength(1, EXO_RUN_ID_MAX_CHARS));
+const exoRunKey = { occurrenceId: ExoRunId, runId: ExoRunId } as const;
 const ExoRunText = Schema.String.check(Schema.isBetweenLength(1, EXO_RUN_TEXT_MAX_CHARS));
 const exoRunAgent = wireStruct({
   fields: { model: Schema.String.check(Schema.isBetweenLength(1, EXO_RUN_MODEL_MAX_CHARS)), system: ExoRunText },
@@ -153,9 +165,18 @@ export const EXO_WAKE_OPERATIONS = {
     path: revokePath,
     method: HttpMethod.Delete,
     access: Access.Owner,
-    params: wireStruct({ fields: { workspaceId: WorkspaceId, sessionId: ManagedSessionId, grantId: RoutineId } }),
+    params: grantParams,
     body: NoFields,
     output: wireStruct({ fields: { isRevoked: Schema.Boolean } }),
+  },
+  configureExoRuns: {
+    ...declaration,
+    path: '/api/v1/workspaces/:workspace_id/sessions/:session_id/exo-work-wake/credentials/:grant_id/sealed-runs',
+    method: HttpMethod.Post,
+    access: Access.Owner,
+    params: grantParams,
+    body: sealedAccess,
+    output: sealedAccess,
   },
   requestExoWake: {
     ...declaration,
@@ -203,6 +224,25 @@ export const EXO_WAKE_OPERATIONS = {
     }),
     output: Schema.Union([pending, admitted]),
   },
+  invokeExoProgram: {
+    ...declaration,
+    path: '/api/v1/workspaces/:workspace_id/sessions/:session_id/exo-programs',
+    method: HttpMethod.Post,
+    access: Access.ExoWake,
+    errors: [...declaration.errors, ProgramNotFound],
+    body: wireStruct({ fields: { runId: ProgramRunId, name: ProgramName, input: ProgramInput } }),
+    output: wireStruct({
+      fields: { runId: ProgramRunId, name: ProgramName, revision: ProgramRevisionId, output: ProgramOutput },
+    }),
+  },
+  cancelExoRun: {
+    ...declaration,
+    path: '/api/v1/workspaces/:workspace_id/sessions/:session_id/exo-runs/cancel',
+    method: HttpMethod.Post,
+    access: Access.ExoWake,
+    body: wireStruct({ fields: exoRunKey }),
+    output: wireStruct({ fields: { isCancelled: Schema.Boolean } }),
+  },
   startExoRun: {
     ...declaration,
     path: runPath,
@@ -211,8 +251,8 @@ export const EXO_WAKE_OPERATIONS = {
     errors: [...declaration.errors, ExoRunUnavailable],
     body: wireStruct({
       fields: {
-        occurrenceId: ExoRunId,
-        runId: ExoRunId,
+        ...exoRunKey,
+        deadline: Schema.optionalKey(WireTime),
         tier: ExoRunTier,
         agent: exoRunAgent,
         mcp: exoRunMcp,
