@@ -141,6 +141,20 @@ mechane checks access again, reuses the pinned revision and returns the saved re
 ID with different input returns HTTP 409. Start a new run in exo when a correction changes the inputs. Only exo can
 accept a proposal or assign a separate review.
 
+### Retire a pairing
+
+After exo accepts a replacement or removes an assignment, it asks mechane to revoke only the previous grant. Pausing a
+schedule keeps the grant. A lost approval reply can mean exo already accepted the new grant. Check the assignment before
+revoking anything manually.
+
+For a browser-approved program or paid agent host, exo sends `POST` to
+`/api/v1/workspaces/:workspace_id/sessions/:session_id/exo-work-wake/retire` with that grant’s bearer token and
+`{"grant_id":"fbd4e442-89f2-4ea5-b6ef-c4f706e4b8bc"}`. exo can retry the same request after a lost reply. This operation
+does not retire message or command grants.
+
+During a later approval, mechane can ask exo whether an earlier setup still needs its grant. It keeps the grant if exo
+cannot confirm that it’s unused.
+
 ### Set up a session manually
 
 For other hosted imports, follow the [direct command setup](self-hosting.md#run-exo-work-without-a-model-turn).
@@ -284,11 +298,13 @@ spending limits.
    minutes. Choose **Approve paid runs**. The servers exchange the credential. exo cannot use it to wake the selected
    session or run a program.
 
-If you lose the reply, retry the same approval. An expired link requires a new review from exo.
+If you lose the reply, check **Agent host** in exo. Retry the same approval to recover the grant. Start a new review
+only if the link expired and the new host is missing.
 
-To cancel active runs and stop new requests in exo, choose **Remove access** on **Agent runs**. To stop new paid calls
-and access to the run credential in mechane, revoke the grant under **exo Work access** on the selected session. Calls
-already sent can still incur charges. Granting access again cannot revive earlier runs.
+To cancel active runs and stop new requests in exo, choose **Remove access** on **Agent host**. exo
+[retires the grant](#retire-a-pairing). To stop new paid calls and access to the run credential in mechane, revoke the
+grant under **exo Work access** on the selected session. Calls already sent can still incur charges. Granting access
+again cannot revive earlier runs.
 
 #### Start and replay
 

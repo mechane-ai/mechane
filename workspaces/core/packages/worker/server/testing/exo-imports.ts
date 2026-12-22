@@ -5,6 +5,7 @@ import assert from 'node:assert/strict';
 import { hash } from 'node:crypto';
 import { test } from 'node:test';
 import { checkSkillRun } from '../src/exo-imports/check.ts';
+import { pairingStatus } from '../src/exo-imports/handoff.ts';
 import { approvePairing, publicPairing, reviewPairing } from '../src/exo-imports/pairing.ts';
 import { publicReview, reviewImports } from '../src/exo-imports/review.ts';
 
@@ -176,6 +177,11 @@ void test(
   },
 );
 
+type Recovery = Pick<Parameters<typeof approvePairing>[0]['wakes'], 'pendingPairings' | 'resolvePairings'>;
+const recovery: Readonly<Recovery> = {
+  pendingPairings: async () => [],
+  resolvePairings: async (): Promise<void> => {},
+};
 const pairing = {
   client: { ...client, ticket: `exo_pair_${client.ticket}` },
   principalId: 'owner',
@@ -220,7 +226,7 @@ void test('an exo approval cannot authorize a substituted program', { timeout: 5
       review,
       sessionId: host.sessionId,
       digest: target.digest,
-      pair: async () => assert.fail('The owner never approved this program'),
+      wakes: { ...recovery, pair: async () => assert.fail('The owner never approved this program') },
     }),
     RequestConflict,
   );
@@ -266,10 +272,13 @@ void test('retrying sealed access delivers one credential only to exo', { timeou
       review,
       sessionId: host.sessionId,
       digest,
-      pair: async ({ grantId, tokenHash }) => {
-        grants.set(grantId, tokenHash);
+      wakes: {
+        ...recovery,
+        pair: async ({ grantId, tokenHash }) => {
+          grants.set(grantId, tokenHash);
 
-        return '2099-01-01T00:00:00.000Z';
+          return '2099-01-01T00:00:00.000Z';
+        },
       },
     });
   }
@@ -283,4 +292,22 @@ void test('retrying sealed access delivers one credential only to exo', { timeou
   assert.equal(receipt.digest, digest);
   assert.equal(grants.size, 1);
   assert.ok(!JSON.stringify([summary, receipt]).includes(credential));
+});
+
+void test('exo cannot retire a different or simultaneously accepted pairing', { timeout: 5000 }, async (context) => {
+  const { exoWorkspaceId, id } = request;
+  const check = { keys: client.keys, exoWorkspaceId, grantIds: [id, runId] };
+  const replies = [
+    { accepted: [], retired: [sourceId] },
+    { accepted: [id], retired: [id] },
+    { accepted: [id], retired: [runId] },
+  ];
+
+  context.mock.method(globalThis, 'fetch', async () => Response.json(replies.shift()));
+
+  await assert.rejects(pairingStatus(check), ServiceUnavailable);
+  await assert.rejects(pairingStatus(check), ServiceUnavailable);
+  const confirmed = await pairingStatus(check);
+
+  assert.deepEqual(confirmed.retired, [runId]);
 });

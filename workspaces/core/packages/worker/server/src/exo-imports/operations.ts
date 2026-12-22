@@ -97,7 +97,7 @@ function pairingOperations(services: Services) {
           review: reviewed,
           sessionId: input.sessionId,
           digest: input.digest,
-          pair: exoWakes.pair,
+          wakes: exoWakes,
         });
       },
     }),

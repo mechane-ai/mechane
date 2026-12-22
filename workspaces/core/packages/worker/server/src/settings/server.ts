@@ -41,7 +41,7 @@ export type ServerSettings = {
 
 type ServerSettingsInput = { readonly runtime: RuntimeConfiguration; readonly environment: SettingsEnvironment };
 
-function loadExoRegistration(environment: SettingsEnvironment) {
+export function loadExoRegistration(environment: SettingsEnvironment) {
   const secret = environment['MECHANE_EXO_CLIENT_SECRET'];
 
   if (secret === undefined) {

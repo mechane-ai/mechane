@@ -31,6 +31,7 @@ const HANDOFF_MAX_BYTES = 64 * BYTES_PER_KIBIBYTE;
 const SOURCE_LIMIT = 16;
 const Step = {
   ReviewPairing: 'https://exo.systems/v1/mechane/pairings/review',
+  PairingStatus: 'https://exo.systems/v1/mechane/pairings/status',
   CompletePairing: 'https://exo.systems/v1/mechane/pairings/complete',
   Review: 'https://exo.systems/v1/mechane/imports/review',
   Claim: 'https://exo.systems/v1/mechane/imports/claim',
@@ -75,14 +76,21 @@ export type ImportClient = {
 };
 
 type Handoff = {
-  readonly client: ImportClient;
+  readonly client: ImportClient | Pick<ImportClient, 'keys'>;
   readonly url: (typeof Step)[keyof typeof Step];
   readonly fields: object;
 };
 
 async function post({ client, url, fields }: Handoff): Promise<unknown> {
-  const { ticket, workspaceId, ownerGithubId, keys } = client;
-  const token = Redacted.value(keys.authorization);
+  const token = Redacted.value(client.keys.authorization);
+  const identity = (() => {
+    if (!('ticket' in client)) return {};
+
+    const { ticket, workspaceId, ownerGithubId } = client;
+
+    return { ticket, workspaceId, ownerGithubId };
+  })();
+
   const headers = {
     [HttpHeader.Authorization]: bearerAuthorization({ token }),
     [HttpHeader.ContentType]: MediaType.Json,
@@ -93,7 +101,7 @@ async function post({ client, url, fields }: Handoff): Promise<unknown> {
       method: HttpMethod.Post,
       redirect: 'manual',
       signal: AbortSignal.timeout(HANDOFF_TIMEOUT_MS),
-      body: JSON.stringify({ ticket, workspaceId, ownerGithubId, ...fields }),
+      body: JSON.stringify({ ...identity, ...fields }),
       headers,
     });
 
@@ -206,4 +214,28 @@ export async function completePairing({ client, ...fields }: Completion): Promis
   if (result._tag === 'Failure' || result.success.id !== fields.grantId) {
     throw new ServiceUnavailable({ reason: 'exo did not confirm the approved grant' });
   }
+}
+
+type StatusRequest = {
+  readonly keys: ExoImportKeys;
+  readonly exoWorkspaceId: string;
+  readonly grantIds: ReadonlyArray<string>;
+};
+const PairingStatus = Schema.Struct({ retired: Schema.Array(RecordId), accepted: Schema.Array(RecordId) });
+
+export async function pairingStatus({ keys, exoWorkspaceId, grantIds }: StatusRequest) {
+  const fields = { exoWorkspaceId, grantIds };
+  const value = await post({ client: { keys }, url: Step.PairingStatus, fields });
+  const result = Schema.decodeUnknownResult(PairingStatus, { onExcessProperty: 'error' })(value);
+
+  if (result._tag === 'Success') {
+    const { accepted, retired } = result.success;
+    const outstanding = new Set(grantIds);
+
+    if ([...accepted, ...retired].every((id) => outstanding.delete(id))) {
+      return { exoWorkspaceId, accepted, retired };
+    }
+  }
+
+  throw new ServiceUnavailable({ reason: 'exo did not confirm the requested pairings' });
 }

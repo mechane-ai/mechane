@@ -39,7 +39,8 @@ evidence** returns to the capture list. **Back to session** restores the convers
 
 As the workspace owner who created an agent, open **Programs** on that agent. Select a program to compare its head and
 active revision, inspect configured permissions and match recent runs to exo receipts. The permissions list can include
-a grant that has expired or been revoked. Use the [program CLI](programs.md) to change access.
+a grant that has expired or been revoked. [Manage the assignment](programs.md#inspect-or-stop) in exo. Revoke individual
+grants in mechane.
 
 ## Deployments
 

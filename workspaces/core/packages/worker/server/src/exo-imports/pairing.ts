@@ -4,6 +4,7 @@ import { DateTime, Duration, Schema } from 'effect';
 import { sha256Hex } from '../managed/upload.ts';
 import { completePairing, readPairing, wakeCredential } from './handoff.ts';
 import type { ImportClient } from './handoff.ts';
+import { reconcilePairings } from './pairing-recovery.ts';
 
 const TICKET_MAX_MS = Duration.toMillis(Duration.days(1));
 type Wakes = ControlStore['managed']['exoWakes'];
@@ -44,14 +45,14 @@ type Approval = {
   readonly review: Review;
   readonly sessionId: string;
   readonly digest: string;
-  readonly pair: Wakes['pair'];
+  readonly wakes: Pick<Wakes, 'pair' | 'pendingPairings' | 'resolvePairings'>;
 };
 
 export function publicPairing({ request, targets }: Review) {
   return Schema.encodeSync(catalog.reviewExoPairing.output)({ ...request, targets });
 }
 
-export async function approvePairing({ review, digest, sessionId, pair }: Approval) {
+export async function approvePairing({ review, digest, sessionId, wakes }: Approval) {
   const { client, owner, grantId, request, targets } = review;
   const target = targets.find((candidate) => candidate.sessionId === sessionId);
 
@@ -73,7 +74,9 @@ export async function approvePairing({ review, digest, sessionId, pair }: Approv
   const credential = wakeCredential({ client, binding });
   const tokenHash = await sha256Hex(new TextEncoder().encode(credential));
   const { grantDays, purpose } = request;
-  const grant = { ...owner, sessionId, grantId, tokenHash, grantDays };
+  const exoWorkspaceId = request.workspace;
+  const ticketExpiresAt = DateTime.formatIso(request.expiresAt);
+  const grant = { ...owner, sessionId, grantId, tokenHash, grantDays, exoWorkspaceId, ticketExpiresAt };
   const scope = (() => {
     if (purpose === ExoPairPurpose.Program) return { purpose, program: request.program };
 
@@ -84,9 +87,14 @@ export async function approvePairing({ review, digest, sessionId, pair }: Approv
 
     return { ...grant, ...scope, revision: target.revision };
   })();
-  const expiresAt = await pair(approved);
+  const pending = await wakes.pendingPairings({ ...owner, sessionId });
+
+  await reconcilePairings({ keys: client.keys, wakes, pending: pending.filter((row) => row.grantId !== grantId) });
+
+  const expiresAt = await wakes.pair(approved);
 
   await completePairing({ client, grantId, sessionId, ...scope, credential, expiresAt });
+  await wakes.resolvePairings({ exoWorkspaceId, accepted: [grantId], retired: [] });
 
   return Schema.encodeSync(catalog.approveExoPairing.output)({ isPaired: true, digest });
 }

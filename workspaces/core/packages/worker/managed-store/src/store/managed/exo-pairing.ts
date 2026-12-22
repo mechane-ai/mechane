@@ -3,8 +3,9 @@ import type { StoreContext, WorkspaceActor } from '@mechane/authority-store';
 import { ExoPairPurpose, ProgramRevisionId, RequestConflict } from '@mechane/protocol';
 import { ManagedAgentId, ManagedSessionId } from '@mechane/records';
 import { Schema } from 'effect';
+import { pairingRecovery } from './exo-pairing-recovery.ts';
 import { insertWakeGrant, lockWakeOwnerSession } from './exo-wake-grant.ts';
-import type { PairingScope, WakeGrant } from './exo-wake-grant.ts';
+import type { PairingScope, PairingTicket, WakeGrant } from './exo-wake-grant.ts';
 import { bindExecution } from './program-permissions.ts';
 
 const TARGET_MAX_ROWS = 50;
@@ -18,7 +19,7 @@ const Target = Schema.Struct({
 
 type Session = Omit<typeof Target.Type, 'revision'> & { readonly revision?: string };
 type Selection = WorkspaceActor & PairingScope;
-type Approval = Selection & WakeGrant & { readonly revision?: string };
+type Approval = Selection & PairingTicket & WakeGrant & { readonly revision?: string };
 type Review = { readonly context: StoreContext; readonly input: Selection; readonly sessionId?: string };
 type Pairing = { readonly context: StoreContext; readonly input: Approval };
 type Replay = { readonly expiresAt: string };
@@ -61,19 +62,25 @@ async function replay({ context, input }: Pairing) {
   const { workspaceId, principalId, sessionId, grantId, grantDays, tokenHash, purpose, program } = input;
 
   const result = await context.client.query<Replay>(
-    `SELECT g.expires_at AS "expiresAt" FROM mechane.exo_wake_grants g
+    `SELECT g.expires_at::text AS "expiresAt" FROM mechane.exo_wake_grants g
      JOIN mechane.exo_personal_message_grants c ON c.grant_id=g.id
      WHERE g.workspace_id=$1 AND g.issuer_id=$2 AND g.session_id=$3 AND g.id=$4
+       AND g.revoked_at IS NULL AND g.expires_at>clock_timestamp()
        AND g.grant_days=$5 AND g.token_hash=$6 AND g.pairing_purpose=$7
        AND g.paired_program IS NOT DISTINCT FROM $8::text
+       AND (g.pairing_workspace IS NULL OR g.pairing_workspace=$9)
        AND (g.sealed_revision IS NOT NULL OR EXISTS (
          SELECT 1 FROM mechane.program_execution_grants p
          WHERE (p.workspace_id,p.agent_id,p.name,p.grant_id)=(g.workspace_id,c.agent_id,$8,g.id)))
      FOR UPDATE OF g`,
-    [workspaceId, principalId, sessionId, grantId, grantDays, tokenHash, purpose, program],
+    [workspaceId, principalId, sessionId, grantId, grantDays, tokenHash, purpose, program, input.exoWorkspaceId],
   );
 
-  return result.rows[0]?.expiresAt;
+  const previous = result.rows[0];
+
+  if (previous === undefined) return null;
+
+  return new Date(previous.expiresAt).toISOString();
 }
 
 async function pair({ context, input }: Pairing) {
@@ -90,7 +97,7 @@ async function pair({ context, input }: Pairing) {
   // A missing approval after revocation must conflict with the original grant ID, never restore consent.
   const previous = await replay({ context, input });
 
-  if (previous !== undefined) return previous;
+  if (previous !== null) return previous;
 
   const expiresAt = await insertWakeGrant(context, { ...input, pairing: input });
 
@@ -105,6 +112,7 @@ async function pair({ context, input }: Pairing) {
 
 export function pairingOperations(context: StoreContext) {
   return {
+    ...pairingRecovery(context),
     targets: (input: Selection) =>
       context.atomic(async (transaction) => {
         await lockWorkspaceAuthority({ ...input, context: transaction, isOwnerRequired: true });

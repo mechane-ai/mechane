@@ -110,6 +110,16 @@ function deliveryOperations({ store, deliverExoWake }: ConfigurationOperationsIn
   const wakes = store.managed.exoWakes;
 
   return {
+    retireExoPairing: validatedOperation({
+      operation: catalog.retireExoPairing,
+      run: async ({ input, caller }) => {
+        if (caller.authKind !== 'exo_wake') throw new KeyUnrecognized({});
+
+        await wakes.retire({ ...input, tokenHash: caller.tokenHash });
+
+        return { revoked: true };
+      },
+    }),
     inspectExoWake: validatedOperation({
       operation: catalog.inspectExoWake,
       run: async ({ input, caller }) => {

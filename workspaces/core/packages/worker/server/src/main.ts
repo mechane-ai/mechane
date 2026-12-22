@@ -23,6 +23,7 @@ import {
   sessionOpenScheduler,
 } from './control/managed-recovery.ts';
 import { deliverRoutines } from './control/routine-delivery.ts';
+import { recoverPairings } from './exo-imports/pairing-recovery.ts';
 import { respondFailure } from './http/failure.ts';
 import { READ_METHODS } from './http/methods.ts';
 import { deploymentExecutionServices } from './managed/deployments.ts';
@@ -30,7 +31,7 @@ import { managedFailure } from './managed/failure.ts';
 import { resumePendingSessions } from './managed/session-runtime.ts';
 import { authorProgram } from './programs/author.ts';
 import { createServer } from './serve.ts';
-import { loadServerSettings } from './settings/server.ts';
+import { loadExoRegistration, loadServerSettings } from './settings/server.ts';
 import { loadWorkerBindings } from './settings/worker.ts';
 import type { WorkerEnvironment } from './settings/worker.ts';
 
@@ -163,6 +164,7 @@ const worker: Readonly<ExportedHandler<WorkerEnvironment>> = {
     const bindings = loadWorkerBindings({ environment });
     const resolved = await resolveRuntimeEnvironment({ environment });
     const configuration = loadRuntimeConfiguration({ environment: resolved });
+    const exo = loadExoRegistration(resolved);
     const store = await openServerStore({ configuration });
 
     try {
@@ -189,6 +191,10 @@ const worker: Readonly<ExportedHandler<WorkerEnvironment>> = {
             }),
             SCHEDULED_DELIVERY_MAX_ROWS,
           ),
+        },
+        {
+          step: 'exo-pairings',
+          work: recoverPairings({ keys: exo?.importKeys ?? null, wakes: store.managed.exoWakes }),
         },
         { step: 'memory-retention', work: store.managed.memory.pruneVersions() },
       ]);

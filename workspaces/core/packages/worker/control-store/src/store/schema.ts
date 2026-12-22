@@ -144,4 +144,11 @@ $policy$;
   { version: 44, rollout: 'rolling', sql: exoRunAuthorityMigrationSql },
   { version: 45, rollout: 'rolling', sql: exoRunConsentMigrationSql },
   { version: 46, rollout: 'rolling', sql: exoPairingMigrationSql },
+  {
+    version: 47,
+    rollout: 'rolling',
+    sql: `ALTER TABLE mechane.exo_wake_grants ADD COLUMN pairing_workspace text, ADD COLUMN pairing_check_at timestamptz;
+      CREATE INDEX pending_exo_pairings ON mechane.exo_wake_grants(pairing_check_at)
+        WHERE revoked_at IS NULL AND pairing_check_at IS NOT NULL;`,
+  },
 ] as const;

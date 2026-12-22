@@ -67,6 +67,7 @@ const grantFields = {
   grantDays: GrantDaysWithDefault,
   hasSealedRuns: Schema.Boolean,
 } as const;
+const revocation = wireStruct({ fields: { isRevoked: Schema.Boolean } });
 const sealedAccess = wireStruct({ fields: { isEnabled: Schema.Boolean } });
 const grant = wireStruct({ fields: grantFields });
 const commandDigest = Schema.String.check(Schema.isPattern(SHA256_DIGEST_PATTERN));
@@ -172,7 +173,15 @@ export const EXO_WAKE_OPERATIONS = {
     access: Access.Owner,
     params: grantParams,
     body: NoFields,
-    output: wireStruct({ fields: { isRevoked: Schema.Boolean } }),
+    output: revocation,
+  },
+  retireExoPairing: {
+    ...declaration,
+    path: '/api/v1/workspaces/:workspace_id/sessions/:session_id/exo-work-wake/retire',
+    method: HttpMethod.Post,
+    access: Access.ExoWake,
+    body: wireStruct({ fields: { grantId: RoutineId } }),
+    output: revocation,
   },
   configureExoRuns: {
     ...declaration,

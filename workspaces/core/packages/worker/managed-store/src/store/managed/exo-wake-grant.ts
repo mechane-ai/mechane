@@ -5,7 +5,7 @@ import type { ExoWakeGrantDays } from '@mechane/protocol';
 import { WorkspaceId } from '@mechane/records';
 import { lockScheduleSession } from './installed-origin.ts';
 
-const ACTIVE_WAKE_GRANT_MAX_ROWS = 20;
+export const ACTIVE_WAKE_GRANT_MAX_ROWS = 20;
 
 export type WakeOwnerTarget = WorkspaceActor & { readonly sessionId: string };
 
@@ -98,7 +98,8 @@ async function requireGrantCapacity(context: StoreContext, input: WakeGrant) {
 }
 
 export type PairingScope = { readonly purpose: ExoPairPurpose; readonly program?: string };
-type Issuance = WakeGrant & { readonly pairing?: PairingScope };
+export type PairingTicket = { readonly exoWorkspaceId: string; readonly ticketExpiresAt: string };
+type Issuance = WakeGrant & { readonly pairing?: PairingScope & PairingTicket };
 
 /** The caller holds the workspace, owner and live session locks through the grant write. */
 export async function insertWakeGrant(context: StoreContext, input: Issuance) {
@@ -106,8 +107,10 @@ export async function insertWakeGrant(context: StoreContext, input: Issuance) {
 
   const result = await context.client.query<{ readonly expires_at: string }>(
     `INSERT INTO mechane.exo_wake_grants (workspace_id,id,session_id,issuer_id,token_hash,grant_days,expires_at,
-      pairing_purpose,paired_program,sealed_revision)
-     VALUES($1,$2,$3,$4,$5,$6,clock_timestamp()+($6::integer * interval '24 hours'),$7,$8,CASE WHEN $9 THEN gen_random_uuid() END)
+      pairing_purpose,paired_program,sealed_revision,pairing_workspace,pairing_check_at)
+     SELECT $1,$2,$3,$4,$5,$6,clock_timestamp()+($6::integer * interval '24 hours'),
+       $7,$8,CASE WHEN $9 THEN gen_random_uuid() END,$10,$11
+     WHERE $11::timestamptz IS NULL OR $11>clock_timestamp()
      ON CONFLICT DO NOTHING RETURNING expires_at::text`,
     [
       input.workspaceId,
@@ -119,6 +122,8 @@ export async function insertWakeGrant(context: StoreContext, input: Issuance) {
       input.pairing?.purpose,
       input.pairing?.program,
       input.pairing?.purpose === ExoPairPurpose.Sealed,
+      input.pairing?.exoWorkspaceId,
+      input.pairing?.ticketExpiresAt,
     ],
   );
 

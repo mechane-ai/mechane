@@ -31,7 +31,9 @@ export async function access({ context, target }: ProgramOperation<OwnerProgram>
   const executions = await context.client.query(
     `SELECT p.grant_id,g.session_id FROM mechane.program_execution_grants p
      JOIN mechane.exo_wake_grants g ON (g.workspace_id,g.id)=(p.workspace_id,p.grant_id)
-     WHERE p.workspace_id=$1 AND p.agent_id=$2 AND p.name=$3 AND g.issuer_id=$4 ORDER BY p.grant_id`,
+     WHERE p.workspace_id=$1 AND p.agent_id=$2 AND p.name=$3 AND g.issuer_id=$4
+       AND (g.pairing_purpose IS NULL OR g.revoked_at IS NULL AND g.expires_at>clock_timestamp())
+     ORDER BY p.grant_id`,
     [workspaceId, agentId, name, principalId],
   );
 
@@ -170,6 +172,7 @@ export async function execution({ context, target }: ProgramOperation<LiveReques
      JOIN mechane.managed_sessions s ON s.id=c.session_id
      JOIN mechane.managed_agents a ON a.id=c.agent_id
      WHERE b.workspace_id=$1 AND c.session_id=$2 AND b.name=$3 AND g.token_hash=$4
+       AND g.revoked_at IS NULL AND g.expires_at>clock_timestamp()
        AND (g.pairing_purpose IS NULL OR g.paired_program=b.name)
        AND c.agent_creator_id=c.issuer_id AND p.active_revision IS NOT NULL FOR SHARE OF g,s,a`,
     [workspaceId, sessionId, name, tokenHash],

@@ -7,7 +7,7 @@ governs:
   - "packages/worker/server/src/programs/**"
   - "packages/worker/server/src/control/exo-program.ts"
   - "packages/worker/managed-store/src/store/managed/exo-wake*.ts"
-  - "packages/worker/managed-store/src/store/managed/exo-pairing.ts"
+  - "packages/worker/managed-store/src/store/managed/exo-pairing*.ts"
   - "packages/browser/console-data/src/exo-handoff.ts"
   - "packages/browser/console/src/screens/exo-pairing-consent.tsx"
   - "packages/browser/console-views/src/exo-pairing.tsx"
@@ -240,6 +240,13 @@ Commit the grant and its permission together. Send the credential only to the fi
 Recover the same grant and credential after a lost response. Never extend the term or restore revoked permission
 on retry. Reject message wakes, commands, renewal and changes of purpose, including during a rolling upgrade.
 
+Retire a direct grant only on proof from exo about that exact pairing or explicit revocation.
+An expired review, a timeout or an omitted status cannot establish that exo abandoned a grant.
+Retain accepted grants, including paused ones. Keep the original audit history. Reuse a slot after
+retirement without affecting other approvals or hosted imports in the same session.
+
+Drop the final response and recover the accepted grant. Abandon a second approval and verify that
+its slot becomes available again. Repeat the retirement and try another grant's credential.
 Change the program after review. Retry after a lost response and after revocation. Check that neither credential
 can exercise the other's permission or deliver a message. Inspect the browser response for the credential.
 
