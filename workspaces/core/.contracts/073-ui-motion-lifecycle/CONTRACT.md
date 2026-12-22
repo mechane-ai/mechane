@@ -50,10 +50,10 @@ Use shared motion tokens and named reduced-motion conditions from `@mechane-ai/e
 `@mechane-ai/elements/constants.stylex`.
 UI SDK owns overlay positioning and focus; the component owns any decorative transition it adds.
 
-Keep high-frequency controls, tab selection, tooltips, and data refreshes immediate. Dialogs use a short opacity and
-small-scale transition. The left drawer follows the primitive's swipe displacement and open/close state attributes.
-Use the shared duration and easing tokens; reduced motion removes transition time, while dragging follows the pointer
-without easing. Do not add a timer, animation library, or second open-state owner for these transitions.
+Hover, press, focus, selection, opening, and closing change in one step, both ways. That covers controls, tabs, tooltips,
+menus, dialogs, and drawers, and data refreshes too. While dragged, the left drawer follows the pointer without easing.
+Keep motion for loading, content that arrives, and signs of live work. Use the shared duration
+and easing tokens there, and none with reduced motion. Do not add a timer or animation library for it.
 
 Loading presentation uses the shared loading duration tokens: a short opacity entrance for a delayed placeholder and
 a shorter ready-content entrance. Contract 071 owns the visibility delay. Nested reveals share the active ancestor

@@ -153,9 +153,9 @@ Use the same states across applicable controls: hover, keyboard focus, disabled,
 Loading placeholders preserve layout. Inline errors explain how to recover. A transient refresh failure retains the last
 authorized result; an access or workspace change clears it through the data owner.
 
-Keep frequent keyboard interactions immediate. Small pointer transitions can use shared durations and origins. Reduced
-motion removes decorative movement. Menus and dialogs manage focus through Base UI. Empty and unavailable states remain
-readable at narrow widths, at zoom, and with long names.
+Keep every hover, press, opening, and closing immediate. Reduced motion removes decorative movement. Menus and dialogs
+manage focus through Base UI. Empty and unavailable states remain readable at narrow widths, at zoom, and with long
+names.
 
 Implement the current light theme completely first. Semantic tokens allow later themes without promising an unreviewed
 dark mode or a runtime theme editor.

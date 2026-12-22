@@ -100,9 +100,9 @@ these decisions so applications do not repair individual controls.
 Where hover and press have different colors, exclude `:active` from the hover selector. Media-conditioned hover styles
 can otherwise outrank unconditional pressed styles. Verify the computed pressed state rather than only its declaration.
 
-Keep buttons, tab selection, tooltips, and refreshes immediate. Dialogs fade and scale slightly; drawers follow their
-edge and the user's swipe. Reduced motion removes transition time. UI SDK owns overlay focus, dismissal and presence.
-Use the public parts instead of adding timers or a second overlay state machine.
+Keep hover, press, selection, opening, closing, and refreshes immediate, dialogs included. Drawers follow the user's
+swipe. Motion is for loading, content that arrives, and signs of live work. UI SDK owns overlay focus, dismissal and
+presence. Use the public parts instead of adding timers or a second overlay state machine.
 
 ## Compose
 
