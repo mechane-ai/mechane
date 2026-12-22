@@ -27,6 +27,8 @@ type ConsoleOperation =
   | 'putCredential'
   | 'reviewExoImports'
   | 'installExoImport'
+  | 'reviewExoPairing'
+  | 'approveExoPairing'
   | 'previewSharingRequest'
   | 'approveSharingRequest'
   | 'listMcpConnections'
@@ -131,17 +133,15 @@ export function createCredentialCommand(api: ConsoleApi, workspaceId: WorkspaceI
   };
 }
 
-export function credentialProblemMessage(error: unknown): string {
-  if (error instanceof OperationFailed) {
-    switch (error.failure._tag) {
-      case 'CredentialAlreadyExists':
-        return 'This reference already exists. Its value is unchanged.';
-      case 'WorkspaceOwnerRequired':
-        return 'Only workspace owners can create credentials.';
-    }
-  }
+const credentialMessages: ReadonlyMap<string, string> = new Map([
+  ['CredentialAlreadyExists', 'This reference already exists. Its value is unchanged.'],
+  ['WorkspaceOwnerRequired', 'Only workspace owners can create credentials.'],
+]);
 
-  return 'Creation could not be confirmed. Check the reference before trying again.';
+export function credentialProblemMessage(error: unknown): string {
+  const message = error instanceof OperationFailed ? credentialMessages.get(error.failure._tag) : undefined;
+
+  return message ?? 'Creation could not be confirmed. Check the reference before trying again.';
 }
 
 /** Only a local persistence failure can trigger automatic workspace reopening. */

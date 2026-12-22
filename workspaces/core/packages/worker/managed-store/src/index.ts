@@ -46,7 +46,7 @@ export {
   exoImportSessionMigrationSql,
   exoSkillAccessMigrationSql,
 } from './store/managed/exo-import-session-schema.ts';
-export { exoWakeMigrationSql } from './store/managed/exo-wake-schema.ts';
+export { exoPairingMigrationSql, exoWakeMigrationSql } from './store/managed/exo-wake-schema.ts';
 export {
   exoRunAuthorityMigrationSql,
   exoRunConsentMigrationSql,

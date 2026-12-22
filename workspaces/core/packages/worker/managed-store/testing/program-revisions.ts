@@ -1,9 +1,11 @@
 import { openPool } from '@mechane/authority-store';
 import type { StoreContext } from '@mechane/authority-store';
-import { KeyUnrecognized, ProgramNotFound, RequestConflict } from '@mechane/protocol';
+import { ExoPairPurpose, KeyUnrecognized, ProgramNotFound, RequestConflict } from '@mechane/protocol';
+import { Record } from 'effect';
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { TestContext } from 'node:test';
+import { createExoWakeStore } from '../src/store/managed/exo-wakes.ts';
 import { createProgramStore } from '../src/store/managed/programs.ts';
 
 const target = { workspaceId: 'workspace', principalId: 'owner', agentId: 'agent_writer', name: 'forecast' } as const;
@@ -21,7 +23,7 @@ const current = {
 
 type Rows = (parameters: ReadonlyArray<unknown>) => ReadonlyArray<unknown>;
 
-function programs(context: TestContext, rows: Rows): ReturnType<typeof createProgramStore> {
+function database(context: TestContext, rows: Rows): StoreContext {
   const pool = openPool({ databaseUrl: 'postgres://127.0.0.1:5432/mechane' });
 
   context.after(async () => await pool.end());
@@ -31,8 +33,42 @@ function programs(context: TestContext, rows: Rows): ReturnType<typeof createPro
 
   const store: StoreContext = { client: pool, atomic: (operation) => operation(store) };
 
+  return store;
+}
+
+function programs(context: TestContext, rows: Rows): ReturnType<typeof createProgramStore> {
+  const store = database(context, rows);
+
   return createProgramStore({ context: store, keyring: { current: 'v1', keys: { v1: 'a'.repeat(64) } } });
 }
+
+void test('paired credentials cannot deliver messages to their host session', { timeout: 5000 }, async (context) => {
+  const request = {
+    workspaceId: target.workspaceId,
+    sessionId: 'sesn_anchor',
+    occurrenceId: '33333333-3333-4333-8333-333333333333',
+    runId: '44444444-4444-4444-8444-444444444444',
+  };
+  const grantId = '55555555-5555-4555-8555-555555555555';
+  const store = database(context, (parameters) => {
+    if (parameters.includes(request.occurrenceId)) return [{ is_admitted: false, admission_id: null }];
+
+    if (parameters.includes(grantId)) return [{ command_digest: null }];
+
+    const purpose = Record.values(ExoPairPurpose).find((value) => parameters.includes(value));
+
+    return [{ grant_id: grantId, pairing_purpose: purpose ?? null, skill: false, issuer_id: target.principalId }];
+  });
+  const wakes = createExoWakeStore(store);
+
+  for (const purpose of Record.values(ExoPairPurpose)) {
+    await assert.rejects(wakes.reserve({ ...request, tokenHash: purpose }), KeyUnrecognized);
+  }
+
+  const ordinary = await wakes.reserve({ ...request, tokenHash: 'message-grant' });
+
+  assert.equal(ordinary.grantId, grantId);
+});
 
 void test('an author needs current activation rights and the tested head', { timeout: 5000 }, async (context) => {
   const author = { sessionId: 'sesn_writer', expectedHeadRevision: revision };

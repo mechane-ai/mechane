@@ -11,18 +11,22 @@ network, credentials, model, host tools or state from a prior invocation.
 ## Test a forecast
 
 This example uses a custom Dataset with one row per plan due in January. Each row says whether the plan will renew and
-gives the price in US cents. Use synthetic examples and keep private records and credentials out of source, fixtures and
-chat.
+gives the price in cents with its currency. Use synthetic examples and keep private records and credentials out of
+source, fixtures and chat.
 
 Save this module as `forecast.js`. The default function takes JSON and returns JSON. Source, input and output must each
 fit in 64 KiB of UTF-8. Execution has a 100 ms CPU limit and a five-second timeout.
 
 ```js
-export default function forecast({ records }) {
+export default function forecast({ inputs }) {
   return {
-    records: records
+    records: inputs.plans.records
       .filter(({ values }) => values.renews)
-      .map(({ key, values }) => ({ key, values: { cents: values.cents }, inputs: [key] })),
+      .map(({ key, values }) => ({
+        key,
+        values: { cents: values.cents, currency: values.currency },
+        inputs: [{ name: 'plans', key }],
+      })),
   };
 }
 ```
@@ -31,18 +35,26 @@ Save the corrected plans as `plans.json`.
 
 ```json
 {
-  "records": [
-    { "key": "music", "values": { "renews": true, "cents": 1200 } },
-    { "key": "gym", "values": { "renews": false, "cents": 2400 } }
-  ]
+  "inputs": {
+    "plans": {
+      "records": [
+        { "key": "music", "values": { "renews": true, "cents": 1200, "currency": "USD" } },
+        { "key": "gym", "values": { "renews": false, "cents": 2400, "currency": "USD" } }
+      ]
+    }
+  }
 }
 ```
 
-Write the expected result in `expected.json` before running the test. Each proposal cites its source keys in `inputs`.
-The output covers the whole forecast, so the gym drops out.
+Write the expected result in `expected.json` before running the test. Each proposed record cites the input name and
+record key behind it. The output covers the whole forecast, so the gym drops out.
 
 ```json
-{ "records": [{ "key": "music", "values": { "cents": 1200 }, "inputs": ["music"] }] }
+{
+  "records": [
+    { "key": "music", "values": { "cents": 1200, "currency": "USD" }, "inputs": [{ "name": "plans", "key": "music" }] }
+  ]
+}
 ```
 
 Sign in as the workspace owner who created the agent. Set `MECHANE_WORKSPACE` and `AGENT_ID` to the mechane workspace
@@ -74,19 +86,12 @@ mechane --workspace "$MECHANE_WORKSPACE" program activate "$AGENT_ID" forecast -
 
 ## Approve execution
 
-Use your Personal workspace in mechane for live execution. Shared workspaces support editing and testing. On this agent,
-create a session separate from any author session. Follow
-[message wake setup](notifications.md#set-up-a-session-manually) to save a private wake file. Set `GRANT_ID` to the UUID
-the CLI prints. A command or hosted import grant cannot run a program.
+Use your Personal workspace in mechane for live execution. Shared workspaces support editing and testing. Start a
+session on the agent you created, separate from any author or import session. You can reuse an existing session.
 
-```sh
-mechane --workspace "$MECHANE_WORKSPACE" program grant "$AGENT_ID" forecast --grant "$GRANT_ID"
-mechane --workspace "$MECHANE_WORKSPACE" program access "$AGENT_ID" forecast
-```
-
-This lets the holder of that credential call `forecast` with supplied JSON. The grant follows the program name as you
-activate new revisions. [Renewing the same grant](notifications.md#renew-the-same-wake-grant) replaces its credential
-and preserves the permission. A different grant needs its own approval.
+Start the approval from the Dataset in exo. You choose the session in mechane. It identifies the agent without receiving
+messages or data. The grant lets exo call only `forecast` and follows the tested revisions you activate under that name.
+[Paid agent runs](notifications.md#start-a-sealed-exo-run) need their own approval.
 
 ## Assign the program in exo
 
@@ -100,39 +105,43 @@ and preserves the permission. A different grant needs its own approval.
      "description": "One plan per record, priced in US cents.",
      "fields": [
        { "name": "renews", "label": "Renews", "type": "boolean" },
-       { "name": "cents", "label": "Price in US cents", "type": "number" }
+       { "name": "cents", "label": "Price", "type": "money", "currencyField": "currency" },
+       { "name": "currency", "label": "Currency", "type": "text" }
      ]
    }
    ```
 
-2. Choose **Add records**. Paste only the `records` array from `plans.json`, including the square brackets. Choose
-   **Review import → Save records**. Open **Details** and copy the full **Dataset ID**, including `custom:`.
-3. Return to **Data → Import definition**. Paste this definition and replace the entire `input` value with the ID you
-   copied. Choose **Review import**, check that the input is **January plans**, then choose **Create Dataset**.
+2. Choose **Add records**. Paste only the `inputs.plans.records` array from `plans.json`, including the square brackets.
+   Choose **Review import → Save records**. Open **Details** and copy the full **Dataset ID**, including `custom:`.
+3. Return to **Data → Import definition**. Paste this definition and replace the example `id` with the ID you copied.
+   Choose **Review import**, check that the input is **January plans**, then choose **Create Dataset**.
 
    ```json
    {
      "kind": "program",
      "name": "January forecast",
      "description": "Plans that renew in January.",
-     "input": "custom:41070c54-88fb-4ac6-80ca-834e073c4a90",
-     "fields": [{ "name": "cents", "label": "Price in US cents", "type": "number" }]
+     "inputs": [{ "name": "plans", "id": "custom:41070c54-88fb-4ac6-80ca-834e073c4a90" }],
+     "fields": [
+       { "name": "cents", "label": "Price", "type": "money", "currencyField": "currency" },
+       { "name": "currency", "label": "Currency", "type": "text" }
+     ]
    }
    ```
 
-4. On **January forecast**, choose **Details → Manage assignment → Assign program**. Enter `forecast`, upload the
-   **mechane wake file** and enter the **Grant ID**. Check the input fields, destination, workspace and session.
-5. Choose **Approve assignment** only if the program may read every record key and field value and replace all output
-   records. Remove the local file once exo saves it.
-
-exo checks for changes every 15 minutes. For an immediate check, open **January forecast** in **Maintenance** and choose
-**Run now**. After exo accepts the result, the forecast should contain only `music` at 1,200 cents.
+4. Open **January forecast → Updates → Assign program**. Enter `forecast`. Review the input fields, coverage,
+   destination and schedule. Choose **Continue to mechane** only if exo may send those records to the program and
+   replace the forecast with the checked result.
+5. Sign in with the same GitHub account. Check both workspaces, choose the agent and session, then review the active
+   revision and the 1,095-day term. Choose **Approve program access**. The servers exchange the credential.
+6. Back in **Updates**, choose **Run now**. After exo accepts the result, the forecast should contain only `music` at
+   US$12.
 
 exo checks each [program proposal](notifications.md#program-checks) against current access, inputs and corrections. Only
 the matching exo receipt confirms a change. Opening a View does not run the program.
 
-After renewal, choose **Replace program** with the new file and the same grant ID. If exo shows **Review access**, open
-it to check the assignment first.
+If the connection fails, retry the same approval. After it expires, start again in exo. Choose **Replace program** to
+change the assignment or **Review access** if exo asks you to confirm it again.
 
 ## Let an agent edit
 
@@ -161,21 +170,21 @@ mechane --workspace "$MECHANE_WORKSPACE" program runs "$AGENT_ID" forecast
 mechane --workspace "$MECHANE_WORKSPACE" program show "$AGENT_ID" forecast --revision "$REVISION"
 ```
 
-In exo, open the assignment in **Maintenance** and choose **mechane program** under **Runner**. Match **Session** and
-**Grant** to the program's **Access** tab in mechane. Compare **Run** and **Program revision** with **Recent runs**.
-Check **Last accepted** and **Accepted snapshots** in exo for the saved result.
+In exo, open the Dataset’s **Updates** and choose **mechane program** under **Runner**. Match **Session** and **Grant**
+to the program's **Access** tab in mechane. Compare **Run** and **Program revision** with **Recent runs**. Check **Last
+accepted** and **Accepted snapshots** in exo for the saved result.
 
 Run history omits input and output. Three consecutive failed live runs of the active revision disable it. Replaying one
 failure counts once. To roll back, activate an earlier tested commit. An existing run keeps its original revision.
 
 Choose the action that matches what you want to stop.
 
-- To stop future requests, pause the assignment in exo under **Maintenance**.
+- To stop future requests, pause the assignment in **Updates**.
 - To block live calls for all grants, run
   `mechane --workspace "$MECHANE_WORKSPACE" program disable "$AGENT_ID" forecast`. History and configured permissions
   remain. Revoke activation rights too if the agent must not reactivate the program.
-- To remove one permission, use the corresponding command below. Revoking program execution leaves other uses of the
-  wake grant intact.
+- To revoke access in mechane, open **exo Work access** on the selected session. For the CLI, use the grant ID from
+  `mechane --workspace "$MECHANE_WORKSPACE" program access "$AGENT_ID" forecast` as `GRANT_ID`.
 
 ```sh
 mechane --workspace "$MECHANE_WORKSPACE" program revoke "$AGENT_ID" forecast --grant "$GRANT_ID"

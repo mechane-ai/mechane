@@ -56,7 +56,12 @@ const OptionalGrantDays = Schema.optionalKey(ExoWakeGrantDays);
 const grantParams = wireStruct({
   fields: { workspaceId: WorkspaceId, sessionId: ManagedSessionId, grantId: RoutineId },
 });
+export const ExoPairPurpose = { Program: 'program', Sealed: 'sealed' } as const;
+export type ExoPairPurpose = (typeof ExoPairPurpose)[keyof typeof ExoPairPurpose];
+
 const grantFields = {
+  purpose: Schema.optionalKey(Schema.Enum(ExoPairPurpose)),
+  program: Schema.optionalKey(ProgramName),
   grantId: RoutineRecordId,
   expiresAt: WireTime,
   grantDays: GrantDaysWithDefault,

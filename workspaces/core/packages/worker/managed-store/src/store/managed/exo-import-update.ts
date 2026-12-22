@@ -40,7 +40,7 @@ async function assignedSession(context: StoreContext, input: ImportUpdate): Prom
      JOIN mechane.managed_sessions s ON (s.workspace_id,s.id,s.creator_id)=(g.workspace_id,g.session_id,g.issuer_id)
      LEFT JOIN mechane.exo_import_sessions i ON (i.workspace_id,i.principal_id,i.session_id,i.grant_id)=(g.workspace_id,g.issuer_id,g.session_id,g.id)
        AND (i.batch_id=$3 OR g.credential_revision=$3) AND (i.source_id,i.exo_agent_id)=($4,$5)
-     WHERE g.workspace_id=$1 AND g.issuer_id=$2 AND g.revoked_at IS NULL AND g.expires_at>clock_timestamp()
+     WHERE g.workspace_id=$1 AND g.issuer_id=$2 AND g.pairing_purpose IS NULL AND g.revoked_at IS NULL AND g.expires_at>clock_timestamp()
        AND s.archived_at IS NULL AND s.status<>'terminated'
        AND (i.session_id IS NOT NULL OR (g.session_id=$6 AND g.token_hash=$7))
      FOR UPDATE OF g`,

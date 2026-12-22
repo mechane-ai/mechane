@@ -1,10 +1,9 @@
-import { catalog, EXO_WAKE_LONG_GRANT_DAYS, RequestConflict, RequestInvalid, TokenPrefix } from '@mechane/protocol';
+import { catalog, EXO_WAKE_LONG_GRANT_DAYS, RequestConflict, RequestInvalid } from '@mechane/protocol';
 import type { CredentialValue } from '@mechane/protocol';
 import { hashAuthToken } from '@mechane/runtime';
-import { Duration, Redacted, Schema } from 'effect';
-import { createHmac } from 'node:crypto';
+import { Duration, Schema } from 'effect';
 import { installImportAccess, prepareImportAccess } from './command.ts';
-import { claimEnrollment, completeImport } from './handoff.ts';
+import { claimEnrollment, completeImport, wakeCredential } from './handoff.ts';
 import type { Review } from './review.ts';
 import { ensureImportSession } from './session.ts';
 
@@ -50,22 +49,22 @@ async function assign({ review, source, services, garminKey }: Assignment) {
   };
 }
 
-// The same approved enrollment can resume after either server loses its reply.
-function wakeCredential(review: Review, target: Awaited<ReturnType<typeof assign>>) {
+type ImportCredentialInput = { readonly review: Review; readonly target: Awaited<ReturnType<typeof assign>> };
+
+function importCredential({ review, target }: ImportCredentialInput): string {
   const { batchId, client, principalId } = review;
   const { source, sessionId, grantId } = target;
   const { sourceId, agentId } = source;
   const binding = JSON.stringify([batchId, client.workspaceId, principalId, sourceId, agentId, sessionId, grantId]);
-  const signature = createHmac('sha256', Redacted.value(client.keys.wake)).update(binding).digest('base64url');
 
-  return TokenPrefix.ExoWake + signature;
+  return wakeCredential({ client, binding });
 }
 
 async function enroll(assignment: Assignment) {
   const { source, review } = assignment;
   const target = await assign(assignment);
   const prepared = await prepareImportAccess(target);
-  const credential = wakeCredential(review, target);
+  const credential = importCredential({ review, target });
   const { grantId, sessionId } = target;
   const handoff = { client: review.client, sourceId: source.sourceId, grantId, sessionId };
 
@@ -100,7 +99,7 @@ export async function installImport({ digest, sourceId, ...request }: Approval) 
     throw new RequestConflict({ reason: 'Review the updated exo imports before approving again' });
   }
 
-  const needsKey = source.sourceKind === 'protected-stream' && source.grantId === null && !source.replaces;
+  const needsKey = source.sourceKind === 'protected-stream' && source.grantId === null && source.replaces === undefined;
 
   if (garminKey !== undefined && !needsKey) {
     throw new RequestInvalid({ reason: 'Only a new Garmin import can accept a personal key' });

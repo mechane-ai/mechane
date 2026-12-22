@@ -4,7 +4,7 @@ import { Field, FormStatus, Input, SelectControl } from '@mechane-ai/elements/fo
 import { Dialog } from '@mechane-ai/elements/overlays';
 import type { ConsoleData } from '@mechane/console-data';
 import { grantExpiryOptions } from '@mechane/console-views';
-import { EXO_WAKE_LONG_GRANT_DAYS, EXO_WAKE_SHORT_GRANT_DAYS } from '@mechane/protocol';
+import { EXO_WAKE_LONG_GRANT_DAYS, EXO_WAKE_SHORT_GRANT_DAYS, ExoPairPurpose } from '@mechane/protocol';
 import type { ExoWakeGrantDays } from '@mechane/protocol';
 import { ManagedSessionId } from '@mechane/records';
 import { DateTime } from 'effect';
@@ -55,7 +55,7 @@ export function ExoWakeCredentials({ data, sessionId, isLive }: Props): ReactNod
       <Dialog.Backdrop />
       <Dialog.Popup>
         <Dialog.Title>exo Work access</Dialog.Title>
-        <Dialog.Description>Let exo wake this session. Paid sealed runs require separate approval.</Dialog.Description>
+        <Dialog.Description>Program access and paid runs each require separate approval.</Dialog.Description>
         <Stack>
           <Details
             items={[detailItems.copyId('Workspace ID', data.workspace.id), detailItems.copyId('Session ID', sessionId)]}
@@ -82,7 +82,7 @@ export function ExoWakeCredentials({ data, sessionId, isLive }: Props): ReactNod
           >
             {({ items }) => (
               <>
-                {items.length === 0 && <Muted>No active wake credentials.</Muted>}
+                {items.length === 0 && <Muted>No active grants.</Muted>}
                 {items.map((grant) => (
                   <WakeGrantRow
                     key={grant.grantId}
@@ -154,6 +154,18 @@ export function ExoWakeCredentials({ data, sessionId, isLive }: Props): ReactNod
   );
 }
 
+function accessDetails(grant: Grants[number]) {
+  if (grant.purpose === ExoPairPurpose.Program) {
+    return detailItems.text('Program only', grant.program ?? 'Unavailable');
+  }
+
+  if (grant.purpose === ExoPairPurpose.Sealed) {
+    return detailItems.text('Paid sealed runs only', grant.hasSealedRuns ? 'Allowed' : 'Blocked');
+  }
+
+  return detailItems.text('Paid sealed runs', grant.hasSealedRuns ? 'Allowed' : 'Blocked');
+}
+
 function WakeGrantRow({
   grant,
   isPending,
@@ -168,7 +180,7 @@ function WakeGrantRow({
       <Details
         items={[
           detailItems.copyId('Grant ID', grant.grantId),
-          detailItems.text('Paid sealed runs', grant.hasSealedRuns ? 'Allowed' : 'Blocked'),
+          accessDetails(grant),
           detailItems.timestamp('Expires', DateTime.toEpochMillis(grant.expiresAt), grantExpiryOptions),
         ]}
       />

@@ -1,8 +1,10 @@
 import {
   HttpMethod,
   ManagedSessionId,
+  ManagedAgentId,
   WorkspaceId,
   RecordId,
+  RecordText,
   SHA256_DIGEST_PATTERN,
   SHA256_PATTERN,
   wireStruct,
@@ -13,11 +15,16 @@ import { Access } from '../../operation/constants.ts';
 import { NoFields } from '../../operation/schemas.ts';
 import type { Operation } from '../../operation/types.ts';
 import { WireTime } from '../../schemas.ts';
-import { EXO_WAKE_LONG_GRANT_DAYS } from '../routines/exo-wake-operations.ts';
+import { ProgramName, ProgramRevisionId } from '../programs/schemas.ts';
+import { EXO_WAKE_LONG_GRANT_DAYS, ExoPairPurpose } from '../routines/exo-wake-operations.ts';
 import { WorkspacePath } from '../workspaces/schemas.ts';
 import { ExoGarminKey, ExoGarminSettings, ExoImportSettings } from './settings.ts';
 
 export const ExoImportTicket = Schema.String.check(Schema.isPattern(/^[a-z0-9][a-z0-9-]{0,62}_[A-Za-z0-9_-]{43}$/));
+
+export const ExoPairingTicket = Schema.String.check(
+  Schema.isPattern(/^exo_pair_[a-z0-9][a-z0-9-]{0,62}_[A-Za-z0-9_-]{43}$/u),
+);
 
 export const ExoSourceId = RecordId.pipe(Schema.brand('ExoSourceId'));
 export type ExoSourceId = typeof ExoSourceId.Type;
@@ -61,7 +68,41 @@ const ownerOperation = {
   errors: [KeyUnrecognized, RequestInvalid, RequestConflict, ServiceUnavailable],
 } as const;
 
+const pairingTarget = wireStruct({
+  fields: {
+    sessionId: ManagedSessionId,
+    agentId: ManagedAgentId,
+    agentName: Schema.NonEmptyString,
+    title: RecordText,
+    revision: Schema.optionalKey(ProgramRevisionId),
+    digest,
+  },
+});
+
 export const EXO_IMPORT_OPERATIONS = {
+  reviewExoPairing: {
+    ...ownerOperation,
+    path: '/api/v1/workspaces/:workspace_id/exo-pairings/review',
+    body: wireStruct({ fields: { ticket: ExoPairingTicket } }),
+    output: wireStruct({
+      fields: {
+        purpose: Schema.Enum(ExoPairPurpose),
+        program: Schema.optionalKey(ProgramName),
+        datasetId: Schema.optionalKey(Schema.NonEmptyString),
+        datasetName: Schema.optionalKey(Schema.NonEmptyString),
+        workspace: Schema.NonEmptyString,
+        grantDays: Schema.Literal(EXO_WAKE_LONG_GRANT_DAYS),
+        expiresAt: WireTime,
+        targets: Schema.Array(pairingTarget),
+      },
+    }),
+  },
+  approveExoPairing: {
+    ...ownerOperation,
+    path: '/api/v1/workspaces/:workspace_id/exo-pairings/approve',
+    body: wireStruct({ fields: { ticket: ExoPairingTicket, sessionId: ManagedSessionId, digest } }),
+    output: wireStruct({ fields: { isPaired: Schema.Boolean, digest } }),
+  },
   reviewExoImports: {
     ...ownerOperation,
     path: '/api/v1/workspaces/:workspace_id/exo-imports/review',

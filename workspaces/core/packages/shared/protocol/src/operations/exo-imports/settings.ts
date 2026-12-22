@@ -48,7 +48,7 @@ export function exoImportProgramUrl({ sourceKind }: Provider): string {
 
 export function exoImportReturnUrl({ sourceKind }: Partial<Provider>): string {
   if (sourceKind === providerKind.Librarian) {
-    return 'https://exo.systems/work-items';
+    return 'https://exo.systems/runs';
   }
 
   const destination = sourceKind === undefined ? '' : providers[sourceKind].destination;

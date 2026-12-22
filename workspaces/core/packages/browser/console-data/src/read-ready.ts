@@ -24,6 +24,7 @@ const readDefinitions = {
   exoWakeRequest: { tables: [], cardinality: 'one' },
   sharingPreview: { tables: [], cardinality: 'one' },
   exoImports: { tables: [], cardinality: 'one' },
+  exoPairing: { tables: [], cardinality: 'one' },
   mcpConnections: { tables: [], cardinality: 'many' },
   sharingGrants: { tables: [], cardinality: 'many' },
   agents: { tables: ['managedAgents'], cardinality: 'many' },

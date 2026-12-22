@@ -1,9 +1,11 @@
-import { KeyUnrecognized } from '@mechane/protocol';
-import { HttpMethod, HttpStatusCode } from '@mechane/records';
-import { Redacted } from 'effect';
+import { KeyUnrecognized, RequestConflict, ServiceUnavailable } from '@mechane/protocol';
+import { HttpMethod, HttpStatusCode, ManagedAgentId, ManagedSessionId, RoutineId } from '@mechane/records';
+import { DateTime, Redacted, Result, Schema } from 'effect';
 import assert from 'node:assert/strict';
+import { hash } from 'node:crypto';
 import { test } from 'node:test';
 import { checkSkillRun } from '../src/exo-imports/check.ts';
+import { approvePairing, publicPairing, reviewPairing } from '../src/exo-imports/pairing.ts';
 import { publicReview, reviewImports } from '../src/exo-imports/review.ts';
 
 const client = {
@@ -173,3 +175,112 @@ void test(
     await assert.rejects(checkSkillRun(run), KeyUnrecognized);
   },
 );
+
+const pairing = {
+  client: { ...client, ticket: `exo_pair_${client.ticket}` },
+  principalId: 'owner',
+  sessionId: 'browser',
+} as const;
+const host = {
+  sessionId: ManagedSessionId.make('sesn_anchor'),
+  agentId: ManagedAgentId.make('agent_writer'),
+  agentName: 'Writer',
+  title: 'Anchor',
+} as const;
+const request = {
+  id: '88888888-8888-4888-8888-888888888888',
+  exoWorkspaceId: 'personal',
+  expiresAt: DateTime.formatIso(DateTime.add(DateTime.nowUnsafe(), { hours: 1 })),
+} as const;
+
+void test('an exo approval cannot authorize a substituted program', { timeout: 5000 }, async (context) => {
+  const manifest = {
+    ...request,
+    purpose: 'program',
+    program: 'forecast',
+    datasetId: 'custom:99999999-9999-4999-8999-999999999999',
+  };
+
+  context.mock.method(globalThis, 'fetch', async () => Response.json(manifest));
+
+  const input: Parameters<typeof reviewPairing>[0] = {
+    ...pairing,
+    targets: async () => [{ ...host, revision: 'a'.repeat(40) }],
+  };
+  const reviewed = await reviewPairing(input);
+  const [target] = publicPairing(reviewed).targets;
+
+  assert.ok(target !== undefined);
+
+  manifest.program = 'another-program';
+  const review = await reviewPairing(input);
+
+  await assert.rejects(
+    approvePairing({
+      review,
+      sessionId: host.sessionId,
+      digest: target.digest,
+      pair: async () => assert.fail('The owner never approved this program'),
+    }),
+    RequestConflict,
+  );
+});
+
+void test('retrying sealed access delivers one credential only to exo', { timeout: 5000 }, async (context) => {
+  const manifest = { ...request, purpose: 'sealed' };
+  const input: Parameters<typeof reviewPairing>[0] = { ...pairing, targets: async () => [host] };
+  const delivered = Schema.Struct({ credential: Schema.NonEmptyString, grantId: RoutineId });
+  const decode = Schema.decodeUnknownResult(Schema.fromJsonString(delivered));
+  const grants = new Map<string, string>();
+  const deliveries: Array<string> = [];
+
+  context.mock.method(globalThis, 'fetch', async (url: RequestInfo | URL, init?: RequestInit) => {
+    if (url === 'https://exo.systems/v1/mechane/pairings/review') return Response.json(manifest);
+
+    assert.equal(url, 'https://exo.systems/v1/mechane/pairings/complete');
+    assert.equal(init?.redirect, 'manual');
+    const { grantId, credential } = Result.getOrThrow(decode(init.body));
+
+    assert.equal(grants.get(grantId), hash('sha256', credential));
+
+    deliveries.push(credential);
+
+    if (deliveries.length === 1) {
+      throw new ServiceUnavailable({ reason: 'Lost the completion response' });
+    }
+
+    return Response.json({ id: request.id });
+  });
+
+  const reviewed = await reviewPairing(input);
+  const summary = publicPairing(reviewed);
+  const [target] = summary.targets;
+
+  assert.ok(target !== undefined);
+  const { digest } = target;
+
+  async function approve(): ReturnType<typeof approvePairing> {
+    const review = await reviewPairing(input);
+
+    return await approvePairing({
+      review,
+      sessionId: host.sessionId,
+      digest,
+      pair: async ({ grantId, tokenHash }) => {
+        grants.set(grantId, tokenHash);
+
+        return '2099-01-01T00:00:00.000Z';
+      },
+    });
+  }
+
+  await assert.rejects(approve(), ServiceUnavailable);
+  const receipt = await approve();
+  const [credential, replay] = deliveries;
+
+  assert.ok(credential !== undefined);
+  assert.ok(credential === replay);
+  assert.equal(receipt.digest, digest);
+  assert.equal(grants.size, 1);
+  assert.ok(!JSON.stringify([summary, receipt]).includes(credential));
+});

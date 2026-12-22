@@ -8,7 +8,7 @@ import { useRouter, useRouterState } from '@tanstack/react-router';
 import { CalendarClock, FileText, Grid2X2, Plug, Settings } from 'lucide-react';
 import { useCallback, useLayoutEffect, useMemo, useState } from 'react';
 import type { ReactNode } from 'react';
-import { managedDestination } from './managed-navigation.ts';
+import { hasExoRequest, managedDestination } from './managed-navigation.ts';
 import { useManagedAgent } from './managed-reads.ts';
 import { useMechAppearance } from './mech-appearance.tsx';
 import { useNavigationPreferences } from './navigation-preferences.tsx';
@@ -62,7 +62,7 @@ export function WorkspaceNavigation({
           id: 'agents',
           label: 'Agents',
           href: homeHref,
-          isSelected: agent === undefined && view === undefined && location.exoInstall === undefined,
+          isSelected: agent === undefined && view === undefined && !hasExoRequest(location),
           icon: <Grid2X2 size={16} aria-hidden />,
         },
         {

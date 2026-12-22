@@ -24,7 +24,7 @@ import {
   upsertRows,
 } from './collections.ts';
 import type { CanonicalWriter } from './collections.ts';
-import { createExoImportCommand, removeExoImport } from './exo-imports.ts';
+import { createExoCommands } from './exo-imports.ts';
 import { containsRemovedResource, isArtifactRead, purgeManagedResource } from './managed-access.ts';
 import { createManagedCommands } from './managed-commands.ts';
 import { ManagedSessionUnavailable } from './managed-errors.ts';
@@ -1214,13 +1214,10 @@ async function createData(options: CreateConsoleData, workspaceOwner: WorkspaceO
       read: (id: string, tool: string, input: Readonly<Record<string, unknown>>, requestSignal: AbortSignal) =>
         api('readMcpConnection', { workspaceId, id, tool, input }, requestSignal),
     },
-    exoImports: {
-      review: tabValue<'exoImports'>,
-      install: createExoImportCommand({ api, workspaceId }),
-      close(requestId: string) {
-        removeExoImport(requestId);
-        forgetTabReads((request) => request.kind === 'exoImports' && request.requestId === requestId);
-      },
+    exo: {
+      ...createExoCommands({ api, workspaceId, forgetTabReads }),
+      imports: tabValue<'exoImports'>,
+      pairing: tabValue<'exoPairing'>,
     },
     sharing: {
       ...createSharingCommands({ api, workspaceId, refreshKind }),

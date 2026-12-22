@@ -69,14 +69,10 @@ function SessionContent(props: SessionScreenProps): ReactNode {
 }
 
 function useConversationReads({ data, agentId, sessionId, location }: SessionScreenProps) {
+  const { thread: threadId = null, page = null, through = null } = location;
   const request = useMemo(
-    () =>
-      data.reads.sessionEvents(
-        { agentId, sessionId, threadId: location.thread ?? null },
-        location.page ?? null,
-        location.through,
-      ),
-    [data, agentId, sessionId, location.thread, location.page, location.through],
+    () => data.reads.sessionEvents({ agentId, sessionId, threadId, page, through }),
+    [data, agentId, sessionId, threadId, page, through],
   );
 
   const events = useManagedEvents(data, request);

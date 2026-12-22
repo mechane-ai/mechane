@@ -103,10 +103,18 @@ export function sessionSearch(search: Readonly<Record<string, unknown>>) {
   };
 }
 
+export function hasExoRequest(location: ConsoleLocation): boolean {
+  return location.exoInstall !== undefined || location.exoPair !== undefined;
+}
+
 export function workspaceDestination(
-  { exoInstall, shareRequest }: ConsoleLocation,
+  { exoInstall, exoPair, shareRequest }: ConsoleLocation,
   workspace: string,
 ): ConsoleLocation {
+  if (exoPair !== undefined) {
+    return { workspace, exoPair };
+  }
+
   if (exoInstall !== undefined) {
     return { workspace, exoInstall };
   }

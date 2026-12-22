@@ -11,6 +11,7 @@ import type { HealthNode } from '@tanstack/react-db';
 import { useCallback, useEffect, useMemo, useState, useSyncExternalStore } from 'react';
 import type { ResourceState } from './resource.tsx';
 
+export type ExoConsent = Pick<ReadRequest<'exoImports' | 'exoPairing'>, 'requestId'> & { readonly data: ConsoleData };
 type KeyedRecord = { readonly key: string };
 
 /** Subscribes to acquired records for a bounded key set; undefined disables demand. */
@@ -46,10 +47,9 @@ function orderedRows<Row extends { readonly key: unknown }>(
 
 function useReadReceipt(data: ConsoleData, request: ReadRequest | undefined, isActive = true) {
   const requestId = request?.id;
-
   const query = useLiveQuery({
     client: data.db,
-    queryKey: ['console-read', data.scope, request?.id ?? null],
+    queryKey: ['console-read', data.scope, requestId ?? null],
     query: (builder) =>
       request === undefined
         ? undefined
@@ -245,31 +245,31 @@ export function useSharingPreview(data: ConsoleData, requestId: string) {
   return useReadState({ data, request, observation, value: data.sharing.preview(request), records: [] });
 }
 
-export function useExoImports(data: ConsoleData, requestId: string) {
-  const request = useMemo(() => data.reads.exoImports(requestId), [data, requestId]);
+export function useExoImports({ data, requestId }: ExoConsent) {
+  const request = useMemo(() => data.reads.exoImports({ requestId }), [data, requestId]);
   const observation = useReadReceipt(data, request);
 
-  return useReadState({ data, request, observation, value: data.exoImports.review(request), records: [] });
+  return useReadState({ data, request, observation, value: data.exo.imports(request), records: [] });
+}
+
+export function useExoPairing({ data, requestId }: ExoConsent) {
+  const request = useMemo(() => data.reads.exoPairing({ requestId }), [data, requestId]);
+  const observation = useReadReceipt(data, request);
+
+  return useReadState({ data, request, observation, value: data.exo.pairing(request), records: [] });
 }
 
 export function useMcpConnections(data: ConsoleData) {
   const request = useMemo(() => data.reads.mcpConnections(), [data]);
   const observation = useReadReceipt(data, request);
+  const value = data.mcp.list(request);
 
-  return useReadState({
-    data,
-    request,
-    observation,
-    value: data.mcp.list(request),
-    records: [],
-    shouldRetainPrevious: false,
-  });
+  return useReadState({ data, request, observation, value, records: [], shouldRetainPrevious: false });
 }
 
 export function useSharingGrants(data: ConsoleData, isActive: boolean) {
   const request = useMemo(() => (isActive ? data.reads.sharingGrants() : undefined), [data, isActive]);
   const observation = useReadReceipt(data, request);
-
   const value = request === undefined ? undefined : data.sharing.grants(request);
 
   return useReadState({ data, request, observation, value, records: [] });

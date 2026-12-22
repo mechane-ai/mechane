@@ -212,7 +212,7 @@ async function pinWakeCommand(context: StoreContext, target: Target, access: Exe
   const changed = await context.client.query(
     `UPDATE mechane.exo_wake_grants SET command_digest=$4,
        credential_revision=CASE WHEN command_digest IS NULL THEN gen_random_uuid() ELSE credential_revision END
-     WHERE workspace_id=$1 AND session_id=$2 AND id=$3 AND revoked_at IS NULL AND expires_at>clock_timestamp()
+     WHERE workspace_id=$1 AND session_id=$2 AND id=$3 AND pairing_purpose IS NULL AND revoked_at IS NULL AND expires_at>clock_timestamp()
        AND ((command_digest=$4 AND EXISTS (
          SELECT 1 FROM mechane.managed_command_grants c
          WHERE c.workspace_id=$1 AND c.agent_id=$5 AND c.principal_id=$6 AND c.access=$7::jsonb

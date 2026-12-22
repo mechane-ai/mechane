@@ -31,6 +31,7 @@ const READ_KIND = {
   Routines: 'routines',
   SharingPreview: 'sharingPreview',
   ExoImports: 'exoImports',
+  ExoPairing: 'exoPairing',
   McpConnections: 'mcpConnections',
   SharingGrants: 'sharingGrants',
   ExoWakeRequest: 'exoWakeRequest',
@@ -54,6 +55,7 @@ const ReadTarget = Schema.Union([
   }),
   Schema.Struct({ kind: Schema.Literal(READ_KIND.SharingPreview), requestId: Schema.NonEmptyString }),
   Schema.Struct({ kind: Schema.Literal(READ_KIND.ExoImports), requestId: Schema.NonEmptyString }),
+  Schema.Struct({ kind: Schema.Literal(READ_KIND.ExoPairing), requestId: Schema.NonEmptyString }),
   Schema.Struct({ kind: Schema.Literal(READ_KIND.McpConnections) }),
   Schema.Struct({ kind: Schema.Literal(READ_KIND.SharingGrants) }),
   Schema.Struct({ kind: Schema.Literal(READ_KIND.Agents), ...listQueryFields('agents'), page: PageCursor }),
@@ -129,6 +131,7 @@ const TabRead = Schema.Struct({
     READ_KIND.Attention,
     READ_KIND.SessionComputer,
     READ_KIND.ExoImports,
+    READ_KIND.ExoPairing,
     READ_KIND.SessionEvents,
     READ_KIND.SharingPreview,
     READ_KIND.McpConnections,
@@ -145,6 +148,7 @@ export function readInterval(target: ReadRequest): number | false {
     case 'agents':
     case 'managedEnvironments':
     case 'exoImports':
+    case 'exoPairing':
       return false;
     case 'sessionComputer':
     case 'exoWakeRequest':
@@ -206,8 +210,10 @@ function request<Target extends ReadTarget>(target: Target): Target & { readonly
   return { ...target, id: ReadId.make(JSON.stringify(target)) };
 }
 
+type ExoRequestInput = Pick<ReadRequest<'exoImports' | 'exoPairing'>, 'requestId'>;
 type ExoWakeRequestTarget = Pick<ReadRequest<'exoWakeRequest'>, 'agentId' | 'sessionId' | 'requestId'>;
 
+type SessionEventsInput = Pick<ReadRequest<'sessionEvents'>, 'agentId' | 'sessionId' | 'threadId' | 'page' | 'through'>;
 type ProgramTarget = Pick<ReadRequest<'programRuns'>, 'agentId' | 'name'>;
 type ProgramSelection = ProgramTarget & { readonly revision: ProgramRevisionId | undefined };
 
@@ -215,7 +221,8 @@ type ProgramSelection = ProgramTarget & { readonly revision: ProgramRevisionId |
 export const readRequests = {
   exoWakeRequest: (target: ExoWakeRequestTarget) => request({ kind: READ_KIND.ExoWakeRequest, ...target }),
   sharingPreview: (requestId: string) => request({ kind: READ_KIND.SharingPreview, requestId }),
-  exoImports: (requestId: string) => request({ kind: READ_KIND.ExoImports, requestId }),
+  exoImports: ({ requestId }: ExoRequestInput) => request({ kind: READ_KIND.ExoImports, requestId }),
+  exoPairing: ({ requestId }: ExoRequestInput) => request({ kind: READ_KIND.ExoPairing, requestId }),
   mcpConnections: () => request({ kind: READ_KIND.McpConnections }),
   sharingGrants: () => request({ kind: READ_KIND.SharingGrants }),
   attention: (agentId: string) => request({ kind: READ_KIND.Attention, agentId }),
@@ -251,20 +258,8 @@ export const readRequests = {
     request({ kind: READ_KIND.SessionComputer, agentId, sessionId }),
   threads: (agentId: string, sessionId: string, page: string | null = null) =>
     request({ kind: READ_KIND.Threads, agentId, sessionId, page }),
-  sessionEvents: (
-    target: { readonly agentId: ManagedId; readonly sessionId: ManagedId; readonly threadId: ManagedId | null },
-    page: string | null = null,
-    through: string | null = null,
-  ) =>
-    request({
-      kind: READ_KIND.SessionEvents,
-      agentId: target.agentId,
-      sessionId: target.sessionId,
-      threadId: target.threadId,
-      page,
-      through,
-      isStatusOnly: false,
-    }),
+  sessionEvents: ({ agentId, sessionId, threadId, page, through }: SessionEventsInput) =>
+    request({ kind: READ_KIND.SessionEvents, agentId, sessionId, threadId, page, through, isStatusOnly: false }),
   sessionEvidence: (
     { agentId, sessionId }: { readonly agentId: ManagedId; readonly sessionId: ManagedId },
     after: string | null = null,

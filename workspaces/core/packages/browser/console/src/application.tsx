@@ -6,7 +6,7 @@ import { useRouter } from '@tanstack/react-router';
 import { useEffect, useState } from 'react';
 import type { ReactNode } from 'react';
 import { ConsoleEntrance, ConsolePending, Welcome } from './entrance.tsx';
-import { workspaceDestination } from './managed-navigation.ts';
+import { hasExoRequest, workspaceDestination } from './managed-navigation.ts';
 import type { ConsoleNavigation } from './types.ts';
 import { WorkspaceScreen } from './workspace.tsx';
 
@@ -109,12 +109,12 @@ function WorkspaceSelection({
   const shared = session.workspaces.filter((candidate) => candidate.kind === 'shared');
   const personal = session.workspaces.filter((candidate) => candidate.kind === 'personal');
   const defaultWorkspace = shared.length === 1 ? shared[0] : shared.length === 0 ? personal[0] : undefined;
-  const isInstalling = location.exoInstall !== undefined;
-  const selectedId = location.workspace ?? (isInstalling ? personal[0]?.id : (remembered?.id ?? defaultWorkspace?.id));
+  const isReviewing = hasExoRequest(location);
+  const selectedId = location.workspace ?? (isReviewing ? personal[0]?.id : (remembered?.id ?? defaultWorkspace?.id));
   const workspace = session.workspaces.find((candidate) => candidate.id === selectedId);
 
   useEffect(() => {
-    if (workspace === undefined || isInstalling) {
+    if (workspace === undefined || isReviewing) {
       return;
     }
 
@@ -123,7 +123,7 @@ function WorkspaceSelection({
     } catch {
       // A blocked preference store must not prevent opening an admitted workspace.
     }
-  }, [preferenceKey, workspace, isInstalling]);
+  }, [preferenceKey, workspace, isReviewing]);
 
   if (workspace === undefined) {
     const fields = [...shared, ...personal].map((candidate, index) => {

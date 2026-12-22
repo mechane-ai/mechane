@@ -122,19 +122,30 @@ export async function configureExecution({ context, target, personalOwnerId }: A
      JOIN mechane.exo_wake_grants g ON g.id=c.grant_id
      JOIN mechane.managed_sessions s ON s.id=c.session_id
      WHERE c.workspace_id=$1 AND c.grant_id=$2 AND c.issuer_id=$3 AND c.agent_id=$4 AND c.agent_creator_id=c.issuer_id
-     FOR SHARE OF g,s`,
+       AND g.pairing_purpose IS NULL FOR SHARE OF g,s`,
     [workspaceId, grantId, principalId, agentId],
   );
 
   if (grant.rows.length === 0)
     throw new RequestConflict({ reason: 'Choose your own current message grant for this agent.' });
 
+  await bindExecution({ context, target });
+}
+
+type ExecutionTarget = Omit<ExecutionGrant, 'isEnabled'>;
+
+export async function bindExecution({ context, target }: ProgramOperation<ExecutionTarget>) {
+  const { workspaceId, agentId, name, grantId } = target;
+
   await context.client.query(
     `INSERT INTO mechane.program_execution_grants(workspace_id,agent_id,name,grant_id)
      VALUES ($1,$2,$3,$4) ON CONFLICT DO NOTHING`,
-    key,
+    [workspaceId, agentId, name, grantId],
   );
-  await recordConfigurationAudit({ ...audit, action: 'program.execution-enabled' });
+
+  const targetId = `${agentId}/${name}/${grantId}`;
+
+  await recordConfigurationAudit({ ...target, context, targetId, action: 'program.execution-enabled' });
 }
 
 type Binding = {
@@ -159,6 +170,7 @@ export async function execution({ context, target }: ProgramOperation<LiveReques
      JOIN mechane.managed_sessions s ON s.id=c.session_id
      JOIN mechane.managed_agents a ON a.id=c.agent_id
      WHERE b.workspace_id=$1 AND c.session_id=$2 AND b.name=$3 AND g.token_hash=$4
+       AND (g.pairing_purpose IS NULL OR g.paired_program=b.name)
        AND c.agent_creator_id=c.issuer_id AND p.active_revision IS NOT NULL FOR SHARE OF g,s,a`,
     [workspaceId, sessionId, name, tokenHash],
   );

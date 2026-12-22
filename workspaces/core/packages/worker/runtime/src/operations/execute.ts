@@ -15,7 +15,10 @@ export type OperationExecutorOptions = Pick<
   ConfigurationOperationsInput,
   'deliverExoWake' | 'isRecoveryIssuer' | 'sessions'
 > & {
-  readonly exoImports: Pick<OperationHandlers, 'reviewExoImports' | 'installExoImport'>;
+  readonly exoImports: Pick<
+    OperationHandlers,
+    'reviewExoImports' | 'installExoImport' | 'reviewExoPairing' | 'approveExoPairing'
+  >;
   readonly exoRuns: Pick<OperationHandlers, 'startExoRun' | 'cancelExoRun' | 'invokeExoProgram'>;
   readonly programs: Pick<
     OperationHandlers,

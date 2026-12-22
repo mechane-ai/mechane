@@ -13,6 +13,7 @@ export {
 export {
   ExoImportTarget,
   ExoImportTicket,
+  ExoPairingTicket,
   ExoWorkId,
   ExoSourceId,
   ExoAgentId,
@@ -33,6 +34,7 @@ export {
   EXO_WAKE_LONG_GRANT_DAYS,
   EXO_WAKE_SHORT_GRANT_DAYS,
   ExoWakeGrantDays,
+  ExoPairPurpose,
   ExoRunTier,
   ExoRunTiers,
   ExoWakeRequestStatus,

@@ -27,6 +27,7 @@ export const Route = createFileRoute('/')({
       ? { authorization: search['authorization'] }
       : {}),
     ...(typeof search['provider'] === 'string' ? { provider: search['provider'] } : {}),
+    ...(typeof search['exoPair'] === 'string' ? { exoPair: search['exoPair'] } : {}),
     ...(typeof search['exoInstall'] === 'string' ? { exoInstall: search['exoInstall'] } : {}),
     ...(typeof search['shareRequest'] === 'string' && search['shareRequest'].length > 0
       ? { shareRequest: search['shareRequest'] }

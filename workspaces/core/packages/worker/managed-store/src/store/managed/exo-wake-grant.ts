@@ -1,6 +1,6 @@
 import { lockWorkspaceAuthority } from '@mechane/authority-store';
 import type { StoreContext, WorkspaceActor } from '@mechane/authority-store';
-import { RequestConflict, WorkspaceSuspended } from '@mechane/protocol';
+import { ExoPairPurpose, RequestConflict, WorkspaceSuspended } from '@mechane/protocol';
 import type { ExoWakeGrantDays } from '@mechane/protocol';
 import { WorkspaceId } from '@mechane/records';
 import { lockScheduleSession } from './installed-origin.ts';
@@ -9,7 +9,7 @@ const ACTIVE_WAKE_GRANT_MAX_ROWS = 20;
 
 export type WakeOwnerTarget = WorkspaceActor & { readonly sessionId: string };
 
-type Grant = WakeOwnerTarget & {
+export type WakeGrant = WakeOwnerTarget & {
   readonly grantId: string;
   readonly tokenHash: string;
   readonly grantDays: ExoWakeGrantDays;
@@ -34,14 +34,14 @@ export async function lockWakeOwnerSession(context: StoreContext, input: WakeOwn
   return await lockScheduleSession(context, { scope, sessionId: input.sessionId });
 }
 
-type GrantRenewal = Grant & { readonly revision: string | null; readonly requestId: string };
+type GrantRenewal = WakeGrant & { readonly revision: string | null; readonly requestId: string };
 
 type GrantIdentity = WakeOwnerTarget & { readonly grantId: string };
 
 export async function lockIssuedGrant(context: StoreContext, input: GrantIdentity) {
   const result = await context.client.query<{ readonly revision: string; readonly token_hash: string }>(
     `SELECT coalesce(credential_revision,id) AS revision,token_hash FROM mechane.exo_wake_grants
-     WHERE workspace_id=$1 AND session_id=$2 AND issuer_id=$3 AND id=$4 AND revoked_at IS NULL FOR UPDATE`,
+     WHERE workspace_id=$1 AND session_id=$2 AND issuer_id=$3 AND id=$4 AND pairing_purpose IS NULL AND revoked_at IS NULL FOR UPDATE`,
     [input.workspaceId, input.sessionId, input.principalId, input.grantId],
   );
 
@@ -65,7 +65,7 @@ export async function renewWakeGrant(context: StoreContext, input: GrantRenewal)
     `UPDATE mechane.exo_wake_grants SET credential_revision=$5,token_hash=$6,grant_days=$7,
        expires_at=clock_timestamp()+($7::integer * interval '24 hours')
      WHERE workspace_id=$1 AND session_id=$2 AND issuer_id=$3 AND id=$4
-       AND revoked_at IS NULL AND coalesce(credential_revision,id)=$8
+       AND pairing_purpose IS NULL AND revoked_at IS NULL AND coalesce(credential_revision,id)=$8
        AND NOT EXISTS (SELECT 1 FROM mechane.exo_wake_grants WHERE token_hash=$6)
      RETURNING id`,
     [
@@ -85,7 +85,7 @@ export async function renewWakeGrant(context: StoreContext, input: GrantRenewal)
   }
 }
 
-async function requireGrantCapacity(context: StoreContext, input: Grant) {
+async function requireGrantCapacity(context: StoreContext, input: WakeGrant) {
   const existing = await context.client.query(
     `SELECT 1 FROM mechane.exo_wake_grants g WHERE g.workspace_id=$1 AND g.session_id=$2
      AND g.revoked_at IS NULL AND g.expires_at>clock_timestamp() AND g.id<>$4 LIMIT $3`,
@@ -97,15 +97,29 @@ async function requireGrantCapacity(context: StoreContext, input: Grant) {
   }
 }
 
+export type PairingScope = { readonly purpose: ExoPairPurpose; readonly program?: string };
+type Issuance = WakeGrant & { readonly pairing?: PairingScope };
+
 /** The caller holds the workspace, owner and live session locks through the grant write. */
-export async function insertWakeGrant(context: StoreContext, input: Grant) {
+export async function insertWakeGrant(context: StoreContext, input: Issuance) {
   await requireGrantCapacity(context, input);
 
   const result = await context.client.query<{ readonly expires_at: string }>(
-    `INSERT INTO mechane.exo_wake_grants (workspace_id,id,session_id,issuer_id,token_hash,grant_days,expires_at)
-     VALUES($1,$2,$3,$4,$5,$6,clock_timestamp()+($6::integer * interval '24 hours'))
+    `INSERT INTO mechane.exo_wake_grants (workspace_id,id,session_id,issuer_id,token_hash,grant_days,expires_at,
+      pairing_purpose,paired_program,sealed_revision)
+     VALUES($1,$2,$3,$4,$5,$6,clock_timestamp()+($6::integer * interval '24 hours'),$7,$8,CASE WHEN $9 THEN gen_random_uuid() END)
      ON CONFLICT DO NOTHING RETURNING expires_at::text`,
-    [input.workspaceId, input.grantId, input.sessionId, input.principalId, input.tokenHash, input.grantDays],
+    [
+      input.workspaceId,
+      input.grantId,
+      input.sessionId,
+      input.principalId,
+      input.tokenHash,
+      input.grantDays,
+      input.pairing?.purpose,
+      input.pairing?.program,
+      input.pairing?.purpose === ExoPairPurpose.Sealed,
+    ],
   );
 
   const row = result.rows[0];

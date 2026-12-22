@@ -3,6 +3,9 @@ import {
   ExoAgentId,
   ExoImportSettings,
   ExoImportTarget,
+  ExoPairPurpose,
+  ProgramName,
+  TokenPrefix,
   ExoSourceId,
   RequestConflict,
   ServiceUnavailable,
@@ -19,6 +22,7 @@ import {
   SHA256_PATTERN,
 } from '@mechane/records';
 import { Redacted, Schema } from 'effect';
+import { createHmac } from 'node:crypto';
 import { readJsonBody } from '../http/body.ts';
 import type { ExoImportKeys } from '../settings/server.ts';
 
@@ -26,6 +30,8 @@ const HANDOFF_TIMEOUT_MS = 15_000;
 const HANDOFF_MAX_BYTES = 64 * BYTES_PER_KIBIBYTE;
 const SOURCE_LIMIT = 16;
 const Step = {
+  ReviewPairing: 'https://exo.systems/v1/mechane/pairings/review',
+  CompletePairing: 'https://exo.systems/v1/mechane/pairings/complete',
   Review: 'https://exo.systems/v1/mechane/imports/review',
   Claim: 'https://exo.systems/v1/mechane/imports/claim',
   Complete: 'https://exo.systems/v1/mechane/imports/complete',
@@ -45,9 +51,10 @@ const source = Schema.Struct({
   previousTokenHash: Schema.NullOr(Schema.String.check(Schema.isPattern(SHA256_PATTERN))),
 });
 
+const ExoWorkspaceId = Schema.String.check(Schema.isPattern(/^[a-z0-9][a-z0-9-]{0,62}$/u));
 const manifest = Schema.Struct({
   batchId: RecordId,
-  exoWorkspaceId: Schema.String.check(Schema.isPattern(/^[a-z0-9][a-z0-9-]{0,62}$/u)),
+  exoWorkspaceId: ExoWorkspaceId,
   expiresAt: Schema.DateTimeUtcFromString,
   items: Schema.NonEmptyArray(source).check(Schema.isMaxLength(SOURCE_LIMIT)),
 });
@@ -96,10 +103,10 @@ async function post({ client, url, fields }: Handoff): Promise<unknown> {
 
     await response.body?.cancel();
   } catch {
-    throw new ServiceUnavailable({ reason: 'Could not contact exo to install the imports' });
+    throw new ServiceUnavailable({ reason: 'Could not contact exo to confirm access' });
   }
 
-  throw new RequestConflict({ reason: 'Review the import request in exo with the same GitHub account' });
+  throw new RequestConflict({ reason: 'Review the request in exo with the same GitHub account' });
 }
 
 type Assignment = {
@@ -143,5 +150,60 @@ export async function completeImport({ client, ...fields }: Assignment) {
 
   if (!Schema.is(completion)(value)) {
     throw new ServiceUnavailable({ reason: 'The import completion response was invalid' });
+  }
+}
+
+type WakeBinding = { readonly client: ImportClient; readonly binding: string };
+
+// A retry must recover the same credential after either side loses the completion response.
+export function wakeCredential({ client, binding }: WakeBinding): string {
+  const signature = createHmac('sha256', Redacted.value(client.keys.wake)).update(binding).digest('base64url');
+
+  return TokenPrefix.ExoWake + signature;
+}
+
+const DATASET_NAME_MAX_CHARS = 100;
+const pairingFields = {
+  id: RecordId,
+  exoWorkspaceId: ExoWorkspaceId,
+  expiresAt: Schema.DateTimeUtcFromString,
+} as const;
+const Pairing = Schema.Union([
+  Schema.Struct({
+    ...pairingFields,
+    purpose: Schema.Literal(ExoPairPurpose.Program),
+    program: ProgramName,
+    datasetName: Schema.optionalKey(Schema.String.check(Schema.isBetweenLength(1, DATASET_NAME_MAX_CHARS))),
+    datasetId: Schema.String.check(Schema.isPattern(/^custom:[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/u)),
+  }),
+  Schema.Struct({ ...pairingFields, purpose: Schema.Literal(ExoPairPurpose.Sealed) }),
+]);
+type Pairing = typeof Pairing.Type;
+const PairingReceipt = Schema.Struct({ id: RecordId });
+
+type Completion = Omit<Assignment, 'sourceId'> & {
+  readonly credential: string;
+  readonly expiresAt: string;
+  readonly purpose: ExoPairPurpose;
+  readonly program?: string;
+};
+
+export async function readPairing(client: ImportClient): Promise<Pairing> {
+  const value = await post({ client, url: Step.ReviewPairing, fields: {} });
+  const result = Schema.decodeUnknownResult(Pairing, { onExcessProperty: 'error' })(value);
+
+  if (result._tag === 'Failure') {
+    throw new ServiceUnavailable({ reason: 'The exo access request was invalid' });
+  }
+
+  return result.success;
+}
+
+export async function completePairing({ client, ...fields }: Completion): Promise<void> {
+  const value = await post({ client, url: Step.CompletePairing, fields });
+  const result = Schema.decodeUnknownResult(PairingReceipt, { onExcessProperty: 'error' })(value);
+
+  if (result._tag === 'Failure' || result.success.id !== fields.grantId) {
+    throw new ServiceUnavailable({ reason: 'exo did not confirm the approved grant' });
   }
 }

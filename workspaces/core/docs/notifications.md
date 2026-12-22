@@ -49,9 +49,10 @@ and timezone, then list deployment runs to find the session created for each occ
 
 ## Authorize exo work
 
-Set the schedule in exo under **Maintenance**. exo checks each result. Leave mechane routines and deployments unset. Use
-a [program](programs.md) to calculate a Dataset from approved records. For hosted imports, Google and Garmin use a
-reviewed command with no model. Librarian checks for changes first and requests a model turn only for review.
+Set the schedule in exo. Check Dataset schedules under **Updates**. exo checks each result. Leave mechane routines and
+deployments unset. Use a [program](programs.md) to calculate a Dataset from approved records. For hosted imports, Google
+and Garmin use a reviewed command with no model. Librarian checks for changes first and requests a model turn only for
+review.
 
 ### Approve hosted imports together
 
@@ -65,7 +66,7 @@ sharing automations.
 | [Gmail](https://exo.systems/connections?provider=gmail)   | Mailboxes and history windows                          | Hourly           |
 | [Google Calendar](https://exo.systems/connections)        | Calendars and destinations                             | Every 15 minutes |
 | [Garmin](https://exo.systems/connections?provider=garmin) | Sources, start dates, time zones and activity owner ID | Daily            |
-| [Librarian](https://exo.systems/work-items)               | Folder, file contents and organization permissions     | Daily            |
+| [Librarian](https://exo.systems/runs)                     | Folder, file contents and organization permissions     | Daily            |
 
 1. Choose your sources in exo and continue to mechane. Authorize Google accounts in exo, which keeps the Google
    credentials.
@@ -75,8 +76,8 @@ sharing automations.
    Personal API key once in the Console. mechane stores a separate encrypted copy for each new source.
 4. For a skill, review the data the model can see and edit. Bash runs with a key for that source. A trial or later
    review can incur model charges.
-5. Approve the listed imports. **Installed** means the assignment is ready. Check the trial in **Maintenance**. exo
-   starts the schedule after the matching receipt commits.
+5. Approve the listed imports. **Installed** means the assignment is ready. Check the trial in **Runs**. exo starts the
+   schedule after the matching receipt commits.
 
 If setup stops partway through, retry the remaining imports in the same tab. If the request expires, return to exo for a
 new review. A completed installation stays in place.
@@ -89,17 +90,16 @@ keeps the key, start date and time zone for each import. Enter a key only when a
   Manually configured agents, shared resources, sessions and run history stay in place.
 - **Renew** rotates access for the same session when the program is unchanged.
 
-Revoke a session's wake grant in **exo Work access** to stop deliveries to it. Pause its schedule in exo under
-**Maintenance**.
+Revoke a session's wake grant in **exo Work access** to stop deliveries to it. Pause its schedule in exo under **Runs**.
 
 exo syncs [Todoist](https://exo.systems/connections?provider=todoist) itself. Retired Todoist installations keep their
 admission receipts. They accept no new import wakes and release no enrollment key. They cannot start sealed runs.
 
 ### Program checks
 
-Follow the [forecast example](programs.md) to save, test and activate a program. The Personal workspace owner must
-separately authorize execution for the named program and a specific message grant. A session wake alone grants no
-program access.
+Follow the [forecast example](programs.md) to save, test and activate a program. Open the Dataset’s **Updates** in exo
+to connect it. The Personal workspace owner approves one program by name. Its grant cannot wake the selected session or
+start a paid agent run.
 
 exo sends the current wake credential as a bearer token in a `POST` to
 `/api/v1/workspaces/:workspace_id/sessions/:session_id/exo-programs`. The session identifies the agent. This synthetic
@@ -109,7 +109,11 @@ request for one plan opens no conversation.
 {
   "run_id": "5b9e6872-93d7-4acd-942c-99a09b7cc952",
   "name": "forecast",
-  "input": { "records": [{ "key": "music", "values": { "renews": true, "cents": 1200 } }] }
+  "input": {
+    "inputs": {
+      "plans": { "records": [{ "key": "music", "values": { "renews": true, "cents": 1200, "currency": "USD" } }] }
+    }
+  }
 }
 ```
 
@@ -120,7 +124,15 @@ A successful response identifies the tested revision and returns its proposal.
   "run_id": "5b9e6872-93d7-4acd-942c-99a09b7cc952",
   "name": "forecast",
   "revision": "03e1a596c86cf3d52496cf3d52496cf3d52496cf",
-  "output": { "records": [{ "key": "music", "values": { "cents": 1200 }, "inputs": ["music"] }] }
+  "output": {
+    "records": [
+      {
+        "key": "music",
+        "values": { "cents": 1200, "currency": "USD" },
+        "inputs": [{ "name": "plans", "key": "music" }]
+      }
+    ]
+  }
 }
 ```
 
@@ -136,8 +148,7 @@ For other hosted imports, follow the [direct command setup](self-hosting.md#run-
 Existing calendar and sleep imports can keep their message grants until the owner moves them to direct execution.
 
 For a **message wake**, sign in as a workspace owner. Set `MECHANE_WORKSPACE` and `SESSION_ID` to the workspace and
-session IDs. Set `TARGET_FILE` to a new file path in a private directory. For programs or sealed runs, use a session you
-created in your Personal workspace, separate from hosted imports and program editing.
+session IDs. Set `TARGET_FILE` to a new file path in a private directory.
 
 ```sh
 mechane --workspace "$MECHANE_WORKSPACE" session wake-authorize "$SESSION_ID" --target-file "$TARGET_FILE"
@@ -150,14 +161,8 @@ stays open for 24 hours.
 If the CLI stops before saving the approved target, rerun the same command with the same files. A private `.pending`
 receipt beside the target lets the CLI resume the exact request. The CLI clears the receipt once it saves the target.
 Save the grant UUID printed after `Grant` as `GRANT_ID`. The target file contains a credential. Keep it out of chat and
-version control. Choose the setup for the work you want to authorize.
-
-- For a [Dataset program](programs.md#approve-execution), grant execution for its name and upload the file on that
-  Dataset.
-- For [paid agent runs](#start-a-sealed-exo-run), enable sealed runs and upload the file in exo Maintenance.
-- For an import, pass `--wake-target "@$TARGET_FILE"` to `exo work create` or `exo work update`.
-
-Remove the local file after exo saves it.
+version control. Pass `--wake-target "@$TARGET_FILE"` to `exo work create` or `exo work update` for an import. Remove
+the local file after exo saves it.
 
 The session's **exo Work access** dialog lets an owner choose a grant duration, issue a credential directly, or revoke a
 grant. The Console shows a newly issued credential once. Issuing a credential alone leaves the command unconfigured.
@@ -177,12 +182,9 @@ approval. Renewal keeps the installed command digest. Omit `--direct-command-fil
 saved, resume with the same command and file. A revoked grant stays revoked. A second grant cannot recover a pending
 delivery.
 
-- For a program, use **Replace program** with the new file and the same grant ID. Its execution permission survives.
-- For paid agent runs, renewal clears consent. [Grant sealed runs again](#start-a-sealed-exo-run) before uploading the
-  replacement.
-- For an import, run `exo work install-wake "$WORK_ID" --workspace "$EXO_WORKSPACE" --wake-target "@$NEW_TARGET_FILE"`.
-
-Remove the replacement file after exo saves it.
+For an import, run `exo work install-wake "$WORK_ID" --workspace "$EXO_WORKSPACE" --wake-target "@$NEW_TARGET_FILE"`.
+Remove the replacement file after exo saves it. To replace a program or a paid agent host, start a new browser approval
+in exo. Those grants cannot rotate through the CLI.
 
 ### Check delivery
 
@@ -192,8 +194,9 @@ in the [exo CLI skill](https://exo.systems/cli/SKILL.md).
 
 exo Work owns scheduling, run IDs, claims and retries. A bearer-authenticated `GET` to
 `/api/v1/workspaces/:workspace_id/sessions/:session_id/exo-work-wake` checks the live grant without sending work. It
-returns the grant ID, duration, expiry, command digest and `sealed_runs` flag. A null digest means session message
-delivery. See [direct execution](self-hosting.md#run-exo-work-without-a-model-turn) for approved commands.
+returns the grant ID, duration, expiry, command digest and `sealed_runs` flag. Browser approvals for programs and paid
+runs also return `purpose`, with `program` for a named program. Only a grant without a purpose or command digest can
+deliver a message. See [direct execution](self-hosting.md#run-exo-work-without-a-model-turn) for approved commands.
 
 ### Worked wake exchange
 
@@ -274,24 +277,18 @@ charges describe one subscription. A program proposal never starts this review b
 opinion, exo authorizes a separate assignment. Retries and delegated work count toward the parent’s run, time and
 spending limits.
 
-As the owner of your Personal workspace, [save a message wake file](#set-up-a-session-manually) for your own session. A
-command or hosted import grant cannot start sealed runs. Check the session and grant ID before allowing paid calls.
+1. In exo, open [Agent runs](https://exo.systems/runs?tab=agent-runs). Review access and choose **Continue to mechane**.
+2. Sign in with the same GitHub account. In your Personal workspace, choose an agent and session you created. Use a
+   session separate from program editing and hosted imports.
+3. Check both workspaces, the 1,095-day term and the cost. Each session can spend up to US$0.50 and last up to ten
+   minutes. Choose **Approve paid runs**. The servers exchange the credential. exo cannot use it to wake the selected
+   session or run a program.
 
-```sh
-mechane --workspace "$MECHANE_WORKSPACE" session sealed-grant "$SESSION_ID" --grant "$GRANT_ID"
-```
-
-In exo, open **Data → Maintenance → Agents → Agent runs**. Upload the **mechane wake file** and enter the **Grant ID**
-separately. Check the session and limits before choosing **Approve agent runs**. Remove the local file once exo saves
-it.
+If you lose the reply, retry the same approval. An expired link requires a new review from exo.
 
 To cancel active runs and stop new requests in exo, choose **Remove access** on **Agent runs**. To stop new paid calls
-and access to the run credential in mechane, revoke this permission. Calls already sent can still incur charges. Renewal
-also clears this permission. Granting it again cannot revive earlier runs.
-
-```sh
-mechane --workspace "$MECHANE_WORKSPACE" session sealed-revoke "$SESSION_ID" --grant "$GRANT_ID"
-```
+and access to the run credential in mechane, revoke the grant under **exo Work access** on the selected session. Calls
+already sent can still incur charges. Granting access again cannot revive earlier runs.
 
 #### Start and replay
 

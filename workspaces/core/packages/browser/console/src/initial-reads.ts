@@ -1,10 +1,15 @@
 import { readRequests } from '@mechane/console-data';
 import type { ReadRequest } from '@mechane/console-data';
+import { hasExoRequest } from './managed-navigation.ts';
 import { sessionEvidenceRead } from './session-evidence-read.ts';
 import type { ConsoleLocation } from './types.ts';
 
 /** Starts the route's heading and primary content demand while local storage opens. */
 export function initialReads(location: ConsoleLocation): ReadonlyArray<ReadRequest> {
+  if (hasExoRequest(location)) {
+    return [];
+  }
+
   if (location.shareRequest !== undefined) {
     return [readRequests.sharingPreview(location.shareRequest)];
   }
@@ -32,7 +37,7 @@ export function initialReads(location: ConsoleLocation): ReadonlyArray<ReadReque
     return sessionReads(location, location.agent, location.session);
   }
 
-  if (location.view === 'definition' || location.view === 'connections' || location.exoInstall !== undefined) {
+  if (location.view === 'definition' || location.view === 'connections') {
     return [];
   }
 
@@ -61,13 +66,11 @@ function sessionReads(location: ConsoleLocation, agentId: string, sessionId: str
     return capture === undefined ? context : [...context, capture];
   }
 
+  const { thread: threadId = null, page = null, through = null } = location;
+
   return [
     ...context,
     readRequests.threads(agentId, sessionId),
-    readRequests.sessionEvents(
-      { agentId, sessionId, threadId: location.thread ?? null },
-      location.page ?? null,
-      location.through,
-    ),
+    readRequests.sessionEvents({ agentId, sessionId, threadId, page, through }),
   ];
 }

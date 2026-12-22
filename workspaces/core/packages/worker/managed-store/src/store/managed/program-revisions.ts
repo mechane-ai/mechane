@@ -40,10 +40,8 @@ export async function requireProgram({ context, target }: ProgramOperation<Progr
 export async function history({ context, target, revision }: RevisionInput) {
   const result = await context.client.query(
     `SELECT r.revision,r.parent_revision,r.digest,r.created_at,EXISTS (
-       SELECT 1 FROM mechane.program_runs p JOIN mechane.program_invocations i
-        USING(workspace_id,agent_id,name,mode,run_id)
+       SELECT 1 FROM mechane.tested_program_revisions p
        WHERE (p.workspace_id,p.agent_id,p.name,p.revision)=(r.workspace_id,r.agent_id,r.name,r.revision)
-        AND p.mode='test' AND i.expected_digest IS NOT NULL AND i.finished_at IS NOT NULL AND i.error IS NULL
      ) AS tested FROM mechane.program_revisions r
      WHERE r.workspace_id=$1 AND r.agent_id=$2 AND r.name=$3 AND ($4::text IS NULL OR r.revision=$4)
      ORDER BY r.created_at DESC,r.revision LIMIT 100`,

@@ -7,6 +7,10 @@ governs:
   - "packages/worker/server/src/programs/**"
   - "packages/worker/server/src/control/exo-program.ts"
   - "packages/worker/managed-store/src/store/managed/exo-wake*.ts"
+  - "packages/worker/managed-store/src/store/managed/exo-pairing.ts"
+  - "packages/browser/console-data/src/exo-handoff.ts"
+  - "packages/browser/console/src/screens/exo-pairing-consent.tsx"
+  - "packages/browser/console-views/src/exo-pairing.tsx"
   - "packages/shared/protocol/src/operations/routines/exo-wake-operations.ts"
   - "packages/node/cli/src/runs/programs/**"
   - "packages/node/commands/src/declarations/access/program-commands.ts"
@@ -131,9 +135,10 @@ a new session even if the exo agent ID stays the same. Renewal preserves the gra
 program. It cannot revive a revoked grant.
 
 A message wake alone authorizes neither sealed runs nor live programs. For sealed runs, require the Personal
-workspace owner to enable paid sessions explicitly on a current message grant they issued for their own session.
-Exclude command grants and hosted import sessions. Start with no consent, including for existing grants. Renewal
-clears consent. A later approval cannot restore a prior run's authority.
+workspace owner to approve paid sessions explicitly. Accept a dedicated sealed grant or separate consent on
+a current message grant they issued for their own session. Exclude command grants and hosted import sessions.
+Never infer consent from existing grants. Renewal clears consent. A later approval cannot restore a prior run's
+authority.
 
 The anchoring session only locates the grant and receives nothing. mechane defines each sealed run. Pin one
 agent version with one MCP server and one `mcp_toolset`, both named `exo`, with default policy `always_allow`.
@@ -220,6 +225,24 @@ Derived from the direct admission and replay scenarios in [managed admission](..
 
 Derived from the [worker loss scenarios](../../packages/worker/runtime/testing/managed-admission.ts).
 
+## A direct exo approval authorizes one named program or sealed runs, never both. {#exo-pairing}
+
+Derived from the [owner review](../../docs/programs.md#approve-execution) and the
+[handoff checks](../../packages/worker/server/testing/exo-imports.ts).
+
+Accept only an authenticated browser approval by the Personal workspace owner who created the agent and session.
+Verify the same GitHub subject with exo over the registered server connection. Require an unexpired ticket for
+the exo workspace. Bind review to the browser session, both workspaces, the selected session, the purpose and
+the term. For programs, include the Dataset, name and active tested revision. Show cost and duration limits before
+granting paid runs. Recheck the request and current authority before issuing access.
+
+Commit the grant and its permission together. Send the credential only to the fixed exo completion endpoint.
+Recover the same grant and credential after a lost response. Never extend the term or restore revoked permission
+on retry. Reject message wakes, commands, renewal and changes of purpose, including during a rolling upgrade.
+
+Change the program after review. Retry after a lost response and after revocation. Check that neither credential
+can exercise the other's permission or deliver a message. Inspect the browser response for the credential.
+
 ## Only explicit owner consent permits a sealed exo run to spend or use its vault credential. {#sealed-exo-runs}
 
 Derived from the [worked run exchange](../../docs/notifications.md#start-a-sealed-exo-run) and the
@@ -279,13 +302,13 @@ operation. Activation needs separate permission and the tested head. Authoring g
 Try a delegated turn, a second pending message, the wrong program and revocation during a turn. Verify that
 edit-only access cannot activate a revision and replacing the head invalidates a pending activation.
 
-## Live execution requires the owner's permission for the program and a current message grant. {#program-execution}
+## Live execution requires the owner's permission for the program and a current grant. {#program-execution}
 
 Derived from the [execution grant](../../docs/programs.md#approve-execution) and the
 [invocation store](../../packages/worker/managed-store/src/store/managed/program-invocations.ts).
 
 Require the Personal workspace owner who created the agent and session to bind the named, active, tested
-program to a message grant they issued. Exclude commands and all hosted import sessions. Recheck current access at
+program to a dedicated grant or a message grant they issued. Exclude commands and all hosted import sessions. Recheck current access at
 admission, completion and replay. Shared workspaces may author and test programs without live access.
 Disabling the program blocks execution without erasing history.
 

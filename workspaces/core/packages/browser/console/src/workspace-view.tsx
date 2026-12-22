@@ -2,6 +2,7 @@ import type { ConsoleData, ViewerSession } from '@mechane/console-data';
 import { MembershipRole } from '@mechane/protocol';
 import type { ReactNode } from 'react';
 import { ExoImportConsent } from './screens/exo-import-consent.tsx';
+import { ExoPairingConsent } from './screens/exo-pairing-consent.tsx';
 import { WorkspaceDeployments } from './screens/managed-deployments.tsx';
 import { ManagedScreen } from './screens/managed.tsx';
 import { PersonalConnections } from './screens/personal-connections.tsx';
@@ -13,6 +14,10 @@ import type { ConsoleNavigation } from './types.ts';
 type ViewProps = ConsoleNavigation & { readonly data: ConsoleData; readonly session: ViewerSession };
 
 export function WorkspaceView({ data, session, location, navigate }: ViewProps): ReactNode {
+  if (location.exoPair !== undefined) {
+    return <ExoPairingConsent key={location.exoPair} data={data} requestId={location.exoPair} />;
+  }
+
   if (location.exoInstall !== undefined) {
     return <ExoImportConsent key={location.exoInstall} data={data} requestId={location.exoInstall} />;
   }

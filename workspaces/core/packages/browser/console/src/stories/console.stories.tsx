@@ -17,6 +17,8 @@ import {
   deploymentSurface,
   exoImportSurface,
   exoImportTitle,
+  exoPairingSurface,
+  exoPairingTitle,
   managedAgentSurface,
   managedSessionSurface,
   pendingConversationSurface,
@@ -31,6 +33,7 @@ import {
   ExoSourceId,
   ExoWorkId,
   ExoAgentId,
+  ExoPairPurpose,
   ProgramAccess,
   ProgramDetail,
   ProgramRunList,
@@ -38,6 +41,7 @@ import {
   WorkspaceList,
 } from '@mechane/protocol';
 import type { ExoImportSettings } from '@mechane/protocol';
+import { ManagedAgentId, ManagedSessionId } from '@mechane/records';
 import type { Meta, StoryObj } from '@storybook/react-vite';
 import { Array, DateTime, Option, Schema } from 'effect';
 import { Bot, CalendarClock, FileText, Plug, Settings } from 'lucide-react';
@@ -163,6 +167,65 @@ function StoryShell({
     </ConsoleShell>
   );
 }
+
+const pairingTarget = {
+  agentName: 'Personal assistant',
+  agentId: ManagedAgentId.make('agent_household_planner'),
+  sessionId: ManagedSessionId.make('sesn_renewals'),
+  title: 'Subscription renewals',
+  digest: `sha256:${'a'.repeat(64)}`,
+};
+
+function PairingStory({ purpose, isEmpty = false }: { readonly purpose: ExoPairPurpose; readonly isEmpty?: boolean }) {
+  const workspace = workspaceList.workspaces[0];
+  const isProgram = purpose === ExoPairPurpose.Program;
+  const review = {
+    purpose,
+    workspace: 'jo',
+    expiresAt: DateTime.makeUnsafe('2026-12-22T14:25:00Z'),
+    grantDays: EXO_WAKE_LONG_GRANT_DAYS,
+    ...(isProgram && {
+      datasetId: 'custom:a92862ea-9e17-4926-b3fd-eb40084f428d',
+      datasetName: 'Upcoming renewals',
+      program: 'monthly-renewals',
+    }),
+    targets: isEmpty
+      ? []
+      : isProgram
+        ? [{ ...pairingTarget, revision: 'acd0186e76da9b87fa7a9db89df1cf6a7ebdb784' }]
+        : [
+            pairingTarget,
+            {
+              ...pairingTarget,
+              title: 'Annual review',
+              sessionId: ManagedSessionId.make('sesn_review'),
+              digest: `sha256:${'b'.repeat(64)}`,
+            },
+          ],
+  } as const;
+
+  return (
+    <StoryShell initialWorkspaceId={workspace.id}>
+      <WorkspacePage
+        title={exoPairingTitle(review)}
+        body={{
+          kind: 'single',
+          surface: exoPairingSurface({
+            workspace: workspace.name,
+            review,
+            isDisabled: false,
+            onApprove: async () => ({ status: 'ok' }),
+            onReturn: () => undefined,
+          }),
+        }}
+      />
+    </StoryShell>
+  );
+}
+
+export const ConnectProgram: Story = { render: () => <PairingStory purpose={ExoPairPurpose.Program} /> };
+export const PaidAgentRuns: Story = { render: () => <PairingStory purpose={ExoPairPurpose.Sealed} /> };
+export const NoEligibleSession: Story = { render: () => <PairingStory purpose={ExoPairPurpose.Program} isEmpty /> };
 
 type ImportExample = ExoImportSettings & {
   readonly name: string;

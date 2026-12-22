@@ -1,21 +1,18 @@
 import { lockWorkspaceAuthority, recordConfigurationAudit } from '@mechane/authority-store';
 import type { StoreContext, WorkspaceActor } from '@mechane/authority-store';
-import { ExoSkillKind, isExoSkill, KeyUnrecognized, RequestConflict } from '@mechane/protocol';
+import { ExoPairPurpose, ExoSkillKind, isExoSkill, KeyUnrecognized, RequestConflict } from '@mechane/protocol';
 import type { ExoWakeGrantDays } from '@mechane/protocol';
+import { pairingOperations } from './exo-pairing.ts';
 import { insertWakeGrant, lockWakeOwnerSession } from './exo-wake-grant.ts';
+import type { WakeGrant } from './exo-wake-grant.ts';
 import { readWakeCommandDigest } from './installed-command-access.ts';
 
 type SessionTarget = { readonly workspaceId: string; readonly sessionId: string };
 type OwnerTarget = SessionTarget & WorkspaceActor;
 
-type GrantIssue = OwnerTarget & {
-  readonly grantId: string;
-  readonly tokenHash: string;
-  readonly grantDays: ExoWakeGrantDays;
-};
-
 type GrantRow = { readonly grant_id: string; readonly expires_at: string; readonly grant_days: ExoWakeGrantDays };
-type ListedGrant = GrantRow & { readonly sealed_runs: boolean };
+type Pairing = { readonly pairing_purpose: ExoPairPurpose | null; readonly paired_program: string | null };
+type ListedGrant = GrantRow & Pairing & { readonly sealed_runs: boolean };
 type GrantTarget = OwnerTarget & { readonly grantId: string };
 type SealedConsent = GrantTarget & { readonly isEnabled: boolean };
 type WakeCredential = SessionTarget & { readonly tokenHash: string };
@@ -34,19 +31,20 @@ type Admission = SessionTarget & {
 };
 type Receipt = { readonly admission_id: string };
 type Occurrence = { readonly is_admitted: boolean; readonly admission_id: string | null };
-type AuthorizedGrant = GrantRow & {
-  readonly sealed_revision: string | null;
-  readonly skill: boolean;
-  readonly skill_kind: string | null;
-  readonly issuer_id: string;
-  readonly revision: string;
-};
+type AuthorizedGrant = GrantRow &
+  Pairing & {
+    readonly sealed_revision: string | null;
+    readonly skill: boolean;
+    readonly skill_kind: string | null;
+    readonly issuer_id: string;
+    readonly revision: string;
+  };
 
 // Start and replay hold the workspace lock before locking the owner's grant and its session.
 export async function lockSealedCredential(context: StoreContext, input: WakeCredential) {
   const { grant } = await lockWakeCredential(context, input);
 
-  if (grant.sealed_revision === null) throw new KeyUnrecognized({});
+  if (grant.pairing_purpose === ExoPairPurpose.Program || grant.sealed_revision === null) throw new KeyUnrecognized({});
 
   return { grant_id: grant.grant_id, issuer_id: grant.issuer_id, sealed_revision: grant.sealed_revision };
 }
@@ -62,7 +60,7 @@ async function configureSealedRuns(context: StoreContext, input: SealedConsent) 
   const result = await context.client.query(
     `UPDATE mechane.exo_wake_grants SET sealed_revision=CASE WHEN $5 THEN coalesce(sealed_revision,gen_random_uuid()) END
      WHERE workspace_id=$1 AND session_id=$2 AND id=$3 AND issuer_id=$4
-       AND (NOT $5 OR EXISTS (SELECT 1 FROM mechane.exo_personal_message_grants WHERE grant_id=$3))`,
+       AND (NOT $5 OR pairing_purpose IS NULL AND EXISTS (SELECT 1 FROM mechane.exo_personal_message_grants WHERE grant_id=$3))`,
     [workspaceId, sessionId, grantId, principalId, isEnabled],
   );
 
@@ -84,7 +82,7 @@ async function lockWakeCredential(context: StoreContext, input: WakeCredential) 
 
   const result = await context.client.query<AuthorizedGrant>(
     `SELECT g.id AS grant_id,g.issuer_id,coalesce(g.credential_revision,g.id) AS revision,g.grant_days,g.expires_at::text,
-     c.sealed_revision,i.skill_access IS NOT NULL AS skill,i.skill_access->>'sourceKind' AS skill_kind
+     g.pairing_purpose,g.paired_program,c.sealed_revision,i.skill_access IS NOT NULL AS skill,i.skill_access->>'sourceKind' AS skill_kind
      FROM mechane.exo_wake_grants g
      LEFT JOIN mechane.exo_personal_message_grants c ON c.grant_id=g.id
      JOIN mechane.managed_sessions s ON (s.workspace_id,s.id)=(g.workspace_id,g.session_id)
@@ -116,6 +114,8 @@ async function lockWakeWorkspace(context: StoreContext, workspaceId: string) {
 
 async function reserveWake({ transaction, input }: { readonly transaction: StoreContext; readonly input: WakeInput }) {
   const { grant, commandDigest } = await lockWakeCredential(transaction, input);
+
+  if (grant.pairing_purpose !== null) throw new KeyUnrecognized({});
 
   if ((input.commandDigest ?? null) !== commandDigest) {
     throw new RequestConflict({ reason: 'The wake command differs from the approved installation' });
@@ -163,8 +163,20 @@ async function reserveWake({ transaction, input }: { readonly transaction: Store
   };
 }
 
+function publicGrant(row: GrantRow & Pairing) {
+  const { grant_id, grant_days, pairing_purpose, paired_program } = row;
+  const grant = { grant_id, grant_days, expires_at: new Date(row.expires_at).toISOString() };
+
+  if (pairing_purpose === null) return grant;
+
+  if (paired_program === null) return { ...grant, purpose: pairing_purpose };
+
+  return { ...grant, purpose: pairing_purpose, program: paired_program };
+}
+
 function grantOperations(context: StoreContext) {
   return {
+    ...pairingOperations(context),
     configureSealedRuns: (input: SealedConsent) =>
       context.atomic((transaction) => configureSealedRuns(transaction, input)),
     list: (input: OwnerTarget) =>
@@ -172,16 +184,16 @@ function grantOperations(context: StoreContext) {
         await lockWorkspaceAuthority({ ...input, context: transaction, isOwnerRequired: true });
 
         const result = await transaction.client.query<ListedGrant>(
-          `SELECT g.id AS grant_id,g.expires_at::text,g.grant_days,c.sealed_revision IS NOT NULL AS sealed_runs
+          `SELECT g.id AS grant_id,g.expires_at::text,g.grant_days,g.pairing_purpose,g.paired_program,c.sealed_revision IS NOT NULL AS sealed_runs
            FROM mechane.exo_wake_grants g LEFT JOIN mechane.exo_personal_message_grants c ON c.grant_id=g.id
            WHERE g.workspace_id=$1 AND g.session_id=$2 AND g.revoked_at IS NULL AND g.expires_at>clock_timestamp()
            ORDER BY g.expires_at DESC,g.id`,
           [input.workspaceId, input.sessionId],
         );
 
-        return result.rows.map((row) => ({ ...row, expires_at: new Date(row.expires_at).toISOString() }));
+        return result.rows.map((row) => ({ ...publicGrant(row), sealed_runs: row.sealed_runs }));
       }),
-    issue: (input: GrantIssue) =>
+    issue: (input: WakeGrant) =>
       context.atomic(async (transaction) => {
         await lockWakeOwnerSession(transaction, input);
 
@@ -209,13 +221,7 @@ export function createExoWakeStore(context: StoreContext) {
       context.atomic(async (transaction) => {
         const { grant, commandDigest } = await lockWakeCredential(transaction, input);
 
-        return {
-          grant_id: grant.grant_id,
-          expires_at: new Date(grant.expires_at).toISOString(),
-          grant_days: grant.grant_days,
-          command_digest: commandDigest,
-          sealed_runs: grant.sealed_revision !== null,
-        };
+        return { ...publicGrant(grant), command_digest: commandDigest, sealed_runs: grant.sealed_revision !== null };
       }),
     reserve: (input: WakeInput) => context.atomic((transaction) => reserveWake({ transaction, input })),
     withAdmission: <Result>(input: Admission, commit: () => Promise<Result>) =>
@@ -231,7 +237,7 @@ export function createExoWakeStore(context: StoreContext) {
            LEFT JOIN mechane.exo_import_sessions i ON (i.workspace_id,i.session_id)=(g.workspace_id,g.session_id)
            WHERE g.workspace_id=$1 AND g.session_id=$2 AND s.agent_id=$3 AND g.id=$4 AND o.id=$5
            AND (i.skill_access IS NULL OR (g.id=i.grant_id AND g.command_digest IS NULL AND i.skill_access->>'sourceKind'=$9))
-           AND o.work_run_id=$6 AND o.command_digest IS NOT DISTINCT FROM $7 AND coalesce(g.credential_revision,g.id)=$8
+           AND g.pairing_purpose IS NULL AND o.work_run_id=$6 AND o.command_digest IS NOT DISTINCT FROM $7 AND coalesce(g.credential_revision,g.id)=$8
            AND g.revoked_at IS NULL AND g.expires_at>clock_timestamp() AND m.role='owner' AND s.archived_at IS NULL AND s.status<>'terminated'
            AND NOT coalesce((w.policy->>'isSuspended')::boolean,false) FOR SHARE OF g,s,m,o`,
           [

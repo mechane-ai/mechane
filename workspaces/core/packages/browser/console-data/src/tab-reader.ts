@@ -1,7 +1,7 @@
 import { ManagedAgentId } from '@mechane/records';
 import type { WorkspaceId } from '@mechane/records';
 import type { ConsoleApi, Output } from './api.ts';
-import { exoImportTicket } from './exo-imports.ts';
+import { exoTicket } from './exo-handoff.ts';
 import { ManagedResourceMismatch } from './managed-errors.ts';
 import { loadManagedAttention, loadManagedHistory } from './managed-reads.ts';
 import type { ManagedAttention, ManagedClient, ManagedHistoryPage } from './managed-reads.ts';
@@ -15,6 +15,7 @@ export type TabValues = {
   readonly programAccess: Output<'getProgramAccess'>;
   readonly programRuns: Output<'listProgramRuns'>;
   readonly exoImports: Output<'reviewExoImports'>;
+  readonly exoPairing: Output<'reviewExoPairing'>;
   readonly sessionComputer: ComputerReport;
   readonly mcpConnections: Output<'listMcpConnections'>;
   readonly sharingPreview: Output<'previewSharingRequest'>;
@@ -102,10 +103,12 @@ export function createTabReader({ api, managedClient, workspaceId, scope }: TabR
       }
       case 'sharingPreview':
         return await api('previewSharingRequest', { requestId: request.requestId }, requestSignal);
-      case 'exoImports': {
-        const ticket = exoImportTicket(request.requestId);
+      case 'exoImports':
+      case 'exoPairing': {
+        const ticket = exoTicket(request);
+        const review = request.kind === 'exoImports' ? 'reviewExoImports' : 'reviewExoPairing';
 
-        return await api('reviewExoImports', { workspaceId, ticket }, requestSignal);
+        return await api(review, { workspaceId, ticket }, requestSignal);
       }
       case 'mcpConnections':
         return await api('listMcpConnections', { workspaceId }, requestSignal);

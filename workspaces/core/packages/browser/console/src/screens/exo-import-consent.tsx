@@ -9,15 +9,15 @@ import { Redacted, Result, Schema } from 'effect';
 import { useRef, useState } from 'react';
 import type { ReactNode, RefObject } from 'react';
 import { useExoImports } from '../reads.ts';
+import type { ExoConsent } from '../reads.ts';
 import { pageRead } from '../resource.tsx';
 import { useScreenLifetime } from '../use-screen-lifetime.ts';
 
-type Consent = { readonly data: ConsoleData; readonly requestId: string };
-type Installation = Consent & { readonly onReturn: (sourceKind?: ExoImportSourceKind) => void };
+type Installation = ExoConsent & { readonly onReturn: (sourceKind?: ExoImportSourceKind) => void };
 type Ready = Extract<ReturnType<typeof useExoImports>, { kind: 'ready' }>;
 const TITLE = 'exo imports';
 
-export function ExoImportConsent({ data, requestId }: Consent): ReactNode {
+export function ExoImportConsent({ data, requestId }: ExoConsent): ReactNode {
   const isCurrent = useScreenLifetime();
 
   function returnToExo(sourceKind?: ExoImportSourceKind): void {
@@ -25,7 +25,7 @@ export function ExoImportConsent({ data, requestId }: Consent): ReactNode {
       return;
     }
 
-    data.exoImports.close(requestId);
+    data.exo.close({ kind: 'exoImports', requestId });
     globalThis.location.replace(exoImportReturnUrl(sourceKind === undefined ? {} : { sourceKind }));
   }
 
@@ -46,7 +46,7 @@ export function ExoImportConsent({ data, requestId }: Consent): ReactNode {
 }
 
 function Review({ data, requestId, onReturn }: Installation): ReactNode {
-  const state = useExoImports(data, requestId);
+  const state = useExoImports({ data, requestId });
   const resourceKey = `${data.scope}:exo-imports:${requestId}`;
 
   if (state.kind !== 'ready') {
@@ -152,8 +152,11 @@ function useInstallation(data: ConsoleData, requestId: string, review: Ready['va
       try {
         const input = { requestId, digest: review.digest, sourceId: item.sourceId };
         const needsKey =
-          item.sourceKind === 'protected-stream' && !item.isRenewal && !item.replacesWorkId && key !== undefined;
-        const result = await data.exoImports.install(needsKey ? { ...input, garminKey: key } : input);
+          item.sourceKind === 'protected-stream' &&
+          !item.isRenewal &&
+          item.replacesWorkId === undefined &&
+          key !== undefined;
+        const result = await data.exo.install(needsKey ? { ...input, garminKey: key } : input);
 
         if (Result.isFailure(result)) {
           return error;
