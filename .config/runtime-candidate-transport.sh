@@ -74,43 +74,30 @@ if [[ "$operation" == seal ]]; then
   exit 0
 fi
 
+[[ "$operation" == restore && "$#" -eq 1 ]] || reject 'Expected seal or restore.'
 output=$1
 build_attempt=$(jq -er 'select(.format_version == 1) | .build_attempt | tostring | select(test("^[1-9][0-9]*$"))' "$descriptor")
 [[ "$build_attempt" -le "$run_attempt" ]] || reject 'The transport references a future build attempt.'
 temporary=$(mktemp -d)
 trap 'rm -rf -- "$temporary"' EXIT
 
-case "$operation" in
-  restore)
-    parts=(core guest cli-other)
-    downloads=()
-    for part in "${parts[@]}"; do
-      download_part "$part" &
-      downloads+=("$!")
-    done
-    failed=false
-    for download in "${downloads[@]}"; do
-      if ! wait "$download"; then
-        failed=true
-      fi
-    done
-    if [[ "$failed" == true ]]; then
-      reject 'Could not verify all sealed build archives.'
-    fi
-    for part in "${parts[@]}"; do
-      tar -xf "$temporary/$part.tar" -C "$output" --keep-old-files \
-        --exclude='./artifacts.json' --exclude='./installation.json' --exclude='./release.json'
-      unlink "$temporary/$part.tar"
-    done
-    ;;
-  guest)
-    guest_name=${output##*/}
-    [[ "$guest_name" =~ ^mechane-guest-v[0-9]+\.[0-9]+\.[0-9]+\.oci\.tar$ && ! -e "$output" ]] ||
-      reject 'Select a new guest archive path for the target version.'
-    download_part guest
-    tar -xOf "$temporary/guest.tar" "$guest_name" > "$output"
-    ;;
-  *)
-    reject 'Expected seal, restore or guest.'
-    ;;
-esac
+parts=(core guest cli-other)
+downloads=()
+for part in "${parts[@]}"; do
+  download_part "$part" &
+  downloads+=("$!")
+done
+failed=false
+for download in "${downloads[@]}"; do
+  if ! wait "$download"; then
+    failed=true
+  fi
+done
+if [[ "$failed" == true ]]; then
+  reject 'Could not verify all sealed build archives.'
+fi
+for part in "${parts[@]}"; do
+  tar -xf "$temporary/$part.tar" -C "$output" --keep-old-files \
+    --exclude='./artifacts.json' --exclude='./installation.json' --exclude='./release.json'
+  unlink "$temporary/$part.tar"
+done

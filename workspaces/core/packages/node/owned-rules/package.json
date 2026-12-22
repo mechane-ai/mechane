@@ -9,8 +9,6 @@
     "@mechane/checks-kernel": "workspace:*",
     "@mechane/modules": "workspace:*",
     "@mechane/records": "workspace:*",
-    "@mechane/rules": "workspace:*",
-    "effect": "4.0.7",
-    "yaml": "2.9.1"
+    "effect": "4.0.7"
   }
 }

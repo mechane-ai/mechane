@@ -73,7 +73,8 @@ Complete provider qualification runs with its release path, while `@mechane-ai/e
 from its standalone repository (`mechane-ai/mechane-elements-factory` / `mechane-ai/elements`). The Check workflow
 starts no runtime services and uploads no release assets.
 It grants read-only contents, Actions, and pull-request access, pins third-party actions, and restores no cache.
-On a single squash onto a verified main predecessor, reuse a same-repository PR verdict only when the latest
+Accept one squash or one merge onto a verified main predecessor. A merge must have the PR head as its
+only other parent. Reuse a same-repository PR verdict only when the latest
 Check on its head passed on the first attempt. Bind the successful job's Plan step to the PR number and tested
 merge commit. Require that commit's exact parents (predecessor and PR head) and the pushed Git tree. Missing,
 ambiguous or stale evidence keeps the normal checks. Browser-only changes still need their main checks.
@@ -92,8 +93,7 @@ mise bootstrap uses the read-only job token only with GitHub's API and follows a
 token. It verifies immutable release metadata, asset and published checksums, and the binary digest declared in
 `.config/mise-release.sh` before executing the binary. The official pinned mise action consumes that verified local
 installation; tool versions and package installation still follow the repository lockfiles.
-Workflows in `manualWorkflows` run only through `workflow_dispatch`; push, tag, pull-request, release, and scheduled
-triggers are forbidden for them. The runtime candidate workflow builds from a main push that changes the runtime
+The runtime candidate workflow builds from a main push that changes the runtime
 version declaration or an explicit dispatch with the selected full source commit. It verifies that commit before
 setup. Checked source publication and promotion run by default in the private repository's main-only publishing
 environment. Only the checked private publisher updates public runtime main. It compares the exported build inputs with
@@ -121,24 +121,20 @@ Retain at most 256 KiB from each build or acceptance command log, including fail
 the existing celld application and environment, database setup, build, and Console log excerpts. Read only those named
 log paths, never durable storage, state dumps, or credentials. Preserve command failure through log capture.
 
-The manual guest staging job runs on public main with Actions read and repository contents write. It may attach one
-reviewed guest archive to an App-owned draft from an immutable release or a qualified candidate in the same repository.
-Bind the selected candidate run and artifact to the draft tag's source commit. Accept the qualified source-and-attempt
-artifact name or the earlier exact source-only name, never an unqualified artifact. Verify the qualification, archive
-and final asset digests. The job never publishes a release, replaces assets or uses a publisher key.
+Only the private publication App uploads release assets. Restore the core, guest and CLI from the same
+qualified candidate and verify their digests. Resume a partial draft only for that App and reviewed tag.
+An incomplete transport record cannot authorize promotion.
 
 `@mechane-ai/elements` publication is owned by its standalone repository (`mechane-ai/mechane-elements-factory` and
 public mirror `mechane-ai/elements`), not by this repository or `mechane-ai/mechane`. This repository consumes published
 `@mechane-ai/elements` versions from npm.
 
-The owned workflow check discovers every workflow and local action under `.github` in either YAML extension. It checks
-pins inside composite actions as
-well as top-level steps, requires workflow permissions without requiring them on action metadata, and parses events
-to enforce `manualWorkflows`. Review the source workflow to confirm it invokes only source checks and shared setup.
+The owned workflow check discovers workflows and local actions under `.github` in either YAML extension.
+It verifies action pins and requires permissions on workflows. Review the source workflow to confirm
+it invokes only source checks and shared setup.
 
 <!-- Generated from @mechane/rules by `mise run fix`; change the registry, never this block. -->
 
-Values: `manualWorkflows` `.github/workflows/copy-runtime-guest.yml`.
 - owned check `workflows` (F004): enforced
 
 <!-- End of the generated block. -->
@@ -151,6 +147,6 @@ Derived from this contract’s Rules and Local adaptations.
 
 Derived from this contract’s Rules and Local adaptations.
 
-## Runtime candidate construction runs only through an explicit workflow dispatch. {#candidate-dispatch}
+## Start a runtime candidate on a version change on main or an explicit dispatch. {#candidate-dispatch}
 
 Derived from this contract’s Rules and Local adaptations.

@@ -155,8 +155,8 @@ fi
 
 # Bind the completed PR job to its tested merge, even after GitHub deletes the PR ref.
 pr_checked_tree() {
-  local pr number pr_head run merge tree
-  [[ "$(git rev-list --parents -1 HEAD)" == "$head $EVENT_BASE" ]] || return 1
+  local pr number pr_head run merge tree parents
+  parents=$(git show -s --format=%P HEAD) || return 1
   tree=$(git rev-parse 'HEAD^{tree}') || return 1
   pr=$(gh api "repos/$GITHUB_REPOSITORY/commits/$head/pulls" |
     jq -er --arg repo "$GITHUB_REPOSITORY_ID" --arg base "$EVENT_BASE" --arg head "$head" '
@@ -165,6 +165,7 @@ pr_checked_tree() {
       | select(length == 1) | .[0] | [.number, .head.sha] | @tsv') || return 1
   read -r number pr_head <<< "$pr"
   [[ "$number" =~ ^[0-9]+$ && "$pr_head" =~ ^[0-9a-f]{40}$ ]] || return 1
+  [[ "$parents" == "$EVENT_BASE" || "$parents" == "$EVENT_BASE $pr_head" ]] || return 1
   run=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/check.yml/runs?event=pull_request&head_sha=$pr_head&per_page=16" |
     jq -er --arg repo "$GITHUB_REPOSITORY_ID" --arg sha "$pr_head" '
       .workflow_runs | max_by(.id) | select(.path == ".github/workflows/check.yml" and .event == "pull_request"

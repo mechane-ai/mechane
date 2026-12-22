@@ -86,7 +86,6 @@
     "consumers": [
       "@mechane/checks-kernel",
       "@mechane/normalizers",
-      "@mechane/owned-rules",
       "@mechane/boundaries",
       "@mechane/checks",
       "@mechane/rule-generator"
